@@ -446,7 +446,7 @@ private struct JarvisSummonedView: View {
                               y: commandCenter ? overviewFrame.midY :
                                 workspaceActive ? area.size.height * 0.17 : area.size.height / 2)
                     .opacity(dialogue.socialDashboardChannel != nil || (formPlaying && !commandCenter && !workspaceActive) ? 0
-                             : (appeared ? (workspaceActive ? 0.65 : (liveDashboard.workroomProject == nil ? 1 : 0.18)) : 0))
+                             : (appeared ? (workspaceActive ? 0.65 : (liveDashboard.wikiRoomOpen ? 0 : (liveDashboard.workroomProject == nil ? 1 : 0.18))) : 0))
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.72), value: compactCore)
                     // In the overview this is a foreground hologram, never a
                     // child of a dashboard card. Its transparent lane keeps
@@ -455,7 +455,7 @@ private struct JarvisSummonedView: View {
                     .allowsHitTesting(false)
 
                 // 실제로 일하는 에이전트가 있으면 코어 주위가 그 색으로 맥동한다 (JarvisCoreAura).
-                if commandCenter && liveDashboard.workroomProject == nil && !liveDashboard.snsRoomOpen {
+                if commandCenter && liveDashboard.workroomProject == nil && !liveDashboard.snsRoomOpen && !liveDashboard.wikiRoomOpen {
                     JarvisCoreAura(agentBay: dialogue.agentBay, size: overviewCoreSize)
                         .position(x: overviewFrame.midX, y: overviewFrame.midY)
                         .zIndex(8)
@@ -464,7 +464,7 @@ private struct JarvisSummonedView: View {
                 // The glowing core is a direct, model-free way to open
                 // the same live workroom as the voice command. Clicking it
                 // again in the workroom returns to the clean central core.
-                if !workspaceActive && liveDashboard.workroomProject == nil && !liveDashboard.snsRoomOpen {
+                if !workspaceActive && liveDashboard.workroomProject == nil && !liveDashboard.snsRoomOpen && !liveDashboard.wikiRoomOpen {
                     let hitDiameter = commandCenter
                         ? overviewCoreSize * 0.77
                         : min(area.size.width * 0.43, area.size.height * 0.66)
@@ -2265,13 +2265,15 @@ final class JarvisFullscreenOverlay: ObservableObject {
     }
 
     /// Immediate dismissal: do not wait for a fade when the user presses Esc.
-    /// Esc = 한 단계 뒤로: 브라우저 작업 → 작업실(SNS·프로젝트) → 대시보드 → 코어.
+    /// Esc = 한 단계 뒤로: 브라우저 작업 → 작업실(SNS·위키·프로젝트) → 대시보드 → 코어.
     /// 코어 화면에서 누를 때만 자비스 창을 닫는다. (이전에는 어디서 누르든 창 전체가 닫혔다.)
     func escapeOneStep() {
         if let dialogue, dialogue.chromeWorkspaceVisible {
             Task { await dialogue.returnFromChromeWorkspace() }
         } else if let live = dialogue?.liveDashboard, live.snsRoomOpen {
             withAnimation(.easeInOut(duration: 0.28)) { live.snsRoomOpen = false }
+        } else if let live = dialogue?.liveDashboard, live.wikiRoomOpen {
+            withAnimation(.easeInOut(duration: 0.28)) { live.wikiRoomOpen = false }
         } else if let live = dialogue?.liveDashboard, live.workroomProject != nil {
             withAnimation(.easeInOut(duration: 0.28)) { live.workroomProject = nil }
         } else if let live = dialogue?.liveDashboard, live.isVisible {

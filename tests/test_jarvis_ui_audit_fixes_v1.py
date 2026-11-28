@@ -16,7 +16,7 @@ class UiAuditFixes(unittest.TestCase):
         self.assertIn("@Published var snsRoomOpen = false", read(MAC / "JarvisLiveDashboard.swift"))
         center = read(MAC / "JarvisCommandCenterView.swift")
         self.assertIn("nonmutating set { model.snsRoomOpen = newValue }", center)
-        self.assertIn(".accessibilityHidden(model.workroomProject != nil || showChannelOverview)", center)
+        self.assertIn(".accessibilityHidden(model.workroomProject != nil || showChannelOverview || model.wikiRoomOpen)", center)
         overlay = read(MAC / "JarvisFullscreenOverlay.swift")
         self.assertIn("liveDashboard.workroomProject == nil && !liveDashboard.snsRoomOpen", overlay)
 

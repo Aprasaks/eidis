@@ -16,6 +16,7 @@ struct JarvisCommandCenterView: View {
     @StateObject private var telemetry = JarvisMacSampler()
     @ObservedObject private var sitePulse = JarvisSitePulse.shared
     @ObservedObject private var carousel = JarvisCarouselRunner.shared
+    @ObservedObject private var wikiStore = JarvisWikiStore.shared
     /// SNS 작업실 열림 상태는 모델(JarvisLiveDashboard.snsRoomOpen)에 둔다.
     /// Esc 한 단계 뒤로 가기와 코어 버튼이 이 상태를 함께 본다.
     private var showChannelOverview: Bool {
@@ -52,7 +53,7 @@ struct JarvisCommandCenterView: View {
                     Spacer(minLength: 0)
                     // 대시보드 닫기(코어로). 작업실이 열려 있으면 작업실의 "관제실 복귀"만 보이도록 숨긴다.
                     // 이전에는 8×8px로 거의 보이지 않았고, 작업실 위에서 닫기 버튼이 두 개로 보였다.
-                    if model.workroomProject == nil && !showChannelOverview {
+                    if model.workroomProject == nil && !showChannelOverview && !model.wikiRoomOpen {
                         Button(action: close) {
                             HStack(spacing: 6) {
                                 Image(systemName: "xmark").font(.system(size: 12, weight: .semibold))
@@ -92,12 +93,21 @@ struct JarvisCommandCenterView: View {
             .frame(width: width, height: height, alignment: .top)
             .clipped()
             .accessibilityIdentifier("jarvis-command-center")
-            .allowsHitTesting(model.workroomProject == nil && !showChannelOverview)
+            .allowsHitTesting(model.workroomProject == nil && !showChannelOverview && !model.wikiRoomOpen)
             // 작업실이 열리면 뒤 대시보드 버튼을 접근성 트리에서도 숨긴다.
             // (자동 클릭·음성 제어가 보이지 않는 뒤쪽 버튼을 누르는 문제 방지)
-            .accessibilityHidden(model.workroomProject != nil || showChannelOverview)
+            .accessibilityHidden(model.workroomProject != nil || showChannelOverview || model.wikiRoomOpen)
             .overlay {
-                if showChannelOverview {
+                if model.wikiRoomOpen {
+                    // DECHIVE.WIKI 작업실: 지식 지도(그래프) + 편집실 바로가기.
+                    JarvisWikiRoomView {
+                        withAnimation(.easeInOut(duration: 0.28)) { model.wikiRoomOpen = false }
+                    }
+                    .padding(outer)
+                    .frame(width: width, height: height)
+                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
+                    .zIndex(22)
+                } else if showChannelOverview {
                     // SNS / YouTube workroom: same full-size layer as project workrooms.
                     JarvisChannelMonitorView(model: model, dialogue: dialogue, agentBay: agentBay) {
                         withAnimation(.easeInOut(duration: 0.28)) { showChannelOverview = false }
@@ -124,6 +134,7 @@ struct JarvisCommandCenterView: View {
             dialogue.setDashboardDictation(true)
             agentBay.probeAll()
             sitePulse.start()   // 왼쪽 사이트 카드 실제 상태 (15분마다)
+            Task { await wikiStore.refresh() }   // WIKI 버튼의 글·연결 수 (맥 DB 스냅샷)
             withAnimation(.easeOut(duration: 0.72)) { workspaceRevealed = true }
         }
         .onDisappear {
@@ -160,7 +171,7 @@ struct JarvisCommandCenterView: View {
 
     private func leftColumn(height: CGFloat, scale: CGFloat, compact: Bool) -> some View {
         let spacing: CGFloat = 11
-        let cardHeight = max(55, (height - 42 - spacing * 4) / 4)
+        let cardHeight = max(55, (height - 42 * 2 - spacing * 5) / 4)   // 아래 WIKI·SNS 버튼 두 줄
         return VStack(spacing: spacing) {
             ForEach(JarvisWorkroomProject.allCases) { project in
                 Button {
@@ -259,6 +270,32 @@ struct JarvisCommandCenterView: View {
                               accent: project.accent)
                 .accessibilityIdentifier("jarvis-project-" + project.rawValue)
             }
+            Button {
+                withAnimation(.easeInOut(duration: 0.28)) { model.wikiRoomOpen = true }
+            } label: {
+                let wiki = wikiStore
+                HStack(spacing: 10) {
+                    Image(systemName: "books.vertical")
+                    Text("DECHIVE.WIKI").fontWeight(.semibold)
+                    Text(wiki.articles.isEmpty ? "지식 지도" : "글 \(wiki.articles.count) · 연결 \(wiki.links.count)")
+                        .foregroundStyle(.white.opacity(0.75))
+                        .lineLimit(1)
+                    Spacer()
+                    Text("MAC")
+                        .font(.system(size: 9 * scale, weight: .medium, design: .monospaced))
+                        .foregroundStyle(mint)
+                    Image(systemName: "arrow.up.right")
+                }
+                .font(.system(size: 11 * scale, design: .monospaced))
+                .foregroundStyle(amber)
+                .padding(.horizontal, 12)
+                .frame(height: 42)
+                .background(amber.opacity(0.10), in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(amber.opacity(0.55), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .jarvisDrawIn(delay: 0.7, accent: amber, corner: 6)
+            .accessibilityIdentifier("jarvis-wiki-room-open")
             Button {
                 withAnimation(.easeInOut(duration: 0.28)) { showChannelOverview = true }
             } label: {

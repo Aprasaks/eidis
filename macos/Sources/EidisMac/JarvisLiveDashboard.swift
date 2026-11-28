@@ -228,6 +228,8 @@ final class JarvisLiveDashboard: ObservableObject {
     /// SNS / YouTube 작업실이 열려 있는지. 뷰(@State)가 아닌 모델에 두어야
     /// Esc 한 단계 뒤로 가기와 코어 버튼이 "작업실이 열려 있음"을 알 수 있다.
     @Published var snsRoomOpen = false
+    /// DECHIVE.WIKI 작업실(지식 지도). SNS 방과 같은 층에서 열리고 Esc로 닫힌다.
+    @Published var wikiRoomOpen = false
     @Published private(set) var mode: JarvisLiveDashboardMode = .overview
     @Published private(set) var isLoading = false
     @Published private(set) var isRefreshing = false
@@ -729,7 +731,7 @@ final class JarvisLiveDashboard: ObservableObject {
         guard let day = JarvisKnowledgeMidnightNavigation.dueDay(
             at: now, lastOpenedDay: defaults.string(forKey: key),
             overviewVisible: isVisible && mode == .overview,
-            projectAlreadyOpen: workroomProject != nil || snsRoomOpen
+            projectAlreadyOpen: workroomProject != nil || snsRoomOpen || wikiRoomOpen
         ) else { return false }
         defaults.set(day, forKey: key)
         workroomProject = .dev
@@ -739,6 +741,7 @@ final class JarvisLiveDashboard: ObservableObject {
     func hide() -> String {
         workroomProject = nil
         snsRoomOpen = false
+        wikiRoomOpen = false
         revision = UUID()
         pollingTask?.cancel()
         pollingTask = nil

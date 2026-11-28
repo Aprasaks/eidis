@@ -1,0 +1,43 @@
+"""DECHIVE.WIKI room (2026-11-29): wiki moved off AWS onto this Mac."""
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MAC = ROOT / "macos" / "Sources" / "EidisMac"
+WIKI = (MAC / "JarvisWikiRoom.swift").read_text()
+CENTER = (MAC / "JarvisCommandCenterView.swift").read_text()
+OVERLAY = (MAC / "JarvisFullscreenOverlay.swift").read_text()
+LIVE = (MAC / "JarvisLiveDashboard.swift").read_text()
+TOOLS = ROOT / "tools" / "wiki"
+
+
+class WikiRoomContract(unittest.TestCase):
+    def test_room_state_lives_in_model_and_closes_with_esc(self):
+        self.assertIn("@Published var wikiRoomOpen = false", LIVE)
+        self.assertIn("wikiRoomOpen = false\n        revision = UUID()", LIVE)
+        self.assertIn("live.wikiRoomOpen = false", OVERLAY)
+        self.assertIn("!liveDashboard.wikiRoomOpen", OVERLAY)
+
+    def test_dashboard_button_opens_room_and_hides_background(self):
+        self.assertIn("model.wikiRoomOpen = true", CENTER)
+        self.assertIn("jarvis-wiki-room-open", CENTER)
+        self.assertIn("JarvisWikiRoomView {", CENTER)
+        self.assertIn("|| model.wikiRoomOpen)", CENTER)
+
+    def test_graph_uses_real_body_links_and_local_services(self):
+        self.assertIn("/knowledge/([0-9a-f]{8}-", WIKI)
+        self.assertIn("127.0.0.1:43123/studio/login", WIKI)
+        self.assertIn('"-p", "54329"', WIKI)
+        self.assertIn("next-topics.json", WIKI)
+        self.assertIn("PUBLIC_DATABASE_URL", WIKI)   # export only with the read-only role
+        self.assertNotIn("kg_studio_publish", WIKI)
+
+    def test_services_bind_loopback_and_keep_secrets_out_of_scripts(self):
+        for name in ("run-postgres.sh", "run-studio.sh", "run-https-proxy.sh", "install-services.sh"):
+            text = (TOOLS / name).read_text()
+            self.assertNotRegex(text, r"(?i)password=|secret=")
+        self.assertIn('. "$W/studio.env"', (TOOLS / "run-studio.sh").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()
