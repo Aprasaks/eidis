@@ -305,7 +305,7 @@ final class JarvisAgentTerminalBay: ObservableObject {
             reference/KNOWLEDGE_IMAGE_RULES.md와 reference/KNOWLEDGE_BODY_IMAGE_RULES.md를 반드시 읽고 따른다. reference/pilot-draft.md는 YAML 및 마크다운 구조의 예시이며 내용은 복제하지 않는다. reference/published-K03-05.json 및 두 PNG는 문체와 디자인 참고용이다.
             주제 하나에 답하는 독립적인 한국어 원고. 공식 1차 자료를 실제 검색하고 열람하여 주장별 근거를 확인한다. 정확한 정의, 예시, 혼동하기 쉬운 개념과 한계, 검증 기준을 설명한다. 출처를 지어내지 않는다.
             필수 산출물: article.md, cover.png, body-01.png, report.md. article.md는 예시와 동일한 YAML 구조(title 100자 이내, summary 20~240자, 고정 slug/category, keywords 최대 8개, cover.file/alt/caption, body_images 한 항목 file/alt/caption/insert_location). h2/h3, 일반 문단, 단일 단계 목록, 일반 텍스트 마크다운 표, HTTPS 링크와 [^id] 각주를 사용한다. 각주 정의는 한 줄에 공식 HTTPS 링크 하나. 본문 이미지 마크다운 ALT와 바로 아래 이탤릭 캡션은 YAML의 값과 정확히 일치해야 한다. 별도 HTML, 코드 블록, 중첩 목록, 복잡한 표는 사용하지 않는다.
-            이미지 두 개 모두 1672×941 PNG. 표지는 고정 브랜드와 주제별 제목·부제·서명, 기존 남색 서재와 황동 조명을 유지한다. 본문 도식은 해당 주제만 설명하고, 실제 관계와 가독성을 검수한다. 정확한 한글 조판은 Swift/AppKit으로 처리 가능. 내장 이미지 생성 Skill을 사용하고 별도 유료 API, 키 탐색, 기존 이미지 복제는 금지. 생성 후 실제 이미지 보기 도구로 열고 축소 검수한다. 핵심 단계명은 400px 모바일 폭을 먼저 고려해 원본 약 58~67px 이상을 우선 검토한다. 문구와 배치를 간결하게 만들고 실제 축소본에서 확인한다. 규칙 위반은 최대 한 차례 수정 후 재확인.
+            이미지 두 개 모두 1672×941 PNG. 표지에는 주제별 제목·부제만 넣고 기존 남색 서재와 황동 조명을 유지한다. 좌측 상단 DECHIVE KNOWLEDGE와 우측 하단 필기체 DECHIVE 서명은 절대 그리지 않는다(작업 후 이디스가 고정 이미지로 찍는다). 좌측 상단(x 0–660, y 30–150)과 우측 하단(x 1400–1672, y 780–941)은 글자·소품 없이 어둡게 비워 두고, 제목은 y 190 아래에 둔다. 브랜드가 없는 것은 정상이며 fail 사유가 아니다. 본문 도식은 해당 주제만 설명하고, 실제 관계와 가독성을 검수한다. 정확한 한글 조판은 Swift/AppKit으로 처리 가능. 내장 이미지 생성 Skill을 사용하고 별도 유료 API, 키 탐색, 기존 이미지 복제는 금지. 생성 후 실제 이미지 보기 도구로 열고 축소 검수한다. 핵심 단계명은 400px 모바일 폭을 먼저 고려해 원본 약 58~67px 이상을 우선 검토한다. 문구와 배치를 간결하게 만들고 실제 축소본에서 확인한다. 규칙 위반은 최대 한 차례 수정 후 재확인.
             report.md에는 실제 출처와 검증 근거, 이미지 확인 결과, 결함을 기록한다. 다음 세 줄을 독립된 줄로 정확히 한 번 기록하되 실패하면 pass 대신 fail, ready 대신 incomplete로 기록한다.
             cover.png visual check: pass
             body-01.png explanatory check: pass
@@ -372,13 +372,18 @@ final class JarvisAgentTerminalBay: ObservableObject {
                   let data = try? Data(contentsOf: file) else { return false }
             return name == "body-01.png" ? Self.repairDigest(data) != digest : Self.repairDigest(data) == digest
         } ?? true
-        let reviewPassed = filesComplete && run.hasPassingImageReview() && repairPreserved
+        // 표지 브랜드(DECHIVE KNOWLEDGE · 필기체 서명)는 이미지 도구가 아니라 이디스가 고정 이미지로 찍는다 (2026-11-29).
+        // 복구 실행은 이미 찍힌 표지를 보존해야 하므로 건드리지 않는다.
+        let brandStamped = protected != nil || aborted || code != 0 || !filesComplete || Self.stampKnowledgeBrand(run.directory)
+        let reviewPassed = filesComplete && run.hasPassingImageReview() && repairPreserved && brandStamped
         run.state = aborted ? .cancelled : code != 0 ? .failed : reviewPassed ? .artifactsReady : .incomplete
         knowledgePilot = run
         if !repairPreserved {
             knowledgePilotError = "복구 무결성 실패 · 원고/표지/주제 변경 또는 본문 이미지 미수정 · 검토 등록 금지"
         } else if !aborted && code == 0 && !filesComplete {
             knowledgePilotError = "누락 또는 형식 불일치: " + JarvisKnowledgePilotRun.artifactNames.filter { !run.hasArtifact($0) }.joined(separator: ", ")
+        } else if !aborted && code == 0 && !brandStamped {
+            knowledgePilotError = "표지 브랜드 고정 실패 · BRAND_CHECK 확인 (cover-raw.png 보존)"
         } else if !aborted && code == 0 && !reviewPassed {
             knowledgePilotError = "이미지 자체 검수 실패 또는 판정 누락 · report.md 확인"
         }
@@ -406,6 +411,30 @@ final class JarvisAgentTerminalBay: ObservableObject {
         }
     }
 
+
+    /// cover.png → cover-raw.png 보존 후, 고정 브랜드 두 개를 찍고 픽셀 검사(BRAND_CHECK)까지 통과해야 true.
+    /// 도구: ~/.jarvis-lab/knowledge-pilot/bin/brand-stamp (tools/knowledge/install.sh)
+    static func stampKnowledgeBrand(_ dir: URL) -> Bool {
+        let tool = pilotRoot.appendingPathComponent("bin/brand-stamp").path
+        let brand = pilotRoot.appendingPathComponent("brand").path
+        let cover = dir.appendingPathComponent("cover.png"), raw = dir.appendingPathComponent("cover-raw.png")
+        let fm = FileManager.default
+        guard fm.isExecutableFile(atPath: tool) else { return false }
+        if !fm.fileExists(atPath: raw.path) {
+            guard (try? fm.copyItem(at: cover, to: raw)) != nil else { return false }
+        }
+        func run(_ args: [String]) -> Bool {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: tool)
+            p.arguments = args
+            p.standardOutput = FileHandle.nullDevice
+            p.standardError = FileHandle.nullDevice
+            guard (try? p.run()) != nil else { return false }
+            p.waitUntilExit()
+            return p.terminationStatus == 0
+        }
+        return run(["stamp", raw.path, cover.path, brand]) && run(["check", cover.path, brand])
+    }
 
     /// App-lifetime midnight trigger. The same worker serves every UI surface.
     func beginNightShiftIfDue() {
