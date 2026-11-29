@@ -272,32 +272,59 @@ struct JARVISMobileDataPageView: View {
 }
 
 
-/// 승인 탭 (기획서 P7 M2): 승인이 필요한 것을 한곳에.
+/// 승인 탭 (2026-11-29 DECHIVE 요청으로 개편): 위쪽 탭 SNS · Knowledge · Wiki.
+/// 처음에는 아무것도 펼치지 않고, 탭을 눌러야 그 내용을 보여 준다. 같은 탭을 다시 누르면 접힌다.
 /// - SNS: 이디스가 만든 캐러셀 미리보기 → 승인하면 22:00 인스타 · 09:00 Threads 자동 게시
-/// - 지식 글: 밤 작업이 만든 dechive.dev 원고 → 목차 순서대로 확인 후 발행
+/// - Knowledge: 밤 작업이 만든 dechive.dev 원고 → 확인 후 발행
+/// - Wiki: 이디스가 준비한 dechive.wiki 글 → 승인하면 이디스 편집실 계정으로 발행
+/// (기억 후보는 기억 탭으로 옮겼다)
 struct JARVISApprovalInboxView: View {
     enum Section: String, CaseIterable, Identifiable {
-        case social = "SNS", knowledge = "지식 글", memory = "기억 후보"
+        case social = "SNS", knowledge = "Knowledge", wiki = "Wiki"
         var id: String { rawValue }
+        var symbol: String {
+            switch self {
+            case .social: "photo.on.rectangle"
+            case .knowledge: "doc.text"
+            case .wiki: "books.vertical"
+            }
+        }
     }
     @ObservedObject var nearby: JARVISMobileNearbyCalendar
-    @State private var section: Section = .social
+    @State private var section: Section?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Picker("승인 항목", selection: $section) {
-                ForEach(Section.allCases) { Text($0.rawValue).tag($0) }
+            HStack(spacing: 8) {
+                ForEach(Section.allCases) { item in
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { section = section == item ? nil : item }
+                    } label: {
+                        Label(item.rawValue, systemImage: item.symbol)
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 11)
+                            .background(section == item ? JARVISPalette.gold : JARVISPalette.panel,
+                                        in: RoundedRectangle(cornerRadius: 11))
+                            .foregroundStyle(section == item ? JARVISPalette.black : .white)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(section == item ? .isSelected : [])
+                }
             }
-            .pickerStyle(.segmented)
             switch section {
-            case .social:
+            case .social?:
                 pauseSwitch
                 JARVISMobileSocialView(nearby: nearby)
-            case .knowledge: JARVISMobileProjectsView(nearby: nearby)
-            case .memory: memoryCandidates
+            case .knowledge?:
+                JARVISMobileProjectsView(nearby: nearby)
+            case .wiki?:
+                JARVISWikiApprovalView(nearby: nearby)
+            case nil:
+                EmptyView()
             }
         }
-        .onAppear { nearby.refreshSNSPause() }
+        .onChange(of: section) { _, now in if now == .social { nearby.refreshSNSPause() } }
     }
 
     /// P6 A1 긴급 정지: 인스타·Threads 자동 게시를 한 번에 멈춘다 (맥 SNS 방과 같은 스위치)
@@ -315,59 +342,132 @@ struct JARVISApprovalInboxView: View {
         .padding(14)
         .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 13))
     }
+}
 
-    /// P7 M3: 밤에 폰 대화에서 뽑은 기억 후보. 승인한 것만 이디스가 기억한다.
-    private var memoryCandidates: some View {
+/// 승인 탭 · Wiki: 이디스가 준비한 위키 초안. 미리보기 → 승인하면 이디스가 발행 → 사이트 자동 반영.
+struct JARVISWikiApprovalView: View {
+    @ObservedObject var nearby: JARVISMobileNearbyCalendar
+    @State private var reading: JARVISWikiDraft?
+    @State private var confirm: JARVISWikiDraft?
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(nearby.learningStatus).font(.caption).foregroundStyle(JARVISPalette.muted)
+                Text(nearby.wikiStatus).font(.caption).foregroundStyle(JARVISPalette.muted)
                 Spacer()
-                Button { nearby.refreshLearning() } label: { Image(systemName: "arrow.clockwise") }
-                    .disabled(nearby.learningBusy)
-                    .accessibilityLabel("기억 후보 새로고침")
+                Button { nearby.refreshWiki() } label: { Image(systemName: "arrow.clockwise") }
+                    .disabled(nearby.wikiBusy)
+                    .accessibilityLabel("위키 초안 새로고침")
             }
-            // P3 S5: 이디스가 알아들은 새 표현 → 예문으로 추가하면 다음부터 바로 알아듣는다
-            if !nearby.routeProposals.isEmpty {
-                Text("명령 예문 제안").font(.subheadline.weight(.semibold)).foregroundStyle(JARVISPalette.gold)
-                ForEach(nearby.routeProposals) { route in
-                    HStack(alignment: .center, spacing: 10) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("“" + route.phrase + "”").font(.subheadline)
-                            Text("→ " + route.skill + " · " + route.action).font(.caption).foregroundStyle(JARVISPalette.muted)
-                        }
-                        Spacer()
-                        Button("추가") { nearby.refreshLearning(action: "approveRoute", id: route.id) }
-                            .buttonStyle(.borderedProminent).tint(JARVISPalette.gold).foregroundStyle(JARVISPalette.black)
-                        Button { nearby.refreshLearning(action: "rejectRoute", id: route.id) } label: { Image(systemName: "xmark") }
-                            .buttonStyle(.bordered)
-                    }
-                    .disabled(nearby.learningBusy)
-                    .padding(12)
-                    .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 13))
-                }
-                Text("기억 후보").font(.subheadline.weight(.semibold)).foregroundStyle(JARVISPalette.gold).padding(.top, 6)
-            }
-            ForEach(nearby.learningPending) { item in
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(item.content).font(.subheadline.weight(.semibold))
-                    if !item.source.isEmpty {
-                        Text("“" + item.source + "”").font(.caption).foregroundStyle(JARVISPalette.muted).lineLimit(3)
-                    }
-                    HStack {
-                        Button("기억하기") { nearby.refreshLearning(action: "approve", id: item.id) }
-                            .buttonStyle(.borderedProminent).tint(JARVISPalette.gold)
-                            .foregroundStyle(JARVISPalette.black)
-                        Button("버리기") { nearby.refreshLearning(action: "reject", id: item.id) }
-                            .buttonStyle(.bordered)
-                    }
-                    .disabled(nearby.learningBusy)
-                }
-                .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 13))
-            }
+            ForEach(nearby.wikiItems) { item in card(item) }
         }
-        .onAppear { nearby.refreshLearning() }
+        .onAppear { nearby.refreshWiki() }
+        .sheet(item: $reading) { JARVISWikiDraftReader(item: $0) }
+        .confirmationDialog("이 위키 글을 발행할까요?", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
+                            titleVisibility: .visible, presenting: confirm) { item in
+            Button("발행하기") { nearby.refreshWiki(action: "approve", item: item) }
+            Button("취소", role: .cancel) {}
+        } message: { item in
+            Text("'\(item.title)' · 이디스가 편집실에서 발행하고 dechive.wiki에 올려요.")
+        }
     }
+
+    private func card(_ item: JARVISWikiDraft) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let data = item.image.flatMap({ Data(base64Encoded: $0) }), let image = UIImage(data: data) {
+                Image(uiImage: image).resizable().scaledToFill()
+                    .frame(maxWidth: .infinity).frame(height: 160).clipped()
+                    .clipShape(RoundedRectangle(cornerRadius: 9))
+            }
+            HStack(spacing: 6) {
+                Text(item.statusLabel).font(.caption2.weight(.bold))
+                    .padding(.horizontal, 7).padding(.vertical, 3)
+                    .background(item.statusColor.opacity(0.2), in: Capsule())
+                    .foregroundStyle(item.statusColor)
+                Text(item.domain.capitalized).font(.caption2).foregroundStyle(JARVISPalette.muted)
+            }
+            Text(item.title).font(.headline)
+            if !item.summary.isEmpty { Text(item.summary).font(.subheadline).foregroundStyle(JARVISPalette.muted) }
+            Text("\(item.words)단어 · 출처 \(item.sources.count)개 · 확인한 주장 \(item.claimCount)개")
+                .font(.caption).foregroundStyle(JARVISPalette.muted)
+            HStack {
+                Button("전문 보기") { reading = item }.buttonStyle(.bordered)
+                if item.status == "ready" || item.status == "failed" {
+                    Button("승인 · 발행") { confirm = item }
+                        .buttonStyle(.borderedProminent).tint(JARVISPalette.gold).foregroundStyle(JARVISPalette.black)
+                    Button("보류") { nearby.refreshWiki(action: "reject", item: item) }.buttonStyle(.bordered)
+                } else if item.status == "published", let link = item.url.flatMap(URL.init(string:)) {
+                    Link("사이트에서 보기", destination: link).font(.subheadline)
+                }
+            }
+            .disabled(nearby.wikiBusy)
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 13))
+    }
+}
+
+struct JARVISWikiDraftReader: View {
+    let item: JARVISWikiDraft
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(item.body).font(.callout).textSelection(.enabled)
+                    if !item.sources.isEmpty {
+                        Text("출처").font(.headline)
+                        ForEach(Array(item.sources.enumerated()), id: \.offset) { i, s in
+                            Text("\(i + 1). " + s).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .padding()
+            }
+            .navigationTitle(item.title).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("닫기") { dismiss() } } }
+        }
+    }
+}
+
+struct JARVISWikiDraft: Decodable, Identifiable {
+    var id: String { slug }
+    let slug: String
+    let title: String
+    let summary: String
+    let domain: String
+    let body: String
+    let sources: [String]
+    let claimCount: Int
+    let words: Int
+    let digest: String
+    let status: String
+    let url: String?
+    let image: String?
+
+    var statusLabel: String {
+        switch status {
+        case "ready": "승인 대기"
+        case "publishing": "발행 중"
+        case "published": "발행됨"
+        case "rejected": "보류"
+        case "failed": "발행 실패"
+        default: "준비 중"
+        }
+    }
+    var statusColor: Color {
+        switch status {
+        case "ready": JARVISPalette.gold
+        case "published": .green
+        case "failed": .red
+        default: JARVISPalette.muted
+        }
+    }
+}
+
+struct JARVISWikiReply: Decodable {
+    let items: [JARVISWikiDraft]
+    let message: String?
 }
 
 struct JARVISLearningCandidate: Decodable, Identifiable {

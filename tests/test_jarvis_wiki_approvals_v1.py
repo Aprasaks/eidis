@@ -1,0 +1,44 @@
+"""Phone approval tab redesign + Wiki approvals (2026-11-29)."""
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MAC = ROOT / "macos" / "Sources" / "EidisMac"
+IOS = ROOT / "ios" / "JARVIS" / "Sources"
+APPROVALS = (MAC / "JarvisWikiApprovals.swift").read_text()
+NEARBY_MAC = (MAC / "JarvisMacNearbyCalendar.swift").read_text()
+SOCIAL = (MAC / "JarvisSocialRemote.swift").read_text()
+DASH = (IOS / "JARVISMobileDashboardView.swift").read_text()
+MEMORY = (IOS / "JARVISMemoryTabView.swift").read_text()
+NEARBY_IOS = (IOS / "JARVISMobileNearbyCalendar.swift").read_text()
+
+
+class WikiApprovals(unittest.TestCase):
+    def test_wiki_request_is_routed_on_both_paths(self):
+        self.assertIn("JarvisWikiApprovals.requestKind]", SOCIAL)
+        self.assertIn("kind == JarvisWikiApprovals.requestKind {", NEARBY_MAC)
+        self.assertIn("|| kind == JarvisWikiApprovals.requestKind {", NEARBY_MAC)
+        self.assertIn('kind == "wikiReply"', NEARBY_IOS)
+
+    def test_approval_is_owner_and_digest_bound(self):
+        self.assertIn('request["ownerApproved"] as? Bool == true', APPROVALS)
+        self.assertIn("guard item.digest == digest", APPROVALS)
+        self.assertIn('guard item.status == "ready"', APPROVALS)
+        self.assertIn('"--publish"]', APPROVALS)
+        self.assertNotIn("password", APPROVALS.lower().replace("비밀번호는 스크립트가", ""))
+
+    def test_approval_tab_has_three_tabs_and_starts_empty(self):
+        self.assertIn('case social = "SNS", knowledge = "Knowledge", wiki = "Wiki"', DASH)
+        self.assertIn("@State private var section: Section?", DASH)
+        self.assertIn("section = section == item ? nil : item", DASH)
+        self.assertIn("case nil:\n                EmptyView()", DASH)
+        self.assertNotIn("memoryCandidates", DASH)
+
+    def test_memory_candidates_moved_to_memory_tab(self):
+        self.assertIn('candidates = "기억 후보"', MEMORY)
+        self.assertIn("case .candidates: memoryCandidates", MEMORY)
+        self.assertIn("nearby.refreshLearning()", MEMORY)
+
+
+if __name__ == "__main__":
+    unittest.main()

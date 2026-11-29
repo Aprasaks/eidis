@@ -84,7 +84,7 @@ struct JARVISStockSnapshot: Decodable {
 
 struct JARVISMemoryTabView: View {
     enum Section: String, CaseIterable, Identifiable {
-        case plans = "기획서", stocks = "주식"
+        case plans = "기획서", stocks = "주식", candidates = "기억 후보"
         var id: String { rawValue }
     }
 
@@ -108,11 +108,65 @@ struct JARVISMemoryTabView: View {
             switch section {
             case .plans: plans
             case .stocks: stocks
+            case .candidates: memoryCandidates   // 승인 탭에서 옮겨 옴 (2026-11-29)
             }
         }
         .sheet(item: $openDoc) { JARVISPlanDocView(doc: $0) }
         .task { nearby.refreshPlans() }
         .onChange(of: section) { _, now in if now == .stocks { nearby.refreshStocks() } }
+    }
+
+    /// P7 M3 (승인 탭에서 옮겨 옴): 밤에 폰 대화에서 뽑은 기억 후보. 승인한 것만 이디스가 기억한다.
+    private var memoryCandidates: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(nearby.learningStatus).font(.caption).foregroundStyle(JARVISPalette.muted)
+                Spacer()
+                Button { nearby.refreshLearning() } label: { Image(systemName: "arrow.clockwise") }
+                    .disabled(nearby.learningBusy)
+                    .accessibilityLabel("기억 후보 새로고침")
+            }
+            // P3 S5: 이디스가 알아들은 새 표현 → 예문으로 추가하면 다음부터 바로 알아듣는다
+            if !nearby.routeProposals.isEmpty {
+                Text("명령 예문 제안").font(.subheadline.weight(.semibold)).foregroundStyle(JARVISPalette.gold)
+                ForEach(nearby.routeProposals) { route in
+                    HStack(alignment: .center, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("“" + route.phrase + "”").font(.subheadline)
+                            Text("→ " + route.skill + " · " + route.action).font(.caption).foregroundStyle(JARVISPalette.muted)
+                        }
+                        Spacer()
+                        Button("추가") { nearby.refreshLearning(action: "approveRoute", id: route.id) }
+                            .buttonStyle(.borderedProminent).tint(JARVISPalette.gold).foregroundStyle(JARVISPalette.black)
+                        Button { nearby.refreshLearning(action: "rejectRoute", id: route.id) } label: { Image(systemName: "xmark") }
+                            .buttonStyle(.bordered)
+                    }
+                    .disabled(nearby.learningBusy)
+                    .padding(12)
+                    .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 13))
+                }
+                Text("기억 후보").font(.subheadline.weight(.semibold)).foregroundStyle(JARVISPalette.gold).padding(.top, 6)
+            }
+            ForEach(nearby.learningPending) { item in
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(item.content).font(.subheadline.weight(.semibold))
+                    if !item.source.isEmpty {
+                        Text("“" + item.source + "”").font(.caption).foregroundStyle(JARVISPalette.muted).lineLimit(3)
+                    }
+                    HStack {
+                        Button("기억하기") { nearby.refreshLearning(action: "approve", id: item.id) }
+                            .buttonStyle(.borderedProminent).tint(JARVISPalette.gold)
+                            .foregroundStyle(JARVISPalette.black)
+                        Button("버리기") { nearby.refreshLearning(action: "reject", id: item.id) }
+                            .buttonStyle(.bordered)
+                    }
+                    .disabled(nearby.learningBusy)
+                }
+                .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 13))
+            }
+        }
+        .onAppear { nearby.refreshLearning() }
     }
 
     private var stocks: some View {

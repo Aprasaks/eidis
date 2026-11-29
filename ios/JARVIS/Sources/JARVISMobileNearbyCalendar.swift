@@ -441,6 +441,36 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
         }
     }
 
+    // MARK: 승인 탭 · Wiki (Mac: JarvisWikiApprovals.swift)
+
+    @Published private(set) var wikiItems: [JARVISWikiDraft] = []
+    @Published private(set) var wikiStatus = "위키 초안 확인 전"
+    @Published private(set) var wikiBusy = false
+
+    /// action: "list" | "approve" | "reject". 승인은 폰이 본 버전(digest)에만 묶인다.
+    func refreshWiki(action: String = "list", item: JARVISWikiDraft? = nil) {
+        guard !wikiBusy else { return }
+        guard connected || remembered else { wikiStatus = "맥북을 먼저 한 번 등록해 주세요"; return }
+        let requestID = UUID().uuidString
+        var object: [String: Any] = ["kind": "wikiRequest", "requestID": requestID, "action": action]
+        if let item {
+            object["slug"] = item.slug
+            object["digest"] = item.digest
+            object["ownerApproved"] = true
+        }
+        wikiBusy = true
+        sendToMac(object, id: requestID, expect: "wikiReply", timeout: 30) { [weak self] data in
+            guard let self else { return }
+            self.wikiBusy = false
+            guard let data, let reply = try? JSONDecoder().decode(JARVISWikiReply.self, from: data) else {
+                self.wikiStatus = "맥북이 연결되면 위키 초안을 받아올게요"; return
+            }
+            self.wikiItems = reply.items
+            let waiting = reply.items.filter { $0.status == "ready" }.count
+            self.wikiStatus = reply.message ?? (waiting == 0 ? "승인 대기 중인 위키 글 없음" : "승인 대기 \(waiting)편 · 승인하면 이디스가 발행해요")
+        }
+    }
+
     // MARK: 승인 탭 · SNS 긴급 정지 (Mac: JarvisSNSPause · P6 A1)
 
     @Published private(set) var snsPaused: Bool?
@@ -814,7 +844,7 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
         }
         guard connected, trustedPeer == peer else { return }
         // SNS 응답: 기다리던 requestID일 때만 전달한다.
-        if kind == "socialSnapshot" || kind == "socialApprovalResult" || kind == "pushRegistered" || kind == "planDocs" || kind == "chatReply" || kind == "stockSnapshot" || kind == "learningReply" || kind == "snsPauseReply" {
+        if kind == "socialSnapshot" || kind == "socialApprovalResult" || kind == "pushRegistered" || kind == "planDocs" || kind == "chatReply" || kind == "stockSnapshot" || kind == "learningReply" || kind == "snsPauseReply" || kind == "wikiReply" {
             if let id = object["requestID"] as? String { deliverMacReply(id, data) }
             return
         }

@@ -221,6 +221,9 @@ final class JarvisMacNearbyCalendar: NSObject, ObservableObject {
                 } else if kind == JarvisSNSPause.requestKind {
                     // 승인 탭 SNS 긴급 정지 (P6 A1)
                     response = JarvisSNSPause.handle(request, requestID: id)
+                } else if kind == JarvisWikiApprovals.requestKind {
+                    // 승인 탭 Wiki: 이디스가 준비한 위키 초안 → 승인하면 이디스 계정으로 발행
+                    response = await JarvisWikiApprovals.shared.handle(request, requestID: id)
                 } else {
                     response = self.makeProjectSnapshot(id)
                 }
@@ -462,11 +465,13 @@ final class JarvisMacNearbyCalendar: NSObject, ObservableObject {
             if authorized.contains(remote) { send(response, to: [remote]) }
             return
         }
-        if kind == JarvisPhoneLearning.requestKind || kind == JarvisSNSPause.requestKind {
+        if kind == JarvisPhoneLearning.requestKind || kind == JarvisSNSPause.requestKind || kind == JarvisWikiApprovals.requestKind {
             guard let id = object["requestID"] as? String, UUID(uuidString: id) != nil,
                   authorized.contains(remote) else { return }
             let response = kind == JarvisSNSPause.requestKind
                 ? JarvisSNSPause.handle(object, requestID: id)
+                : kind == JarvisWikiApprovals.requestKind
+                ? await JarvisWikiApprovals.shared.handle(object, requestID: id)
                 : await JarvisPhoneLearning.shared.handle(object, requestID: id)
             if authorized.contains(remote) { send(response, to: [remote]) }
             return
