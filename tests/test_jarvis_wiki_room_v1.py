@@ -32,6 +32,13 @@ class WikiRoomContract(unittest.TestCase):
         self.assertIn("PUBLIC_DATABASE_URL", WIKI)   # export only with the read-only role
         self.assertNotIn("kg_studio_publish", WIKI)
 
+    def test_graph_redraws_every_frame_and_stays_live(self):
+        # Build 191 froze: the Canvas ignored the timeline date, so SwiftUI skipped redraws.
+        self.assertIn("let tick = context.date.timeIntervalSinceReferenceDate", WIKI)
+        self.assertIn("_ = tick", WIKI)
+        self.assertIn("let heat = max(alpha, 0.35)", WIKI)   # dragged nodes spring back
+        self.assertIn("MagnifyGesture()", WIKI)
+
     def test_services_bind_loopback_and_keep_secrets_out_of_scripts(self):
         for name in ("run-postgres.sh", "run-studio.sh", "run-https-proxy.sh", "install-services.sh"):
             text = (TOOLS / name).read_text()

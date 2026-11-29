@@ -187,6 +187,10 @@ final class JarvisWikiGraphSim {
     private var signature = ""
     private var alpha: CGFloat = 1
     var dragging: Int?
+    /// 보기 변환 (확대·이동). 물리 계산은 캔버스 좌표, 그릴 때만 변환한다.
+    var zoom: CGFloat = 1
+    var pan: CGSize = .zero
+    private var clock: Double = 0
 
     func sync(articles: [JarvisWikiStore.Article], links: [(String, String)], topics: [JarvisWikiStore.NextTopic], size: CGSize) {
         let sig = articles.map(\.id).joined() + "|" + links.map { $0.0 + $0.1 }.joined() + "|" + topics.map(\.title).joined()
@@ -225,43 +229,73 @@ final class JarvisWikiGraphSim {
         // 화면 크기에 맞춰 퍼지게: 큰 화면에서는 간선 길이와 반발력을 함께 키운다.
         let span = min(size.width, size.height)
         // 글끼리 링크가 촘촘해서(11편·35개) 스프링은 약하게, 반발은 강하게 해야 뭉치지 않는다.
-        // (파이썬으로 같은 식을 돌려 가장 가까운 두 점 간격 ≈ 150pt 확인)
-        let rest = max(72, min(220, span * 0.26))
+        // (파이썬으로 다음 주제 점까지 넣고 돌려 확인: 모두 화면 안, 가장 가까운 두 점 ≈ 115pt)
+        let rest = max(72, min(200, span * 0.22))
         let repel = rest * rest * 0.9
+        // 옵시디언처럼 늘 살아 있게: 배치가 끝나도 힘을 0으로 줄이지 않는다(평형에서는 합력이 0이라 떨리지 않음).
+        // 끌 때는 alpha를 1로 데워 이웃이 따라오고, 놓으면 몇 초 안에 제자리로 돌아온다.
+        let heat = max(alpha, 0.35)
         for i in nodes.indices { for j in nodes.indices where j > i {
             var dx = nodes[j].p.x - nodes[i].p.x, dy = nodes[j].p.y - nodes[i].p.y
-            let d2 = dx * dx + dy * dy + 0.01, d = sqrt(d2), f = repel / d2 * alpha
+            let d2 = dx * dx + dy * dy + 0.01, d = sqrt(d2), f = repel / d2 * heat
             dx /= d; dy /= d
             nodes[i].v.dx -= dx * f; nodes[i].v.dy -= dy * f
             nodes[j].v.dx += dx * f; nodes[j].v.dy += dy * f
         } }
         for (a, b, dashed) in edges {
             var dx = nodes[b].p.x - nodes[a].p.x, dy = nodes[b].p.y - nodes[a].p.y
-            let d = max(1, sqrt(dx * dx + dy * dy)), k = (d - (dashed ? rest * 0.6 : rest)) * (dashed ? 0.02 : 0.008) * alpha
+            let d = max(1, sqrt(dx * dx + dy * dy)), k = (d - (dashed ? rest * 0.6 : rest)) * (dashed ? 0.02 : 0.008) * heat
             dx /= d; dy /= d
             nodes[a].v.dx += dx * k; nodes[a].v.dy += dy * k
             nodes[b].v.dx -= dx * k; nodes[b].v.dy -= dy * k
         }
         for i in nodes.indices {
-            nodes[i].v.dx += (size.width / 2 - nodes[i].p.x) * 0.0015 * alpha
-            nodes[i].v.dy += (size.height / 2 - nodes[i].p.y) * 0.0015 * alpha
+            nodes[i].v.dx += (size.width / 2 - nodes[i].p.x) * 0.0025 * heat
+            nodes[i].v.dy += (size.height / 2 - nodes[i].p.y) * 0.0025 * heat
+            // 가장자리 60pt 안쪽으로 부드럽게 밀어 넣는다 (점이 화면 밖으로 나가지 않게).
+            let m: CGFloat = 60
+            if nodes[i].p.x < m { nodes[i].v.dx += (m - nodes[i].p.x) * 0.05 }
+            if nodes[i].p.x > size.width - m { nodes[i].v.dx -= (nodes[i].p.x - size.width + m) * 0.05 }
+            if nodes[i].p.y < m { nodes[i].v.dy += (m - nodes[i].p.y) * 0.05 }
+            if nodes[i].p.y > size.height - m { nodes[i].v.dy -= (nodes[i].p.y - size.height + m) * 0.05 }
             if i != dragging {
-                nodes[i].p.x = min(size.width - 30, max(30, nodes[i].p.x + nodes[i].v.dx))
-                nodes[i].p.y = min(size.height - 30, max(30, nodes[i].p.y + nodes[i].v.dy))
+                nodes[i].p.x += nodes[i].v.dx
+                nodes[i].p.y += nodes[i].v.dy
             }
             nodes[i].v.dx *= 0.82; nodes[i].v.dy *= 0.82
         }
-        alpha = max(0.05, alpha * 0.995)
+        alpha = dragging == nil ? max(0, alpha * 0.985) : 1
+        clock += 1.0 / 30
     }
 
-    func hit(_ point: CGPoint, compact: Bool) -> Int? {
+    /// 화면에 그릴 위치: 확대·이동 + 아주 작은 숨쉬기(±2.5pt)로 멈춰 있어도 살아 있는 느낌.
+    func screen(_ i: Int, size: CGSize, breathe: Bool = true) -> CGPoint {
+        let c = CGPoint(x: size.width / 2, y: size.height / 2), n = nodes[i]
+        let phase = Double(i) * 1.7
+        let wobble = breathe && dragging != i ? CGPoint(x: sin(clock * 0.55 + phase) * 2.5, y: cos(clock * 0.45 + phase) * 2.5) : .zero
+        return CGPoint(x: c.x + (n.p.x - c.x) * zoom + pan.width + wobble.x,
+                       y: c.y + (n.p.y - c.y) * zoom + pan.height + wobble.y)
+    }
+
+    func world(_ point: CGPoint, size: CGSize) -> CGPoint {
+        let c = CGPoint(x: size.width / 2, y: size.height / 2)
+        return CGPoint(x: c.x + (point.x - c.x - pan.width) / zoom, y: c.y + (point.y - c.y - pan.height) / zoom)
+    }
+
+    func hit(_ point: CGPoint, size: CGSize, compact: Bool) -> Int? {
         nodes.indices.first { i in
-            let n = nodes[i], r = radius(n, compact: compact) + 12
-            return pow(n.p.x - point.x, 2) + pow(n.p.y - point.y, 2) < r * r
+            let q = screen(i, size: size, breathe: false), r = radius(nodes[i], compact: compact) * zoom + 12
+            return pow(q.x - point.x, 2) + pow(q.y - point.y, 2) < r * r
         }
     }
 
-    func move(_ i: Int, to point: CGPoint) { nodes[i].p = point; alpha = max(alpha, 0.3) }
+    func move(_ i: Int, to point: CGPoint, size: CGSize) {
+        nodes[i].p = world(point, size: size)
+        nodes[i].v = .zero
+        alpha = 1
+    }
+
+    func resetView() { zoom = 1; pan = .zero }
 
     func neighbors(of i: Int) -> Set<Int> {
         Set(edges.compactMap { $0.0 == i ? $0.1 : ($0.1 == i ? $0.0 : nil) })
@@ -277,63 +311,76 @@ struct JarvisWikiGraphView: View {
     @Binding var selected: String?
     @State private var sim = JarvisWikiGraphSim()
     @State private var dragStart: CGPoint?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var panStart: CGSize?
+    @State private var zoomStart: CGFloat?
 
     var body: some View {
         GeometryReader { geo in
             let compact = min(geo.size.width, geo.size.height) < 520
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: false)) { _ in
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: false)) { context in
+                // 매 프레임 시각을 Canvas에 넘겨야 SwiftUI가 다시 그린다.
+                // (넘기지 않으면 입력이 같다고 보고 그리기를 건너뛰어 그래프가 멈춰 보였다 — 빌드 191 버그)
+                let tick = context.date.timeIntervalSinceReferenceDate
                 Canvas { ctx, size in
+                    _ = tick
                     sim.sync(articles: store.articles, links: store.links, topics: store.nextTopics, size: size)
                     sim.step(size: size)
+                    let pts = sim.nodes.indices.map { sim.screen($0, size: size) }
                     let sel = selected.flatMap { id in sim.nodes.firstIndex { $0.id == id } }
                     let lit = sel.map { sim.neighbors(of: $0) } ?? []
                     for (a, b, dashed) in sim.edges {
                         let on = sel != nil && (a == sel || b == sel)
                         var path = Path()
-                        path.move(to: sim.nodes[a].p); path.addLine(to: sim.nodes[b].p)
+                        path.move(to: pts[a]); path.addLine(to: pts[b])
                         let color = on ? (sim.nodes[sel!].next ? JarvisWikiPalette.gold : JarvisWikiPalette.color(sim.nodes[sel!].domain)) : JarvisWikiPalette.muted
                         ctx.stroke(path, with: .color(color.opacity(sel == nil ? 0.30 : (on ? 0.95 : 0.06))),
                                    style: StrokeStyle(lineWidth: on ? 1.8 : 0.8, dash: dashed ? [4, 4] : []))
                     }
                     for (i, n) in sim.nodes.enumerated() {
                         let dim = sel != nil && i != sel && !lit.contains(i)
-                        let r = sim.radius(n, compact: compact)
-                        let rect = CGRect(x: n.p.x - r, y: n.p.y - r, width: r * 2, height: r * 2)
+                        let r = sim.radius(n, compact: compact) * sim.zoom
+                        let q = pts[i]
+                        let rect = CGRect(x: q.x - r, y: q.y - r, width: r * 2, height: r * 2)
                         ctx.opacity = dim ? 0.15 : 1
                         if n.next {
                             ctx.stroke(Path(ellipseIn: rect), with: .color(JarvisWikiPalette.gold.opacity(0.8)),
                                        style: StrokeStyle(lineWidth: 1.4, dash: [3, 3]))
                         } else {
-                            if i == sel {
+                            if i == sel || i == sim.dragging {
                                 ctx.fill(Path(ellipseIn: rect.insetBy(dx: -5, dy: -5)), with: .color(JarvisWikiPalette.color(n.domain).opacity(0.22)))
                             }
                             ctx.fill(Path(ellipseIn: rect), with: .color(JarvisWikiPalette.color(n.domain)))
                         }
                         let label = Text(n.label)
-                            .font(.system(size: compact ? 11 : 12, weight: i == sel ? .semibold : .regular))
+                            .font(.system(size: (compact ? 11 : 12) * min(1.3, max(0.85, sim.zoom)), weight: i == sel ? .semibold : .regular))
                             .foregroundColor(n.next ? JarvisWikiPalette.gold.opacity(0.85) : .white.opacity(0.9))
-                        ctx.draw(label, at: CGPoint(x: n.p.x, y: n.p.y + r + 10))
+                        ctx.draw(label, at: CGPoint(x: q.x, y: q.y + r + 10))
                         ctx.opacity = 1
                     }
                 }
             }
             .contentShape(Rectangle())
+            // 점을 끌면 이웃이 따라오고 놓으면 제자리로. 빈 곳을 끌면 화면 이동. 짧게 누르면 선택.
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
+                        let size = geo.size
                         if dragStart == nil {
                             dragStart = value.startLocation
-                            sim.dragging = sim.hit(value.startLocation, compact: compact)
+                            sim.dragging = sim.hit(value.startLocation, size: size, compact: compact)
+                            panStart = sim.dragging == nil ? sim.pan : nil
                         }
-                        if let i = sim.dragging, hypot(value.translation.width, value.translation.height) > 3 {
-                            sim.move(i, to: value.location)
+                        guard hypot(value.translation.width, value.translation.height) > 3 else { return }
+                        if let i = sim.dragging {
+                            sim.move(i, to: value.location, size: size)
+                        } else if let start = panStart {
+                            sim.pan = CGSize(width: start.width + value.translation.width, height: start.height + value.translation.height)
                         }
                     }
                     .onEnded { value in
-                        defer { sim.dragging = nil; dragStart = nil }
+                        defer { sim.dragging = nil; dragStart = nil; panStart = nil }
                         guard hypot(value.translation.width, value.translation.height) <= 3 else { return }
-                        if let i = sim.hit(value.location, compact: compact) {
+                        if let i = sim.hit(value.location, size: geo.size, compact: compact) {
                             let id = sim.nodes[i].id
                             selected = selected == id ? nil : id
                         } else {
@@ -341,10 +388,39 @@ struct JarvisWikiGraphView: View {
                         }
                     }
             )
-            .accessibilityElement()
+            // 트랙패드 두 손가락 벌리기/오므리기로 확대·축소
+            .simultaneousGesture(
+                MagnifyGesture()
+                    .onChanged { value in
+                        if zoomStart == nil { zoomStart = sim.zoom }
+                        sim.zoom = min(2.6, max(0.45, (zoomStart ?? 1) * value.magnification))
+                    }
+                    .onEnded { _ in zoomStart = nil }
+            )
+            .overlay(alignment: .bottomTrailing) {
+                HStack(spacing: 6) {
+                    graphButton("minus.magnifyingglass") { sim.zoom = max(0.45, sim.zoom / 1.2) }
+                    graphButton("plus.magnifyingglass") { sim.zoom = min(2.6, sim.zoom * 1.2) }
+                    graphButton("scope") { sim.resetView() }
+                }
+                .padding(12)
+            }
+            .accessibilityElement(children: .contain)
             .accessibilityLabel("위키 지식 지도: 글 \(store.articles.count)편, 연결 \(store.links.count)개")
             .accessibilityIdentifier("jarvis-wiki-graph")
         }
+    }
+
+    private func graphButton(_ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .medium))
+                .frame(width: 28, height: 26)
+                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(JarvisWikiPalette.gold.opacity(0.3)))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(JarvisWikiPalette.gold)
     }
 }
 
