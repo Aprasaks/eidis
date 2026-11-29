@@ -12,8 +12,8 @@ import Foundation
 final class JarvisWikiPublisher: ObservableObject {
     static let shared = JarvisWikiPublisher()
 
-    /// 도메인 전환 전까지는 Vercel 주소, 전환 후에는 https://dechive.wiki 로 바꾼다.
-    nonisolated static let publicBase = "https://dechive-wiki-site.vercel.app"
+    /// 2026-11-29 21:20 도메인 전환 완료: dechive.wiki는 Vercel(dechive-wiki-site)에서 나온다.
+    nonisolated static let publicBase = "https://dechive.wiki"
     nonisolated static let interval: Duration = .seconds(120)
 
     @Published private(set) var lastCheckAt: Date?

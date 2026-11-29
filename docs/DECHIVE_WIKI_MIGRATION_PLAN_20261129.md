@@ -31,13 +31,15 @@
 - [ ] 맥 밖 사본: 암호화한 뒤 비공개 저장소나 iCloud에 보관
 - [ ] 복원 테스트 1회
 
-### 4. 도메인 전환 ★
-- [ ] 전환 직전 AWS에서 최신 백업 한 번 더 받기
-- [ ] dechive.wiki → Vercel로 연결 (Vercel DNS)
-- [ ] 되돌리기 방법 준비 (CloudFront로 몇 분 안에 복귀)
-- [ ] 인스타 캐러셀이 새 사이트의 글과 이미지를 정상으로 읽는지 확인
+### 4. 도메인 전환 ✅ (11/29 21:20)
+- [x] 전환 전 DNS 기록 저장: ~/.jarvis-lab/wiki-migration/dns/
+- [x] dechive.wiki, www.dechive.wiki → Vercel (CloudFront ALIAS/CNAME 삭제, www CNAME 추가), TLS 인증서 발급 확인
+- [x] 홈, 검색, 분야, 글, 이미지, robots 정상, 캐러셀이 읽는 글 링크와 이미지 주소 그대로
+- [x] 자비스 배포 확인 주소 → https://dechive.wiki (빌드 196)
+- 되돌리기: Vercel DNS에서 apex ALIAS와 www CNAME을 d1eu1n2j5v1khk.cloudfront.net 으로 다시 만들면 됨 (AWS는 아직 켜져 있음)
 
 ### 5. AWS 삭제 ★ (되돌릴 수 없음, 확인받고 진행)
+- [ ] 삭제 전 AWS 편집실 초안이 맥과 같은지 비교 (11/28 이후 AWS에서 고친 초안이 있는지)
 - [ ] 며칠 지켜본 뒤 진행
 - [ ] 삭제 대상
   - EC2 1대와 디스크, 고정 IP

@@ -47,6 +47,7 @@ class WikiRoomContract(unittest.TestCase):
         self.assertIn('"commit", "-q", "-m", message, "--", "content"]', PUBLISHER)
         self.assertIn('["-C", repo, "push", "-q", "origin", "main"]', PUBLISHER)
         self.assertNotIn("--force", PUBLISHER)
+        self.assertIn('publicBase = "https://dechive.wiki"', PUBLISHER)   # after the DNS cutover
         self.assertNotIn("reset --hard", PUBLISHER)
         self.assertIn('"GIT_TERMINAL_PROMPT": "0"', PUBLISHER)
         # one exporter only: the room asks the publisher instead of exporting itself
