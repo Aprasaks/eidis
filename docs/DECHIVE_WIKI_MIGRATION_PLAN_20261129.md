@@ -58,6 +58,15 @@
 - [ ] 새 글이 그래프에 점으로 생기는 애니메이션
 - [ ] (선택) 공개 사이트에 Knowledge Map 페이지
 
+## 편집실 관리 (11/29 저녁 정함)
+- 일상 운영(켜짐·배포·알림·백업): 이디스가 자동으로
+- 편집실 코드 수정: Claude Code만 (Codex는 리뷰만)
+- 글: DECHIVE 주제·최종 승인 / Codex 초안 / Claude 출처 대조·캐러셀
+- 편집실 원본: GitHub Aprasaks/dechive-wiki `main` (1fc78f0 = 실제로 돌고 있는 편집실)
+- 다시 빌드: `bash tools/wiki/build-studio.sh` (실패하면 이전 빌드로 자동 복귀)
+- 보안: Next.js 16.4.6 적용 완료. happy-dom(high)은 Payload를 내려야 해서 보류(맥 로컬 전용이라 위험 낮음), Payload 업데이트 때 함께 정리
+- AWS 시절 편집실 빌드는 `~/.jarvis-lab/wiki/studio-aws-14f7959`에 되돌리기용으로 보관
+
 ## 나중 순위
 - letter.dechive.app 주 1회 AI 소식 레터
 - dechive.dev Update 재가동 (레터와 소재 공유 검토)
