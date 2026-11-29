@@ -255,15 +255,12 @@ final class JarvisWikiGraphSim {
         alpha = 1
     }
 
-    /// 큰 화면에서는 세포를 키워 핵·막·수상돌기가 보이게 한다 (높이 520pt 기준 1배, 최대 2배).
-    private(set) var cellScale: CGFloat = 1
-    func radius(_ n: Node, compact: Bool) -> CGFloat {
-        (n.next ? 11 : 8 + CGFloat(n.degree) * (compact ? 0.9 : 1.3)) * cellScale
-    }
+    /// 세포 크기: DECHIVE가 고른 빌드 198 크기 (작고 빛나는 세포가 신경망 전체를 돋보이게 한다).
+    /// 화면에 맞춰 키운 빌드 199는 "덜 예쁘다"고 해서 되돌렸다 (2026-11-29).
+    func radius(_ n: Node, compact: Bool) -> CGFloat { n.next ? 10 : 6 + CGFloat(n.degree) * (compact ? 0.8 : 1.05) }
 
     func step(size: CGSize) {
         guard !nodes.isEmpty else { return }
-        cellScale = max(1, min(2, min(size.width, size.height) / 520))
         // 화면 크기에 맞춰 퍼지게: 큰 화면에서는 간선 길이와 반발력을 함께 키운다.
         let span = min(size.width, size.height)
         // 글끼리 링크가 촘촘해서(11편·35개) 스프링은 약하게, 반발은 강하게 해야 뭉치지 않는다.
