@@ -161,10 +161,10 @@ final class JarvisWikiStore: ObservableObject {
 enum JarvisWikiPalette {
     static func color(_ domain: String) -> Color {
         switch domain {
-        case "history": Color(red: 0.50, green: 0.47, blue: 0.87)
-        case "earth": Color(red: 0.85, green: 0.35, blue: 0.19)
-        case "technology": Color(red: 0.11, green: 0.62, blue: 0.46)
-        case "philosophy": Color(red: 0.83, green: 0.33, blue: 0.49)
+        case "history": Color(red: 0.54, green: 0.51, blue: 0.93)
+        case "earth": Color(red: 0.93, green: 0.43, blue: 0.26)
+        case "technology": Color(red: 0.18, green: 0.75, blue: 0.55)
+        case "philosophy": Color(red: 0.90, green: 0.40, blue: 0.60)
         case "science": Color(red: 0.22, green: 0.54, blue: 0.87)
         case "space": Color(red: 0.33, green: 0.29, blue: 0.72)
         default: Color(red: 0.62, green: 0.61, blue: 0.57)
@@ -179,9 +179,33 @@ enum JarvisWikiPalette {
     ]
 }
 
-/// 옵시디언 그래프 뷰처럼 움직이는 지식 지도. 순수 SwiftUI Canvas + 작은 힘 시뮬레이션.
+/// 지식 지도: 힘 시뮬레이션으로 배치하고, 글은 세포(일렁이는 막·핵·수상돌기), 연결은 휘어진 신경으로 그린다.
+/// (2026-11-29 DECHIVE가 고른 시안 prototypes/graph-neural.html 을 옮긴 것. 움직임은 잔잔하게.)
 final class JarvisWikiGraphSim {
-    struct Node { let id: String; let label: String; let domain: String; let next: Bool; var p: CGPoint; var v: CGVector; var degree: Int }
+    /// 글마다 고정된 세포 모양 (id에서 만든 값이라 다시 열어도 같은 모양).
+    struct Organic {
+        var phases: [Double] = [], amps: [Double] = []
+        var nucleus: CGPoint = .zero
+        var organelles: [(angle: Double, dist: Double)] = []
+        static func make(_ id: String) -> Organic {
+            var seed = id.unicodeScalars.reduce(UInt64(1469598103934665603)) { ($0 ^ UInt64($1.value)) &* 1099511628211 }
+            func rnd() -> Double { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Double(seed >> 11) / Double(1 << 53) }
+            var o = Organic()
+            o.phases = (0..<6).map { _ in rnd() * 2 * .pi }
+            o.amps = (0..<6).map { h in (0.03 + rnd() * 0.025) / (1 + Double(h) * 0.6) }
+            o.nucleus = CGPoint(x: rnd() * 0.5 - 0.25, y: rnd() * 0.5 - 0.25)
+            o.organelles = (0..<3).map { _ in (rnd() * 2 * .pi, 0.3 + rnd() * 0.35) }
+            return o
+        }
+    }
+    struct Node { let id: String; let label: String; let domain: String; let next: Bool; var p: CGPoint; var v: CGVector; var degree: Int
+        var organic: Organic = Organic() }
+    /// 신경을 따라 흐르는 신호 (한 번에 최대 3개)
+    struct Pulse { let edge: Int; var s: CGFloat; let forward: Bool }
+    private(set) var bends: [CGFloat] = []
+    private(set) var sways: [Double] = []
+    private(set) var pulses: [Pulse] = []
+    var time: Double { clock }
     private(set) var nodes: [Node] = []
     private(set) var edges: [(Int, Int, Bool)] = []   // (a, b, 다음 주제 점선 여부)
     private var signature = ""
@@ -203,12 +227,14 @@ final class JarvisWikiGraphSim {
             let angle = Double(i) / Double(max(1, articles.count)) * 2 * .pi
             let spread = min(size.width, size.height) * 0.3
             let start = old[a.id]?.p ?? CGPoint(x: center.x + cos(angle) * spread, y: center.y + sin(angle) * spread)
-            fresh.append(Node(id: a.id, label: Self.short(a.title), domain: a.domain, next: false, p: start, v: .zero, degree: 0))
+            fresh.append(Node(id: a.id, label: Self.short(a.title), domain: a.domain, next: false, p: start, v: .zero, degree: 0,
+                              organic: .make(a.id)))
         }
         for t in topics {
             let anchor = fresh.first { $0.id == t.from.first }?.p ?? center
             fresh.append(Node(id: "next:" + t.title, label: t.title, domain: "", next: true,
-                              p: old["next:" + t.title]?.p ?? CGPoint(x: anchor.x + 40, y: anchor.y + 40), v: .zero, degree: 0))
+                              p: old["next:" + t.title]?.p ?? CGPoint(x: anchor.x + 40, y: anchor.y + 40), v: .zero, degree: 0,
+                              organic: .make("next:" + t.title)))
         }
         let index = Dictionary(uniqueKeysWithValues: fresh.enumerated().map { ($1.id, $0) })
         var e: [(Int, Int, Bool)] = links.compactMap { l in
@@ -219,13 +245,25 @@ final class JarvisWikiGraphSim {
         for (a, b, _) in e { fresh[a].degree += 1; fresh[b].degree += 1 }
         nodes = fresh
         edges = e
+        // 신경마다 고정된 휨 정도 (양 끝 id에서 만든 값)
+        bends = e.map { a, b, _ in
+            let h = (fresh[a].id + fresh[b].id).unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xffff }
+            return CGFloat(h % 1000) / 1000 * 0.5 - 0.25
+        }
+        sways = bends.map { Double($0) * 25 }
+        pulses = []
         alpha = 1
     }
 
-    func radius(_ n: Node, compact: Bool) -> CGFloat { n.next ? 6 : 5 + CGFloat(n.degree) * (compact ? 0.6 : 0.9) }
+    /// 큰 화면에서는 세포를 키워 핵·막·수상돌기가 보이게 한다 (높이 520pt 기준 1배, 최대 2배).
+    private(set) var cellScale: CGFloat = 1
+    func radius(_ n: Node, compact: Bool) -> CGFloat {
+        (n.next ? 11 : 8 + CGFloat(n.degree) * (compact ? 0.9 : 1.3)) * cellScale
+    }
 
     func step(size: CGSize) {
         guard !nodes.isEmpty else { return }
+        cellScale = max(1, min(2, min(size.width, size.height) / 520))
         // 화면 크기에 맞춰 퍼지게: 큰 화면에서는 간선 길이와 반발력을 함께 키운다.
         let span = min(size.width, size.height)
         // 글끼리 링크가 촘촘해서(11편·35개) 스프링은 약하게, 반발은 강하게 해야 뭉치지 않는다.
@@ -266,6 +304,12 @@ final class JarvisWikiGraphSim {
         }
         alpha = dragging == nil ? max(0, alpha * 0.985) : 1
         clock += 1.0 / 30
+        // 신호: 가끔 하나씩, 동시에 최대 3개 (점선인 다음 주제 연결에는 흐르지 않는다)
+        if pulses.count < 3, !edges.isEmpty, Double.random(in: 0..<1) < 0.05 {
+            let i = Int.random(in: 0..<edges.count)
+            if !edges[i].2 { pulses.append(Pulse(edge: i, s: 0, forward: Bool.random())) }
+        }
+        pulses = pulses.compactMap { p in var q = p; q.s += 0.024; return q.s < 1 ? q : nil }
     }
 
     /// 화면에 그릴 위치: 확대·이동 + 아주 작은 숨쉬기(±2.5pt)로 멈춰 있어도 살아 있는 느낌.
@@ -325,38 +369,8 @@ struct JarvisWikiGraphView: View {
                     _ = tick
                     sim.sync(articles: store.articles, links: store.links, topics: store.nextTopics, size: size)
                     sim.step(size: size)
-                    let pts = sim.nodes.indices.map { sim.screen($0, size: size) }
-                    let sel = selected.flatMap { id in sim.nodes.firstIndex { $0.id == id } }
-                    let lit = sel.map { sim.neighbors(of: $0) } ?? []
-                    for (a, b, dashed) in sim.edges {
-                        let on = sel != nil && (a == sel || b == sel)
-                        var path = Path()
-                        path.move(to: pts[a]); path.addLine(to: pts[b])
-                        let color = on ? (sim.nodes[sel!].next ? JarvisWikiPalette.gold : JarvisWikiPalette.color(sim.nodes[sel!].domain)) : JarvisWikiPalette.muted
-                        ctx.stroke(path, with: .color(color.opacity(sel == nil ? 0.30 : (on ? 0.95 : 0.06))),
-                                   style: StrokeStyle(lineWidth: on ? 1.8 : 0.8, dash: dashed ? [4, 4] : []))
-                    }
-                    for (i, n) in sim.nodes.enumerated() {
-                        let dim = sel != nil && i != sel && !lit.contains(i)
-                        let r = sim.radius(n, compact: compact) * sim.zoom
-                        let q = pts[i]
-                        let rect = CGRect(x: q.x - r, y: q.y - r, width: r * 2, height: r * 2)
-                        ctx.opacity = dim ? 0.15 : 1
-                        if n.next {
-                            ctx.stroke(Path(ellipseIn: rect), with: .color(JarvisWikiPalette.gold.opacity(0.8)),
-                                       style: StrokeStyle(lineWidth: 1.4, dash: [3, 3]))
-                        } else {
-                            if i == sel || i == sim.dragging {
-                                ctx.fill(Path(ellipseIn: rect.insetBy(dx: -5, dy: -5)), with: .color(JarvisWikiPalette.color(n.domain).opacity(0.22)))
-                            }
-                            ctx.fill(Path(ellipseIn: rect), with: .color(JarvisWikiPalette.color(n.domain)))
-                        }
-                        let label = Text(n.label)
-                            .font(.system(size: (compact ? 11 : 12) * min(1.3, max(0.85, sim.zoom)), weight: i == sel ? .semibold : .regular))
-                            .foregroundColor(n.next ? JarvisWikiPalette.gold.opacity(0.85) : .white.opacity(0.9))
-                        ctx.draw(label, at: CGPoint(x: q.x, y: q.y + r + 10))
-                        ctx.opacity = 1
-                    }
+                    JarvisWikiNeuralRenderer.draw(&ctx, size: size, sim: sim, compact: compact,
+                                                  selected: selected.flatMap { id in sim.nodes.firstIndex { $0.id == id } })
                 }
             }
             .contentShape(Rectangle())

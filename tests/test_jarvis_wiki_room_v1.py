@@ -54,6 +54,14 @@ class WikiRoomContract(unittest.TestCase):
         self.assertIn("await JarvisWikiPublisher.shared.tick()", WIKI)
         self.assertIn("Published revision \\(e.version)", PUBLISHER)
 
+    def test_graph_draws_cells_and_nerves_quietly(self):
+        r = (MAC / "JarvisWikiNeuralRenderer.swift").read_text()
+        self.assertIn("JarvisWikiNeuralRenderer.draw(&ctx", WIKI)
+        self.assertIn("static func make(_ id: String) -> Organic", WIKI)   # stable shape per article
+        self.assertIn("if pulses.count < 3", WIKI)                        # at most 3 signals at once
+        self.assertIn("private static func membrane(", r)
+        self.assertIn("addQuadCurve", r)
+
     def test_services_bind_loopback_and_keep_secrets_out_of_scripts(self):
         for name in ("run-postgres.sh", "run-studio.sh", "run-https-proxy.sh", "install-services.sh"):
             text = (TOOLS / name).read_text()
