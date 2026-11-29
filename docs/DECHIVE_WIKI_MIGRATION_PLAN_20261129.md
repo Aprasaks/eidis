@@ -24,7 +24,7 @@
 - [x] 2분마다 맥 DB 확인 (JarvisWikiPublisher)
 - [x] 바뀌면 content/만 커밋 → push → Vercel 자동 배포 (약 23초) → 새 리비전이 뜨는지 확인 → 음성과 폰 알림
 - [x] WIKI 방 상단에 배포 상태와 마지막 배포 시각, 실패하면 폰 알림 (같은 오류는 한 번만)
-- [ ] 실제 첫 발행으로 끝까지 확인 (DECHIVE의 다음 글)
+- [x] 실제 첫 발행으로 끝까지 확인: Pliny the Younger (11/29 21:48 발행 → 21:49 dechive.wiki 반영, 약 40초)
 
 ### 3. 백업 (AWS 삭제 전 필수)
 - [ ] 매일 새벽 맥에 DB 백업 (최근 14일 보관)
@@ -66,6 +66,14 @@
 - 다시 빌드: `bash tools/wiki/build-studio.sh` (실패하면 이전 빌드로 자동 복귀)
 - 보안: Next.js 16.4.6 적용 완료. happy-dom(high)은 Payload를 내려야 해서 보류(맥 로컬 전용이라 위험 낮음), Payload 업데이트 때 함께 정리
 - AWS 시절 편집실 빌드는 `~/.jarvis-lab/wiki/studio-aws-14f7959`에 되돌리기용으로 보관
+
+## 이디스 편집실 계정 (11/29)
+- 편집실 계정 eidis@dechive.wiki (editor), 비밀번호는 키체인 dev.dechive.eidis.wiki.studio에만 있음
+- `python3 -I tools/wiki/eidis_studio.py <초안폴더>`: 등록 → 이미지 → 출처·주장 → 운영자 검토(AI 보조 명시) → 증거 서명까지 하고 멈춤
+- `--publish`: 승인 → 발행 (DECHIVE 승인 후에만)
+- 초안 폴더: ~/.jarvis-lab/wiki/drafts/<slug>/ (article.md, package.json, 이미지, state.json)
+- 편집자는 자기 초안만 보이므로 이디스가 올린 글은 DECHIVE 편집실 목록에 안 보임
+- 다음: 폰 승인 탭에 "위키 글" 카드 → 승인 탭이 --publish 실행
 
 ## 나중 순위
 - letter.dechive.app 주 1회 AI 소식 레터
