@@ -100,6 +100,8 @@ final class JarvisCarouselRunner: ObservableObject {
         JarvisPhoneLearning.shared.start()
         // 먼저 말 걸기: 일정 10분 전, 1시간 안에 비 (P4)
         JarvisWatchers.shared.start()
+        // 위키: 맥 편집실에서 발행하면 2분 안에 내보내기 → GitHub push → Vercel 배포 (JarvisWikiPublisher)
+        JarvisWikiPublisher.shared.start()
     }
 
     /// 화면이 다시 그려질 때마다 불리므로 포맷터는 한 번만 만든다.

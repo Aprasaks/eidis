@@ -14,15 +14,17 @@
 
 ## 남은 것 (순서대로)
 
-### 1. Vercel 미리보기 ★
-- [ ] GitHub 비공개 저장소 만들기 (DECHIVE 허락 후)
-- [ ] Vercel 프로젝트 연결 → 임시 주소(xxx.vercel.app)
+### 1. Vercel 미리보기 ✅ (11/29 저녁)
+- [x] GitHub 비공개 저장소 Aprasaks/dechive-wiki-site
+- [x] Vercel 프로젝트 연결: https://dechive-wiki-site.vercel.app
+- [x] 라이브 dechive.wiki와 비교: 페이지 20개, 이미지 10장 모두 동일
 - [ ] ★ DECHIVE가 폰으로 임시 주소 둘러보기
 
-### 2. 발행 → 배포 자동화
-- [ ] 편집실에서 발행하면 자비스가 감지
-- [ ] 스냅샷 내보내기 → 커밋 → push → Vercel 배포 → 사이트 반영 확인
-- [ ] WIKI 방 상단에 "마지막 배포" 표시, 실패하면 폰 알림
+### 2. 발행 → 배포 자동화 ✅ (빌드 195)
+- [x] 2분마다 맥 DB 확인 (JarvisWikiPublisher)
+- [x] 바뀌면 content/만 커밋 → push → Vercel 자동 배포 (약 23초) → 새 리비전이 뜨는지 확인 → 음성과 폰 알림
+- [x] WIKI 방 상단에 배포 상태와 마지막 배포 시각, 실패하면 폰 알림 (같은 오류는 한 번만)
+- [ ] 실제 첫 발행으로 끝까지 확인 (DECHIVE의 다음 글)
 
 ### 3. 백업 (AWS 삭제 전 필수)
 - [ ] 매일 새벽 맥에 DB 백업 (최근 14일 보관)

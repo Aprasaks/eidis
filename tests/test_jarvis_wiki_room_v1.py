@@ -8,6 +8,8 @@ WIKI = (MAC / "JarvisWikiRoom.swift").read_text()
 CENTER = (MAC / "JarvisCommandCenterView.swift").read_text()
 OVERLAY = (MAC / "JarvisFullscreenOverlay.swift").read_text()
 LIVE = (MAC / "JarvisLiveDashboard.swift").read_text()
+PUBLISHER = (MAC / "JarvisWikiPublisher.swift").read_text()
+RUNNER = (MAC / "JarvisCarouselRunner.swift").read_text()
 TOOLS = ROOT / "tools" / "wiki"
 
 
@@ -38,6 +40,18 @@ class WikiRoomContract(unittest.TestCase):
         self.assertIn("_ = tick", WIKI)
         self.assertIn("let heat = max(alpha, 0.35)", WIKI)   # dragged nodes spring back
         self.assertIn("MagnifyGesture()", WIKI)
+
+    def test_publisher_commits_only_public_content_and_never_forces(self):
+        self.assertIn("JarvisWikiPublisher.shared.start()", RUNNER)
+        self.assertIn('["-C", repo, "add", "--", "content"]', PUBLISHER)
+        self.assertIn('"commit", "-q", "-m", message, "--", "content"]', PUBLISHER)
+        self.assertIn('["-C", repo, "push", "-q", "origin", "main"]', PUBLISHER)
+        self.assertNotIn("--force", PUBLISHER)
+        self.assertNotIn("reset --hard", PUBLISHER)
+        self.assertIn('"GIT_TERMINAL_PROMPT": "0"', PUBLISHER)
+        # one exporter only: the room asks the publisher instead of exporting itself
+        self.assertIn("await JarvisWikiPublisher.shared.tick()", WIKI)
+        self.assertIn("Published revision \\(e.version)", PUBLISHER)
 
     def test_services_bind_loopback_and_keep_secrets_out_of_scripts(self):
         for name in ("run-postgres.sh", "run-studio.sh", "run-https-proxy.sh", "install-services.sh"):

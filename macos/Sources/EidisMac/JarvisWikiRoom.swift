@@ -56,9 +56,9 @@ final class JarvisWikiStore: ObservableObject {
         studio = await st ? .ok : .down
         site = await pub ? .ok : .down
         if database == .ok {
-            // 맥 DB의 공개 뷰(읽기 전용 역할)만 스냅샷으로 내보낸다. 실패해도 마지막 스냅샷은 그대로 쓴다.
-            let ok = await Self.exportSnapshot()
-            notice = ok ? nil : "스냅샷 내보내기 실패 — 마지막 파일로 표시 중"
+            // 내보내기·배포는 발행기 한 곳에서만 한다(동시에 두 번 쓰면 파일이 꼬인다).
+            await JarvisWikiPublisher.shared.tick()
+            notice = JarvisWikiPublisher.shared.failing ? JarvisWikiPublisher.shared.status : nil
         } else {
             notice = "위키 DB가 꺼져 있어 마지막 스냅샷으로 표시 중"
         }
@@ -140,7 +140,7 @@ final class JarvisWikiStore: ObservableObject {
     }
 
     /// scripts/export-snapshot.py 를 읽기 전용 PUBLIC_DATABASE_URL(reader.env)로 실행한다.
-    private nonisolated static func exportSnapshot() async -> Bool {
+    nonisolated static func exportSnapshot() async -> Bool {
         guard let env = try? String(contentsOf: wikiDir.appendingPathComponent("reader.env"), encoding: .utf8),
               let line = env.split(separator: "\n").first(where: { $0.hasPrefix("PUBLIC_DATABASE_URL=") }) else { return false }
         return await withCheckedContinuation { cont in
@@ -426,6 +426,7 @@ struct JarvisWikiGraphView: View {
 
 struct JarvisWikiRoomView: View {
     @ObservedObject var store = JarvisWikiStore.shared
+    @ObservedObject private var publisher = JarvisWikiPublisher.shared
     let close: () -> Void
     @State private var selected: String?
     private let gold = JarvisWikiPalette.gold
@@ -463,10 +464,15 @@ struct JarvisWikiRoomView: View {
             status("DB", store.database)
             status("편집실", store.studio)
             status("사이트", store.site)
-            if let at = store.exportedAt {
+            if let at = publisher.lastDeployAt {
+                Text("마지막 배포 " + at.formatted(date: .omitted, time: .shortened))
+                    .font(.system(size: 11, design: .monospaced)).foregroundStyle(muted)
+            } else if let at = store.exportedAt {
                 Text("스냅샷 " + at.formatted(date: .omitted, time: .shortened))
                     .font(.system(size: 11, design: .monospaced)).foregroundStyle(muted)
             }
+            Text("발행 → 사이트 자동 반영 · " + publisher.status)
+                .font(.system(size: 11)).foregroundStyle(publisher.failing ? .orange : muted).lineLimit(1)
             if let notice = store.notice {
                 Text(notice).font(.system(size: 11)).foregroundStyle(.orange).lineLimit(1)
             }
