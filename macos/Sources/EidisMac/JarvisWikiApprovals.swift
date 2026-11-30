@@ -5,12 +5,14 @@ import ImageIO
 
 /// 폰 승인 탭 · Wiki (2026-11-29).
 ///
-/// 이디스가 준비한 위키 초안(~/.jarvis-lab/wiki/drafts/<slug>/)을 폰에 보여 주고,
-/// DECHIVE가 폰에서 승인하면 이디스 편집실 계정으로 발행한다(tools/wiki/eidis_studio.py --publish).
-/// 발행 뒤 사이트 반영은 JarvisWikiPublisher가 맡는다.
+/// 이디스가 준비한 위키 초안(~/.jarvis-lab/wiki/drafts/<slug>/)을 폰에 보여 준다.
+/// 2026-11-30부터는 묶음 승인: 위키 글 + 같은 밤 만든 인스타 캐러셀 + Threads 글을 한 번에 승인한다.
+/// 승인은 발행 예약일 뿐이다. 21:30에 JarvisWikiNightShift가 이디스 편집실 계정으로 발행하고
+/// (tools/wiki/eidis_studio.py --publish), 사이트 반영은 JarvisWikiPublisher가 맡는다.
+/// 21:00 뒤에 승인하면 다음 날 21:30으로 넘어간다.
 ///
-/// 승인은 폰이 본 버전(digest)에만 묶인다: article.md + package.json + 편집실에 준비된 리비전 ID.
-/// 초안이 바뀌면 digest가 달라져 예전 승인은 거절된다.
+/// 승인은 폰이 본 버전(digest)에만 묶인다: article.md + package.json + 편집실에 준비된 리비전 ID
+/// + 캐러셀 digest(슬라이드·캡션·Threads 글). 하나라도 바뀌면 digest가 달라져 예전 승인은 거절된다.
 /// 보내는 것: 제목·요약·본문 텍스트·출처 이름·주장 수·그림 축소본. 보내지 않는 것: 비밀번호, 편집실 토큰.
 @MainActor
 final class JarvisWikiApprovals {
@@ -19,10 +21,6 @@ final class JarvisWikiApprovals {
 
     nonisolated static let drafts = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".jarvis-lab/wiki/drafts")
     nonisolated static let client = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".jarvis-lab/wiki/bin/eidis_studio.py")
-
-    /// 지금 발행 중인 초안(slug) · 마지막 결과
-    private var publishing: String?
-    private var lastResult: [String: String] = [:]
 
     // MARK: 폰 요청 {action: list|approve|reject, slug, digest, ownerApproved} → "wikiReply"
 
@@ -43,82 +41,178 @@ final class JarvisWikiApprovals {
               let digest = request["digest"] as? String,
               let item = Self.load(slug) else { return "요청을 확인할 수 없어요." }
         guard item.digest == digest else { return "초안이 바뀌었어요. 새로고침한 뒤 다시 확인해 주세요." }
-        guard item.status == "ready" else { return "이미 처리된 초안이에요." }
-        guard publishing == nil else { return "다른 위키 글을 발행하는 중이에요. 잠시 뒤에 다시 시도해 주세요." }
+        // 승인 대기(ready)와 발행 실패(failed)만 결정할 수 있다. 시험 초안(test)은 절대 승인되지 않는다.
+        guard item.status == "ready" || item.status == "failed" else { return "이미 처리된 초안이에요." }
+        let now = Date()
+        let stamp = ISO8601DateFormatter().string(from: now)
         if !approve {
-            Self.writeDecision(slug, ["rejected": true, "rejectedAt": ISO8601DateFormatter().string(from: Date())])
-            return "'\(item.title)' 초안을 보류했어요. 발행하지 않아요."
-        }
-        Self.writeDecision(slug, ["approvedDigest": digest, "approvedAt": ISO8601DateFormatter().string(from: Date())])
-        publishing = slug
-        let title = item.title
-        Task { [weak self] in
-            let (ok, tail) = await Self.runClient(slug: slug)
-            guard let self else { return }
-            self.publishing = nil
-            self.lastResult[slug] = ok ? "published" : "failed"
-            if ok {
-                JarvisCompletionNotices.shared.announce(agent: "WIKI", text: "위키 글 '\(title)'을 발행했어요. 곧 사이트에 반영돼요.",
-                                                       pushTitle: "EIDIS · DECHIVE.WIKI", page: "approval")
-                await JarvisWikiPublisher.shared.tick()
-            } else {
-                NSLog("EIDIS wiki publish failed: %@", tail)
-                JarvisCompletionNotices.shared.announce(agent: "WIKI", text: "위키 글 '\(title)' 발행이 실패했어요. 편집실 검증을 통과하지 못했어요.",
-                                                       pushTitle: "EIDIS · DECHIVE.WIKI", page: "approval")
+            Self.writeDecision(slug, ["rejected": true, "rejectedAt": stamp])
+            if let bundle = item.bundle {
+                _ = JarvisCarouselRunner.shared.recordOwnerDecision(runID: bundle.runID, digest: bundle.digest,
+                                                                    approve: false, viaWikiBundle: true)
             }
+            return "'\(item.title)' 묶음을 보류했어요. 위키·인스타·Threads 모두 올리지 않아요."
         }
-        return "'\(item.title)' 발행을 시작했어요. 끝나면 알려 드릴게요."
+        // 승인 = 일정에 올리기. 실제 발행은 21:30(위키) · 22:00(인스타) · 다음 날 09:00(Threads).
+        if let bundle = item.bundle, bundle.status == "review" {
+            let result = JarvisCarouselRunner.shared.recordOwnerDecision(runID: bundle.runID, digest: bundle.digest,
+                                                                         approve: true, viaWikiBundle: true)
+            guard result == .approved else { return "캐러셀이 바뀌었거나 찾을 수 없어요. 새로고침한 뒤 다시 확인해 주세요." }
+        }
+        Self.writeDecision(slug, ["approvedDigest": digest, "approvedAt": stamp, "publishFailed": false])
+        let day = JarvisWikiNightShift.publishDay(approvedAt: now)
+        let when = day == JarvisWikiNightShift.dayKey(now) ? "오늘" : "21시가 지나 내일"
+        return "'\(item.title)' 승인했어요. \(when) 21:30 위키 발행 → 22:00 인스타 → 다음 날 09:00 Threads 순서로 올라가요."
     }
 
     // MARK: Draft folders
 
+    /// 묶음 안의 캐러셀(같은 밤 Claude가 같은 초안으로 만든 것). digest는 슬라이드·캡션·Threads 글 전체.
+    struct Bundle { let runID: String; let digest: String; let status: String; let dir: URL }
+
     struct Item {
         let slug: String, title: String, summary: String, domain: String
         let body: String, sources: [String], claimCount: Int, words: Int
-        let digest: String, status: String, url: String?, image: String?, updatedAt: Date
+        let digest: String, status: String, url: String?, imageFile: URL?, updatedAt: Date
+        let bundle: Bundle?
+        /// 승인된 경우 발행일(yyyyMMdd): 21:00 전 승인이면 그날, 아니면 다음 날
+        let publishDay: String?
     }
 
     nonisolated static func validSlug(_ slug: String) -> Bool {
         slug.range(of: "^[a-z0-9][a-z0-9-]{0,80}$", options: .regularExpression) != nil
     }
 
-    private func items() -> [[String: Any]] {
-        let names = ((try? FileManager.default.contentsOfDirectory(atPath: Self.drafts.path)) ?? []).filter(Self.validSlug)
-        return names.compactMap { Self.load($0) }
-            .sorted { $0.updatedAt > $1.updatedAt }
-            .prefix(12)
-            .map { item in
-                var status = item.status
-                if publishing == item.slug { status = "publishing" }
-                else if status == "ready", lastResult[item.slug] == "failed" { status = "failed" }
-                var row: [String: Any] = ["slug": item.slug, "title": item.title, "summary": item.summary,
-                                          "domain": item.domain, "body": item.body, "sources": item.sources,
-                                          "claimCount": item.claimCount, "words": item.words,
-                                          "digest": item.digest, "status": status,
-                                          "updatedAt": ISO8601DateFormatter().string(from: item.updatedAt)]
-                if let url = item.url { row["url"] = url }
-                if let image = item.image { row["image"] = image }
-                return row
-            }
+    nonisolated static func slugs() -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: drafts.path)) ?? []).filter(validSlug).sorted()
     }
 
-    /// 초안 하나 읽기. status: ready(편집실에 준비됨·승인 대기) · draft(아직 편집실 준비 전) · published · rejected
+    nonisolated static func state(_ slug: String) -> [String: Any] {
+        (try? Data(contentsOf: drafts.appendingPathComponent(slug).appendingPathComponent("state.json")))
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+    }
+
+    nonisolated static func isDryRun(_ slug: String) -> Bool {
+        slug.hasPrefix("test-") || state(slug)["dryRun"] as? Bool == true
+    }
+
+    /// 폰 승인을 기다리는 위키 묶음 수 (08:00·20:00 알림, 오늘 시간표)
+    nonisolated static func waitingCount() -> Int {
+        slugs().compactMap { load($0) }.filter { $0.status == "ready" }.count
+    }
+
+    /// 캐러셀 실행이 위키 묶음에 속하면, 그 위키 글이 발행된 뒤에만 인스타·Threads에 올릴 수 있다.
+    /// (위키보다 SNS가 먼저 나가지 않게. 묶음이 아닌 예전 캐러셀은 그대로 true.)
+    nonisolated static func socialCleared(_ runDir: URL) -> Bool {
+        guard let data = try? Data(contentsOf: runDir.appendingPathComponent("meta.json")),
+              let meta = try? JSONDecoder().decode(JarvisCarouselRunner.Meta.self, from: data),
+              let slug = meta.wikiSlug else { return true }
+        guard validSlug(slug), !isDryRun(slug) else { return false }
+        return load(slug)?.status == "published"
+    }
+
+    /// 이 초안으로 만든 가장 최근 캐러셀 실행 (검토 대기·승인·게시·반려)
+    nonisolated static func bundle(for slug: String) -> Bundle? {
+        let root = JarvisCarouselRunner.root
+        let dirs = ((try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? [])
+            .sorted { $0.lastPathComponent > $1.lastPathComponent }
+        for dir in dirs {
+            guard JarvisCarouselRunner.runDirectory(named: dir.lastPathComponent) != nil,
+                  let data = try? Data(contentsOf: dir.appendingPathComponent("meta.json")),
+                  let meta = try? JSONDecoder().decode(JarvisCarouselRunner.Meta.self, from: data),
+                  meta.wikiSlug == slug, ["review", "approved", "posted", "rejected"].contains(meta.status),
+                  let digest = JarvisCarouselRunner.contentDigest(of: dir) else { continue }
+            return Bundle(runID: dir.lastPathComponent, digest: digest, status: meta.status, dir: dir)
+        }
+        return nil
+    }
+
+    private func items() -> [[String: Any]] {
+        let loaded = Self.slugs().compactMap { Self.load($0) }.sorted { $0.updatedAt > $1.updatedAt }.prefix(12)
+        var publishedShown = 0
+        return loaded.map { item in
+            var row: [String: Any] = ["slug": item.slug, "title": item.title, "summary": item.summary,
+                                      "domain": item.domain, "sources": item.sources,
+                                      "claimCount": item.claimCount, "words": item.words,
+                                      "digest": item.digest, "status": item.status,
+                                      "updatedAt": ISO8601DateFormatter().string(from: item.updatedAt)]
+            if let url = item.url { row["url"] = url }
+            if let day = item.publishDay { row["publishDay"] = day }
+            // 폰 메시지 한도(500KB): 본문·그림은 결정이 필요한 글과 가장 최근 발행 글 하나에만 싣는다.
+            let heavy = item.status != "published" || publishedShown == 0
+            if item.status == "published" { publishedShown += 1 }
+            if heavy {
+                row["body"] = item.body
+                if let file = item.imageFile, let image = Self.thumbnail(file) { row["image"] = image }
+            } else {
+                row["body"] = String(item.body.prefix(600))
+            }
+            if let bundle = item.bundle {
+                row["bundle"] = Self.bundlePayload(bundle, previews: ["ready", "approved", "failed", "test"].contains(item.status))
+            }
+            return row
+        }
+    }
+
+    /// 폰에 보낼 묶음 내용: 캡션, Threads 글, 슬라이드 축소본(결정이 필요한 묶음만), 시각 검수 결과.
+    nonisolated static func bundlePayload(_ bundle: Bundle, previews: Bool) -> [String: Any] {
+        let dir = bundle.dir
+        var row: [String: Any] = ["runID": bundle.runID, "status": bundle.status,
+                                  "caption": String(((try? String(contentsOf: dir.appendingPathComponent("caption.txt"), encoding: .utf8)) ?? "").prefix(2_400)),
+                                  "threadText": (try? String(contentsOf: dir.appendingPathComponent("threads.txt"), encoding: .utf8)) ?? ""]
+        let review = (try? String(contentsOf: dir.appendingPathComponent("review.md"), encoding: .utf8)) ?? ""
+        let verdict = review.split(separator: "\n").last.map { String($0).trimmingCharacters(in: .whitespaces) } ?? ""
+        row["visualChecked"] = verdict == "RESULT: PASS" || verdict == "RESULT: FIXED"
+        var images: [String] = []
+        var used = 0
+        var total = 0
+        for index in 1...12 {
+            let file = dir.appendingPathComponent(String(format: "slide-%02d.png", index))
+            guard FileManager.default.fileExists(atPath: file.path) else { break }
+            total += 1
+            guard previews, let source = CGImageSourceCreateWithURL(file as CFURL, nil),
+                  let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                      kCGImageSourceCreateThumbnailFromImageAlways: true,
+                      kCGImageSourceThumbnailMaxPixelSize: 360,
+                      kCGImageSourceCreateThumbnailWithTransform: true
+                  ] as CFDictionary),
+                  let jpeg = NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.6]) else { continue }
+            let encoded = jpeg.base64EncodedString()
+            guard used + encoded.count <= 220_000 else { continue }
+            used += encoded.count
+            images.append(encoded)
+        }
+        row["slideCount"] = total
+        row["previews"] = images
+        return row
+    }
+
+    /// 초안 하나 읽기. status:
+    /// draft(편집실 준비 전) · ready(검토 단계까지 올라감·승인 대기) · approved(승인됨·21:30 발행 대기)
+    /// · failed(21:30 발행 실패) · published · rejected · test(시험 실행 · 승인 불가)
     nonisolated static func load(_ slug: String) -> Item? {
         let dir = drafts.appendingPathComponent(slug)
         guard let article = try? Data(contentsOf: dir.appendingPathComponent("article.md")),
               let packageData = try? Data(contentsOf: dir.appendingPathComponent("package.json")),
               let pkg = try? JSONSerialization.jsonObject(with: packageData) as? [String: Any] else { return nil }
-        let state = (try? Data(contentsOf: dir.appendingPathComponent("state.json")))
-            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+        let state = state(slug)
         let revision = state["revisionId"] as? String ?? ""
+        let bundle = bundle(for: slug)
         var hasher = SHA256()
         hasher.update(data: article); hasher.update(data: packageData); hasher.update(data: Data(revision.utf8))
+        // 묶음 승인: 위키 글 + 캐러셀 + Threads 글을 digest 하나로. 폰이 본 것과 하나라도 다르면 승인이 거절된다.
+        if let bundle { hasher.update(data: Data(("carousel:" + bundle.digest).utf8)) }
         let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
 
         let published = state["published"] as? [String: Any]
+        let approvedAt = (state["approvedAt"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) }
+        let approved = approvedAt != nil && state["approvedDigest"] as? String == digest
         let status = published?["published"] as? Bool == true ? "published"
             : state["rejected"] as? Bool == true ? "rejected"
-            : revision.isEmpty ? "draft" : "ready"
+            : revision.isEmpty ? "draft"
+            : isDryRun(slug) ? "test"
+            : state["publishFailed"] as? Bool == true ? "failed"
+            : approved ? "approved" : "ready"
         let entity = (published?["entity_id"] as? String) ?? (state["entityId"] as? String)
         let text = String(decoding: article, as: UTF8.self)
         let sources = (pkg["sources"] as? [[String: Any]] ?? []).compactMap { $0["description"] as? String }
@@ -131,8 +225,9 @@ final class JarvisWikiApprovals {
                     words: text.split(whereSeparator: { $0.isWhitespace }).count,
                     digest: digest, status: status,
                     url: status == "published" ? entity.map { JarvisWikiPublisher.publicBase + "/knowledge/" + $0 } : nil,
-                    image: media.flatMap { thumbnail(dir.appendingPathComponent($0)) },
-                    updatedAt: modified)
+                    imageFile: media.map { dir.appendingPathComponent($0) },
+                    updatedAt: modified, bundle: bundle,
+                    publishDay: status == "approved" ? approvedAt.map { JarvisWikiNightShift.publishDay(approvedAt: $0) } : nil)
     }
 
     /// 긴 변 640px JPEG (약 40~70KB) — 폰 메시지 한도(500KB) 안에서 충분하다.

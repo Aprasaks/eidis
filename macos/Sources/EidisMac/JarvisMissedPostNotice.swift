@@ -18,6 +18,8 @@ final class JarvisMissedPostNotice {
     }
     static let instagram = Window(name: "인스타", startMinute: 22 * 60, endMinute: 23 * 60 + 30)
     static let threads = Window(name: "Threads", startMinute: 9 * 60, endMinute: 11 * 60)
+    /// 위키 발행 21:30 (JarvisWikiNightShift). 놓치면 다음 날 21:30으로 넘기고 알리기만 한다.
+    static let wiki = Window(name: "Wiki", startMinute: 21 * 60 + 30, endMinute: 22 * 60)
 
     /// 다음 게시 시간 안내: "오늘 22:00" / "내일 09:00"
     static func nextLabel(_ window: Window, now: Date = Date()) -> String {
@@ -69,7 +71,7 @@ final class JarvisMissedPostNotice {
             return ISO8601DateFormatter().date(from: at)
         }
         // 인스타: 아직 게시 안 된 승인 글
-        let igApproved = runs.filter { JarvisInstagramPublisher.status(of: $0) == "approved" }.compactMap(approvedAt)
+        let igApproved = runs.filter { JarvisInstagramPublisher.status(of: $0) == "approved" && JarvisWikiApprovals.socialCleared($0) }.compactMap(approvedAt)
         let igDays = Set(runs.compactMap { JarvisInstagramPublisher.record($0)?["day"] as? String })
         if let day = Self.missed(Self.instagram, approvedAt: igApproved, recordedDays: igDays) {
             notify(Self.instagram, day: day)
@@ -79,6 +81,7 @@ final class JarvisMissedPostNotice {
             ["approved", "posted"].contains(JarvisInstagramPublisher.status(of: dir) ?? "")
                 && FileManager.default.fileExists(atPath: dir.appendingPathComponent("threads.txt").path)
                 && JarvisThreadsPublisher.record(dir) == nil
+                && JarvisWikiApprovals.socialCleared(dir)
         }.compactMap(approvedAt)
         let thDays = Set(runs.compactMap { JarvisThreadsPublisher.record($0)?["day"] as? String })
         if let day = Self.missed(Self.threads, approvedAt: thApproved, recordedDays: thDays) {

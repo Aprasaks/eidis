@@ -467,7 +467,7 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
             }
             self.wikiItems = reply.items
             let waiting = reply.items.filter { $0.status == "ready" }.count
-            self.wikiStatus = reply.message ?? (waiting == 0 ? "승인 대기 중인 위키 글 없음" : "승인 대기 \(waiting)편 · 승인하면 이디스가 발행해요")
+            self.wikiStatus = reply.message ?? (waiting == 0 ? "승인 대기 중인 위키 묶음 없음" : "승인 대기 \(waiting)묶음 · 21:00까지 승인하면 오늘 21:30 발행")
         }
     }
 
@@ -556,6 +556,7 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
             case "rejected": self.socialDecisionStatus = "반려 완료 · 게시하지 않음"
             case "changed": self.socialDecisionStatus = "미리보기 이후 결과물이 바뀌었어요. 새로 불러온 뒤 다시 확인하세요."
             case "notReviewable": self.socialDecisionStatus = "이미 처리된 캐러셀이에요."
+            case "bundled": self.socialDecisionStatus = "위키 묶음이에요. 승인 탭 Wiki에서 함께 승인해 주세요."
             case "notFound": self.socialDecisionStatus = "Mac에서 캐러셀을 찾지 못했어요."
             case "invalid": self.socialDecisionStatus = "승인 정보가 올바르지 않아요."
             default: self.socialDecisionStatus = "응답 없음 · 새로고침해 실제 상태를 확인하세요."

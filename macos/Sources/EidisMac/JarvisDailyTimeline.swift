@@ -26,8 +26,8 @@ struct JarvisDailyTimeline {
     @MainActor
     static func build(agentBay: JarvisAgentTerminalBay, carousel: JarvisCarouselRunner,
                       sites: JarvisSitePulse, now: Date = Date()) -> JarvisDailyTimeline {
-        let signature = [agentBay.nightShiftRunning, carousel.isRunning].map { $0 ? "1" : "0" }.joined()
-            + "|\(agentBay.knowledgeDailyStarts)|\(agentBay.knowledgeDailyStaged)|\(carousel.stage.label)|\(carousel.scheduleStatus)"
+        let signature = [agentBay.nightShiftRunning, carousel.isRunning, JarvisWikiNightShift.shared.drafting].map { $0 ? "1" : "0" }.joined()
+            + "|\(agentBay.knowledgeDailyStarts)|\(agentBay.knowledgeDailyStaged)|\(carousel.stage.label)|\(carousel.scheduleStatus)|\(JarvisWikiNightShift.shared.status)"
         if let cache, cache.signature == signature, abs(now.timeIntervalSince(cache.at)) < 5 { return cache.value }
         let value = compute(agentBay: agentBay, carousel: carousel, sites: sites, now: now)
         cache = (now, signature, value)
@@ -50,24 +50,46 @@ struct JarvisDailyTimeline {
         items.append(Item(id: "knowledge", time: "00:00", title: "Knowledge 야간 집필", agent: "Codex",
                           state: knowledge.0, detail: knowledge.1))
 
-        // 2) 01:30 인스타 캐러셀 제작 (Claude) → 폰 승인
+        // 2) 01:00 위키 집필 (Codex · JarvisWikiNightShift)
+        let wikiNight = JarvisWikiNightShift.shared
+        let night = JarvisWikiNightShift.record(Self.dayKey(now))
+        let nightTitle = (night["title"] as? String) ?? ""
+        let wikiDraft: (State, String)
+        if wikiNight.drafting {
+            wikiDraft = (.running, "집필 중 · " + (wikiNight.draftingTitle ?? nightTitle))
+        } else {
+            switch night["draft"] as? String {
+            case "drafted": wikiDraft = (.done, nightTitle + " · 초안 완성")
+            case "failed": wikiDraft = (.attention, nightTitle + " · 초안 검사 실패")
+            case "interrupted": wikiDraft = (.attention, nightTitle + " · 중단됨")
+            case "noTopic": wikiDraft = (.attention, "다음 주제 없음")
+            default: wikiDraft = minutes < 60 ? (.waiting, "01:00~02:00 · 다음 주제 1편") : (.idle, wikiNight.status)
+            }
+        }
+        items.append(Item(id: "wiki-draft", time: "01:00", title: "Wiki 집필", agent: "Codex",
+                          state: wikiDraft.0, detail: wikiDraft.1))
+
+        // 3) 02:00 위키 검증 + 인스타 캐러셀·Threads 제작 (Claude 한 번) → 폰 묶음 승인
         let today = carousel.todayScheduled()
         let queue = carousel.approvalQueue()
+        let slug = night["slug"] as? String
+        let wikiItem = slug.flatMap { JarvisWikiApprovals.load($0) }
         let carouselState: (State, String)
         if carousel.isRunning {
             carouselState = (.running, carousel.stage.label + (carousel.meta.map { " · " + $0.title } ?? ""))
         } else if let today {
-            switch today.status {
-            case "review": carouselState = (.attention, today.title + " · 폰 승인 대기")
-            case "approved": carouselState = (.done, today.title + " · 승인됨")
-            case "posted": carouselState = (.done, today.title + " · 게시 완료")
-            case "rejected": carouselState = (.idle, today.title + " · 반려")
-            default: carouselState = (.attention, today.title + " · 제작 실패")
+            switch (today.status, wikiItem?.status) {
+            case ("review", "ready"?): carouselState = (.attention, today.title + " · 폰 묶음 승인 대기")
+            case (_, "approved"?), ("approved", _): carouselState = (.done, today.title + " · 승인됨")
+            case (_, "published"?), ("posted", _): carouselState = (.done, today.title + " · 발행됨")
+            case ("rejected", _), (_, "rejected"?): carouselState = (.idle, today.title + " · 보류")
+            case ("review", _): carouselState = (.attention, today.title + " · 검토 대기")
+            default: carouselState = (.attention, today.title + " · 검증·제작 실패")
             }
         } else {
-            carouselState = minutes < 90 ? (.waiting, "01:30~02:30 자동 제작") : (.idle, carousel.scheduleStatus)
+            carouselState = minutes < 120 ? (.waiting, "02:00~03:00 · 사실 확인 + SNS") : (.idle, carousel.scheduleStatus)
         }
-        items.append(Item(id: "carousel", time: "01:30", title: "인스타 캐러셀 제작", agent: "Claude",
+        items.append(Item(id: "carousel", time: "02:00", title: "Wiki 검증·SNS", agent: "Claude",
                           state: carouselState.0, detail: carouselState.1))
 
         // 2-1) 09:00 Threads 게시 (자비스 · 승인된 threads.txt만)
@@ -90,6 +112,25 @@ struct JarvisDailyTimeline {
         items.append(Item(id: "threads", time: "09:00", title: "Threads 게시", agent: "이디스",
                           state: threads.0, detail: threads.1))
 
+        // 3-1) 21:30 위키 발행 (이디스 · 21:00까지 폰에서 승인된 묶음만)
+        let wikiItems = JarvisWikiApprovals.slugs().compactMap { JarvisWikiApprovals.load($0) }
+        let todayKey = Self.dayKey(now)
+        let wikiPublish: (State, String)
+        if let done = wikiItems.first(where: { JarvisWikiApprovals.state($0.slug)["publishedDay"] as? String == todayKey }) {
+            wikiPublish = (.done, done.title + " · 발행 완료")
+        } else if let failed = wikiItems.first(where: { $0.status == "failed" }) {
+            wikiPublish = (.attention, failed.title + " · 발행 실패 · 다시 승인 필요")
+        } else if let approved = wikiItems.first(where: { $0.status == "approved" }) {
+            let tomorrow = (approved.publishDay ?? todayKey) > todayKey || minutes >= 22 * 60
+            wikiPublish = (.waiting, approved.title + (tomorrow ? " · 내일 21:30 발행" : " · 21:30 발행 예정"))
+        } else if let waiting = wikiItems.first(where: { $0.status == "ready" }) {
+            wikiPublish = (.attention, waiting.title + (minutes < 21 * 60 ? " · 승인 대기 · 21:00 마감" : " · 마감 지남 · 승인하면 내일"))
+        } else {
+            wikiPublish = (.idle, "승인된 위키 글 없음")
+        }
+        items.append(Item(id: "wiki-publish", time: "21:30", title: "Wiki 발행", agent: "이디스",
+                          state: wikiPublish.0, detail: wikiPublish.1))
+
         // 3) 22:00 인스타 게시 (자비스 · 승인된 것만)
         let record = JarvisInstagramPublisher.runs().lazy
             .compactMap { JarvisInstagramPublisher.record($0) }
@@ -106,7 +147,7 @@ struct JarvisDailyTimeline {
                 publish = (.idle, "승인된 캐러셀 없음")
             }
         }
-        items.append(Item(id: "publish", time: "22:00", title: "인스타 게시", agent: "이디스",
+        items.append(Item(id: "publish", time: "22:00", title: "인스타", agent: "이디스",
                           state: publish.0, detail: publish.1))
 
         // 4) 사이트 점검 (15분마다)
@@ -119,13 +160,17 @@ struct JarvisDailyTimeline {
 
         // 한 줄 요약 (코어 아래)
         var parts: [String] = []
-        if queue.waiting > 0 { parts.append("폰 승인 대기 \(queue.waiting)") }
+        let wikiWaiting = wikiItems.filter { $0.status == "ready" }.count
+        if wikiWaiting > 0 { parts.append("위키 묶음 승인 대기 \(wikiWaiting)") }
+        let soloWaiting = queue.waiting - wikiItems.filter { $0.status == "ready" && $0.bundle?.status == "review" }.count
+        if soloWaiting > 0 { parts.append("폰 승인 대기 \(soloWaiting)") }
         if let title = queue.approvedTitle, record == nil { parts.append("22:00 게시 예정 · " + title) }
         if (record?["result"] as? String) == "posted" { parts.append("오늘 인스타 게시 완료") }
         if staged > 0 { parts.append("Knowledge \(staged)편") }
         if !pulses.isEmpty { parts.append(ok == pulses.count ? "사이트 모두 정상" : "사이트 확인 필요") }
         // 다음 정해진 작업 (KST 고정 시각)
-        let fixed: [(Int, String)] = [(0, "Knowledge 야간 집필"), (90, "캐러셀 제작"), (540, "Threads 게시"), (1320, "인스타 게시")]
+        let fixed: [(Int, String)] = [(0, "Knowledge 야간 집필"), (60, "Wiki 집필"), (120, "Wiki 검증·SNS"),
+                                      (540, "Threads 게시"), (1290, "Wiki 발행"), (1320, "인스타 게시")]
         let upcoming = fixed.first { $0.0 > minutes } ?? (fixed[0].0 + 1440, fixed[0].1)
         let left = upcoming.0 - minutes
         let nextLabel = "다음 · \(upcoming.1) " + (left >= 60 ? "\(left / 60)시간 \(left % 60)분 후" : "\(left)분 후")

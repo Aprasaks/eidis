@@ -1,0 +1,154 @@
+"""2026-11-30 DECHIVE 합의: 위키 야간 제작·묶음 승인·해외 시간 발행 (KST).
+
+00:00 Knowledge(Codex, 그대로) · 01:00 위키 초안(Codex) · 02:00 사실 확인 + 인스타·Threads(Claude 한 번)
+아침 폰 묶음 승인 한 번 → 21:30 위키 · 22:00 인스타 · 다음 날 09:00 Threads. 21:00 뒤 승인은 하루씩 미룸.
+"""
+import importlib.util
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MAC = ROOT / "macos/Sources/EidisMac"
+IOS = ROOT / "ios/JARVIS/Sources"
+
+
+def read(p: Path) -> str:
+    return p.read_text(encoding="utf-8")
+
+
+NIGHT = read(MAC / "JarvisWikiNightShift.swift")
+APPROVALS = read(MAC / "JarvisWikiApprovals.swift")
+RUNNER = read(MAC / "JarvisCarouselRunner.swift")
+TIMELINE = read(MAC / "JarvisDailyTimeline.swift")
+
+spec = importlib.util.spec_from_file_location("wiki_draft_check", ROOT / "tools/wiki/wiki_draft_check.py")
+checker = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(checker)
+
+
+class Schedule(unittest.TestCase):
+    def test_windows(self):
+        self.assertIn("draftWindow = 60..<120", NIGHT)
+        self.assertIn("verifyWindow = 120..<180", NIGHT)
+        self.assertIn("approvalDeadline = 21 * 60", NIGHT)
+        self.assertIn("publishWindow = (21 * 60 + 30)..<(22 * 60)", NIGHT)
+        self.assertIn("morningReminder = (8 * 60)..<(9 * 60)", NIGHT)
+        self.assertIn("eveningReminder = (20 * 60)..<(21 * 60)", NIGHT)
+        self.assertIn("JarvisWikiNightShift.shared.start()", RUNNER)
+
+    def test_draft_waits_for_knowledge_and_never_publishes(self):
+        self.assertIn("!JarvisAgentTerminalBay.shared.nightShiftRunning", NIGHT)
+        self.assertIn('"sandbox_workspace_write.network_access=false"', NIGHT)
+        # 01:00 Codex는 편집실·발행에 손대지 않는다: 발행 플래그는 21:30 발행 함수(runClient)에만 있다.
+        self.assertNotIn('"--publish"', NIGHT)
+        self.assertIn("STOPPED_BEFORE_APPROVAL", NIGHT)
+
+    def test_verify_run_is_one_claude_run_with_web_read_only(self):
+        self.assertIn('"Read(./**),Write(./**),Edit(./**),Glob,Grep,WebFetch,WebSearch"', RUNNER)
+        self.assertIn('"--disallowedTools", "Bash,NotebookEdit,Task"', RUNNER)
+        self.assertIn("FACTCHECK: PASS", RUNNER)
+        self.assertIn('verdict == "FACTCHECK: PASS" || verdict == "FACTCHECK: FIXED"', NIGHT)
+        self.assertIn("acceptVerifiedDraft(slug: slug, runDir: dir)", RUNNER)
+
+    def test_publish_only_approved_bundles_once_a_day(self):
+        self.assertIn('item.status == "approved"', NIGHT)
+        self.assertIn('state["publishAttemptDay"] as? String != today', NIGHT)
+        self.assertIn("JarvisWikiPublisher.shared.tick()", NIGHT)
+        self.assertIn("if approvedAt < at(approvalDeadline, on: approvedAt) { return dayKey(approvedAt) }", NIGHT)
+
+    def test_reminders_only_when_something_waits(self):
+        self.assertIn("guard knowledge + wiki > 0, once(\"morning\")", NIGHT)
+        self.assertIn('"승인 대기: Knowledge \\(knowledge)편 · Wiki \\(wiki)편"', NIGHT)
+        self.assertIn('guard JarvisWikiApprovals.waitingCount() > 0, once("evening")', NIGHT)
+        self.assertIn('"Wiki 마감 1시간 전"', NIGHT)
+
+    def test_missed_publish_window_is_announced_not_posted(self):
+        src = read(MAC / "JarvisMissedPostNotice.swift")
+        self.assertIn('static let wiki = Window(name: "Wiki", startMinute: 21 * 60 + 30, endMinute: 22 * 60)', src)
+        self.assertIn("eidis.missedPost.Wiki.", NIGHT)
+
+    def test_timeline_rows(self):
+        for time, title in (("00:00", "Knowledge 야간 집필"), ("01:00", "Wiki 집필"), ("02:00", "Wiki 검증·SNS"),
+                            ("09:00", "Threads 게시"), ("21:30", "Wiki 발행"), ("22:00", "인스타")):
+            self.assertIn(f'time: "{time}", title: "{title}"', TIMELINE)
+
+    def test_install_waits_for_wiki_draft(self):
+        self.assertIn('n.get("draft") == "running"', read(ROOT / "macos/scripts/install-app.sh"))
+
+
+class BundleApproval(unittest.TestCase):
+    def test_digest_covers_wiki_and_carousel(self):
+        self.assertIn('hasher.update(data: Data(("carousel:" + bundle.digest).utf8))', APPROVALS)
+        self.assertIn("guard item.digest == digest", APPROVALS)
+        self.assertIn('guard item.status == "ready" || item.status == "failed"', APPROVALS)
+        self.assertIn("approve: true, viaWikiBundle: true", APPROVALS)
+        # 승인은 예약일 뿐 즉시 발행하지 않는다
+        decide = APPROVALS[APPROVALS.index("private func decide("):APPROVALS.index("// MARK: Draft folders")]
+        self.assertNotIn("runClient", decide)
+
+    def test_test_drafts_are_never_approvable(self):
+        self.assertIn('isDryRun(slug) ? "test"', APPROVALS)
+        self.assertIn('slug.hasPrefix("test-")', APPROVALS)
+
+    def test_social_waits_for_wiki(self):
+        self.assertIn("JarvisWikiApprovals.socialCleared($0)", read(MAC / "JarvisInstagramPublisher.swift"))
+        self.assertIn("JarvisWikiApprovals.socialCleared(dir)", read(MAC / "JarvisThreadsPublisher.swift"))
+        self.assertIn('return load(slug)?.status == "published"', APPROVALS)
+
+    def test_iphone_shows_bundle(self):
+        dash = read(IOS / "JARVISMobileDashboardView.swift")
+        self.assertIn("struct JARVISWikiBundle: Decodable", dash)
+        self.assertIn("let bundle: JARVISWikiBundle?", dash)
+        self.assertIn('"묶음 승인"', dash)
+        self.assertIn('case "bundled":', read(IOS / "JARVISMobileNearbyCalendar.swift"))
+
+
+def make_draft(folder: Path, body_extra: str = "", claim: str | None = None, media=None):
+    words = " ".join(["word"] * 900)
+    body = ("# Test: subtitle\n\nThe sky is blue on clear days. [1]\n\n## At a glance\n\n- x\n\n## Section\n\n"
+            + words + "\n" + body_extra + "\n## Continue exploring\n\n- [A](https://dechive.wiki/knowledge/x)\n\n## Sources\n\n1. S\n")
+    (folder / "article.md").write_text(body)
+    claims = [{"id": f"c{i}", "statement": claim or "The sky is blue on clear days.", "anchor": "Introduction",
+               "sourceIds": ["s1"], "pinpoints": {"s1": "para 1"}} for i in range(5)]
+    pkg = {"title": "Test", "summary": "A test summary that is long enough.", "domain": "earth",
+           "sources": [{"id": "s1", "url": "https://example.org", "description": "Example"}],
+           "claims": claims, "media": media or [], "reviewNote": "note"}
+    (folder / "package.json").write_text(json.dumps(pkg))
+
+
+class DraftChecker(unittest.TestCase):
+    def test_valid_draft_passes(self):
+        with tempfile.TemporaryDirectory() as d:
+            make_draft(Path(d))
+            errors, _ = checker.check(Path(d))
+            self.assertEqual(errors, [])
+
+    def test_claim_must_be_exact_substring(self):
+        with tempfile.TemporaryDirectory() as d:
+            make_draft(Path(d), claim="The sky is always blue.")
+            errors, _ = checker.check(Path(d))
+            self.assertTrue(any("exact substring" in e for e in errors))
+
+    def test_missing_image_is_dropped_with_its_lines(self):
+        with tempfile.TemporaryDirectory() as d:
+            media = [{"id": "m1", "file": "image.jpg", "placeholder": "IMAGE_URL", "alt": "a",
+                      "credit": "c", "rightsNote": "r"}]
+            make_draft(Path(d), body_extra="\n![a](IMAGE_URL)\n\n*Caption, CC0.*\n", media=media)
+            self.assertTrue(checker.check(Path(d))[0])
+            self.assertEqual(checker.drop_missing_media(Path(d)), 1)
+            body = (Path(d) / "article.md").read_text()
+            self.assertNotIn("IMAGE_URL", body)
+            self.assertNotIn("Caption, CC0.", body)
+            self.assertEqual(checker.check(Path(d))[0], [])
+
+    def test_image_hosts_are_restricted(self):
+        self.assertTrue(checker.image_url_allowed("https://upload.wikimedia.org/wikipedia/commons/a/ab/X.jpg"))
+        self.assertFalse(checker.image_url_allowed("http://upload.wikimedia.org/x.jpg"))
+        self.assertFalse(checker.image_url_allowed("https://example.com/x.jpg"))
+        self.assertFalse(checker.image_url_allowed("https://upload.wikimedia.org/x.svg"))
+
+
+if __name__ == "__main__":
+    unittest.main()

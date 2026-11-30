@@ -57,6 +57,9 @@ struct JARVISSocialCarousel: Decodable {
     let permalink: String?
     /// 같은 승인으로 09시에 올라갈 Threads 글 (없을 수 있음)
     let threadText: String?
+    /// 위키 묶음(2026-11-30~)이면 위키 초안 slug. 승인은 Wiki 탭에서 위키 글과 함께 한 번에.
+    let wikiSlug: String?
+    var isWikiBundle: Bool { !(wikiSlug ?? "").isEmpty }
 }
 
 /// 승인된 글의 Threads 글이 500자를 넘어서 이디스가 줄인 글. 이 글만 따로 승인한다 (인스타 승인은 그대로).
@@ -253,7 +256,10 @@ struct JARVISMobileSocialView: View {
             if let status = nearby.socialDecisionStatus {
                 Text(status).font(.system(size: 12)).foregroundStyle(JARVISPalette.gold)
             }
-            if reviewing {
+            if reviewing && carousel.isWikiBundle {
+                Text("위키 묶음이에요 · 승인 탭 Wiki에서 위키 글과 함께 한 번에 승인해요")
+                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(JARVISPalette.gold)
+            } else if reviewing {
                 HStack(spacing: 10) {
                     Button { confirming = false } label: {
                         Label("반려", systemImage: "xmark").frame(maxWidth: .infinity).padding(.vertical, 6)

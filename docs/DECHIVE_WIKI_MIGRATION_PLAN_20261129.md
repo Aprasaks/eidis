@@ -51,12 +51,36 @@
 - [ ] 노출된 편집실 비밀값 2개 교체
 
 ### 6. WIKI 방 키우기
-- [ ] 다음 주제 "이걸로 쓰기" → 01:00 Codex 야간 집필
-- [ ] 02:30 Claude 팩트체크 (문장마다 출처 대조)
-- [ ] 폰 승인 탭에 "위키 글" 카드 → 승인하면 발행과 배포
+- [x] 01:00 Codex 야간 집필 (11/30 빌드 206 · 아래 "야간 일정")
+- [x] 02:00 Claude 팩트체크 + 인스타·Threads (한 번에)
+- [x] 폰 승인 탭 Wiki = 위키 글 + 캐러셀 + Threads 묶음 승인
+- [ ] 다음 주제를 폰에서 고르기 (지금은 next-topics.json의 첫 항목 중 아직 초안 없는 것)
 - [ ] 편집실을 자비스 안에 넣기 (지금은 브라우저로 열림)
 - [ ] 새 글이 그래프에 점으로 생기는 애니메이션
 - [ ] (선택) 공개 사이트에 Knowledge Map 페이지
+
+## 야간 일정 (11/30 합의 · Mac 빌드 206 · iOS 0.4.10 (21))
+모두 한국 시간. 공개되는 것은 전부 DECHIVE 폰 승인 뒤에만.
+
+| 시각 | 일 | 누가 |
+|---|---|---|
+| 00:00~01:00 | dechive.dev Knowledge 3편 (그대로) | Codex |
+| 01:00~02:00 | 위키 초안 1편 → `~/.jarvis-lab/wiki/drafts/<slug>/` (article.md + package.json, 그림은 Commons PD/CC일 때만) | Codex (`JarvisWikiNightShift`) |
+| 02:00~03:00 | 그 초안을 출처를 열어 사실 확인·수정 → 같은 글로 인스타 캐러셀 + Threads 글 → 편집실에 검토 단계까지만 (`--publish` 없음) | Claude 한 번 (`JarvisCarouselRunner.startWikiBundle`) |
+| 08:00 | 알림 "승인 대기: Knowledge n편 · Wiki n편" (기다리는 게 있을 때만) | 이디스 |
+| 아침 | 폰 승인 탭 → Wiki: 묶음 하나 승인 = 위키 + 인스타 + Threads | DECHIVE |
+| 20:00 | 알림 "Wiki 마감 1시간 전" (아직 미승인일 때만) | 이디스 |
+| 21:00 | 승인 마감. 지나서 승인하면 모두 하루씩 미뤄짐 | |
+| 21:30 | 위키 발행 (`eidis_studio.py --publish` → `JarvisWikiPublisher`가 dechive.wiki 배포) | 이디스 |
+| 22:00 | 인스타 (위키가 발행된 묶음만) | 이디스 |
+| 다음 날 09:00 | Threads (위키가 발행된 묶음만) | 이디스 |
+
+- 승인 digest = article.md + package.json + 편집실 리비전 + 캐러셀 digest(슬라이드·캡션·Threads). 하나라도 바뀌면 다시 승인.
+- 맥이 잠들어 21:30을 놓치면 다음 날 21:30으로 넘기고 폰으로 알리기만 한다 (몰래 늦게 올리지 않음).
+- 검사기 `tools/wiki/wiki_draft_check.py`: 주장 문장이 본문과 글자까지 같은지, 출처·pinpoint, 단어 수(700~1,700), 그림 2MB·upload.wikimedia.org만.
+- 시험 실행: `open "jarvis-mac://wiki-dry-run?topic=…"` → `test-<slug>` 초안, 폰에 "시험 실행 · 승인 불가"로만 보임, 발행·SNS 게시 불가.
+- 기록: `~/.jarvis-lab/wiki/night/<yyyyMMdd>.json` (+ `-codex.log`). 집필 중에는 install-app.sh가 설치를 거부.
+- 03:00~07:00 폰 대화 학습은 그대로.
 
 ## 편집실 관리 (11/29 저녁 정함)
 - 일상 운영(켜짐·배포·알림·백업): 이디스가 자동으로
@@ -73,7 +97,7 @@
 - `--publish`: 승인 → 발행 (DECHIVE 승인 후에만)
 - 초안 폴더: ~/.jarvis-lab/wiki/drafts/<slug>/ (article.md, package.json, 이미지, state.json)
 - 편집자는 자기 초안만 보이므로 이디스가 올린 글은 DECHIVE 편집실 목록에 안 보임
-- 다음: 폰 승인 탭에 "위키 글" 카드 → 승인 탭이 --publish 실행
+- 폰 승인은 예약만 하고, `--publish`는 21:30 일정이 실행 (11/30~)
 
 ## 나중 순위
 - letter.dechive.app 주 1회 AI 소식 레터

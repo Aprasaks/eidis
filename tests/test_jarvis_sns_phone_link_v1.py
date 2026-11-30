@@ -38,7 +38,9 @@ class SnsPhoneLinkTests(unittest.TestCase):
 
     def test_approval_is_digest_bound_and_never_publishes(self):
         src = read(MAC / "JarvisCarouselRunner.swift")
-        self.assertIn("func recordOwnerDecision(runID: String, digest: String, approve: Bool)", src)
+        self.assertIn("func recordOwnerDecision(runID: String, digest: String, approve: Bool, viaWikiBundle: Bool = false)", src)
+        # 위키 묶음 캐러셀은 SNS 탭에서 따로 승인할 수 없다 (2026-11-30)
+        self.assertIn("guard saved.wikiSlug == nil || viaWikiBundle else { return .bundled }", src)
         self.assertIn("current == digest else { return .changed }", src)
         self.assertIn('saved.status == "review" else { return .notReviewable }', src)
         self.assertIn('"^[0-9]{8}-[0-9]{6}-[0-9a-f]{8}$"', src)

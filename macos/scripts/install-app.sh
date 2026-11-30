@@ -52,10 +52,19 @@ for meta in root.glob("*/meta.json"):
     if m.get("status") == "running" and time.time() - (m.get("startedAt", 0) + 978307200) < 45 * 60:
         print("캐러셀 제작 중: " + meta.parent.name, file=sys.stderr)
         sys.exit(0)
+# 위키 야간 집필(01:00 Codex · JarvisWikiNightShift)도 앱이 꺼지면 같이 끊긴다. startedAt은 unix 초.
+for night in (pathlib.Path.home() / ".jarvis-lab/wiki/night").glob("*.json"):
+    try:
+        n = json.loads(night.read_text())
+    except Exception:
+        continue
+    if n.get("draft") == "running" and time.time() - float(n.get("startedAt", 0)) < 60 * 60:
+        print("위키 집필 중: " + night.stem, file=sys.stderr)
+        sys.exit(0)
 sys.exit(1)
 PY
 then
-  fail "SNS carousel is being made right now; install after it finishes (or EIDIS_INSTALL_FORCE=1)"
+  fail "SNS carousel or wiki draft is being made right now; install after it finishes (or EIDIS_INSTALL_FORCE=1)"
 fi
 
 mkdir -p "$BACKUPS"

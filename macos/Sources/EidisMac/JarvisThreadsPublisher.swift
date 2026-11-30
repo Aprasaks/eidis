@@ -40,6 +40,7 @@ final class JarvisThreadsPublisher: ObservableObject {
                 && FileManager.default.fileExists(atPath: dir.appendingPathComponent("threads.txt").path)
                 && record(dir) == nil
                 && JarvisThreadsFix.postableText(dir) != nil   // 너무 긴 글은 그날 기회를 쓰지 않는다
+                && JarvisWikiApprovals.socialCleared(dir)      // 위키 묶음은 위키가 발행된 다음 날 09:00
         }
     }
 
@@ -73,7 +74,7 @@ final class JarvisThreadsPublisher: ObservableObject {
     }
 
     func publish(_ dir: URL, trigger: String) async {
-        guard !publishing else { return }
+        guard !publishing, JarvisWikiApprovals.socialCleared(dir) else { return }
         publishing = true
         defer { publishing = false }
         let day = JarvisDailyTimeline.dayKey(Date())

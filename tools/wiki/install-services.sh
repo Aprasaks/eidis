@@ -7,7 +7,7 @@ W="$HOME/.jarvis-lab/wiki"; LA="$HOME/Library/LaunchAgents"
 mkdir -p "$W/logs" "$W/bin"
 install -m 700 "$HERE"/run-postgres.sh "$HERE"/run-studio.sh "$HERE"/run-https-proxy.sh "$W/bin/"
 # EIDIS studio client (phone Wiki approvals run it with --publish)
-install -m 700 "$HERE"/eidis_studio.py "$W/bin/"
+install -m 700 "$HERE"/eidis_studio.py "$HERE"/wiki_draft_check.py "$W/bin/"
 for name in postgres studio https-proxy; do
   label="dev.dechive.wiki.$name"
   cat > "$LA/$label.plist" <<PLIST

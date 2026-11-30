@@ -344,7 +344,9 @@ struct JARVISApprovalInboxView: View {
     }
 }
 
-/// 승인 탭 · Wiki: 이디스가 준비한 위키 초안. 미리보기 → 승인하면 이디스가 발행 → 사이트 자동 반영.
+/// 승인 탭 · Wiki: 이디스가 준비한 위키 묶음 (2026-11-30~).
+/// 위키 글 + 같은 밤 만든 인스타 캐러셀 + Threads 글을 한 번에 승인한다. 승인은 예약일 뿐:
+/// 21:30 위키 발행 → 22:00 인스타 → 다음 날 09:00 Threads. 21:00 뒤 승인은 하루씩 미뤄진다.
 struct JARVISWikiApprovalView: View {
     @ObservedObject var nearby: JARVISMobileNearbyCalendar
     @State private var reading: JARVISWikiDraft?
@@ -363,12 +365,13 @@ struct JARVISWikiApprovalView: View {
         }
         .onAppear { nearby.refreshWiki() }
         .sheet(item: $reading) { JARVISWikiDraftReader(item: $0) }
-        .confirmationDialog("이 위키 글을 발행할까요?", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
+        .confirmationDialog("이 묶음을 승인할까요?", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
                             titleVisibility: .visible, presenting: confirm) { item in
-            Button("발행하기") { nearby.refreshWiki(action: "approve", item: item) }
+            Button("묶음 승인") { nearby.refreshWiki(action: "approve", item: item) }
             Button("취소", role: .cancel) {}
         } message: { item in
-            Text("'\(item.title)' · 이디스가 편집실에서 발행하고 dechive.wiki에 올려요.")
+            Text("'\(item.title)' · " + (item.bundle == nil ? "위키 글만 있어요. " : "위키 글 + 인스타 \(item.bundle?.slideCount ?? 0)장 + Threads 글. ")
+                 + "21:00 전 승인이면 오늘 21:30 위키 → 22:00 인스타 → 내일 09:00 Threads. 지금 본 버전으로만 올라가요.")
         }
     }
 
@@ -390,10 +393,11 @@ struct JARVISWikiApprovalView: View {
             if !item.summary.isEmpty { Text(item.summary).font(.subheadline).foregroundStyle(JARVISPalette.muted) }
             Text("\(item.words)단어 · 출처 \(item.sources.count)개 · 확인한 주장 \(item.claimCount)개")
                 .font(.caption).foregroundStyle(JARVISPalette.muted)
+            if let bundle = item.bundle { bundleSection(bundle) }
             HStack {
                 Button("전문 보기") { reading = item }.buttonStyle(.bordered)
                 if item.status == "ready" || item.status == "failed" {
-                    Button("승인 · 발행") { confirm = item }
+                    Button(item.bundle == nil ? "승인" : "묶음 승인") { confirm = item }
                         .buttonStyle(.borderedProminent).tint(JARVISPalette.gold).foregroundStyle(JARVISPalette.black)
                     Button("보류") { nearby.refreshWiki(action: "reject", item: item) }.buttonStyle(.bordered)
                 } else if item.status == "published", let link = item.url.flatMap(URL.init(string:)) {
@@ -404,6 +408,30 @@ struct JARVISWikiApprovalView: View {
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
         .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 13))
+    }
+
+    /// 묶음 안의 인스타 슬라이드 축소본 + Threads 글 미리보기
+    private func bundleSection(_ bundle: JARVISWikiBundle) -> some View {
+        let images = bundle.previews.compactMap { Data(base64Encoded: $0).flatMap(UIImage.init(data:)) }
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("인스타 \(bundle.slideCount)장" + (bundle.visualChecked ? " · 시각 검수 통과" : " · 시각 검수 미완료")
+                 + (bundle.threadText.isEmpty ? "" : " · Threads \(bundle.threadText.count)자"))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(bundle.visualChecked ? JARVISPalette.gold : .orange)
+            if !images.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(Array(images.enumerated()), id: \.offset) { _, image in
+                            Image(uiImage: image).resizable().scaledToFit().frame(height: 150)
+                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                        }
+                    }
+                }
+            }
+            if !bundle.threadText.isEmpty {
+                Text(bundle.threadText).font(.caption).foregroundStyle(JARVISPalette.muted).lineLimit(4)
+            }
+        }
     }
 }
 
@@ -421,6 +449,16 @@ struct JARVISWikiDraftReader: View {
                             Text("\(i + 1). " + s).font(.caption).foregroundStyle(.secondary)
                         }
                     }
+                    if let bundle = item.bundle {
+                        if !bundle.caption.isEmpty {
+                            Text("인스타 캡션").font(.headline)
+                            Text(bundle.caption).font(.caption).textSelection(.enabled)
+                        }
+                        if !bundle.threadText.isEmpty {
+                            Text("Threads 글 (다음 날 09:00)").font(.headline)
+                            Text(bundle.threadText).font(.caption).textSelection(.enabled)
+                        }
+                    }
                 }
                 .padding()
             }
@@ -428,6 +466,17 @@ struct JARVISWikiDraftReader: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("닫기") { dismiss() } } }
         }
     }
+}
+
+/// 위키 글과 함께 승인되는 인스타 캐러셀 + Threads 글 (Mac JarvisWikiApprovals.bundlePayload)
+struct JARVISWikiBundle: Decodable {
+    let runID: String
+    let status: String
+    let caption: String
+    let threadText: String
+    let visualChecked: Bool
+    let slideCount: Int
+    let previews: [String]
 }
 
 struct JARVISWikiDraft: Decodable, Identifiable {
@@ -444,21 +493,26 @@ struct JARVISWikiDraft: Decodable, Identifiable {
     let status: String
     let url: String?
     let image: String?
+    let bundle: JARVISWikiBundle?
+    /// 승인된 묶음의 발행일 (yyyyMMdd)
+    let publishDay: String?
 
     var statusLabel: String {
         switch status {
         case "ready": "승인 대기"
+        case "approved": "승인됨 · 21:30 발행 예정"
         case "publishing": "발행 중"
         case "published": "발행됨"
         case "rejected": "보류"
         case "failed": "발행 실패"
+        case "test": "시험 실행 · 승인 불가"
         default: "준비 중"
         }
     }
     var statusColor: Color {
         switch status {
         case "ready": JARVISPalette.gold
-        case "published": .green
+        case "approved", "published": .green
         case "failed": .red
         default: JARVISPalette.muted
         }

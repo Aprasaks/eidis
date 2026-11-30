@@ -28,6 +28,7 @@ final class JarvisInstagramPublisher: ObservableObject {
     private static let filePort: UInt16 = 48781
     private var scheduleTask: Task<Void, Never>?
     private var fileServer: NWListener?
+    private var publicCheck = ""
 
     // MARK: Schedule (22:00~23:30 KST)
 
@@ -63,7 +64,8 @@ final class JarvisInstagramPublisher: ObservableObject {
         // 하루 한 번: 오늘 이미 게시했거나 시도한 기록이 있으면 건너뛴다.
         let today = Self.dayKey(now)
         guard !Self.runs().contains(where: { Self.record($0)?["day"] as? String == today }) else { return }
-        guard let dir = Self.runs().first(where: { Self.status(of: $0) == "approved" }) else { return }
+        // 위키 묶음의 캐러셀은 그 위키 글이 21:30에 발행된 뒤에만 (JarvisWikiApprovals.socialCleared)
+        guard let dir = Self.runs().first(where: { Self.status(of: $0) == "approved" && JarvisWikiApprovals.socialCleared($0) }) else { return }
         await publish(dir, trigger: "schedule")
     }
 
@@ -93,6 +95,11 @@ final class JarvisInstagramPublisher: ObservableObject {
     /// 승인된 실행 하나를 게시한다. trigger: "schedule" | "manual"
     func publish(_ dir: URL, trigger: String) async {
         guard !publishing else { return }
+        // 위키 묶음: 위키 글이 아직 발행 전이면 인스타를 먼저 올리지 않는다 (기록도 남기지 않아 그날 기회를 쓰지 않음).
+        guard JarvisWikiApprovals.socialCleared(dir) else {
+            lastMessage = "위키 글이 발행된 뒤(21:30)에 올라가요"
+            return
+        }
         publishing = true
         defer { publishing = false }
         func finish(_ result: String, _ extra: [String: Any] = [:]) {
@@ -143,7 +150,7 @@ final class JarvisInstagramPublisher: ObservableObject {
         let base = await openPublicFolder(outbox, secret: secret)
         let outcome: (String, [String: Any])
         if let base {
-            log(dir, "🌐 슬라이드 \(names.count)장 임시 공개 (게시 후 바로 닫음)")
+            log(dir, "🌐 슬라이드 \(names.count)장 임시 공개 (게시 후 바로 닫음) · \(publicCheck)")
             outcome = await upload(dir: dir, names: names, base: base, token: token, caption: caption, trigger: trigger)
         } else {
             outcome = ("failed", ["error": "공개 이미지 주소를 열지 못함 (Tailscale Funnel 설정 필요)"])
@@ -160,12 +167,20 @@ final class JarvisInstagramPublisher: ObservableObject {
         let mediaURL = URL(string: "https://\(host)/v27.0/\(account)/media")!
         var children: [String] = []
         for name in names {
-            let (status, json) = await Self.request(mediaURL, token: token, form: [
-                "image_url": base + name, "is_carousel_item": "true"])
-            guard status == 200, let id = json?["id"] as? String else {
-                return ("failed", ["error": Self.describe(status: status, json: json, missingPermissionHint: true)])
+            // 이미지 등록(컨테이너 생성)은 아직 게시가 아니라서 다시 시도해도 중복 게시가 생기지 않는다.
+            // Meta가 이미지를 못 받아간 경우(공용 주소가 아직 준비 안 됨)만 15초 간격으로 최대 3번 더 시도한다.
+            var attempt = 0
+            while true {
+                let (status, json) = await Self.request(mediaURL, token: token, form: [
+                    "image_url": base + name, "is_carousel_item": "true"])
+                if status == 200, let id = json?["id"] as? String { children.append(id); break }
+                attempt += 1
+                guard attempt <= 3, Self.isImageFetchError(json) else {
+                    return ("failed", ["error": Self.describe(status: status, json: json, missingPermissionHint: true)])
+                }
+                log(dir, "⏳ \(name): Meta가 이미지를 아직 못 받아감 · 15초 뒤 다시 (\(attempt)/3)")
+                try? await Task.sleep(for: .seconds(15))
             }
-            children.append(id)
         }
         let (cStatus, cJSON) = await Self.request(mediaURL, token: token, form: [
             "media_type": "CAROUSEL", "children": children.joined(separator: ","), "caption": caption])
@@ -235,13 +250,63 @@ final class JarvisInstagramPublisher: ObservableObject {
         guard await Self.run(Self.tailscale, ["funnel", "--bg", "--https=443", "http://127.0.0.1:\(Self.filePort)"]) == 0 else { return nil }
         let base = "https://\(dns)/\(secret)/"
         // 공개 주소가 실제로 열렸는지 확인 (최대 20초)
+        // 주의: 이 Mac에서 dns 이름으로 요청하면 MagicDNS가 tailnet 내부(100.x)로 보내므로
+        // 외부(Meta 서버)에서 열렸는지는 증명하지 못한다. 그래서 아래에서 공용 경로를 따로 확인한다.
+        var localOK = false
         for _ in 0..<10 {
             if let url = URL(string: base + "slide-01.jpg"),
                let (_, response) = try? await URLSession.shared.data(from: url),
-               (response as? HTTPURLResponse)?.statusCode == 200 { return base }
+               (response as? HTTPURLResponse)?.statusCode == 200 { localOK = true; break }
             try? await Task.sleep(for: .seconds(2))
         }
-        return nil
+        guard localOK else { return nil }
+        // 11/28·11/30 실패 원인: Funnel을 막 켠 직후 공용 인그레스가 아직 준비되지 않아 Meta가 이미지 대신
+        // 오류 응답을 받음 → "Only photo or video can be accepted as media type."
+        // 공용 DNS(1.1.1.1)로 Funnel 인그레스 IP를 찾고, 그 IP로 직접 받아 JPEG가 오는지 확인한다 (최대 약 90초).
+        for attempt in 0..<30 {
+            if await Self.publicFetchIsJPEG(host: dns, path: "/\(secret)/slide-01.jpg") {
+                publicCheck = attempt == 0 ? "공용 경로 확인됨" : "공용 경로 확인됨 (\(attempt * 3)초 대기)"
+                try? await Task.sleep(for: .seconds(3))   // 인그레스 여러 대가 모두 따라오도록 잠깐 더
+                return base
+            }
+            try? await Task.sleep(for: .seconds(3))
+        }
+        // 공용 확인이 끝내 안 되면(dig/curl 문제 포함) 그래도 시도하되, 이미지 등록 재시도에 맡긴다.
+        publicCheck = "공용 경로 확인 실패 · 재시도로 진행"
+        return base
+    }
+
+    /// 공용 DNS로 찾은 Funnel 인그레스 IP에 직접 접속해 200 + image/jpeg 인지 본다 (tailnet 내부 경로 우회).
+    nonisolated private static func publicFetchIsJPEG(host: String, path: String) async -> Bool {
+        let ips = await output("/usr/bin/dig", ["+short", "+time=3", "+tries=1", "@1.1.1.1", host, "A"])
+            .split(separator: "\n").map(String.init)
+            .filter { $0.range(of: "^[0-9]{1,3}(\\.[0-9]{1,3}){3}$", options: .regularExpression) != nil }
+        guard !ips.isEmpty else { return false }
+        for ip in ips {
+            let result = await output("/usr/bin/curl", ["-s", "-o", "/dev/null", "--max-time", "8",
+                                                        "-w", "%{http_code} %{content_type}",
+                                                        "--resolve", "\(host):443:\(ip)", "https://\(host)\(path)"])
+            guard result.hasPrefix("200 image/jpeg") else { return false }
+        }
+        return true
+    }
+
+    /// 외부 명령의 표준 출력을 받는다 (최대 timeout초).
+    nonisolated private static func output(_ path: String, _ arguments: [String], timeout: Double = 12) async -> String {
+        await Task.detached { () -> String in
+            let process = Process()
+            let pipe = Pipe()
+            process.executableURL = URL(fileURLWithPath: path)
+            process.arguments = arguments
+            process.standardOutput = pipe
+            process.standardError = FileHandle.nullDevice
+            guard (try? process.run()) != nil else { return "" }
+            let deadline = Date().addingTimeInterval(timeout)
+            while process.isRunning && Date() < deadline { usleep(100_000) }
+            if process.isRunning { process.terminate() }
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        }.value
     }
 
     private func closePublicFolder() async {
@@ -284,6 +349,15 @@ final class JarvisInstagramPublisher: ObservableObject {
         guard let (data, response) = try? await URLSession(configuration: .ephemeral).data(for: req) else { return (0, nil) }
         return ((response as? HTTPURLResponse)?.statusCode ?? 0,
                 (try? JSONSerialization.jsonObject(with: data)) as? [String: Any])
+    }
+
+    /// Meta가 image_url에서 JPEG를 받지 못했을 때의 오류인지 (주소가 아직 안 열렸거나 오류 페이지를 받음).
+    nonisolated private static func isImageFetchError(_ json: [String: Any]?) -> Bool {
+        let error = json?["error"] as? [String: Any]
+        let message = ((error?["message"] as? String) ?? "") + " " + ((error?["error_user_msg"] as? String) ?? "")
+        return (error?["code"] as? Int) == 9004
+            || message.localizedCaseInsensitiveContains("only photo or video")
+            || message.localizedCaseInsensitiveContains("media download")
     }
 
     nonisolated private static func describe(status: Int, json: [String: Any]?, missingPermissionHint: Bool) -> String {
