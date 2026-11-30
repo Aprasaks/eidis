@@ -246,6 +246,9 @@ final class JarvisOverlayConversation: ObservableObject {
     private let session: URLSession
     private var conversation: [[String: String]] = []
     private var lastAssistantContent = ""
+    /// 마지막으로 소리 내어 읽은 답과 그 시각 (자기 목소리 되먹임 판별)
+    private var lastSpokenReply = ""
+    private var lastSpokenAt: Date?
     private var lastDiscussionTopic = ""
     private var generation = UUID()
     private var dialogueTask: Task<Void, Never>?
@@ -566,6 +569,20 @@ final class JarvisOverlayConversation: ObservableObject {
                 }
                 return
             }
+            // 2026-12-01: 방금 이디스가 한 말이 스피커 → 마이크로 되돌아온 것이면 질문으로 받지 않는다 (무한 반복 방지).
+            if Self.isSelfEcho(questionText, of: self.lastSpokenReply, spokenAt: self.lastSpokenAt) {
+                NSLog("EIDIS: dropped self-echo transcript")
+                self.liveTranscript = ""
+                self.status = "내 목소리가 다시 들려서 무시했어요 · 다시 듣는 중"
+                if self.dashboardDictationEnabled {
+                    do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+                    guard token == self.generation, !Task.isCancelled else { return }
+                    self.activateListening()
+                } else {
+                    self.finishMiniTurn()
+                }
+                return
+            }
             self.speechCaptureNotice = recovered != nil
                 ? "마지막 임시 전사 사용 · 확정 과정 오류, 화면에 보였던 문장 기준"
                 : self.listener.lastCaptureEvidence
@@ -719,6 +736,8 @@ final class JarvisOverlayConversation: ObservableObject {
             } else { speechText = response }
             // 한국어일 때만 DECHIVE를 "데카이브"로 읽힌다. 영어(Kokoro)는 음성 서버가 발음을 맞춘다.
             let spoken = JarvisConversationLanguage.spoken(speechText)
+            lastSpokenReply = speechText
+            lastSpokenAt = Date()
             let voiceStarted = Date()
             await elevenLabs.speak(spoken, fallback: macVoice)
             NSLog("DECHIVE voice synthesis request elapsed_ms=%.1f",
@@ -729,6 +748,7 @@ final class JarvisOverlayConversation: ObservableObject {
             guard token == generation && !Task.isCancelled else { return }
             isSpeaking = false
             soundOutputActive = false
+            lastSpokenAt = Date()
             if wakeTurn && wakeStandbyEnabled && localReply?.end != true,
                let started = wakeSessionStarted,
                Date().timeIntervalSince(started) < wakeSessionLimit,
@@ -744,6 +764,9 @@ final class JarvisOverlayConversation: ObservableObject {
                 finishMiniTurn()
             } else {
                 status = "대화 가능 · 다음 질문은 자동으로 듣습니다. Space로도 끼어들 수 있습니다."
+                // 스피커 잔향이 마이크에 첫 단어로 들어가지 않게 잠깐 기다린다 (호출 경로와 같은 규칙)
+                try? await Task.sleep(for: .milliseconds(350))
+                guard token == generation && !Task.isCancelled else { return }
                 if dashboardDictationEnabled || isActive { activateListening() }
             }
         } catch {
@@ -1809,3 +1832,22 @@ final class JarvisOverlayConversation: ObservableObject {
         session.invalidateAndCancel()
     }
 }
+
+extension JarvisOverlayConversation {
+    /// 들린 문장이 방금(20초 안) 이디스가 읽은 답의 일부와 거의 같으면 자기 목소리 되먹임으로 본다.
+    /// 단어 기준: 들린 단어의 70% 이상이 답에 들어 있고 3단어 이상일 때. 짧은 "응", "네"는 건드리지 않는다.
+    nonisolated static func isSelfEcho(_ heard: String, of spoken: String, spokenAt: Date?, now: Date = Date()) -> Bool {
+        guard let spokenAt, now.timeIntervalSince(spokenAt) < 20, !spoken.isEmpty else { return false }
+        func words(_ text: String) -> [String] {
+            text.lowercased()
+                .components(separatedBy: CharacterSet.alphanumerics.inverted)
+                .filter { !$0.isEmpty }
+        }
+        let heardWords = words(heard)
+        guard heardWords.count >= 3 else { return false }
+        let spokenSet = Set(words(spoken))
+        let overlap = heardWords.filter { spokenSet.contains($0) }.count
+        return Double(overlap) / Double(heardWords.count) >= 0.7
+    }
+}
+

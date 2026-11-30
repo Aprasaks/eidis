@@ -42,5 +42,6 @@ enum JarvisConversationLanguage {
     /// 소리 내어 읽을 문장: DECHIVE는 언제나 "데카이브"로 읽는다 (화면 글자는 DECHIVE 그대로).
     static func spoken(_ text: String) -> String {
         english ? text : text.replacingOccurrences(of: "DECHIVE", with: "데카이브", options: .caseInsensitive)
+            .replacingOccurrences(of: #"\bEIDIS\b"#, with: "이디스", options: [.regularExpression, .caseInsensitive])
     }
 }

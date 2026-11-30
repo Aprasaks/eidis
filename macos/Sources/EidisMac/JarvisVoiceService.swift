@@ -58,7 +58,12 @@ final class JarvisVoiceService: ObservableObject {
             let raw = text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !raw.isEmpty else { return }
             synthesizer.stopSpeaking(at: .immediate)
+            // 2026-12-01 무한 반복 수정: Kokoro는 음성을 만드는 0.3~2초 동안 아직 재생 중이 아니라서
+            // "말 끝남"으로 보고 마이크가 다시 켜졌고, 곧 나온 이디스 목소리를 질문으로 받아 계속 되묻고 답했다.
+            // 만드는 동안도 말하는 중으로 센다 (이 함수 안에서 바로 표시 → 기다리는 쪽이 놓치지 않게).
+            kokoroPending += 1
             Task { @MainActor in
+                defer { self.kokoroPending -= 1 }
                 if await !JarvisKokoroVoice.shared.speak(raw) { self.speakNative(text, rateOverride: rateOverride) }
             }
             return
@@ -71,6 +76,7 @@ final class JarvisVoiceService: ObservableObject {
         if text.range(of: "[가-힣]", options: .regularExpression) == nil {
             // DECHIVE는 항상 "데카이브"로 (Mac 음성은 철자를 하나씩 읽으므로 발음대로 적어 준다)
             let english = text.replacingOccurrences(of: "dechive", with: "Deh-kive", options: .caseInsensitive)
+                .replacingOccurrences(of: #"\bEIDIS\b"#, with: "Eedis", options: [.regularExpression, .caseInsensitive])
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             guard !english.isEmpty else { return }
             synthesizer.stopSpeaking(at: .immediate)
@@ -92,7 +98,9 @@ final class JarvisVoiceService: ObservableObject {
         synthesizer.speak(utterance)
     }
 
-    var isSpeaking: Bool { synthesizer.isSpeaking || JarvisKokoroVoice.shared.isPlaying }
+    /// Kokoro 음성을 만드는 중인 요청 수 (재생 전 구간)
+    private var kokoroPending = 0
+    var isSpeaking: Bool { synthesizer.isSpeaking || kokoroPending > 0 || JarvisKokoroVoice.shared.isPlaying }
 
     func stop() {
         synthesizer.stopSpeaking(at: .immediate)

@@ -47,11 +47,17 @@ DECHIVE_IPA = "dɛkˈIv"
 _DECHIVE = re.compile(r"\bdechive(?:\.(wiki|dev|app))?\b", re.IGNORECASE)
 
 
+# EIDIS는 "이디스" (/ˈiːdɪs/). 그냥 두면 E-I-D-I-S 글자를 하나씩 읽는다 (2026-12-01 DECHIVE 지적).
+EIDIS_IPA = "ˈidɪs"
+_EIDIS = re.compile(r"\beidis\b", re.IGNORECASE)
+
+
 def pronounce(text: str) -> str:
     def repl(m):
         site = f" dot {m.group(1).lower()}" if m.group(1) else ""
         return f"[Dechive](/{DECHIVE_IPA}/){site}"
-    return _DECHIVE.sub(repl, text)
+    text = _DECHIVE.sub(repl, text)
+    return _EIDIS.sub(f"[Eidis](/{EIDIS_IPA}/)", text)
 
 
 def synthesize(text: str, voice: str, speed: float) -> bytes:
