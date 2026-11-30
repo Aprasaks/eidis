@@ -647,7 +647,9 @@ final class JarvisOverlayConversation: ObservableObject {
             // 영어 명령("show stocks", "what's the weather")은 이미 있는 화면을 여는 한국어 명령으로 바꿔 같은 경로를 탄다.
             var command = JarvisEnglishCommand.canonical(stripped) ?? stripped
             // P3 S4/S5: 승인된 예문 → 바로, 규칙으로 못 알아들은 짧은 요청 → Qwen 라우터
-            if command == stripped, let routed = await routedCommand(stripped) { command = routed }
+            // 카드 덱 이름("open YouTube", "open SNS")은 Qwen 라우터가 바꾸기 전에 그대로 덱으로 보낸다 (2026-12-01)
+            if command == stripped, deckCardRequest(stripped) == nil,
+               let routed = await routedCommand(stripped) { command = routed }
             let localReply = JarvisDialogueInput.personalWakeGreeting(prompt) ?? JarvisDialogueInput.presenceOrEnd(command)
             var response: String
             if let intent = JarvisCasualChatIntent.parse(command) {
@@ -1137,7 +1139,9 @@ final class JarvisOverlayConversation: ObservableObject {
             liveDashboard.snsRoomOpen = false
             liveDashboard.wikiRoomOpen = false
             JarvisDeckBus.shared.spin(to: card)
-            let outcome = "네, \(card.spokenName) 열게요."
+            let outcome = JarvisConversationLanguage.english
+                ? "Opening \(card.englishName)."
+                : "네, \(card.spokenName) 열게요."
             conversation.append(["role": "user", "content": String(prompt.prefix(500))])
             conversation.append(["role": "assistant", "content": outcome])
             if conversation.count > 8 { conversation.removeFirst(conversation.count - 8) }

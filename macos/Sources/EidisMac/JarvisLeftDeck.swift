@@ -66,6 +66,19 @@ enum JarvisDeckCard: String, CaseIterable, Identifiable {
         }
     }
 
+    /// 영어 대화에서 이디스가 부르는 이름 ("Opening YouTube.")
+    var englishName: String {
+        switch self {
+        case .dev: "DECHIVE dot dev"
+        case .app: "DECHIVE dot app"
+        case .gunsan: "Gunsan dot com"
+        case .tableTennis: "table tennis"
+        case .wiki: "the wiki"
+        case .sns: "social"
+        case .youtube: "YouTube"
+        }
+    }
+
     /// "이디스, 유튜브 열어줘" / "open YouTube" → .youtube. 대시보드(관제실)가 떠 있을 때만 쓴다.
     static func parse(_ phrase: String) -> JarvisDeckCard? {
         let cleaned = phrase.lowercased()
@@ -78,7 +91,9 @@ enum JarvisDeckCard: String, CaseIterable, Identifiable {
         else { return nil }
         let table: [(JarvisDeckCard, [String])] = [
             (.youtube, ["유튜브", "youtube"]),
-            (.sns, ["인스타", "스레드", "페이스북", "페북", "sns", "에스엔에스", "소셜", "instagram", "threads", "facebook", "social"]),
+            // 영어 받아쓰기는 "SNS"를 "S&S"·"S and S"로 적기도 한다 (2026-12-01 리허설)
+            (.sns, ["인스타", "스레드", "페이스북", "페북", "sns", "s&s", "에스엔에스", "소셜",
+                    "instagram", "threads", "facebook", "social"]),
             (.wiki, ["위키", "wiki"]),
             (.tableTennis, ["탁구", "tabletennis", "pingpong"]),
             (.gunsan, ["군산", "gunsan"]),
