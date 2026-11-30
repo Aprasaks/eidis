@@ -220,6 +220,12 @@ final class JarvisAppLifecycle: NSObject, NSApplicationDelegate {
                 .queryItems?.first(where: { $0.name == "topic" })?.value ?? ""
             JarvisWikiNightShift.shared.dryRun(topic: topic)
         }
+        // 왼쪽 카드 덱 돌려서 열기: jarvis-mac://deck?card=youtube (음성 "유튜브 열어줘"와 같은 동작 · 단축어·시험용)
+        for url in urls where url.scheme == "jarvis-mac" && url.host == "deck" {
+            let name = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "card" })?.value ?? ""
+            if let card = JarvisDeckCard(rawValue: name) { JarvisDeckBus.shared.spin(to: card) }
+        }
         // "이디스" 호출어: 대시보드 없이 "What can I help you with?" → 바로 듣기
         for url in urls where url.scheme == "jarvis-mac" && url.host == "wake-eidis" {
             if server.ready { localModelWarmup.warmNow() }

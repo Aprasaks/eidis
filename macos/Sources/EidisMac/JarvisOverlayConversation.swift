@@ -828,10 +828,17 @@ final class JarvisOverlayConversation: ObservableObject {
         if wasSocial { _ = await liveDashboard.show(.overview) }
     }
 
+    /// 관제실(전체 현황)이 떠 있을 때만 카드 이름 + "열어줘"를 덱 요청으로 본다 (JarvisDeckCard.parse).
+    private func deckCardRequest(_ phrase: String) -> JarvisDeckCard? {
+        guard liveDashboard.isVisible, liveDashboard.mode == .overview else { return nil }
+        return JarvisDeckCard.parse(phrase)
+    }
+
     /// Keep one assistant regardless of which window owns keyboard focus.
     /// Explicit, supported requests go through the existing audited workspace
     /// router. Ordinary chat and project inventory remain conversational.
     private func shouldRouteCasualToWorkspace(_ phrase: String) -> Bool {
+        if deckCardRequest(phrase) != nil { return true }   // 관제실 왼쪽 카드 덱 ("유튜브 열어줘")
         // A request to OPEN an existing project panel is an action even if
         // the phrase also contains "목록/전체" (normally inventory keywords).
         // Plain "내 프로젝트들 말해줘" still reads records conversationally.
@@ -1100,6 +1107,19 @@ final class JarvisOverlayConversation: ObservableObject {
 
     private func planAndRespond(_ prompt: String, token: UUID) async throws -> String {
         if let reply = handoffReply(prompt) { return reply }
+        // 2026-11-30 왼쪽 카드 덱: 관제실이 떠 있을 때 "유튜브 열어줘"·"위키 열어줘"·"군산 열어줘" 등은
+        // 덱이 돌아 그 카드를 정위치(맨 위)에 놓은 뒤 그 작업실을 연다. 관제실이 없을 때는 기존 경로 그대로.
+        if let card = deckCardRequest(prompt) {
+            liveDashboard.workroomProject = nil
+            liveDashboard.snsRoomOpen = false
+            liveDashboard.wikiRoomOpen = false
+            JarvisDeckBus.shared.spin(to: card)
+            let outcome = "네, \(card.spokenName) 열게요."
+            conversation.append(["role": "user", "content": String(prompt.prefix(500))])
+            conversation.append(["role": "assistant", "content": outcome])
+            if conversation.count > 8 { conversation.removeFirst(conversation.count - 8) }
+            return outcome
+        }
         // P3 스킬 구조: 캘린더·날씨·주식·뉴스 브리핑은 스킬 목록 하나로 판별하고, 패널은 항상 하나만 연다.
         // Calendar commands use JARVIS's own SQLite records, never Apple Calendar.
         // A creation command opens an editor draft; it NEVER writes before Save.

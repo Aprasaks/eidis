@@ -12,7 +12,11 @@ class ProjectWorkspacePilot(unittest.TestCase):
     def test_four_project_routes_no_unregistered_jobs(self):
         for domain in ("dechive.dev","dechive.app","군산.com","gunsan-table-tennis-association.vercel.app"):  # 2026-11-27: 실제 도메인 군산.com
             self.assertIn(domain,WORK)
-        self.assertIn("ForEach(JarvisWorkroomProject.allCases)",UI)
+        # 2026-11-30: 왼쪽 카드는 원형 덱(JarvisLeftDeck) — 사이트 4장은 JarvisDeckCard.project로 같은 작업실에 연결
+        DECK=(Path(__file__).resolve().parents[1]/'macos/Sources/EidisMac/JarvisLeftDeck.swift').read_text()
+        self.assertIn('ForEach(first ..< first + visible + 1',DECK)
+        self.assertIn('case .dev: .dev',DECK)
+        self.assertIn('model.workroomProject = project',UI)
         self.assertIn("if project == .dev",WORK)
         # 2026-11-27: 빈 "운영 업무 미등록" 대신 실제 데이터 작업실 (가짜 작업 없음 · 읽기 전용)
         self.assertIn("JarvisSiteWorkroomBody(project: project, scale: scale)",WORK)

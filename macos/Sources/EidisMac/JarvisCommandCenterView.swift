@@ -170,165 +170,19 @@ struct JarvisCommandCenterView: View {
     }
 
     private func leftColumn(height: CGFloat, scale: CGFloat, compact: Bool) -> some View {
-        let spacing: CGFloat = 11
-        let cardHeight = max(55, (height - 42 * 2 - spacing * 5) / 4)   // 아래 WIKI·SNS 버튼 두 줄
-        return VStack(spacing: spacing) {
-            ForEach(JarvisWorkroomProject.allCases) { project in
-                Button {
-                    withAnimation(.easeInOut(duration: 0.28)) { model.workroomProject = project }
-                } label: {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 12) {
-                            Image(systemName: project.symbol)
-                                .font(.system(size: 21 * scale, weight: .light))
-                                .foregroundStyle(project.accent)
-                                .frame(width: 42 * scale, height: 42 * scale)
-                                .background(project.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 7))
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(project.title)
-                                    .font(.system(size: 15 * scale, weight: .semibold, design: .monospaced))
-                                    .foregroundStyle(project.accent)
-                                Text(project.domain)
-                                    .font(.system(size: 10 * scale, design: .monospaced))
-                                    .foregroundStyle(muted)
-                                    .lineLimit(1)
-                            }
-                            Spacer(minLength: 0)
-                            Image(systemName: "chevron.right")
-                                .foregroundStyle(project.accent.opacity(0.85))
-                        }
-                        Rectangle().fill(project.accent.opacity(0.20)).frame(height: 1)
-                        if project == .dev {
-                            HStack {
-                                Text("KNOWLEDGE")
-                                    .font(.system(size: 11 * scale, weight: .medium, design: .monospaced))
-                                Spacer()
-                                Text(agentBay.knowledgePilot == nil ? "시범 실행 준비" : agentBay.knowledgePilotLabel)
-                                    .font(.system(size: 10 * scale))
-                            }
-                            .foregroundStyle(project.accent)
-                            Text("00:00–01:00 KST  /  검토 등록 목표 3편")
-                                .font(.system(size: 10 * scale, design: .monospaced))
-                                .foregroundStyle(muted)
-                            Text("오늘 검토 등록 \(agentBay.knowledgeDailyStaged)편 · " +
-                                 (JarvisKnowledgeDailyBudget.usesSeparateRepairs()
-                                  ? "신규 \(agentBay.knowledgeDailyStarts)/3 · 복구 \(agentBay.knowledgeDailyRepairs)/3"
-                                  : "기존 실행 \(agentBay.knowledgeDailyStarts)/3"))
-                                .font(.system(size: 11 * scale, weight: .medium))
-                                .foregroundStyle(project.accent)
-                        } else if let pulse = sitePulse.pulses[project] {
-                            // 실제 상태 (JarvisSitePulse): 사이트별 한 줄 + 최근 커밋
-                            if let detail = pulse.detail {
-                                Text(detail)
-                                    .font(.system(size: 12 * scale, weight: .medium))
-                                    .foregroundStyle(pulse.detailWarning ? Color.orange : project.accent)
-                                    .lineLimit(1)
-                            }
-                            if let note = pulse.note {
-                                Text(note)
-                                    .font(.system(size: 11 * scale))
-                                    .foregroundStyle(.white.opacity(0.72))
-                                    .lineLimit(1)
-                            }
-                            if let commit = pulse.commitLabel {
-                                Label(commit, systemImage: "arrow.triangle.branch")
-                                    .font(.system(size: 11 * scale))
-                                    .foregroundStyle(muted)
-                                    .lineLimit(1)
-                            }
-                        } else {
-                            Text("사이트 상태 확인 중…")
-                                .font(.system(size: 12 * scale))
-                                .foregroundStyle(muted)
-                        }
-                        Spacer(minLength: 0)
-                        if let pulse = sitePulse.pulses[project] {
-                            // 카드 하단: 사이트 응답 상태 (초록 = 정상)
-                            HStack(spacing: 6) {
-                                Circle().fill(pulse.siteOK == true ? mint : (pulse.siteOK == false ? Color.orange : muted))
-                                    .frame(width: 7, height: 7)
-                                Text("사이트 " + pulse.siteLabel)
-                                Spacer(minLength: 0)
-                                if let at = pulse.checkedAt {
-                                    Text(at.formatted(date: .omitted, time: .shortened) + " 확인")
-                                }
-                            }
-                            .font(.system(size: 10 * scale, design: .monospaced))
-                            .foregroundStyle(muted)
-                        }
-                    }
-                    .padding(14)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .background(LinearGradient(colors: [project.accent.opacity(0.09), .black.opacity(0.85)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(project.accent.opacity(0.48), lineWidth: 1))
-                    .contentShape(Rectangle())
+        // 2026-11-30: 왼쪽 열은 카드 7장(JarvisWorkroomProject.allCases 4장 + WIKI · SNS · YOUTUBE)의 원형 캐러셀.
+        // 4장씩 보이고 휠·드래그로 돌리며, "이디스, ○○ 열어줘"면 덱이 돌아 그 카드를 정위치에 놓고 연다 (JarvisLeftDeck).
+        // 예전 하단 'SNS / YOUTUBE'·'DECHIVE.WIKI' 한 줄 버튼은 큰 카드(jarvis-channel-overview · jarvis-wiki-room-open)가 됐다.
+        JarvisLeftDeck(model: model, agentBay: agentBay, scale: scale) { card in
+            withAnimation(.easeInOut(duration: 0.28)) {
+                switch card {
+                case .wiki: model.wikiRoomOpen = true
+                case .sns, .youtube: showChannelOverview = true   // SNS 방 안에 YouTube 카드가 있다
+                default: if let project = card.project { model.workroomProject = project }
                 }
-                .buttonStyle(.plain)
-                .frame(height: cardHeight)
-                // 대시보드가 열릴 때 카드가 위에서부터 차례로 그려진다
-                .jarvisDrawIn(delay: 0.15 + Double(JarvisWorkroomProject.allCases.firstIndex(of: project) ?? 0) * 0.14,
-                              accent: project.accent)
-                .accessibilityIdentifier("jarvis-project-" + project.rawValue)
             }
-            Button {
-                withAnimation(.easeInOut(duration: 0.28)) { model.wikiRoomOpen = true }
-            } label: {
-                let wiki = wikiStore
-                HStack(spacing: 10) {
-                    Image(systemName: "books.vertical")
-                    Text("DECHIVE.WIKI").fontWeight(.semibold)
-                    Text(wiki.articles.isEmpty ? "지식 지도" : "글 \(wiki.articles.count) · 연결 \(wiki.links.count)")
-                        .foregroundStyle(.white.opacity(0.75))
-                        .lineLimit(1)
-                    Spacer()
-                    Text("MAC")
-                        .font(.system(size: 9 * scale, weight: .medium, design: .monospaced))
-                        .foregroundStyle(mint)
-                    Image(systemName: "arrow.up.right")
-                }
-                .font(.system(size: 11 * scale, design: .monospaced))
-                .foregroundStyle(amber)
-                .padding(.horizontal, 12)
-                .frame(height: 42)
-                .background(amber.opacity(0.10), in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(amber.opacity(0.55), lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-            .jarvisDrawIn(delay: 0.7, accent: amber, corner: 6)
-            .accessibilityIdentifier("jarvis-wiki-room-open")
-            Button {
-                withAnimation(.easeInOut(duration: 0.28)) { showChannelOverview = true }
-            } label: {
-                // Live API values only; unknown stays "—". 아직 첫 조회 전이면 "…"(확인 중)로 구분한다.
-                let instagram = model.instagramSnapshot == nil ? "…"
-                    : (model.instagramSnapshot?.followersCount.map { String($0) } ?? "—")
-                let youtube = model.youtubeSummary == nil ? "…"
-                    : ((model.youtubeSummary?.connected == true ? model.youtubeSummary?.data?.subscriberCount : nil) ?? "—")
-                HStack(spacing: 10) {
-                    Image(systemName: "waveform.path")
-                    Text("SNS / YOUTUBE").fontWeight(.semibold)
-                    Text("IG \(instagram) · YT \(youtube)")
-                        .foregroundStyle(.white.opacity(0.75))
-                        .lineLimit(1)
-                    Spacer()
-                    Text("CLAUDE CODE")
-                        .font(.system(size: 9 * scale, weight: .medium, design: .monospaced))
-                        .foregroundStyle(JarvisAgentID.claude.workroomAccent)
-                    Image(systemName: "arrow.up.right")
-                }
-                .font(.system(size: 11 * scale, design: .monospaced))
-                .foregroundStyle(amber)
-                .padding(.horizontal, 12)
-                .frame(height: 42)
-                .background(amber.opacity(0.10), in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(amber.opacity(0.55), lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-            .jarvisDrawIn(delay: 0.75, accent: amber, corner: 6)
-            .accessibilityIdentifier("jarvis-channel-overview")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .clipped()
     }
 
     private func centerColumn(height: CGFloat, scale: CGFloat) -> some View {

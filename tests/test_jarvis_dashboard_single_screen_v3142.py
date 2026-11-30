@@ -18,7 +18,11 @@ class FixedViewportContract(unittest.TestCase):
         self.assertIn('.frame(width: width, height: height, alignment: .top)',outer)
         self.assertIn('.clipped()',outer)
         self.assertNotIn('Color.clear.frame(height: min(365',UI)
-        self.assertIn('ForEach(JarvisWorkroomProject.allCases)',UI)
+        # 2026-11-30: 왼쪽 카드는 원형 덱(JarvisLeftDeck) — 사이트 4장은 JarvisDeckCard.project로 같은 작업실에 연결
+        DECK=(Path(__file__).resolve().parents[1]/'macos/Sources/EidisMac/JarvisLeftDeck.swift').read_text()
+        self.assertIn('ForEach(first ..< first + visible + 1',DECK)
+        self.assertIn('case .dev: .dev',DECK)
+        self.assertIn('model.workroomProject = project',UI)
         self.assertIn('showChannelOverview = true',UI)
         left = UI.split('private func leftColumn(',1)[1].split('private func centerColumn(',1)[0]
         self.assertNotIn('projectsCard(scale: scale)',left)
