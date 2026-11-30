@@ -306,6 +306,7 @@ final class JarvisAgentTerminalBay: ObservableObject {
             주제 하나에 답하는 독립적인 한국어 원고. 공식 1차 자료를 실제 검색하고 열람하여 주장별 근거를 확인한다. 정확한 정의, 예시, 혼동하기 쉬운 개념과 한계, 검증 기준을 설명한다. 출처를 지어내지 않는다.
             필수 산출물: article.md, cover.png(글자 없는 배경), cover-text.json, body-01.png, report.md. article.md는 예시와 동일한 YAML 구조(title 100자 이내, summary 20~240자, 고정 slug/category, keywords 최대 8개, cover.file/alt/caption, body_images 한 항목 file/alt/caption/insert_location). h2/h3, 일반 문단, 단일 단계 목록, 일반 텍스트 마크다운 표, HTTPS 링크와 [^id] 각주를 사용한다. 각주 정의는 한 줄에 공식 HTTPS 링크 하나. 본문 이미지 마크다운 ALT와 바로 아래 이탤릭 캡션은 YAML의 값과 정확히 일치해야 한다. 별도 HTML, 코드 블록, 중첩 목록, 복잡한 표는 사용하지 않는다.
             이미지 두 개 모두 1672×941 PNG. cover.png는 글자가 하나도 없는 배경 그림이다(기존 남색 서재와 황동 조명). 제목·부제·DECHIVE KNOWLEDGE·필기체 DECHIVE 서명은 절대 그리거나 조판하지 않는다. 작업 후 이디스가 네 가지를 항상 같은 글꼴·크기·자리에 찍는다. 대신 cover-text.json을 {"title": ["1줄", "(선택) 2줄"], "subtitle": "부제"} 형식으로 쓴다. 제목은 1~2줄, 줄마다 공백 포함 11자 이내, 부제는 22자 이내. 좌측 절반(x 0–1100)은 글자가 들어갈 자리라 소품·밝은 조명 없이 어둡게 비우고, 소품은 오른쪽에 둔다. 우측 하단(x 1400–1672, y 780–941)도 비운다. 글자가 없는 것이 정상이며 fail 사유가 아니다. cover-raw.png·cover-base.png·.eidis 같은 이름의 파일은 만들지 않는다. 본문 도식은 해당 주제만 설명하고, 실제 관계와 가독성을 검수한다. 정확한 한글 조판은 Swift/AppKit으로 처리 가능. 내장 이미지 생성 Skill을 사용하고 별도 유료 API, 키 탐색, 기존 이미지 복제는 금지. 생성 후 실제 이미지 보기 도구로 열고 축소 검수한다. 핵심 단계명은 400px 모바일 폭을 먼저 고려해 원본 약 58~67px 이상을 우선 검토한다. 문구와 배치를 간결하게 만들고 실제 축소본에서 확인한다. 규칙 위반은 최대 한 차례 수정 후 재확인.
+            본문 도식 좌표 기록(필수): body-01.png를 그린 같은 Swift 코드가 실제로 그린 상자·글자·선의 좌표를 body-01.layout.json으로 함께 저장한다. 형식 {"canvas":{"w":1672,"h":941},"boxes":[{"id","x","y","w","h"}],"texts":[{"id","text","x","y","w","h","box"(안에 든 상자 id, 없으면 생략)}],"lines":[{"id","points":[[x,y],...],"from","to"}]}, 왼쪽 위 원점 픽셀. 글자 w·h는 실제 측정한 그려진 영역이다(추정 금지). 작업 후 이디스가 이 좌표로 검사한다: 선이 글자를 지나가거나 6px 안으로 붙음, 선이 연결 대상이 아닌 상자를 관통, 글자가 자기 상자 안쪽 여백(20px)을 벗어남·잘림, 글자끼리 겹침, 바깥 여백 44px 침범 중 하나라도 있으면 불합격이다. 화살표는 상자 테두리에서 시작해 테두리에서 끝나고, 선 라벨은 선과 떨어진 빈 자리에 둔다. 그리기 전에 배치를 먼저 계산하고, 저장 전에 같은 규칙으로 스스로 검사한다.
             report.md에는 실제 출처와 검증 근거, 이미지 확인 결과, 결함을 기록한다. 다음 세 줄을 독립된 줄로 정확히 한 번 기록하되 실패하면 pass 대신 fail, ready 대신 incomplete로 기록한다.
             cover.png visual check: pass
             body-01.png explanatory check: pass
@@ -375,13 +376,17 @@ final class JarvisAgentTerminalBay: ObservableObject {
         // 표지 브랜드(DECHIVE KNOWLEDGE · 필기체 서명)는 이미지 도구가 아니라 이디스가 고정 이미지로 찍는다 (2026-11-29).
         // 복구 실행은 이미 찍힌 표지를 보존해야 하므로 건드리지 않는다.
         let brandStamped = protected != nil || aborted || code != 0 || !filesComplete || Self.stampKnowledgeBrand(run.directory)
-        let reviewPassed = filesComplete && run.hasPassingImageReview() && repairPreserved && brandStamped
+        // 본문 도식은 Codex 자기 검수만 믿지 않고 이디스가 좌표로 검사한다 (2026-11-30, 겹침·잘림 반복).
+        let layoutPassed = aborted || code != 0 || !filesComplete || Self.checkKnowledgeLayout(run.directory)
+        let reviewPassed = filesComplete && run.hasPassingImageReview() && repairPreserved && brandStamped && layoutPassed
         run.state = aborted ? .cancelled : code != 0 ? .failed : reviewPassed ? .artifactsReady : .incomplete
         knowledgePilot = run
         if !repairPreserved {
             knowledgePilotError = "복구 무결성 실패 · 원고/표지/주제 변경 또는 본문 이미지 미수정 · 검토 등록 금지"
         } else if !aborted && code == 0 && !filesComplete {
             knowledgePilotError = "누락 또는 형식 불일치: " + JarvisKnowledgePilotRun.artifactNames.filter { !run.hasArtifact($0) }.joined(separator: ", ")
+        } else if !aborted && code == 0 && !layoutPassed {
+            knowledgePilotError = "본문 도식 겹침·잘림 검사 실패 · layout-check.txt 확인 (다음 복구에서 도식만 다시 그림)"
         } else if !aborted && code == 0 && !brandStamped {
             knowledgePilotError = "표지 글자 찍기 실패 · cover-text.json 누락, 배경에 이미 글자 있음, 또는 BRAND/TEXT_CHECK 실패 (.eidis/cover-base.png 보존)"
         } else if !aborted && code == 0 && !reviewPassed {
@@ -417,6 +422,20 @@ final class JarvisAgentTerminalBay: ObservableObject {
     ///   11/30 K03-16·17은 Codex가 직접 만든 cover-raw.png(제목 없는 배경)를 원본으로 잘못 써서 제목이 지워졌다).
     /// - 배경에 이미 글자가 있으면 찍지 않고 실패 (제목이 두 번 겹치지 않게).
     /// - 찍은 뒤 브랜드 픽셀 검사 + 제목 영역 글자 검사까지 통과해야 true.
+    /// body-01.layout.json으로 겹침·잘림 검사 (tools/knowledge/layout_check.py → layout-check.txt)
+    static func checkKnowledgeLayout(_ dir: URL) -> Bool {
+        let tool = pilotRoot.appendingPathComponent("bin/layout_check.py").path
+        guard FileManager.default.fileExists(atPath: tool) else { return false }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+        p.arguments = ["-I", tool, dir.path]
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return false }
+        p.waitUntilExit()
+        return p.terminationStatus == 0
+    }
+
     static func stampKnowledgeBrand(_ dir: URL) -> Bool {
         let tool = pilotRoot.appendingPathComponent("bin/brand-stamp").path
         let brand = pilotRoot.appendingPathComponent("brand").path
@@ -581,11 +600,18 @@ final class JarvisAgentTerminalBay: ObservableObject {
                   JarvisKnowledgePilotRun.artifactNames.allSatisfy({ run.hasArtifact($0) }),
                   let report = try? String(contentsOf: folder.appendingPathComponent("report.md"), encoding: .utf8),
                   report.components(separatedBy: .newlines).contains("cover.png visual check: pass"),
-                  report.components(separatedBy: .newlines).contains("body-01.png explanatory check: fail"),
-                  report.components(separatedBy: .newlines).contains("final package status: incomplete")
+                  (report.components(separatedBy: .newlines).contains("body-01.png explanatory check: fail")
+                   && report.components(separatedBy: .newlines).contains("final package status: incomplete"))
+                  || Self.layoutCheckFailed(folder)
             else { return nil }
             return run
         }.max(by: { $0.startedAt < $1.startedAt })
+    }
+
+    /// 이디스 좌표 검사에서 떨어진 실행 (Codex 보고서는 pass여도 도식만 다시 그리게 한다)
+    static func layoutCheckFailed(_ folder: URL) -> Bool {
+        (try? String(contentsOf: folder.appendingPathComponent("layout-check.txt"), encoding: .utf8))?
+            .hasPrefix("LAYOUT_CHECK fail") == true
     }
 
     private func repairKnowledgePilot(_ source: JarvisKnowledgePilotRun, topic: JarvisKnowledgeTopic) -> Bool {
@@ -603,6 +629,7 @@ final class JarvisAgentTerminalBay: ObservableObject {
         report.md와 reference의 제작 규칙을 먼저 읽고 실패한 body-01.png만 개선한다. 원본 파일은 별도 이전 실행 폴더에 보존되어 있다.
         기존 도식의 의미, ALT, 캡션, 삽입 위치를 유지한다. 한글 핵심 단계명은 400px에서 읽히도록 원본 기준 약 58~67px 이상의 글꼴을 우선 고려하고 문구와 상자 배치를 단순화한다. 수치 자체가 통과를 보장하지 않는다.
         처음부터 400px 폭을 기준으로 설계하고 1672×941 최종 PNG를 만든다. 기존 body-base.png와 compose.swift가 있으면 참고하되 표지 파일을 다시 쓰지 않는다. 필요하면 상자·선·라벨을 같은 좌표계에서 직접 그린다.
+        layout-check.txt가 있으면 이디스의 좌표 검사에서 떨어진 것이다. 거기 적힌 겹침·잘림을 모두 없애고, 다시 그린 body-01.png와 같은 코드로 body-01.layout.json(상자·글자·선의 실제 좌표)을 새로 저장한다. 이 좌표 파일이 없거나 검사에 다시 걸리면 이번 복구도 불합격이다.
         실제 원본, 800px, 400px 이미지를 이미지 보기 도구로 열어 모든 필수 단계명, 겹침, 대비, 정확성 및 원고 일치를 확인한다. 이번 복구 작업에 한해서만 참고 규칙의 일반 제작 1회 수정 제한에 예외로 최대 두 차례 수정 후 재검사할 수 있다. 기준 완화 금지.
         report.md의 기존 출처와 검수 근거를 보존하고 이번 수정과 실제 검사 결과를 추가한다. 세 판정 줄은 각각 정확히 한 번만 남긴다. 모든 조건을 실제 확인한 경우에만 아래 형식을 사용한다.
         cover.png visual check: pass
@@ -616,7 +643,7 @@ final class JarvisAgentTerminalBay: ObservableObject {
             for name in ["article.md","cover.png","body-01.png","report.md","job.json","reference"] {
                 try fm.copyItem(at: source.directory.appendingPathComponent(name), to: directory.appendingPathComponent(name))
             }
-            for name in ["body-base.png","compose.swift"] {
+            for name in ["body-base.png","compose.swift","body-01.layout.json","layout-check.txt"] {
                 let file = source.directory.appendingPathComponent(name)
                 if let v = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]), v.isRegularFile == true, v.isSymbolicLink != true {
                     try fm.copyItem(at: file, to: directory.appendingPathComponent(name))
