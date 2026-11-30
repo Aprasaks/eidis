@@ -26,6 +26,7 @@ class ThreadsLengthGuard(unittest.TestCase):
         self.assertIn('"ANTHROPIC_API_KEY"', self.fix)
         self.assertIn("Use only facts already in the post", self.fix)
         self.assertIn("for attempt in 1...3", self.fix)
+        self.assertIn("Keep every caveat attached to a number or claim", self.fix)
 
     def test_publisher_never_sends_too_long_text(self):
         self.assertIn("guard let text = JarvisThreadsFix.postableText(dir) else", self.publisher)

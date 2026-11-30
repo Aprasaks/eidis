@@ -35,7 +35,7 @@ enum JarvisThreadsShortener {
             let prompt = """
             Rewrite this Threads post in at most \(words) words total (hard limit: \(JarvisThreadsLength.target - 20) characters). The current post is \(n) characters, too long.
             Shape: one curious first sentence, a blank line, 2-3 short sentences, a blank line, then one question to the reader.
-            Use only facts already in the post. Do not add any new fact, number, name or date. English plain text. No markdown, hashtags, URLs or emoji.
+            Use only facts already in the post. Do not add any new fact, number, name or date. Keep every caveat attached to a number or claim (like "about", "including fragments", "as he thought"); drop a whole claim rather than its caveat. English plain text. No markdown, hashtags, URLs or emoji.
             Reply with the rewritten post only. No title, no quotes, no notes.
 
             POST:
