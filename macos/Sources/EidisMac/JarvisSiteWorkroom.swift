@@ -12,6 +12,9 @@ final class JarvisSiteWorkroomModel: ObservableObject {
     @Published var main: [Row] = []
     @Published var mainTitle = ""
     @Published var stats: [(String, String)] = []
+    /// dechive.app 뉴스레터 구독자 (서버에서 이미 가린 이메일 · 구독일). 2026-12-01
+    @Published var subscribers: [(email: String, since: String)] = []
+    @Published var subscriberNote: String?
     @Published var checkedAt: Date?
     @Published var loading = false
 
@@ -21,14 +24,18 @@ final class JarvisSiteWorkroomModel: ObservableObject {
         defer { loading = false }
         let (url, repo) = JarvisSitePulse.site(project)
         async let site = JarvisSitePulse.checkSite(url)
-        async let commitRows = Self.commits(repo)
+        // dechive.app은 최근 커밋 칸을 없앴다 (2026-12-01 DECHIVE 요청) → 조회도 하지 않는다
+        async let commitRows = project == .app ? [] : Self.commits(repo)
         switch project {
         case .app:
             mainTitle = "최근 글 · dechive.app/feed.xml"
             async let posts = Self.feed()
-            async let letter = Self.letterStats()
+            async let letter = Self.subscriberList()
             main = await posts
-            stats = await letter
+            let (count, list, note) = await letter
+            stats = [("구독 중", count.map { "\($0)명" } ?? "확인 실패")]
+            subscribers = list
+            subscriberNote = note
         case .gunsan:
             mainTitle = "리빌드 단계 · REBUILD_STEPS.md"
             main = await Self.rebuildSteps()
@@ -89,21 +96,23 @@ final class JarvisSiteWorkroomModel: ObservableObject {
         }
     }
 
-    nonisolated private static func letterStats() async -> [(String, String)] {
+    /// 구독 중인 사람 수와 가린 이메일 목록 (letter.dechive.app/api/letter-subscribers).
+    /// 서버가 가린 주소만 돌려준다 (he***@gmail.com). 전체 주소는 자비스에 오지 않는다.
+    nonisolated private static func subscriberList() async -> (Int?, [(email: String, since: String)], String?) {
         guard let secret = JarvisSitePulse.statsSecret(),
-              let url = URL(string: "https://letter.dechive.app/api/letter-stats") else { return [("구독자", "집계 연결 필요")] }
+              let url = URL(string: "https://letter.dechive.app/api/letter-subscribers") else { return (nil, [], "집계 연결 필요") }
         var req = URLRequest(url: url)
         req.timeoutInterval = 12
         req.setValue("Bearer " + secret, forHTTPHeaderField: "Authorization")
         guard let (data, response) = try? await URLSession(configuration: .ephemeral).data(for: req),
               (response as? HTTPURLResponse)?.statusCode == 200,
-              let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return [("구독자", "확인 실패")] }
-        let source = json["bySource"] as? [String: Int] ?? [:]
-        return [("구독 중", "\(json["active"] as? Int ?? 0)명"),
-                ("메인(dechive.app)", "\(source["dechive.app"] ?? 0)명"),
-                ("레터(letter.dechive.app)", "\(source["letter.dechive.app"] ?? 0)명"),
-                ("이번 주 신규", "\(json["newThisWeek"] as? Int ?? 0)명"),
-                ("해지", "\(json["unsubscribed"] as? Int ?? 0)명")]
+              let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              json["ok"] as? Bool == true else { return (nil, [], "명단 확인 실패") }
+        let rows = (json["subscribers"] as? [[String: Any]] ?? []).compactMap { row -> (email: String, since: String)? in
+            guard let email = row["email"] as? String, email.contains("***") else { return nil }   // 가려진 주소만 받는다
+            return (email, row["since"] as? String ?? "")
+        }
+        return (json["active"] as? Int ?? rows.count, rows, nil)
     }
 
     /// "## n단계: 제목 (상태)" 와 "## 다음 단계" 목록을 그대로 읽는다.
@@ -168,7 +177,7 @@ struct JarvisSiteWorkroomBody: View {
                             .font(.system(size: 11 * scale)).foregroundStyle(muted)
                     }
                 }
-                panel(project == .app ? "뉴스레터 (letter.dechive.app 통합 명단)" : "현황", icon: "chart.bar") {
+                panel(project == .app ? "뉴스레터 구독자" : "현황", icon: project == .app ? "envelope" : "chart.bar") {
                     ForEach(Array(model.stats.enumerated()), id: \.offset) { _, item in
                         HStack {
                             Text(item.0).foregroundStyle(muted)
@@ -177,12 +186,15 @@ struct JarvisSiteWorkroomBody: View {
                         }
                         .font(.system(size: 13 * scale))
                     }
+                    if project == .app { subscriberEmails }
                 }
             }
             .frame(width: 330 * scale)
             panel(model.mainTitle, icon: "list.bullet.rectangle") { rows(model.main) }
-            panel("최근 커밋 · GitHub", icon: "arrow.triangle.branch") { rows(model.commits) }
-                .frame(width: 380 * scale)
+            if project != .app {
+                panel("최근 커밋 · GitHub", icon: "arrow.triangle.branch") { rows(model.commits) }
+                    .frame(width: 380 * scale)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .task {
@@ -191,6 +203,30 @@ struct JarvisSiteWorkroomBody: View {
                 do { try await Task.sleep(for: .seconds(60)) } catch { return }
             }
         }
+    }
+
+    /// 가린 이메일 목록 (최신 구독 순)
+    private var subscriberEmails: some View {
+        ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: 7) {
+                if let note = model.subscriberNote {
+                    Text(note).foregroundStyle(.orange)
+                } else if model.subscribers.isEmpty {
+                    Text(model.loading ? "불러오는 중…" : "구독자 없음").foregroundStyle(muted)
+                }
+                ForEach(Array(model.subscribers.enumerated()), id: \.offset) { _, item in
+                    HStack {
+                        Image(systemName: "envelope").foregroundStyle(project.accent.opacity(0.8))
+                        Text(item.email).font(.system(size: 13 * scale, design: .monospaced)).foregroundStyle(.white.opacity(0.92))
+                        Spacer(minLength: 0)
+                        Text(item.since).font(.system(size: 11 * scale, design: .monospaced)).foregroundStyle(muted)
+                    }
+                }
+            }
+            .font(.system(size: 12 * scale))
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityIdentifier("jarvis-app-subscriber-emails")
     }
 
     private func rows(_ items: [JarvisSiteWorkroomModel.Row]) -> some View {

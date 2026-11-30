@@ -56,9 +56,12 @@ class DashboardRedesign(unittest.TestCase):
     def test_site_workrooms_are_read_only_real_data(self):
         src = read(MAC / "JarvisSiteWorkroom.swift")
         for marker in ("api.github.com/repos/Aprasaks/", "dechive.app/feed.xml",
-                       "REBUILD_STEPS.md", "letter.dechive.app/api/letter-stats"):
+                       "REBUILD_STEPS.md", "letter.dechive.app/api/letter-subscribers"):
             self.assertIn(marker, src)
         self.assertNotIn('httpMethod = "POST"', src)
+        # 2026-12-01: dechive.app 작업실은 구독 중 인원 + 서버가 가린 이메일만, 최근 커밋 칸 없음
+        self.assertIn('email.contains("***") else { return nil }', src)
+        self.assertIn("if project != .app {", src)
 
 
 if __name__ == "__main__":
