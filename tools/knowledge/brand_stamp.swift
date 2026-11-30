@@ -7,6 +7,10 @@
 //   swift brand_stamp.swift extract <reference-cover.png> <out-dir>   # one-time: cut the two marks
 //   swift brand_stamp.swift stamp   <in.png> <out.png> [brand-dir]     # 1672×941 + both marks
 //   swift brand_stamp.swift check   <cover.png> [brand-dir]            # exit 0 only if both marks are exact
+//   swift brand_stamp.swift compose <base.png> <out.png> <cover-text.json> [brand-dir]
+//        # 2026-11-30: 제목·부제도 이디스가 찍는다. base는 글자 없는 배경. 항상 같은 글꼴·크기·자리.
+//   swift brand_stamp.swift textcheck <image.png>   # exit 0 if the title area has lettering (title present)
+//   swift brand_stamp.swift blankcheck <image.png>  # exit 0 if the title area is blank (safe base)
 import AppKit
 import Foundation
 
@@ -95,6 +99,74 @@ func stamp(_ input: String, _ output: String, _ dir: String) {
     print("STAMPED \(output) 1672x941")
 }
 
+// MARK: - Title (2026-11-30)
+// 기준 표지(reference-cover.png)에서 잰 값: 제목 글자 윗선 y 270 · 393 (줄 간격 123), 왼쪽 x 76,
+// 산돌고딕 ExtraBold 약 106px · 부제 Regular 58px, 윗선 y 548. 한 줄 제목이면 부제가 그만큼 올라간다.
+struct CoverText: Decodable { let title: [String]; let subtitle: String }
+let titleX: CGFloat = 76, titleTop: CGFloat = 270, titlePitch: CGFloat = 123, subtitleGap: CGFloat = 155
+let titleMaxWidth: CGFloat = 1080, subtitleMaxWidth: CGFloat = 1080
+let titleArea = (x0: 60, x1: 1000, y0: 240, y1: 640)
+
+func lettering(_ img: RGBA) -> Int {   // near-white, unsaturated pixels in the title area
+    var n = 0
+    for y in titleArea.y0..<titleArea.y1 { for x in titleArea.x0..<titleArea.x1 {
+        let i = idx(img, x, y); let r = img.data[i], g = img.data[i + 1], b = img.data[i + 2]
+        if min(r, g, b) > 205 && Int(max(r, g, b)) - Int(min(r, g, b)) < 30 { n += 1 }
+    } }
+    return n
+}
+
+func fitted(_ text: String, _ name: String, _ size: CGFloat, _ maxWidth: CGFloat) -> (CTLine, CGRect) {
+    var s = size
+    while true {
+        let font = NSFont(name: name, size: s) ?? NSFont.boldSystemFont(ofSize: s)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
+            .font: font, .foregroundColor: NSColor.white]))
+        let r = CTLineGetImageBounds(line, nil)
+        if r.width <= maxWidth || s <= size * 0.75 { return (line, r) }
+        s -= 2
+    }
+}
+
+func compose(_ base: String, _ output: String, _ textPath: String, _ dir: String) {
+    guard let data = FileManager.default.contents(atPath: textPath),
+          let text = try? JSONDecoder().decode(CoverText.self, from: data),
+          (1...2).contains(text.title.count), text.title.allSatisfy({ !$0.trimmingCharacters(in: .whitespaces).isEmpty }),
+          !text.subtitle.trimmingCharacters(in: .whitespaces).isEmpty else {
+        print("COMPOSE fail: cover-text.json needs title (1-2 lines) and subtitle"); exit(1) }
+    guard let img = NSImage(contentsOfFile: base), let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { fatalError("cannot read \(base)") }
+    var cover = draw(cg, w: canvas.w, h: canvas.h, fill: true)
+    guard lettering(cover) < 1500 else { print("COMPOSE fail: base already has lettering in the title area"); exit(1) }
+    // 제목 뒤를 부드럽게 어둡게 (왼쪽 최대 40%, x 650→1250에서 0으로)
+    for y in 200..<720 { for x in 0..<1250 {
+        let fx = x < 650 ? 1.0 : 1 - Double(x - 650) / 600
+        let fy = min(1, Double(min(y - 200, 720 - y)) / 80)
+        let k = 1 - 0.40 * fx * fy
+        let i = idx(cover, x, y); for c in 0..<3 { cover.data[i + c] = UInt8(Double(cover.data[i + c]) * k) }
+    } }
+    cover.data.withUnsafeMutableBytes { raw in
+        let ctx = CGContext(data: raw.baseAddress, width: canvas.w, height: canvas.h, bitsPerComponent: 8, bytesPerRow: canvas.w * 4,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.setShadow(offset: CGSize(width: 0, height: -2), blur: 14, color: NSColor.black.withAlphaComponent(0.55).cgColor)
+        func put(_ line: CTLine, _ r: CGRect, top: CGFloat) {   // top = 글자 윗선 (위에서부터)
+            ctx.textPosition = CGPoint(x: titleX - r.minX, y: CGFloat(canvas.h) - top - r.maxY)
+            CTLineDraw(line, ctx)
+        }
+        for (n, t) in text.title.enumerated() {
+            let (line, r) = fitted(t, "AppleSDGothicNeo-ExtraBold", 106, titleMaxWidth)
+            put(line, r, top: titleTop + titlePitch * CGFloat(n))
+        }
+        let sub = CTLineCreateWithAttributedString(NSAttributedString(string: text.subtitle, attributes: [
+            .font: NSFont(name: "AppleSDGothicNeo-Regular", size: 58)!, .foregroundColor: NSColor(white: 0.93, alpha: 1)]))
+        let (subLine, subRect) = CTLineGetImageBounds(sub, nil).width <= subtitleMaxWidth ? (sub, CTLineGetImageBounds(sub, nil))
+            : fitted(text.subtitle, "AppleSDGothicNeo-Regular", 58, subtitleMaxWidth)
+        put(subLine, subRect, top: titleTop + titlePitch * CGFloat(text.title.count - 1) + subtitleGap)
+    }
+    let tmp = output + ".title.png"; save(cover, tmp)
+    stamp(tmp, output, dir); try? FileManager.default.removeItem(atPath: tmp)
+    print("COMPOSED \(output)")
+}
+
 func check(_ path: String, _ dir: String) -> Bool {
     let cover = load(path)
     guard cover.w == canvas.w && cover.h == canvas.h else { print("BRAND_CHECK fail: size \(cover.w)x\(cover.h)"); return false }
@@ -121,5 +193,8 @@ switch a.count > 1 ? a[1] : "" {
 case "extract" where a.count >= 4: extract(a[2], a[3])
 case "stamp" where a.count >= 4: stamp(a[2], a[3], brandDir(a, 4))
 case "check" where a.count >= 3: exit(check(a[2], brandDir(a, 3)) ? 0 : 1)
+case "compose" where a.count >= 5: compose(a[2], a[3], a[4], brandDir(a, 5))
+case "textcheck" where a.count >= 3: let n = lettering(load(a[2])); print("TEXT_CHECK \(n)"); exit(n >= 3000 ? 0 : 1)
+case "blankcheck" where a.count >= 3: let n = lettering(load(a[2])); print("BLANK_CHECK \(n)"); exit(n < 1500 ? 0 : 1)
 default: print("usage: brand_stamp.swift extract|stamp|check …"); exit(2)
 }
