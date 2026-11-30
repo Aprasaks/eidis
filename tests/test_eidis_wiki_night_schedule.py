@@ -52,6 +52,12 @@ class Schedule(unittest.TestCase):
         self.assertIn('verdict == "FACTCHECK: PASS" || verdict == "FACTCHECK: FIXED"', NIGHT)
         self.assertIn("acceptVerifiedDraft(slug: slug, runDir: dir)", RUNNER)
 
+    def test_usage_is_capped(self):
+        # 11/30 시험 실행이 주장 30개를 대조해 토큰을 많이 써서 12~15개로 줄임 (DECHIVE 요청)
+        self.assertIn("12–15 claims only (never more than 15)", NIGHT)
+        self.assertIn("claims는 12~15개만 대조한다", RUNNER)
+        self.assertIn("출처 하나는 한 번만 연다", RUNNER)
+
     def test_publish_only_approved_bundles_once_a_day(self):
         self.assertIn('item.status == "approved"', NIGHT)
         self.assertIn('state["publishAttemptDay"] as? String != today', NIGHT)

@@ -854,7 +854,9 @@ final class JarvisCarouselRunner: ObservableObject {
       출처가 열리지 않으면 WebSearch로 같은 기관의 같은 내용 페이지를 찾되, 다른 출처로 바꾸면 sources·[n] 번호·Sources 목록을 함께 고친다.
     - 근거가 없거나 출처와 다른 문장은 출처에 맞게 고치거나 지운다. 고친 문장에 해당하는 claim의 statement도 똑같이 고친다.
       statement는 반드시 draft/article.md 안의 문장과 글자 하나까지 같아야 한다(정확한 부분 문자열). 지운 문장의 claim은 지운다.
-    - 본문의 날짜·숫자·이름·인과 문장 중 claim이 없는 것은 claim을 추가하거나 문장을 지운다. 출처를 지어내지 않는다.
+    - claims는 12~15개만 대조한다. 15개를 넘으면 덜 중요한 claim을 지워(본문 문장은 둔다) 15개 이하로 줄인다. 새 claim은 추가하지 않는다.
+    - claim이 없는 문장 중 날짜·숫자가 있는 문장은 이미 열어 본 출처로 확인되면 두고, 확인 안 되면 지운다. 그것 때문에 새 페이지를 열지 않는다. 출처를 지어내지 않는다.
+    - 출처 하나는 한 번만 연다. 같은 출처의 claim은 한 번 연 내용으로 모두 대조한다.
     - 이미지(media)가 있으면 credit/rightsNote의 라이선스를 Commons 파일 페이지에서 확인한다. 공용(PD)·CC가 분명하지 않으면 media를 []로 하고 본문의 이미지 줄과 이탤릭 캡션 줄을 지운다.
     - "Continue exploring" 링크는 https://dechive.wiki/knowledge/… 주소만 남긴다.
     - reviewNote를 "Operator review by EIDIS (AI-assisted, Claude). Each statement was compared with the cited source text on <YYYY-MM-DD>; pending DECHIVE's approval."로 바꾼다.
