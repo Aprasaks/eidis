@@ -92,6 +92,35 @@ if /usr/bin/pgrep -f "^$APP/Contents/MacOS/EidisMac" >/dev/null; then
   fi
 fi
 
+# 로컬 서버(127.0.0.1:8765)도 새 앱 것으로 바꾼다 (2026-12-01).
+# 앱은 이미 응답하는 서버가 있으면 그대로 쓰는데, 예전 서버는 앱이 백업 폴더로 옮겨진 뒤에도 계속 돌아서
+# 설치 후에도 옛 Python 코드가 남아 있었다 (11/29 백업본 서버가 11/30까지 동작).
+# JARVIS 앱 번들(설치본·백업본)의 Resources에서 app.py로 도는 서버만 끈다. 저장소에서 직접 띄운 개발 서버 등은 두고 간다.
+stop_bundled_server() {
+  local pids pid cwd command
+  pids="$(/usr/sbin/lsof -nP -tiTCP:8765 -sTCP:LISTEN 2>/dev/null || true)"
+  for pid in $pids; do
+    cwd="$(/usr/sbin/lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | tail -1 || true)"
+    command="$(/bin/ps -o command= -p "$pid" 2>/dev/null || true)"
+    case "$cwd" in
+      "$APP/Contents/Resources"|"$BACKUPS"/JARVIS-*.app/Contents/Resources) ;;
+      *) echo "Local server $pid is not a JARVIS bundle server; left running."; continue ;;
+    esac
+    [[ "$command" == *"app.py"* ]] || { echo "Local server $pid is not app.py; left running."; continue; }
+    kill "$pid" 2>/dev/null || true
+    for ((i=0; i<25; i++)); do
+      kill -0 "$pid" 2>/dev/null || break
+      sleep 0.2
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+      echo "WARNING: old local server $pid did not stop; the new app will reuse it." >&2
+    else
+      echo "Stopped old local server (pid $pid) so the new app starts its own."
+    fi
+  done
+}
+stop_bundled_server
+
 mv "$APP" "$BACKUP"
 if ! mv "$STAGE" "$APP"; then
   mv "$BACKUP" "$APP"
