@@ -3,9 +3,10 @@ import AppKit
 
 /// 대시보드 왼쪽 열 카드 덱 (2026-11-30, DECHIVE 요청).
 /// - 카드 7장: DEV · APP · GUNSAN · 탁구 · WIKI · SNS · YOUTUBE. 모두 같은 큰 카드 형식.
-/// - 한 번에 4장만 보이고, 끝과 처음이 이어진 원형 캐러셀로 위아래로 돈다.
+/// - 세로로 도는 원통(드럼) 캐러셀: 가운데(정위치) 카드가 정면에 크게, 위아래 카드는 원통을 따라 뒤로 기울며 작아지고 흐려진다.
+///   끝과 처음이 이어져 있어 계속 돈다. 옆 카드를 누르면 그 카드가 정위치로 굴러오고, 정위치 카드를 누르면 연다.
 /// - 직접 움직이기: 마우스 휠·트랙패드·드래그. 손을 떼면 가장 가까운 칸에 맞춰 멈춘다.
-/// - 음성: "이디스, 유튜브 열어줘" → 덱이 돌아 그 카드가 맨 위(정위치)에 멈추고 → 금색으로 빛난 뒤 → 작업실이 열린다.
+/// - 음성: "이디스, 유튜브 열어줘" → 드럼이 위에서 아래로 굴러 그 카드가 가운데(정위치)에 멈추고 → 금색으로 빛난 뒤 → 작업실이 열린다.
 /// 숫자는 모두 실제 기록(사이트 점검·위키 DB 스냅샷·성장 기록·YouTube API)에서만 온다. 없으면 "—".
 enum JarvisDeckCard: String, CaseIterable, Identifiable {
     case dev, app, gunsan, tableTennis, wiki, sns, youtube
@@ -109,7 +110,7 @@ struct JarvisLeftDeck: View {
     @ObservedObject private var growth = JarvisGrowthLog.shared
     @ObservedObject private var bus = JarvisDeckBus.shared
 
-    /// 맨 위 칸에 있는 카드의 (끝없이 이어지는) 번호. 0.5면 두 카드 사이.
+    /// 정위치(가운데 정면)에 있는 카드의 번호. 0.5면 두 카드 사이.
     @State private var position: Double = 0
     @State private var animation: Task<Void, Never>?
     @State private var snap: Task<Void, Never>?
@@ -122,28 +123,44 @@ struct JarvisLeftDeck: View {
     @State private var igToday: (text: String, warning: Bool) = ("확인 중", false)
 
     private let cards = JarvisDeckCard.allCases
-    private let visible = 4
+    /// 드럼에서 카드 한 장이 차지하는 각도. 360/7보다 작게 잡아 위아래로 두 장씩 보이게 한다.
+    private let stepDegrees: Double = 34
     private let spacing: CGFloat = 11
     private let muted = Color(red: 0.64, green: 0.66, blue: 0.68)
     private let mint = Color(red: 0.46, green: 0.84, blue: 0.69)
 
     var body: some View {
         GeometryReader { geo in
-            let cardHeight = max(55, (geo.size.height - spacing * CGFloat(visible - 1)) / CGFloat(visible))
-            let step = cardHeight + spacing
-            let first = Int(position.rounded(.down))
-            ZStack(alignment: .top) {
-                ForEach(first ..< first + visible + 1, id: \.self) { index in
-                    let card = cards[Self.wrap(index, cards.count)]
-                    cardView(card, scale: scale)
-                        .frame(height: cardHeight)
-                        .modifier(JarvisDeckIntroDrawIn(enabled: Date().timeIntervalSince(appearedAt) < 0.4,
-                                                        delay: 0.15 + Double(index - first) * 0.14,
-                                                        accent: card.accent))
-                        .offset(y: (Double(index) - position) * step)
+            let height = geo.size.height
+            // 정면 카드 높이와 원통 반지름: 이웃 카드가 틈(spacing)만큼 떨어져 붙도록 현의 길이로 맞춘다.
+            let cardHeight = max(120, min(height * 0.40, 420))
+            let radius = (cardHeight + spacing) / (2 * sin(stepDegrees / 2 * .pi / 180))
+            let step = cardHeight + spacing   // 드래그·트랙패드 한 칸 거리
+            ZStack {
+                ForEach(Array(cards.enumerated()), id: \.element) { index, card in
+                    let d = Self.offset(Double(index) - position, cards.count)
+                    let angle = d * stepDegrees
+                    let radians = angle * .pi / 180
+                    let facing = cos(radians)   // 1 = 정면, 0 = 옆으로 누움
+                    if facing > 0.05 {
+                        cardView(card, scale: scale, front: abs(d) < 0.5)
+                            .frame(height: cardHeight)
+                            .modifier(JarvisDeckIntroDrawIn(enabled: Date().timeIntervalSince(appearedAt) < 0.4,
+                                                            delay: 0.15 + abs(d) * 0.16,
+                                                            accent: card.accent))
+                            .rotation3DEffect(.degrees(-angle), axis: (x: 1, y: 0, z: 0),
+                                              anchor: .center, perspective: 0.3)
+                            .scaleEffect(0.72 + 0.28 * facing)
+                            .opacity(pow(facing, 1.15))
+                            .brightness(-0.12 * (1 - facing))
+                            .offset(y: radius * sin(radians))
+                            .zIndex(facing)
+                            .allowsHitTesting(facing > 0.6)
+                    }
                 }
             }
-            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+            .frame(width: geo.size.width, height: height)
+            .overlay(alignment: .trailing) { positionDots }
             .clipped()
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
@@ -195,6 +212,36 @@ struct JarvisLeftDeck: View {
     // MARK: Motion
 
     private static func wrap(_ value: Int, _ count: Int) -> Int { ((value % count) + count) % count }
+    /// 정위치에서 몇 칸 떨어졌는지를 -count/2 ..< count/2 로 (원통이라 가장 가까운 쪽으로)
+    private static func offset(_ value: Double, _ count: Int) -> Double {
+        let n = Double(count)
+        var v = value.truncatingRemainder(dividingBy: n)
+        if v < -n / 2 { v += n }
+        if v >= n / 2 { v -= n }
+        return v
+    }
+
+    /// 오른쪽 가장자리의 작은 점 7개: 지금 정위치에 있는 카드
+    private var positionDots: some View {
+        let current = Self.wrap(Int(position.rounded()), cards.count)
+        return VStack(spacing: 6) {
+            ForEach(Array(cards.enumerated()), id: \.element) { index, card in
+                Circle()
+                    .fill(index == current ? card.accent : Color.white.opacity(0.22))
+                    .frame(width: index == current ? 6 : 4, height: index == current ? 6 : 4)
+            }
+        }
+        .padding(.trailing, 2)
+        .allowsHitTesting(false)
+    }
+
+    /// 카드를 눌렀을 때: 정위치 카드면 열고, 옆 카드면 그 카드를 정위치로 굴린다.
+    private func tap(_ card: JarvisDeckCard) {
+        guard !spinning else { return }
+        let index = cards.firstIndex(of: card) ?? 0
+        let d = Self.offset(Double(index) - position, cards.count)
+        if abs(d) < 0.5 { open(card) } else { move(to: (position + d).rounded(), duration: 0.42) }
+    }
 
     /// position을 target까지 부드럽게 옮긴다 (프레임마다 직접 갱신해야 들어오는 카드도 자연스럽게 미끄러진다).
     private func move(to target: Double, duration: Double, then: (() -> Void)? = nil) {
@@ -216,7 +263,7 @@ struct JarvisLeftDeck: View {
         }
     }
 
-    /// 음성 요청: 앞으로 돌아서 그 카드가 맨 위 칸에 오게 하고 → 금색으로 빛나고 → 연다.
+    /// 음성 요청: 드럼이 위에서 아래로 굴러 그 카드가 정위치(가운데)에 오게 하고 → 금색으로 빛나고 → 연다.
     private func spin(_ request: JarvisDeckBus.Request) {
         guard !spinning else { return }
         bus.consume(request.id)
@@ -224,9 +271,10 @@ struct JarvisLeftDeck: View {
         snap?.cancel()
         let current = Int(position.rounded())
         let target = cards.firstIndex(of: request.card) ?? 0
-        var distance = Self.wrap(target - current, cards.count)
+        // 번호가 줄어드는 쪽으로 돌면 카드가 위에서 내려온다 (위 → 아래 회전).
+        var distance = Self.wrap(current - target, cards.count)
         if distance < 3 { distance += cards.count }   // 가까워도 한 바퀴 돌아 "찾아오는" 느낌
-        move(to: Double(current + distance), duration: 0.7 + 0.075 * Double(distance)) {
+        move(to: Double(current - distance), duration: 0.8 + 0.085 * Double(distance)) {
             withAnimation(.easeOut(duration: 0.25)) { highlighted = request.card }
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(0.55))
@@ -265,9 +313,9 @@ struct JarvisLeftDeck: View {
     // MARK: Cards
 
     @ViewBuilder
-    private func cardView(_ card: JarvisDeckCard, scale: CGFloat) -> some View {
+    private func cardView(_ card: JarvisDeckCard, scale: CGFloat, front: Bool) -> some View {
         let lit = highlighted == card
-        Button { if !spinning { open(card) } } label: {
+        Button { tap(card) } label: {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
                     Image(systemName: card.symbol)
@@ -302,7 +350,7 @@ struct JarvisLeftDeck: View {
                                        startPoint: .topLeading, endPoint: .bottomTrailing),
                         in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8)
-                .stroke(lit ? Color(red: 1, green: 0.78, blue: 0.36) : card.accent.opacity(0.48), lineWidth: lit ? 2 : 1))
+                .stroke(lit ? Color(red: 1, green: 0.78, blue: 0.36) : card.accent.opacity(front ? 0.8 : 0.4), lineWidth: lit ? 2 : (front ? 1.4 : 1)))
             .shadow(color: lit ? Color(red: 1, green: 0.72, blue: 0.28).opacity(0.75) : .clear, radius: lit ? 14 : 0)
             .contentShape(Rectangle())
         }

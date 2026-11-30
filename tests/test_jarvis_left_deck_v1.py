@@ -9,9 +9,12 @@ TALK = (SRC / "JarvisOverlayConversation.swift").read_text()
 
 
 class LeftDeck(unittest.TestCase):
-    def test_seven_full_cards_four_visible(self):
+    def test_seven_cards_on_a_vertical_drum(self):
         self.assertIn("case dev, app, gunsan, tableTennis, wiki, sns, youtube", DECK)
-        self.assertIn("private let visible = 4", DECK)
+        # 세로 원통: x축으로 기울이고, 정면에서 멀수록 작고 흐리게
+        self.assertIn("rotation3DEffect(.degrees(-angle), axis: (x: 1, y: 0, z: 0)", DECK)
+        self.assertIn(".offset(y: radius * sin(radians))", DECK)
+        self.assertIn("if abs(d) < 0.5 { open(card) }", DECK)   # 정위치 카드만 열고, 옆 카드는 굴려 온다
         # 예전 한 줄짜리 WIKI·SNS 버튼은 없어지고 큰 카드가 같은 식별자를 쓴다
         self.assertNotIn('Text("SNS / YOUTUBE")', UI)
         self.assertIn('"jarvis-channel-overview"', DECK)
@@ -28,6 +31,7 @@ class LeftDeck(unittest.TestCase):
         self.assertIn("JarvisDeckBus.shared.spin(to: card)", TALK)
         self.assertIn("guard liveDashboard.isVisible, liveDashboard.mode == .overview", TALK)
         self.assertIn("highlighted = request.card", DECK)
+        self.assertIn("move(to: Double(current - distance)", DECK)   # 위에서 아래로 굴러 내려온다
         self.assertIn("open(request.card)", DECK)
         self.assertIn('case .sns, .youtube: showChannelOverview = true', UI)
         self.assertIn('case .wiki: model.wikiRoomOpen = true', UI)
