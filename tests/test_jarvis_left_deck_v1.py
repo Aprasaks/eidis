@@ -33,7 +33,8 @@ class LeftDeck(unittest.TestCase):
         self.assertIn("highlighted = request.card", DECK)
         self.assertIn("move(to: Double(current - distance)", DECK)   # 위에서 아래로 굴러 내려온다
         self.assertIn("open(request.card)", DECK)
-        self.assertIn('case .sns, .youtube: showChannelOverview = true', UI)
+        self.assertIn('case .sns: model.channelRoom = .social; showChannelOverview = true', UI)
+        self.assertIn('case .youtube: model.channelRoom = .youtube; showChannelOverview = true', UI)
         self.assertIn('case .wiki: model.wikiRoomOpen = true', UI)
 
     def test_real_values_only(self):

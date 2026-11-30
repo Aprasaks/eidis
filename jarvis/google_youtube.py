@@ -141,6 +141,8 @@ class GoogleYouTubeConnection:
         self.pending: dict | None = None
         self.cache: dict | None = None
         self.cache_at = 0.0
+        self.detail_cache: dict | None = None
+        self.detail_cache_at = 0.0
         self.access_token: str | None = None
         self.access_expires_at = 0.0
 
@@ -301,3 +303,106 @@ class GoogleYouTubeConnection:
             self.cache = basic
             self.cache_at = time.monotonic()
         return basic
+
+    # ── 상세 분석 (YouTube 작업실 · 2026-11-30) ─────────────────────────────
+    # 이미 받은 읽기 권한(youtube.readonly · yt-analytics.readonly)만 쓴다. 항목마다 따로 조회해서
+    # 하나가 실패해도 나머지는 보이고, 실패한 칸은 이유만 남긴다 (응답 본문은 남기지 않음).
+
+    def _report(self, access: str, start, end, metrics: str, **extra):
+        params = {"ids": "channel==MINE", "startDate": start.isoformat(),
+                  "endDate": end.isoformat(), "metrics": metrics}
+        params.update({k: str(v) for k, v in extra.items()})
+        reply = _request_json(YT_ANALYTICS + "?" + urlencode(params), token=access)
+        names = [h.get("name") for h in reply.get("columnHeaders", []) if isinstance(h, dict)]
+        rows = reply.get("rows", []) or []
+        return [dict(zip(names, row)) for row in rows if isinstance(row, list)]
+
+    def _videos(self, access: str, ids: list[str]) -> dict:
+        if not ids:
+            return {}
+        reply = _request_json("https://youtube.googleapis.com/youtube/v3/videos?" + urlencode({
+            "part": "snippet,statistics,contentDetails", "id": ",".join(ids[:50])}), token=access)
+        found = {}
+        for item in reply.get("items", []):
+            snippet = item.get("snippet", {})
+            stats = item.get("statistics", {})
+            thumbs = snippet.get("thumbnails", {})
+            image = next((t.get("url") for size in ("medium", "high", "default")
+                          if isinstance((t := thumbs.get(size)), dict)
+                          and isinstance(t.get("url"), str) and t["url"].startswith("https://")), None)
+            found[item.get("id")] = {
+                "id": item.get("id"), "title": snippet.get("title", ""),
+                "thumbnail_url": image, "published_at": snippet.get("publishedAt"),
+                "duration": item.get("contentDetails", {}).get("duration"),
+                "views": _int(stats.get("viewCount")), "likes": _int(stats.get("likeCount")),
+                "comments": _int(stats.get("commentCount")),
+            }
+        return found
+
+    def detail(self):
+        with self.lock:
+            if self.detail_cache is not None and time.monotonic() - self.detail_cache_at < 600:
+                return self.detail_cache
+        access = self._access()
+        base = self.summary()
+        today = datetime.now(timezone.utc).date()
+        start = today - timedelta(days=29)
+        end = today - timedelta(days=1)
+        out: dict = {"period_start": start.isoformat(), "period_end": end.isoformat(),
+                     "checked_at": datetime.now(timezone.utc).isoformat(), "errors": {}}
+        daily_metrics = ("views,estimatedMinutesWatched,averageViewDuration,"
+                         "subscribersGained,subscribersLost,likes,comments,shares")
+
+        def section(name, fn):
+            try:
+                out[name] = fn()
+            except YouTubeConnectionError as exc:
+                out[name] = None
+                out["errors"][name] = str(exc)
+            except (TypeError, ValueError, KeyError, AttributeError):
+                out[name] = None
+                out["errors"][name] = "응답 형식을 읽지 못했습니다."
+
+        section("totals", lambda: (self._report(access, start, end,
+                                                daily_metrics + ",averageViewPercentage") or [None])[0])
+        section("daily", lambda: self._report(access, start, end, daily_metrics,
+                                              dimensions="day", sort="day"))
+        section("traffic", lambda: self._report(access, start, end, "views,estimatedMinutesWatched",
+                                                dimensions="insightTrafficSourceType", sort="-views",
+                                                maxResults=8))
+        section("countries", lambda: self._report(access, start, end, "views,estimatedMinutesWatched",
+                                                  dimensions="country", sort="-views", maxResults=8))
+        section("devices", lambda: self._report(access, start, end, "views",
+                                                dimensions="deviceType", sort="-views"))
+        section("demographics", lambda: self._report(access, start, end, "viewerPercentage",
+                                                     dimensions="ageGroup,gender", sort="ageGroup,gender"))
+        section("content_types", lambda: self._report(access, start, end,
+                                                      "views,estimatedMinutesWatched,averageViewDuration",
+                                                      dimensions="creatorContentType", sort="-views"))
+
+        def top_videos():
+            rows = self._report(access, start, end,
+                                "views,estimatedMinutesWatched,averageViewDuration,"
+                                "averageViewPercentage,subscribersGained,likes",
+                                dimensions="video", sort="-views", maxResults=10)
+            info = self._videos(access, [r.get("video") for r in rows if isinstance(r.get("video"), str)])
+            return [{**r, **info.get(r.get("video"), {"id": r.get("video")})} for r in rows]
+        section("top_videos", top_videos)
+
+        def recent():
+            ids = [v.get("id") for v in (base.get("recent_videos") or []) if isinstance(v.get("id"), str)]
+            info = self._videos(access, ids)
+            return [info[i] for i in ids if i in info]
+        section("recent_videos", recent)
+
+        with self.lock:
+            self.detail_cache = out
+            self.detail_cache_at = time.monotonic()
+        return out
+
+
+def _int(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None

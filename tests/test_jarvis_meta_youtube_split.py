@@ -11,8 +11,9 @@ class MainOverviewSources(unittest.TestCase):
         self.assertNotIn("projectsCard(scale: scale)",column)
         self.assertNotIn("gitCard(scale: scale)",column)
     def test_meta_and_youtube_do_not_share_card(self):
-        meta=UI.split("private func metaCard(",1)[1].split("private func youtubeCard(",1)[0]
-        youtube=UI.split("private func youtubeCard(",1)[1].split("private func knowledgeCard(",1)[0]
+        meta=UI.split("private func metaCard(",1)[1].split("private func panel<",1)[0]
+        # 2026-11-30: YouTube는 별도 작업실
+        youtube=(Path(__file__).resolve().parents[1]/"macos/Sources/EidisMac/JarvisYouTubeRoom.swift").read_text()
         self.assertIn("SOCIAL / DECHIVE.WIKI",meta)
         self.assertIn("socialProfileRow(.instagram",meta)
         self.assertIn("socialProfileRow(.facebook",meta)
@@ -25,9 +26,9 @@ class MainOverviewSources(unittest.TestCase):
         self.assertIn('jarvis-meta-facebook-connect',meta)
         self.assertIn('jarvis-meta-threads-connect',meta)
         self.assertNotIn("model.youtubeSummary",meta)
-        self.assertIn('panel("YOUTUBE / CHANNEL INTELLIGENCE"',youtube)
+        self.assertIn('"YOUTUBE / CHANNEL STUDIO"',youtube)
         self.assertIn("model.youtubeSummary",youtube)
-        self.assertIn("item.thumbnailUrl",youtube)
+        self.assertIn("summary?.thumbnailUrl",youtube)
         self.assertIn("dialogue.openSocialProfile(.youtube)",youtube)
         self.assertIn("model.connectYouTube()",youtube)
         self.assertNotIn("instagramSnapshot",youtube)

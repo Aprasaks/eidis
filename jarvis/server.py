@@ -66,6 +66,12 @@ class JarvisHandler(BaseHTTPRequestHandler):
                 return self._json(200, {"connected": True, "data": self.youtube.summary()})
             except YouTubeConnectionError as exc:
                 return self._json(200, {"connected": False, "error": str(exc)})
+        if path == "/api/youtube/detail":
+            # YouTube 작업실: 28일 일별·유입 경로·국가·기기·연령/성별·쇼츠/일반·인기 영상 (읽기 전용)
+            try:
+                return self._json(200, {"connected": True, "data": self.youtube.detail()})
+            except YouTubeConnectionError as exc:
+                return self._json(200, {"connected": False, "error": str(exc)})
         if path == "/api/youtube/oauth/callback":
             try:
                 self.youtube.finish(parse_qs(urlsplit(self.path).query))

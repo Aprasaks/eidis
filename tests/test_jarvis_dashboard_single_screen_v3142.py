@@ -41,11 +41,13 @@ class FixedViewportContract(unittest.TestCase):
             segment=UI.split('    private func '+name+'(',1)[1].split('    private func ',1)[0]
             self.assertIn('ScrollView(.vertical)',segment,name)
             self.assertIn('.scrollIndicators(.visible)',segment,name)
-        meta=UI.split('    private func metaCard(',1)[1].split('    private func youtubeCard(',1)[0]
-        youtube=UI.split('    private func youtubeCard(',1)[1].split('    private func ',1)[0]
+        meta=UI.split('    private func metaCard(',1)[1].split('    private func panel<',1)[0]
         self.assertNotIn('ScrollView(.vertical)',meta)
-        self.assertIn('ScrollView(.vertical)',youtube)
-        self.assertIn('jarvis-workroom-youtube-recent-and-analytics',youtube)
+        # YouTube 목록은 YouTube 작업실 안에서 각자 스크롤 (2026-11-30 분리)
+        YT=(ROOT/'macos/Sources/EidisMac/JarvisYouTubeRoom.swift').read_text()
+        videos=YT.split('    private func videoPanel(',1)[1].split('    private func videoRow(',1)[0]
+        self.assertIn('ScrollView(.vertical)',videos)
+        self.assertIn('jarvis-workroom-youtube-recent-and-analytics',videos)
         self.assertIn('jarvis-command-real-checks',UI)
         self.assertIn('RECORDED EVENTS',UI)
     def test_exact_natural_language_opening_and_unmodified_sources(self):

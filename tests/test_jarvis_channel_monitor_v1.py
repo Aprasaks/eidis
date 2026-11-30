@@ -4,6 +4,8 @@ import unittest
 SRC = Path(__file__).resolve().parents[1] / "macos/Sources/EidisMac"
 MONITOR = (SRC / "JarvisChannelMonitorView.swift").read_text()
 CENTER = (SRC / "JarvisCommandCenterView.swift").read_text()
+# 2026-11-30: YouTube는 SNS 방에서 분리된 YouTube 작업실(JarvisYouTubeRoom.swift)
+YOUTUBE_ROOM = (SRC / "JarvisYouTubeRoom.swift").read_text()
 
 
 class ChannelMonitorSplit(unittest.TestCase):
@@ -16,10 +18,10 @@ class ChannelMonitorSplit(unittest.TestCase):
             self.assertNotIn(moved, CENTER)
 
     def test_global_and_domestic_channels_are_labelled_apart(self):
-        meta = MONITOR.split("private func metaCard(", 1)[1].split("private func youtubeCard(", 1)[0]
-        youtube = MONITOR.split("private func youtubeCard(", 1)[1]
+        meta = MONITOR.split("private func metaCard(", 1)[1].split("private func panel<", 1)[0]
         self.assertIn('regionBadge("GLOBAL · 영어권"', meta)
-        self.assertIn('regionBadge("DECHIVE · 국내 · 한국어"', youtube)
+        self.assertIn("국내 · 한국어", YOUTUBE_ROOM)
+        self.assertNotIn("private func youtubeCard(", MONITOR)
 
     def test_states_are_distinct_and_never_claim_connection_without_api(self):
         state = MONITOR.split("private func channelState(", 1)[1].split("private func regionBadge(", 1)[0]

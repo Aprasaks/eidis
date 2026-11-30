@@ -68,6 +68,12 @@ enum JarvisMetaChannels {
 
     /// Threads 게시용 토큰 (JarvisThreadsPublisher 전용 · 헤더로만 사용)
     nonisolated static func threadsToken() -> String? { read(threadsService) }
+    /// Dechive WIKI 페이지 토큰과 페이지 ID (인사이트 조회용 · 읽기만)
+    nonisolated static func facebookPageCredentials() -> (pageID: String, token: String)? {
+        guard let token = read(facebookService),
+              let pageID = UserDefaults.standard.string(forKey: pageIDPreference) else { return nil }
+        return (pageID, token)
+    }
 
     nonisolated private static func read(_ service: String) -> String? {
         let query: [String: Any] = [

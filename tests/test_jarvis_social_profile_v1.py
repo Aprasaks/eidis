@@ -9,6 +9,8 @@ BROWSER = (SRC / 'JarvisOverlayBrowser.swift').read_text()
 CENTER = (SRC / 'JarvisCommandCenterView.swift').read_text()
 # The SNS / YouTube channel monitor moved to its own file; check both.
 CENTER += "\n" + (SRC / 'JarvisChannelMonitorView.swift').read_text()
+# 2026-11-30: YouTube는 SNS 방에서 분리된 YouTube 작업실(JarvisYouTubeRoom.swift)
+CENTER += "\n" + (SRC / 'JarvisYouTubeRoom.swift').read_text()
 META = (SRC / 'JarvisMetaChannels.swift').read_text()
 INSTAGRAM = (SRC / 'JarvisMetaInstagramService.swift').read_text()
 YOUTUBE = (ROOT / 'jarvis' / 'google_youtube.py').read_text()

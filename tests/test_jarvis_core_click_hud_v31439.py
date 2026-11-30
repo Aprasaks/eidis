@@ -7,6 +7,8 @@ BASE=ROOT/'macos/Sources/EidisMac'
 UI=(BASE/'JarvisCommandCenterView.swift').read_text()
 # The SNS / YouTube channel monitor moved to its own file; check both.
 UI += "\n" + (BASE/'JarvisChannelMonitorView.swift').read_text()
+# 2026-11-30: YouTube는 SNS 방에서 분리된 YouTube 작업실(JarvisYouTubeRoom.swift)
+UI += "\n" + (BASE/'JarvisYouTubeRoom.swift').read_text()
 OVERLAY=(BASE/'JarvisFullscreenOverlay.swift').read_text()
 AGENTS=(BASE/'JarvisAgentTerminalBay.swift').read_text()
 GEO=(BASE/'JarvisOverviewGeometry.swift').read_text()
@@ -58,6 +60,6 @@ class ClickableCoreHUD(unittest.TestCase):
         self.assertIn('jarvis-workroom-youtube-recent-and-analytics',UI)
         self.assertIn('광고 집행 · 미연결 (Meta Ads API)',UI)
         self.assertNotIn('CLI --version 실행',UI)
-        self.assertIn('readableTime(item.checkedAt)',UI)
+        self.assertIn('store.detail?.checkedAt',UI)   # YouTube 작업실: 실제 API 확인 시각 (2026-11-30)
 
 if __name__=='__main__':unittest.main()

@@ -107,8 +107,17 @@ struct JarvisCommandCenterView: View {
                     .frame(width: width, height: height)
                     .transition(.opacity.combined(with: .scale(scale: 0.98)))
                     .zIndex(22)
+                } else if showChannelOverview && model.channelRoom == .youtube {
+                    // 2026-11-30: YouTube 작업실은 SNS 작업실과 분리 (YouTube Analytics 상세)
+                    JarvisYouTubeRoomView(model: model, dialogue: dialogue) {
+                        withAnimation(.easeInOut(duration: 0.28)) { showChannelOverview = false }
+                    }
+                    .padding(outer)
+                    .frame(width: width, height: height)
+                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
+                    .zIndex(21)
                 } else if showChannelOverview {
-                    // SNS / YouTube workroom: same full-size layer as project workrooms.
+                    // SNS workroom (Instagram · Threads · Facebook): same full-size layer as project workrooms.
                     JarvisChannelMonitorView(model: model, dialogue: dialogue, agentBay: agentBay) {
                         withAnimation(.easeInOut(duration: 0.28)) { showChannelOverview = false }
                     }
@@ -177,7 +186,8 @@ struct JarvisCommandCenterView: View {
             withAnimation(.easeInOut(duration: 0.28)) {
                 switch card {
                 case .wiki: model.wikiRoomOpen = true
-                case .sns, .youtube: showChannelOverview = true   // SNS 방 안에 YouTube 카드가 있다
+                case .sns: model.channelRoom = .social; showChannelOverview = true
+                case .youtube: model.channelRoom = .youtube; showChannelOverview = true
                 default: if let project = card.project { model.workroomProject = project }
                 }
             }

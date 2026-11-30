@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// SNS / YouTube workroom, a full-size layer like the DECHIVE.DEV workroom,
-/// opened from the overview's "SNS / YOUTUBE" button. Every number comes from
+/// SNS workroom (Instagram · Threads · Facebook), a full-size layer like the DECHIVE.DEV workroom,
+/// opened from the overview's SNS card. YouTube has its own room since 2026-11-30 (JarvisYouTubeRoomView). Every number comes from
 /// a live, read-only platform API; unknown values stay "—". Tokens stay in
 /// Keychain and never reach this view or the Claude Code prompt.
 /// DECHIVE.WIKI (global, English) and DECHIVE (domestic, Korean) are shown apart.
@@ -41,6 +41,7 @@ struct JarvisChannelMonitorView: View {
     @ObservedObject private var publisher = JarvisInstagramPublisher.shared
     @ObservedObject private var growth = JarvisGrowthLog.shared
     @ObservedObject private var threadsPublisher = JarvisThreadsPublisher.shared
+    @ObservedObject private var insights = JarvisSocialInsights.shared
 
     private let amber = Color(red: 0.94, green: 0.67, blue: 0.30)
     private let muted = Color(red: 0.64, green: 0.66, blue: 0.68)
@@ -60,7 +61,8 @@ struct JarvisChannelMonitorView: View {
                     VStack(spacing: 14) {
                         metaCard(scale: scale)
                             .fixedSize(horizontal: false, vertical: true)
-                        youtubeCard(scale: scale)
+                        // 2026-11-30: YouTube는 별도 작업실(JarvisYouTubeRoomView)로 분리. 이 자리는 IG·Threads·FB 인사이트.
+                        JarvisSocialInsightsPanel(scale: scale)
                     }
                     .frame(width: max(280, geo.size.width * 0.29))
                     if studioMode == 0 {
@@ -401,7 +403,8 @@ struct JarvisChannelMonitorView: View {
         let weekAgo = Date().addingTimeInterval(-7 * 86_400)
         let lastWeek = feed.filter { ($0.date ?? .distantPast) > weekAgo }.count
         let reactions = instagramPosts.reduce(0) { $0 + ($1.like_count ?? 0) + ($1.comments_count ?? 0) }
-        let yt = model.youtubeSummary?.connected == true ? model.youtubeSummary?.data : nil
+        let igReach = insights.instagram?.metrics.first(where: { $0.id == "reach" })?.value
+        let threadsViews = insights.threads?.metrics.first(where: { $0.id == "views" })?.value
         return HStack(spacing: 12) {
             kpiTile("GLOBAL 팔로워", knownFollowers.isEmpty ? "—" : knownFollowers.reduce(0, +).formatted(),
                     "확인 \(knownFollowers.count)/3 채널 · IG+Threads+FB", tint: mint, scale: scale,
@@ -413,10 +416,9 @@ struct JarvisChannelMonitorView: View {
                     "최근 게시물 API 기준", tint: claudeAccent, scale: scale)
             kpiTile("IG 반응", feedLoaded && !instagramPosts.isEmpty ? reactions.formatted() : "—",
                     "최근 \(instagramPosts.count)개 좋아요+댓글", tint: .pink, scale: scale)
-            kpiTile("YOUTUBE 구독자", yt?.subscriberCount ?? "—", "DECHIVE · 국내", tint: .red.opacity(0.85), scale: scale,
-                    trend: growth.series("youtubeSubscribers"))
-            kpiTile("YT 기간 조회수", yt?.analytics.map { $0.views.formatted() } ?? "—",
-                    yt.map { $0.periodStart + " ~ " + $0.periodEnd } ?? "YouTube Analytics", tint: .red.opacity(0.85), scale: scale)
+            kpiTile("IG 28일 도달", igReach.map { $0.formatted() } ?? "—", "Instagram Insights", tint: .pink, scale: scale)
+            kpiTile("THREADS 28일 조회", threadsViews.map { $0.formatted() } ?? "—", "Threads Insights",
+                    tint: .white.opacity(0.85), scale: scale)
         }
         .accessibilityIdentifier("jarvis-sns-kpi-strip")
     }
@@ -1225,115 +1227,6 @@ struct JarvisChannelMonitorView: View {
                         .accessibilityIdentifier("jarvis-meta-content-studio")
                 }
                 .font(.system(size: 10 * scale))
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private func youtubeCard(scale: CGFloat) -> some View {
-        panel("YOUTUBE / CHANNEL INTELLIGENCE", symbol: "play.rectangle", scale: scale) {
-            VStack(alignment: .leading, spacing: 7 * scale) {
-                regionBadge("DECHIVE · 국내 · 한국어", scale: scale)
-                if let reply = model.youtubeSummary, reply.connected, let item = reply.data {
-                    Button {
-                        _ = dialogue.openSocialProfile(.youtube)
-                    } label: {
-                        HStack(spacing: 10 * scale) {
-                            profileAvatar(JarvisMetaChannels.safeAvatar(item.thumbnailUrl),
-                                          channel: .youtube, scale: scale)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(item.channelTitle)
-                                    .font(.system(size: 12 * scale, weight: .semibold))
-                                    .foregroundStyle(.white)
-                                Text("연결된 채널")
-                                    .font(.system(size: 9 * scale)).foregroundStyle(muted)
-                            }
-                            Spacer(minLength: 0)
-                            Image(systemName: "arrow.up.right.square").foregroundStyle(amber)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("jarvis-social-open-youtube")
-                    HStack(spacing: 15 * scale) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("구독자").foregroundStyle(muted)
-                            Text(item.subscriberCount ?? "—").foregroundStyle(.white).fontWeight(.semibold)
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("영상").foregroundStyle(muted)
-                            Text(item.videoCount ?? "—").foregroundStyle(.white).fontWeight(.semibold)
-                        }
-                        if let views = item.channelViews {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("전체 조회수").foregroundStyle(muted)
-                                Text(views).foregroundStyle(.white).fontWeight(.semibold)
-                            }
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .font(.system(size: 10 * scale, design: .monospaced))
-                    Text("YouTube API · 최근 확인 " + readableTime(item.checkedAt))
-                        .font(.system(size: 9 * scale)).foregroundStyle(mint)
-                        .lineLimit(1)
-                    Rectangle().fill(amber.opacity(0.17)).frame(height: 1)
-                    ScrollView(.vertical) {
-                        VStack(alignment: .leading, spacing: 8 * scale) {
-                            if let analytics = item.analytics {
-                                Text("ANALYTICS / " + item.periodStart + " ~ " + item.periodEnd)
-                                    .font(.system(size: 9 * scale, design: .monospaced))
-                                    .foregroundStyle(amber)
-                                HStack(spacing: 12 * scale) {
-                                    labelValue("기간 조회수", analytics.views.formatted(), scale: scale)
-                                    labelValue("구독자 증가", analytics.subscribersGained.formatted(), scale: scale)
-                                    labelValue("시청시간", String(format: "%.1f시간",
-                                        analytics.estimatedMinutesWatched / 60), scale: scale)
-                                }
-                            } else {
-                                Text("YouTube Analytics: " + (item.analyticsError ?? "분석 정보 확인 불가"))
-                                    .font(.system(size: 9 * scale))
-                                    .foregroundStyle(muted)
-                                    .lineLimit(2)
-                            }
-                            Rectangle().fill(amber.opacity(0.17)).frame(height: 1)
-                            Text("최근 업로드")
-                                .font(.system(size: 10 * scale, weight: .medium))
-                                .foregroundStyle(amber)
-                            if let videos = item.recentVideos, !videos.isEmpty {
-                                ForEach(videos.prefix(5)) { video in
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(video.title)
-                                            .font(.system(size: 10 * scale))
-                                            .foregroundStyle(.white.opacity(0.9))
-                                            .lineLimit(2)
-                                        Text(readableTime(video.publishedAt))
-                                            .font(.system(size: 9 * scale, design: .monospaced))
-                                            .foregroundStyle(muted)
-                                    }
-                                }
-                            } else {
-                                Text(item.recentVideosError ?? "최근 영상 자료 확인 불가")
-                                    .font(.system(size: 9 * scale)).foregroundStyle(muted)
-                                    .lineLimit(2)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .frame(maxHeight: .infinity)
-                    .scrollIndicators(.visible)
-                    .accessibilityIdentifier("jarvis-workroom-youtube-recent-and-analytics")
-                } else {
-                    Text(model.youtubeSummary?.error ?? "YouTube 채널 연결 필요")
-                        .font(.system(size: 10 * scale)).foregroundStyle(muted)
-                        .lineLimit(3)
-                    Button("Google 계정 연결") { Task { await model.connectYouTube() } }
-                        .buttonStyle(.bordered)
-                        .disabled(model.youtubeIsConnecting)
-                        .accessibilityIdentifier("jarvis-youtube-google-connect")
-                    Button("인증 JSON 선택") { model.importYouTubeClient() }
-                        .buttonStyle(.borderless)
-                        .font(.system(size: 9 * scale))
-                        .accessibilityIdentifier("jarvis-youtube-oauth-file-import")
-                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

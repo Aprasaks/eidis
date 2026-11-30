@@ -7,6 +7,8 @@ SRC = ROOT / "macos/Sources/EidisMac"
 UI = (SRC / "JarvisCommandCenterView.swift").read_text()
 # The SNS / YouTube channel monitor moved to its own file; check both.
 UI += "\n" + (SRC / "JarvisChannelMonitorView.swift").read_text()
+# 2026-11-30: YouTube는 SNS 방에서 분리된 YouTube 작업실(JarvisYouTubeRoom.swift)
+YT = (SRC / "JarvisYouTubeRoom.swift").read_text()
 AGENTS = (SRC / "JarvisAgentTerminalBay.swift").read_text()
 ROUTE = (SRC / "JarvisLiveDashboard.swift").read_text()
 OVERLAY = (SRC / "JarvisFullscreenOverlay.swift").read_text()
@@ -23,15 +25,17 @@ class LiveWorkroomContract(unittest.TestCase):
         self.assertIn('showChannelOverview = true', left)
         self.assertNotIn('projectsCard(scale:', left)
         self.assertIn('metaCard(scale: scale)', UI)  # SNS workroom scales like project workrooms
-        self.assertIn('youtubeCard(scale: scale)', UI)
+        self.assertIn('JarvisYouTubeRoomView(model: model, dialogue: dialogue)', UI)
+        self.assertIn('JarvisSocialInsightsPanel(scale: scale)', UI)
 
     def test_youtube_expanded_area_is_backed_by_real_api_data(self):
-        youtube = UI.split('private func youtubeCard(',1)[1].split('private func knowledgeCard(',1)[0]
-        self.assertIn('item.analytics', youtube)
-        self.assertIn('item.recentVideos', youtube)
-        self.assertIn('item.checkedAt', youtube)
-        self.assertIn('item.analyticsError', youtube)
-        self.assertIn('item.recentVideosError', youtube)
+        # YouTube 작업실: /api/youtube/detail 실제 보고서만, 실패한 칸은 이유 표시
+        self.assertIn('/api/youtube/detail', YT)
+        for key in ('"daily"', '"traffic"', '"countries"', '"devices"', '"demographics"', '"content_types"',
+                    '"top_videos"', '"recent_videos"'):
+            self.assertIn(key, YT)
+        self.assertIn('d.errors["daily"]', YT)
+        self.assertIn('store.detail?.checkedAt', YT)
 
     def test_command_router_opens_and_closes_workroom(self):
         self.assertIn('"작업실"', ROUTE)

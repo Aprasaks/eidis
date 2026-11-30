@@ -227,9 +227,15 @@ final class JarvisLiveDashboard: ObservableObject {
     @Published var workroomProject: JarvisWorkroomProject? = nil
     /// SNS / YouTube 작업실이 열려 있는지. 뷰(@State)가 아닌 모델에 두어야
     /// Esc 한 단계 뒤로 가기와 코어 버튼이 "작업실이 열려 있음"을 알 수 있다.
-    @Published var snsRoomOpen = false
+    @Published var snsRoomOpen = false {
+        // 방이 닫히면 기본(SNS)으로: 다른 경로(시간표·폰)가 snsRoomOpen만 켜도 SNS 방이 열리게
+        didSet { if !snsRoomOpen && channelRoom != .social { channelRoom = .social } }
+    }
     /// DECHIVE.WIKI 작업실(지식 지도). SNS 방과 같은 층에서 열리고 Esc로 닫힌다.
     @Published var wikiRoomOpen = false
+    /// snsRoomOpen일 때 어느 채널 방인지 (2026-11-30: SNS와 YouTube 작업실 분리).
+    /// 여닫기·Esc는 snsRoomOpen 하나로 그대로 처리하고, 보여 줄 방만 이 값으로 고른다.
+    @Published var channelRoom: JarvisChannelRoom = .social
     @Published private(set) var mode: JarvisLiveDashboardMode = .overview
     @Published private(set) var isLoading = false
     @Published private(set) var isRefreshing = false
@@ -768,3 +774,6 @@ final class JarvisLiveDashboard: ObservableObject {
         session.invalidateAndCancel()
     }
 }
+
+/// 채널 작업실 종류: SNS(Instagram·Threads·Facebook) / YouTube
+enum JarvisChannelRoom: String { case social, youtube }
