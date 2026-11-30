@@ -31,6 +31,11 @@ MODEL = pathlib.Path.home() / ".jarvis-lab/wakeword/hey_jarvis_v0.1.onnx"
 # "이디스" 호출어 (tools/wakeword/train_eidis.py · P8 E3). 있으면 같이 듣는다.
 EIDIS_MODEL = pathlib.Path.home() / ".jarvis-lab/wakeword/eidis_wake.onnx"
 EIDIS_THRESHOLD = 0.8
+# "Hey EIDIS" 호출어 (tools/wakeword/train_hey_eidis.py · 2026-12-01). 바탕화면에서도 "Hey JARVIS"처럼 이디스를 켠다.
+# 한 프레임 반짝임에 깨지 않게 HEY_EIDIS_FRAMES 연속으로 넘어야 한다.
+HEY_EIDIS_MODEL = pathlib.Path.home() / ".jarvis-lab/wakeword/hey_eidis_wake.onnx"
+HEY_EIDIS_THRESHOLD = 0.95
+HEY_EIDIS_FRAMES = 2
 RATE, CHUNK = 16000, 1280          # 80 ms frames (openWakeWord standard)
 THRESHOLD = 0.6
 COOLDOWN = 10.0
@@ -92,12 +97,15 @@ class CrashGuard:
 
 
 def main():
-    models = [str(MODEL)] + ([str(EIDIS_MODEL)] if EIDIS_MODEL.exists() else [])
+    models = [str(MODEL)] + ([str(EIDIS_MODEL)] if EIDIS_MODEL.exists() else []) \
+        + ([str(HEY_EIDIS_MODEL)] if HEY_EIDIS_MODEL.exists() else [])
     model = Model(wakeword_models=models, inference_framework="onnx")
+    hey_streak = 0
     last_hit = 0.0
     guard = CrashGuard()
     guard_tick = time.time()
-    log("listening for 'Hey JARVIS'" + (" and 'EIDIS'" if len(models) > 1 else ""))
+    log("listening for 'Hey JARVIS'" + (" + 'EIDIS'" if EIDIS_MODEL.exists() else "")
+        + (" + 'Hey EIDIS'" if HEY_EIDIS_MODEL.exists() else ""))
     with sd.InputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=CHUNK) as stream:
         heard = 0.0
         last_minute = 0
@@ -122,11 +130,20 @@ def main():
                 scores = model.predict(pcm)
                 jarvis = float(scores.get(MODEL.stem, 0.0))
                 eidis = float(scores.get(EIDIS_MODEL.stem, 0.0))
+                hey_eidis = float(scores.get(HEY_EIDIS_MODEL.stem, 0.0))
+                hey_streak = hey_streak + 1 if hey_eidis >= HEY_EIDIS_THRESHOLD else 0
                 now = time.time()
                 if jarvis >= THRESHOLD and now - last_hit > COOLDOWN:
                     # "Hey JARVIS" → 흰빛→금빛 코어 · Welcome home · 대시보드
                     last_hit = now
                     log(f"wake {jarvis:.2f}")
+                    subprocess.run(["/usr/bin/open", "jarvis-mac://wake-dashboard"], check=False)
+                    model.reset()
+                elif hey_streak >= HEY_EIDIS_FRAMES and now - last_hit > COOLDOWN:
+                    # "Hey EIDIS" → "Hey JARVIS"와 같은 전체 켜기 (코어 생성 · Welcome home · 대시보드)
+                    last_hit = now
+                    hey_streak = 0
+                    log(f"hey eidis {hey_eidis:.2f}")
                     subprocess.run(["/usr/bin/open", "jarvis-mac://wake-dashboard"], check=False)
                     model.reset()
                 elif eidis >= EIDIS_THRESHOLD and now - last_hit > COOLDOWN:
@@ -137,6 +154,7 @@ def main():
                     model.reset()
                 if open_frames == 0:
                     model.reset()                      # gate closes: rest the model
+                    hey_streak = 0
             now = time.time()
             if now - guard_tick >= guard.interval():
                 guard_tick = now
