@@ -8,6 +8,7 @@ struct JARVISSocialSnapshot: Decodable {
     let channels: [JARVISSocialChannel]
     let carousel: JARVISSocialCarousel?
     let summary: Summary?          // 위젯용 (이전 Mac 빌드에서는 없음)
+    let threadFixes: [JARVISThreadFix]?   // 500자를 넘어 줄인 Threads 글 (따로 승인)
 
     struct Summary: Decodable {
         let waitingApprovals: Int?
@@ -58,6 +59,17 @@ struct JARVISSocialCarousel: Decodable {
     let threadText: String?
 }
 
+/// 승인된 글의 Threads 글이 500자를 넘어서 이디스가 줄인 글. 이 글만 따로 승인한다 (인스타 승인은 그대로).
+struct JARVISThreadFix: Decodable, Identifiable {
+    let runID: String
+    let title: String
+    let text: String
+    let digest: String
+    let originalCount: Int
+    let count: Int
+    var id: String { runID }
+}
+
 // MARK: - 화면
 
 /// 아이폰 SNS 화면: Mac 자비스가 만든 캐러셀을 미리 보고 승인/반려한다.
@@ -81,6 +93,7 @@ struct JARVISMobileSocialView: View {
                 .buttonStyle(.borderedProminent).tint(JARVISPalette.gold)
             }
             channelGrid
+            ForEach(nearby.socialSnapshot?.threadFixes ?? []) { fix in threadFixCard(fix) }
             if let carousel = nearby.socialSnapshot?.carousel {
                 carouselCard(carousel)
             } else if nearby.socialSnapshot != nil {
@@ -139,6 +152,42 @@ struct JARVISMobileSocialView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
             .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 15))
+    }
+
+    private func threadFixCard(_ fix: JARVISThreadFix) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Text("Threads 글 줄임 · 승인 필요")
+                    .font(.system(size: 11, weight: .semibold))
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(JARVISPalette.gold.opacity(0.18), in: Capsule())
+                    .foregroundStyle(JARVISPalette.gold)
+                Text("\(fix.originalCount)자 → \(fix.count)자 (최대 500)")
+                    .font(.system(size: 11)).foregroundStyle(JARVISPalette.muted)
+                Spacer()
+            }
+            Text(fix.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(JARVISPalette.white)
+            Text(fix.text)
+                .font(.system(size: 13))
+                .foregroundStyle(JARVISPalette.white.opacity(0.9))
+                .textSelection(.enabled)
+            HStack(spacing: 10) {
+                Button { nearby.decideThreadFix(fix, approve: false) } label: {
+                    Label("버리기", systemImage: "xmark").frame(maxWidth: .infinity).padding(.vertical, 6)
+                }
+                .buttonStyle(.bordered).tint(.gray)
+                Button { nearby.decideThreadFix(fix, approve: true) } label: {
+                    Label("이 글로 승인", systemImage: "checkmark").frame(maxWidth: .infinity).padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent).tint(JARVISPalette.gold)
+            }
+            .disabled(nearby.socialDeciding)
+            Text("승인하면 다음 09~11시에 이 글로 Threads에 올라가요. 인스타 게시와 승인은 그대로예요.")
+                .font(.system(size: 10)).foregroundStyle(JARVISPalette.muted)
+        }
+        .padding(15)
+        .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 15))
+        .overlay(RoundedRectangle(cornerRadius: 15).stroke(JARVISPalette.gold.opacity(0.5), lineWidth: 0.75))
     }
 
     private func carouselCard(_ carousel: JARVISSocialCarousel) -> some View {

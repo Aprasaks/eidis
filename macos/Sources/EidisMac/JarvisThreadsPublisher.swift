@@ -4,6 +4,7 @@ import Foundation
 ///
 /// - 대상: meta.status가 approved 또는 posted 이고, threads.txt가 있고, 아직 Threads 게시 기록이 없는 실행.
 /// - 승인 확인: approval.json digest == 지금 파일 digest (threads.txt 포함). 바뀌었으면 게시하지 않는다.
+/// - 길이: 500자를 넘으면 원래 글은 보내지 않고, 따로 승인된 줄인 글(JarvisThreadsFix)만 보낸다.
 /// - 시간: 09:00~11:00 KST (미국 저녁) 하루 한 번만 시도, 실패해도 자동 재시도하지 않는다.
 /// - 중복 방지: 게시 직전 "publishing" 기록 → 결과 불명이면 다시 올리지 않는다.
 /// - 토큰은 Keychain에서 읽어 Authorization 헤더로만 보낸다.
@@ -21,6 +22,7 @@ final class JarvisThreadsPublisher: ObservableObject {
         task = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.publishIfDue()
+                await JarvisThreadsFix.sweep()   // 너무 긴 승인 글 → 줄인 글 미리 만들어 승인 요청
                 do { try await Task.sleep(for: .seconds(60)) } catch { return }
             }
         }
@@ -37,6 +39,7 @@ final class JarvisThreadsPublisher: ObservableObject {
             ["approved", "posted"].contains(JarvisInstagramPublisher.status(of: dir) ?? "")
                 && FileManager.default.fileExists(atPath: dir.appendingPathComponent("threads.txt").path)
                 && record(dir) == nil
+                && JarvisThreadsFix.postableText(dir) != nil   // 너무 긴 글은 그날 기회를 쓰지 않는다
         }
     }
 
@@ -99,8 +102,10 @@ final class JarvisThreadsPublisher: ObservableObject {
         guard let raw = try? String(contentsOf: dir.appendingPathComponent("threads.txt"), encoding: .utf8) else {
             return finish("failed", ["error": "threads.txt 없음"])
         }
-        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, text.count <= 500 else { return finish("failed", ["error": "글 길이 오류 (\(text.count)자, 최대 500)"]) }
+        // 원래 글이 한도 안이면 그대로, 넘으면 DECHIVE가 따로 승인한 줄인 글만 보낸다.
+        guard let text = JarvisThreadsFix.postableText(dir) else {
+            return finish("failed", ["error": "글 길이 오류 (\(JarvisThreadsLength.count(raw))자, 최대 \(JarvisThreadsLength.limit)) · 줄인 글 승인 필요"])
+        }
 
         let base = "https://graph.threads.net/v1.0/me"
         let (cStatus, cJSON) = await Self.request(URL(string: base + "/threads")!, token: token,

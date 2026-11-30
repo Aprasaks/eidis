@@ -23,7 +23,7 @@ class GrowthThreadsCore(unittest.TestCase):
         self.assertIn("(9 * 60 ..< 11 * 60).contains(minutes)", src)
         self.assertIn('Self.record(dir)?["result"] as? String == "publishing"', src)
         self.assertIn('req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")', src)
-        self.assertIn("text.count <= 500", src)
+        self.assertIn("JarvisThreadsFix.postableText(dir)", src)
         runner = read("JarvisCarouselRunner.swift")
         self.assertIn('dir.appendingPathComponent("threads.txt")', runner)
         self.assertIn("## threads.txt", runner)

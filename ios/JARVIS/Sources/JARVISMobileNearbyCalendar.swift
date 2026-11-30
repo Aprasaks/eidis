@@ -564,6 +564,30 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
         }
     }
 
+    /// 500자를 넘어 줄인 Threads 글만 따로 승인/반려한다 (인스타 승인은 그대로).
+    func decideThreadFix(_ fix: JARVISThreadFix, approve: Bool) {
+        guard !socialDeciding else { return }
+        let id = UUID().uuidString
+        socialDeciding = true
+        socialDecisionStatus = approve ? "Threads 글 승인 전송 중" : "Threads 글 버리는 중"
+        let object: [String: Any] = ["kind": "approveSocialPost", "requestID": id, "target": "threadsFix",
+                                     "runID": fix.runID, "digest": fix.digest,
+                                     "decision": approve ? "approve" : "reject", "ownerApproved": true]
+        sendToMac(object, id: id, expect: "socialApprovalResult", timeout: 20) { [weak self] data in
+            guard let self else { return }
+            self.socialDeciding = false
+            let reply = data.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
+            switch reply?["status"] as? String {
+            case "approved": self.socialDecisionStatus = "줄인 Threads 글 승인 · 다음 09시에 게시돼요"
+            case "rejected": self.socialDecisionStatus = "줄인 Threads 글을 버렸어요 · 이 글은 Threads에 안 올라가요"
+            case "changed": self.socialDecisionStatus = "그 사이 글이 바뀌었어요. 새로고침 후 다시 확인하세요."
+            case "notReviewable", "notFound": self.socialDecisionStatus = "이미 처리된 글이에요."
+            default: self.socialDecisionStatus = "응답 없음 · 새로고침해 실제 상태를 확인하세요."
+            }
+            self.refreshSocial()
+        }
+    }
+
     /// 잠금화면 알림용 기기 토큰을 Mac에 한 번 등록한다 (토큰이 바뀌면 다시 등록).
     func registerPushIfNeeded() {
         let defaults = UserDefaults.standard

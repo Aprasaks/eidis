@@ -133,6 +133,7 @@ enum JarvisSocialRemote {
             "channels": await channels()
         ]
         if let carousel = latestCarousel() { reply["carousel"] = carousel }
+        reply["threadFixes"] = JarvisThreadsFix.pendingList()
         // 아이폰 위젯용 요약: 승인 대기 수, 22시 게시 예정 제목, YouTube 구독자 (성장 기록의 오늘 값)
         let queue = JarvisCarouselRunner.shared.approvalQueue()
         var summary: [String: Any] = ["waitingApprovals": queue.waiting]
@@ -156,6 +157,16 @@ enum JarvisSocialRemote {
     static func decide(_ object: [String: Any], requestID: String) -> [String: Any] {
         func reply(_ status: String) -> [String: Any] {
             ["kind": "socialApprovalResult", "requestID": requestID, "status": status]
+        }
+        // 줄인 Threads 글만 따로 승인 (인스타 승인은 그대로)
+        if object["target"] as? String == "threadsFix" {
+            guard object["ownerApproved"] as? Bool == true,
+                  let runID = object["runID"] as? String,
+                  let digest = object["digest"] as? String,
+                  digest.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil,
+                  let decision = object["decision"] as? String,
+                  ["approve", "reject"].contains(decision) else { return reply("invalid") }
+            return reply(JarvisThreadsFix.decide(runID: runID, digest: digest, approve: decision == "approve"))
         }
         guard object["ownerApproved"] as? Bool == true,
               let runID = object["runID"] as? String,

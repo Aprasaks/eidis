@@ -380,6 +380,7 @@ final class JarvisCarouselRunner: ObservableObject {
         case .draft:
             guard code == 0 else { return fail("Claude Code가 오류로 끝났습니다 (코드 \(code)).") }
             guard await renderAll(dir) else { return }
+            guard await checkTextLimits(dir) else { return }
             launchClaude(in: dir, phase: .check)
         case .check:
             let review = (try? String(contentsOf: dir.appendingPathComponent("review.md"), encoding: .utf8)) ?? ""
@@ -401,6 +402,42 @@ final class JarvisCarouselRunner: ObservableObject {
             saveMeta()
             append("검토 대기 · 게시는 승인 후에만 진행됩니다.")
         }
+    }
+
+    /// 글자 수 검수: Claude는 글자를 셀 수 없으니 이디스가 직접 센다.
+    /// Threads 500자를 넘으면 승인 전에 줄이기 루프로 고친다. 인스타 캡션 2,200자·해시태그 30개도 확인한다.
+    private func checkTextLimits(_ dir: URL) async -> Bool {
+        let threadsFile = dir.appendingPathComponent("threads.txt")
+        if let thread = try? String(contentsOf: threadsFile, encoding: .utf8) {
+            let n = JarvisThreadsLength.count(thread)
+            if JarvisThreadsLength.fits(thread) {
+                append("📏 Threads 글 \(n)자 · 한도 \(JarvisThreadsLength.limit)자 안")
+            } else {
+                stage = .writing
+                append("📏 Threads 글 \(n)자 · 한도 \(JarvisThreadsLength.limit)자 초과 → 줄이기 시작")
+                if let short = await JarvisThreadsShortener.shorten(thread, log: { [weak self] in self?.append($0) }) {
+                    do {
+                        try (short + "\n").write(to: threadsFile, atomically: true, encoding: .utf8)
+                        threadText = short
+                        append("✅ Threads 글 \(n)자 → \(JarvisThreadsLength.count(short))자로 줄임 (사실은 그대로)")
+                    } catch {
+                        self.error = "Threads 글을 저장하지 못했습니다 · 승인 전 확인 필요"
+                    }
+                } else {
+                    self.error = "Threads 글 \(n)자 · 500자 초과를 자동으로 못 줄였습니다 · 승인 전 확인 필요"
+                    append("⚠️ " + (self.error ?? ""))
+                }
+            }
+        }
+        if let caption = try? String(contentsOf: dir.appendingPathComponent("caption.txt"), encoding: .utf8) {
+            let tags = Self.matches(#"#[\p{L}\p{N}_]+"#, in: caption).count
+            if caption.count > 2200 || tags > 30 {
+                self.error = "인스타 캡션 \(caption.count)자 · 해시태그 \(tags)개 (한도 2,200자·30개) · 승인 전 확인 필요"
+                append("⚠️ " + (self.error ?? ""))
+            }
+        }
+        guard !cancelled else { fail("중단됨"); return false }
+        return true
     }
 
     /// Validate slides.html and render every slide. Returns false after fail().
@@ -667,7 +704,7 @@ final class JarvisCarouselRunner: ObservableObject {
         return String(decoding: data, as: UTF8.self)
     }
 
-    private static func claudeExecutable() -> String? {
+    nonisolated static func claudeExecutable() -> String? {
         let home = FileManager.default.homeDirectoryForCurrentUser
         var dirs = ["/opt/homebrew/bin", "/usr/local/bin", home.appendingPathComponent(".local/bin").path]
         let nvm = home.appendingPathComponent(".nvm/versions/node")
@@ -746,7 +783,7 @@ final class JarvisCarouselRunner: ObservableObject {
       "DECHIVE.WIKI" / "One Archive. Infinite Connections.", 해시태그 5개 이내.
 
     ## threads.txt (영어, 일반 텍스트 · Threads 글 1개)
-    - 480자 이내. 첫 줄은 호기심을 끄는 한 문장, 이어서 짧은 문단 2~3개, 마지막은 독자에게 묻는 질문 1개.
+    - 450자 이내 (공백·줄바꿈 포함, Threads 한도 500자). 이디스가 글자 수를 직접 세고 넘으면 줄인다. 첫 줄은 호기심을 끄는 한 문장, 이어서 짧은 문단 2~3개, 마지막은 독자에게 묻는 질문 1개.
     - 사실은 source.md에서만. 마크다운·해시태그·URL·이모지 금지 (링크는 프로필에 있음).
     - 캡션을 그대로 복사하지 말고 Threads 대화체로 새로 쓴다.
 
