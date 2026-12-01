@@ -6,6 +6,9 @@
 
 - 학습 음성: 로컬 Kokoro(영어 목소리 여러 개, 127.0.0.1:8792, EIDIS 발음 /ˈidɪs/ 고정) + macOS say (영어, 한국어 유나).
 - 검증은 학습에 쓰지 않은 목소리·속도·문장으로만 한다 (합성 음성 기준 · 실제 마이크 정확도 보장 아님).
+- 2026-12-01: DECHIVE 본인 녹음(record_hey_eidis.py → ~/.jarvis-lab/wakeword/voice-hey-eidis/)이 있으면 함께 학습한다.
+  본인 "Hey EIDIS"는 8배, 본인 헷갈리는 말은 3배로 늘려 넣고, 자유 대화·타자 소리는 3초씩 잘라 음성으로 쓴다.
+  holdout 표시된 본인 녹음은 학습에 쓰지 않고 실제 목소리 정확도(report의 me_th*)를 잰다.
 - 결과: ~/.jarvis-lab/wakeword/hey_eidis_wake.onnx + hey_eidis_report.json
 Run: ~/.jarvis-lab/wakeword/venv/bin/python -I tools/wakeword/train_hey_eidis.py
 """
@@ -41,6 +44,28 @@ NEG = [
 ]
 NEG_KO = ["이디스", "헤이 자비스", "이거", "이따가", "디스", "있지", "이디야", "오늘 날씨 알려줘", "이제 그만",
           "헤이 딜러", "헤이 이리 와", "네, 이디스예요"]
+PERSONAL = ROOT / "voice-hey-eidis"
+
+
+def personal(holdout):
+    """DECHIVE's own recordings: (pcm, positive, phrase). Background takes are cut into 3 s negatives."""
+    manifest = PERSONAL / "manifest.json"
+    if not manifest.exists():
+        return
+    for c in json.loads(manifest.read_text()):
+        if bool(c.get("holdout")) != holdout:
+            continue
+        f = PERSONAL / f"{c['id']:04d}.npy"
+        if not f.exists():
+            continue
+        pcm = np.load(f).astype(np.int16)
+        if c.get("kind") == "background":
+            for i in range(0, len(pcm) - 16000, 48000):
+                yield pcm[i:i + 48000], False, c["phrase"]
+        else:
+            yield pcm, bool(c["label"]), c["phrase"]
+
+
 HOLDOUT_NEG = ["Hey Lydia.", "Hey, edit this.", "Hey Kitty.", "Hey Ida.", "Hey Adidas.", "Hey, read this.",
                "Hey Eddie said so.", "Hey, it's me.", "Eddie said", "he did this", "I'm EIDIS.", "Hey, ease up."]
 
@@ -84,6 +109,13 @@ def main():
                 x.extend(a); y.extend(b)
             n += 1
             if n % 100 == 0: print("clips", n, round(time.monotonic() - start), "s", flush=True)
+        mine = 0
+        for pcm, positive, _ in personal(False):
+            for augment in (False,) + (True,) * (7 if positive else 2):
+                a, b = trainer.inputs(features, pcm, positive, augment)
+                x.extend(a); y.extend(b)
+            mine += 1
+        print("personal clips", mine, flush=True)
         X = np.asarray(x, dtype=np.float32); Y = np.asarray(y)
         pos_idx = np.flatnonzero(Y == 1); neg_idx = np.flatnonzero(Y == 0)
         rep = np.random.default_rng(5).choice(pos_idx, size=max(0, len(neg_idx) // 2 - len(pos_idx)))
@@ -103,15 +135,23 @@ def main():
                 continue
             peak, _, _ = score(m, trainer.trim(pcm))
             rows.append(dict(src=src, voice=voice, phrase=phrase, rate=rate, positive=positive, score=round(float(peak), 4)))
-        report = dict(scope="synthetic voice-disjoint holdout only", train_clips=n, train_frames=len(y),
+        me = [dict(phrase=ph, positive=pos, score=round(float(score(m, trainer.trim(pcm))[0]), 4))
+              for pcm, pos, ph in personal(True)]
+        report = dict(scope="synthetic voice-disjoint holdout + DECHIVE holdout (me_*)", train_clips=n,
+                      personal_train_clips=mine, train_frames=len(y), me_rows=me,
                       elapsed=round(time.monotonic() - start, 1), rows=rows)
         pos = [r for r in rows if r["positive"]]; neg = [r for r in rows if not r["positive"]]
         for th in (0.5, 0.6, 0.7, 0.8, 0.9, 0.95):
             report[f"th{th}"] = dict(detected=f'{sum(r["score"] >= th for r in pos)}/{len(pos)}',
                                      false=f'{sum(r["score"] >= th for r in neg)}/{len(neg)}',
                                      false_phrases=sorted({r["phrase"] for r in neg if r["score"] >= th}))
+        for th in (0.5, 0.6, 0.7, 0.8, 0.9, 0.95):
+            mp = [r for r in me if r["positive"]]; mn = [r for r in me if not r["positive"]]
+            report[f"me_th{th}"] = dict(detected=f'{sum(r["score"] >= th for r in mp)}/{len(mp)}',
+                                        false=f'{sum(r["score"] >= th for r in mn)}/{len(mn)}',
+                                        false_phrases=sorted({r["phrase"] for r in mn if r["score"] >= th}))
         (ROOT / "hey_eidis_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2))
-        print("REPORT", json.dumps({k: v for k, v in report.items() if k != "rows"}, ensure_ascii=False), flush=True)
+        print("REPORT", json.dumps({k: v for k, v in report.items() if k not in ("rows", "me_rows")}, ensure_ascii=False), flush=True)
 
 
 if __name__ == "__main__":
