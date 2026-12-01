@@ -10,7 +10,11 @@
 - 10 s cooldown after a hit so one phrase triggers once.
 - CPU saver: the model only runs while there is sound above the room's noise floor.
   The last 1.6 s of audio is kept so the start of "Hey" is not lost when the gate opens.
-  After 2 s of quiet the gate closes and the model rests (idle CPU ~1% instead of ~10%).
+  After 1 s of quiet the gate closes and the model rests (idle CPU ~1% instead of ~10%).
+  2026-12-01: the gate opens only after OPEN_FRAMES loud frames in a row. A lone click
+  (typing on the MacBook keyboard right next to its mic) no longer opens it; "Hey" lasts
+  longer than 160 ms, and the preroll still gives the model its start.
+  Each minute the log shows how much of that minute the gate was open.
 
 - Crash guard: JARVIS sometimes crashes inside SwiftUI's own button handling (no app frames on
   the stack, see DiagnosticReports EidisMac-*.ips). Every 10 s this checks whether JARVIS vanished
@@ -42,7 +46,8 @@ RATE, CHUNK = 16000, 1280          # 80 ms frames (openWakeWord standard)
 THRESHOLD = 0.6
 COOLDOWN = 10.0
 PREROLL = 20                       # frames kept before the gate opens (1.6 s)
-HANGOVER = 25                      # frames the gate stays open after the last loud frame (2 s)
+HANGOVER = 12                      # frames the gate stays open after the last loud frame (1 s)
+OPEN_FRAMES = 2                    # loud frames in a row needed to open the gate (160 ms)
 MIN_LEVEL = 180.0                  # never open below this RMS (int16), even in a silent room
 
 
@@ -141,16 +146,22 @@ def main():
         noise = 200.0                  # running estimate of the room's quiet level (RMS)
         preroll = deque(maxlen=PREROLL)
         open_frames = 0                # >0 while the gate is open
+        loud_run = 0                   # loud frames in a row while the gate is closed
+        frames_seen = frames_open = 0  # per-minute gate statistics
         while True:
             frames, _ = stream.read(CHUNK)
             pcm = frames[:, 0].copy()
             heard = max(heard, float(np.abs(pcm).max()))
             rms = float(np.sqrt(np.mean(pcm.astype(np.float32) ** 2)))
             loud = rms > max(MIN_LEVEL, noise * 2.5)
-            if not loud and open_frames == 0:
-                noise = noise * 0.98 + rms * 0.02      # learn the quiet level only while quiet
+            loud_run = loud_run + 1 if loud else 0
+            frames_seen += 1
+            if open_frames == 0 and loud_run < OPEN_FRAMES:
+                if not loud:
+                    noise = noise * 0.98 + rms * 0.02  # learn the quiet level only while quiet
                 preroll.append(pcm)
             else:
+                frames_open += 1
                 if open_frames == 0:                   # gate opens: catch up on the buffered start
                     for old in preroll:
                         model.predict(old)
@@ -195,8 +206,10 @@ def main():
             minute = int(now // 60)
             if minute != last_minute:
                 if last_minute:
-                    log(f"alive · peak level {int(heard)} · noise {int(noise)}")
+                    gate = 100 * frames_open // max(1, frames_seen)
+                    log(f"alive · peak level {int(heard)} · noise {int(noise)} · gate open {gate}%")
                 last_minute, heard = minute, 0.0
+                frames_seen = frames_open = 0
 
 if __name__ == "__main__":
     try:
