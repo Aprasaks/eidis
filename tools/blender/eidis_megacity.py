@@ -95,7 +95,7 @@ def building_material(tex="concrete_tile_facade", name="building", dark=0.6):
     pbr(nt, p, tex, 10.0, dark)
     geo = N.new("ShaderNodeNewGeometry")
     scale = N.new("ShaderNodeVectorMath"); scale.operation = "MULTIPLY"
-    scale.inputs[1].default_value = (0.9, 0.9, 1.3)
+    scale.inputs[1].default_value = (0.45, 0.45, 1.25)
     Lk.new(geo.outputs["Position"], scale.inputs[0])
     flo = N.new("ShaderNodeVectorMath"); flo.operation = "FLOOR"
     Lk.new(scale.outputs["Vector"], flo.inputs[0])
@@ -114,9 +114,9 @@ def building_material(tex="concrete_tile_facade", name="building", dark=0.6):
         m2 = N.new("ShaderNodeMath"); m2.operation = "MULTIPLY"
         Lk.new(a.outputs[0], m2.inputs[0]); Lk.new(b.outputs[0], m2.inputs[1])
         return m2.outputs[0]
-    bz = band(sep.outputs["Z"], 0.25, 0.75)
-    bx = band(sep.outputs["X"], 0.2, 0.8)
-    by = band(sep.outputs["Y"], 0.2, 0.8)
+    bz = band(sep.outputs["Z"], 0.32, 0.72)
+    bx = band(sep.outputs["X"], 0.06, 0.94)
+    by = band(sep.outputs["Y"], 0.06, 0.94)
     mx = N.new("ShaderNodeMath"); mx.operation = "MAXIMUM"
     Lk.new(bx, mx.inputs[0]); Lk.new(by, mx.inputs[1])
     shape = N.new("ShaderNodeMath"); shape.operation = "MULTIPLY"
@@ -302,25 +302,37 @@ for ob in FOLLOW:                      # 카메라 앞 일정 거리를 유지 (
     c = ob.constraints.new("COPY_LOCATION")
     c.target = cam; c.use_x = False; c.use_z = False; c.use_y = True; c.use_offset = True
 
-# ---------- 빛 번짐 (합성) ----------
-if "--glow" in argv:
-  try:
-      tree = bpy.data.node_groups.new("glow", "CompositorNodeTree")
-      rl = tree.nodes.new("CompositorNodeRLayers")
-      gl = tree.nodes.new("CompositorNodeGlare")
-      try:
-          gl.glare_type = "FOG_GLOW"; gl.quality = "HIGH"; gl.threshold = 2.5
-      except Exception:
-          pass
-      out = tree.nodes.new("NodeGroupOutput")
-      tree.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
-      tree.links.new(rl.outputs["Image"], gl.inputs[0])
-      tree.links.new(gl.outputs[0], out.inputs[0])
-      scn.compositing_node_group = tree
-      scn.render.use_compositing = True
-  except Exception as e:
-      print("compositor glow skipped:", e)
+# ---------- 빛 번짐 (합성): 창문·소실점 빛이 공기 중으로 번진다 ----------
+# Blender 5.x: 글레어 설정은 입력 소켓이다 (Type 기본값이 Streaks라 예전에 십자 빛줄기가 났다)
+if "--no-glow" not in argv:
+    try:
+        tree = bpy.data.node_groups.new("glow", "CompositorNodeTree")
+        rl = tree.nodes.new("CompositorNodeRLayers")
+        gl = tree.nodes.new("CompositorNodeGlare")
+        for k, v in (("Type", "Bloom"), ("Quality", "High"), ("Threshold", 0.9), ("Strength", 0.9), ("Size", 0.85), ("Saturation", 1.1)):
+            try:
+                gl.inputs[k].default_value = v
+            except Exception as e:
+                print("glare", k, e)
+        out = tree.nodes.new("NodeGroupOutput")
+        tree.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+        tree.links.new(rl.outputs["Image"], gl.inputs["Image"])
+        tree.links.new(gl.outputs[0], out.inputs[0])
+        scn.compositing_node_group = tree
+        scn.render.use_compositing = True
+    except Exception as e:
+        print("compositor glow skipped:", e)
 
+# ---------- 모션 블러 + 피사계 심도: 실제 카메라로 찍은 느낌 ----------
+scn.render.use_motion_blur = True
+scn.render.motion_blur_shutter = 0.6
+try:
+    scn.eevee.motion_blur_steps = 2
+except Exception as e:
+    print("mb steps", e)
+cam_data.dof.use_dof = True
+cam_data.dof.focus_distance = 140
+cam_data.dof.aperture_fstop = 0.9
 
 # ---------- 움직임 (--anim): 앞으로 날다 → 떨어지고 → 다시 앞으로 → 솟구치며, 시점이 90°씩 뒤집힌다.
 #            카메라 둘레의 건물 블록들이 덜컥 미끄러지며 재배치된다.
