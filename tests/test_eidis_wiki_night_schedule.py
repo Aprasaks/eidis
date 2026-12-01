@@ -93,7 +93,10 @@ class MakeFailure(unittest.TestCase):
         self.assertIn('if meta?.status == "running", !cancelled, let slug = meta?.wikiSlug', RUNNER)
         self.assertIn(': failure != nil ? "makeFailed"', APPROVALS)
         self.assertIn('"⚠️ 위키 제작 실패 · 다시 할까요?"', NIGHT)
-        self.assertIn("guard hour >= 8 else { return }", NIGHT)
+        self.assertNotIn("guard hour >= 8 else { return }", NIGHT)  # 12/02: 실패는 시간과 상관없이 바로 알림
+        self.assertIn("nonisolated static let autoRetryLimit = 1", NIGHT)
+        self.assertIn('"autoRetries": autos + 1', NIGHT)
+        self.assertIn('["--fetch-image", "--repair"]', NIGHT)
 
     def test_retry_reuses_claude_work_and_never_publishes(self):
         self.assertIn('} else if action == "retry" {', APPROVALS)
@@ -197,7 +200,31 @@ class DraftChecker(unittest.TestCase):
             self.assertEqual(checker.restore_placeholders(Path(d)), 1)
             self.assertIn("](IMAGE_URL)", (Path(d) / "article.md").read_text())
             self.assertEqual(checker.check(Path(d))[0], [])
-        self.assertIn('"--restore-placeholders"', NIGHT)
+        self.assertIn('work.path, "--repair"]', NIGHT)
+
+    def test_repair_turns_credit_object_into_text(self):
+        # 12/02 Library of Alexandria: Codex가 credit을 객체로 써서 초안이 버려졌다
+        with tempfile.TemporaryDirectory() as d:
+            media = [{"id": "m1", "file": "image.jpg", "placeholder": "IMAGE_URL", "alt": "a",
+                      "credit": {"creator": "O. Von Corven", "license": "Public domain"}, "rightsNote": "r"}]
+            make_draft(Path(d), body_extra="\n![a](IMAGE_URL)\n", media=media)
+            (Path(d) / "image.jpg").write_bytes(b"\xff\xd8\xff")
+            self.assertTrue(checker.check(Path(d))[0])
+            self.assertIn("media m1 credit → text", checker.repair(Path(d)))
+            self.assertEqual(checker.check(Path(d))[0], [])
+
+    def test_repair_drops_unusable_image_but_keeps_article(self):
+        with tempfile.TemporaryDirectory() as d:
+            media = [{"id": "m1", "file": "image.jpg", "placeholder": "IMAGE_URL", "alt": "a",
+                      "credit": "c", "rightsNote": "r"}]
+            make_draft(Path(d), body_extra="\n![a](IMAGE_URL)\n", media=media)  # 그림 파일 없음
+            checker.repair(Path(d))
+            self.assertEqual(checker.check(Path(d))[0], [])
+
+    def test_knowledge_night_retries_and_alerts(self):
+        bay = read(MAC / "JarvisAgentTerminalBay.swift")
+        self.assertIn("for attempt in 0..<2 where !registered", bay)
+        self.assertIn('"⚠️ Knowledge 야간 작업 실패"', bay)
 
     def test_image_hosts_are_restricted(self):
         self.assertTrue(checker.image_url_allowed("https://upload.wikimedia.org/wikipedia/commons/a/ab/X.jpg"))

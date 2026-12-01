@@ -9,6 +9,7 @@ strings reliably, so EIDIS does it here.
     python3 -I wiki_draft_check.py <draft-folder> --fetch-image  # also fetch image-candidate.json
     python3 -I wiki_draft_check.py <draft-folder> --drop-missing-media
     python3 -I wiki_draft_check.py <draft-folder> --restore-placeholders
+    python3 -I wiki_draft_check.py <draft-folder> --repair   # 기계적 오류 고치기 + 고칠 수 없는 그림은 빼기
 
 Prints one JSON line: {"ok": bool, "errors": [...], "words": n, "media": n}.
 Exit code 0 only when ok.
@@ -180,6 +181,63 @@ def restore_placeholders(folder: Path) -> int:
     return fixed
 
 
+MEDIA_TEXT = ("id", "file", "placeholder", "alt", "credit", "rightsNote")
+
+
+def _as_text(v) -> str:
+    if isinstance(v, str):
+        return v.strip()
+    if isinstance(v, dict):
+        return ", ".join(str(x).strip() for x in v.values() if isinstance(x, (str, int, float)) and str(x).strip())
+    if isinstance(v, list):
+        return ", ".join(_as_text(x) for x in v if _as_text(x))
+    return ""
+
+
+def repair(folder: Path) -> list[str]:
+    """Fix mechanical mistakes Codex/Claude make so a good article is not thrown away (12/02:
+    media credit came as an object). Never touches the article's facts. Returns what it changed."""
+    changes: list[str] = []
+    pkg_file = folder / "package.json"
+    pkg = json.loads(pkg_file.read_text(encoding="utf-8"))
+    for m in pkg.get("media", []) if isinstance(pkg.get("media"), list) else []:
+        if not isinstance(m, dict):
+            continue
+        for k in MEDIA_TEXT:
+            if k in m and not isinstance(m[k], str):
+                text = _as_text(m[k])
+                if text:
+                    m[k] = text
+                    changes.append(f"media {m.get('id', '?')} {k} → text")
+    for c in pkg.get("claims", []) if isinstance(pkg.get("claims"), list) else []:
+        if isinstance(c, dict) and isinstance(c.get("sourceIds"), str):
+            c["sourceIds"] = [c["sourceIds"]]
+            changes.append(f"claim {c.get('id', '?')} sourceIds → list")
+    if changes:
+        pkg_file.write_text(json.dumps(pkg, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    n = restore_placeholders(folder)
+    if n:
+        changes.append(f"restored {n} image placeholder(s)")
+    # 그림은 선택이다: 여전히 규칙에 안 맞는 그림 항목은 글을 버리지 않고 그림만 뺀다.
+    pkg = json.loads(pkg_file.read_text(encoding="utf-8"))
+    bad = []
+    for m in pkg.get("media", []):
+        ok = isinstance(m, dict) and all(isinstance(m.get(k), str) and m.get(k) for k in MEDIA_TEXT)
+        if ok:
+            f = folder / m["file"]
+            ok = ("/" not in m["file"] and re.fullmatch(r"[a-z0-9][a-z0-9._-]*\.(jpg|jpeg|png|webp)", m["file"]) is not None
+                  and f.is_file() and f.stat().st_size <= MAX_IMAGE)
+        if not ok:
+            bad.append(m)
+    if bad:
+        for m in bad:
+            if isinstance(m, dict):
+                m["file"] = "__dropped__"  # drop_missing_media removes it with its lines
+        pkg_file.write_text(json.dumps(pkg, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        changes.append(f"dropped {drop_missing_media(folder)} unusable image(s)")
+    return changes
+
+
 def image_url_allowed(url: str) -> bool:
     p = urllib.parse.urlparse(url)
     return p.scheme == "https" and p.hostname in IMAGE_HOSTS and p.path.lower().endswith((".jpg", ".jpeg", ".png"))
@@ -223,6 +281,11 @@ def main(argv: list[str]) -> int:
     notes = {}
     if "--fetch-image" in argv[2:]:
         notes["image"] = fetch_image(folder)
+    if "--repair" in argv[2:]:
+        try:
+            notes["repaired"] = repair(folder)
+        except (OSError, ValueError):
+            pass
     if "--restore-placeholders" in argv[2:]:
         try:
             notes["restored"] = restore_placeholders(folder)

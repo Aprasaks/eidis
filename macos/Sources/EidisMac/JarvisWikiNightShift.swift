@@ -214,17 +214,37 @@ final class JarvisWikiNightShift: ObservableObject {
 
     /// 01:00 초안 또는 02:00 검증·SNS가 실패하면 멈추지 않고 폰 승인 탭에 "제작 실패"로 올린다 (2026-12-01).
     /// 폰에서 다시 하기 / 건너뛰기를 고른다. 새벽(08시 전)에는 울리지 않고 08:00 승인 알림에 함께 센다.
+    /// 12/02: 실패하면 먼저 이디스가 한 번 스스로 다시 한다(초안은 Codex 다시, 검증은 남은 Claude 결과로 이어 가거나 다시).
+    /// 그래도 실패하면 시간과 상관없이 바로 폰에 알리고 "다시 하기"를 기다린다.
+    nonisolated static let autoRetryLimit = 1
+
     func makeFailed(slug: String, step: String, run: String?, message: String) {
+        let autos = JarvisWikiApprovals.state(slug)["autoRetries"] as? Int ?? 0
+        if autos < Self.autoRetryLimit, JarvisWikiApprovals.validSlug(slug) {
+            JarvisWikiApprovals.writeDecision(slug, ["autoRetries": autos + 1, "failure": "", "retrying": true,
+                                                     "failedStep": step, "failedRun": run ?? "",
+                                                     "lastAutoFailure": String(message.prefix(300))])
+            status = (step == "draft" ? "위키 초안 실패" : "위키 검증·SNS 실패") + " · 이디스가 한 번 더 시도해요"
+            NSLog("EIDIS wiki %@ failed, auto retry: %@", step, message)
+            Task { @MainActor [weak self] in
+                // 실패한 실행이 정리될 시간을 준다 (캐러셀 실행기는 실패 기록 뒤에 멈춤 상태가 된다).
+                try? await Task.sleep(for: .seconds(15))
+                guard let self else { return }
+                let started = step == "draft"
+                    ? self.retryDraft(slug: slug)
+                    : JarvisCarouselRunner.shared.retryWikiBundle(slug: slug, runName: run) != .busy
+                if !started { self.makeFailed(slug: slug, step: step, run: run, message: message + " · 자동 재시도 시작 실패") }
+            }
+            return
+        }
         JarvisWikiApprovals.writeDecision(slug, ["failure": String(message.prefix(300)), "failedStep": step,
                                                  "failedRun": run ?? "", "retrying": false,
                                                  "failedAt": ISO8601DateFormatter().string(from: Date())])
         let day = (JarvisWikiApprovals.state(slug)["night"] as? String) ?? Self.dayKey()
         if step == "verify" { Self.updateRecord(day, ["verify": "failed", "error": String(message.prefix(300))]) }
         status = (step == "draft" ? "위키 초안 실패" : "위키 검증·SNS 실패") + " · 폰에서 다시 할지 정해 주세요"
-        let hour = Calendar.current.dateComponents(in: Self.seoul, from: Date()).hour ?? 12
-        guard hour >= 8 else { return }
         let title = (JarvisWikiApprovals.state(slug)["title"] as? String) ?? slug
-        JarvisPushNotifier.shared.send(title: "⚠️ 위키 제작 실패 · 다시 할까요?",
+        JarvisPushNotifier.shared.send(title: "⚠️ 위키 제작 실패 · 다시 할까요?" + (autos > 0 ? " (자동 재시도도 실패)" : ""),
                                        body: title + " · " + String(message.prefix(80)) + " · 폰 Wiki 탭에서 다시 하기/건너뛰기",
                                        page: "approval")
     }
@@ -245,8 +265,10 @@ final class JarvisWikiNightShift: ObservableObject {
             try JSONSerialization.data(withJSONObject: ["title": topic.title, "slug": slug, "note": topic.note,
                                                          "linkedFrom": topic.from], options: [.prettyPrinted])
                 .write(to: reference.appendingPathComponent("topic.json"))
+            let autoRetries = retry ? (JarvisWikiApprovals.state(slug)["autoRetries"] as? Int ?? 0) : 0
             let state: [String: Any] = ["night": day, "dryRun": dryRun, "stage": "drafting", "title": topic.title,
-                                        "note": topic.note, "linkedFrom": topic.from, "retrying": retry]
+                                        "note": topic.note, "linkedFrom": topic.from, "retrying": retry,
+                                        "autoRetries": autoRetries]
             try JSONSerialization.data(withJSONObject: state, options: [.prettyPrinted])
                 .write(to: dir.appendingPathComponent("state.json"))
         } catch {
@@ -314,7 +336,8 @@ final class JarvisWikiNightShift: ObservableObject {
         let dir = Self.drafts.appendingPathComponent(slug)
         try? FileManager.default.removeItem(at: dir.appendingPathComponent("reference"))
         // 이미지는 이디스가 직접 받는다: upload.wikimedia.org · jpg/png · 2MB 이하만. 아니면 그림 없이 간다.
-        let (ok, summary) = await Self.runChecker(dir, extra: ["--fetch-image"])
+        // 기계적 실수(그림 credit을 객체로 쓰기 등, 12/02)는 이디스가 고치고, 못 고치는 그림은 빼고 간다.
+        let (ok, summary) = await Self.runChecker(dir, extra: ["--fetch-image", "--repair"])
         let retry = JarvisWikiApprovals.state(slug)["retrying"] as? Bool == true
         JarvisWikiApprovals.writeDecision(slug, ["stage": code == 0 && ok ? "drafted" : "draftFailed"])
         if code == 0 && ok {
@@ -391,7 +414,7 @@ final class JarvisWikiNightShift: ObservableObject {
             return (false, "사실 확인 결과가 PASS/FIXED가 아님 (" + String(verdict.prefix(40)) + ")")
         }
         // 12/01: Claude가 본문 그림 주소를 슬라이드처럼 draft/image.jpg로 바꿔 검사에서 떨어졌다. 자리표시를 되돌린다.
-        _ = await Self.runPython([Self.checker.path, work.path, "--restore-placeholders"], success: { code, _ in code == 0 })
+        _ = await Self.runPython([Self.checker.path, work.path, "--repair"], success: { code, _ in code == 0 })
         _ = await Self.runPython([Self.checker.path, work.path, "--drop-missing-media"], success: { code, _ in code == 0 })
         let (ok, summary) = await Self.runChecker(work)
         guard ok else { return (false, "검증 후 초안 검사 실패 · " + String(summary.prefix(300))) }

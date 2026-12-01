@@ -684,6 +684,8 @@ final class JarvisAgentTerminalBay: ObservableObject {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
+    nonisolated static let nightFailureReasons = ["실패", "미통과", "미완료", "미매핑", "부족"]
+
     private func executeNightShift(day: String, folder: URL, deadline: Date,
                                    priorAttempted: [String] = [], priorStaged: [String] = [],
                                    resumedTopic: String? = nil) async {
@@ -705,6 +707,12 @@ final class JarvisAgentTerminalBay: ObservableObject {
             } catch { nightShiftStatus += " · 보고서 저장 실패" }
             record("Knowledge 야간 근무 종료 · " + reason)
             nightShiftFinishedDay = day
+            // 12/02: 실패로 끝나면 아침까지 기다리지 않고 바로 폰에 알린다.
+            if Self.nightFailureReasons.contains(where: { reason.contains($0) }) {
+                JarvisPushNotifier.shared.send(title: "⚠️ Knowledge 야간 작업 실패",
+                                               body: reason + (attempted.last.map { " · " + $0 } ?? "") + " · 맥 이디스에서 확인해 주세요",
+                                               page: "approval")
+            }
         }
         guard let catalog = try? JarvisKnowledgeCatalog.load() else { reason = "집필 목록 확인 실패"; return }
         while !nightStopRequested && staged.count < JarvisKnowledgeDailyBudget.limit &&
@@ -768,10 +776,19 @@ final class JarvisAgentTerminalBay: ObservableObject {
             }
             guard !nightStopRequested, Date() < deadline else { reason = "근무 종료 · 로컬 산출물 보존"; return }
             nightShiftStatus = topic.code + " · Sanity 검토 등록"
-            stageKnowledgePilot()
-            guard await waitForNightWorker(deadline: deadline),
-                  lane(.codex).lastExitCode == 0,
-                  knowledgePilot?.sanityReceipt()?.slug == topic.resolvedSlug else {
+            // 12/02: 등록이 한 번 실패해도 바로 멈추지 않고 30초 뒤 한 번 더 시도한다 (네트워크·CMS 일시 오류).
+            var registered = false
+            for attempt in 0..<2 where !registered && !nightStopRequested && Date() < deadline {
+                if attempt > 0 {
+                    nightShiftStatus = topic.code + " · Sanity 검토 등록 다시 시도"
+                    try? await Task.sleep(for: .seconds(30))
+                }
+                stageKnowledgePilot()
+                registered = await waitForNightWorker(deadline: deadline)
+                    && lane(.codex).lastExitCode == 0
+                    && knowledgePilot?.sanityReceipt()?.slug == topic.resolvedSlug
+            }
+            guard registered else {
                 reason = "검토 등록 실패 · 원본 보존"; return
             }
             staged.append(topic.code)
