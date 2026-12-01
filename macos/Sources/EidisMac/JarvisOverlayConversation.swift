@@ -997,7 +997,7 @@ final class JarvisOverlayConversation: ObservableObject {
         case "calendar": showOnly(.calendar); Task { _ = await calendar.show(.show, phrase: "일정 보여줘") }
         case "close":
             if calendar.visible { calendar.close() }
-            weatherCenter.hide(); stockBoard.hide()
+            weatherCenter.hide(); stockBoard.hide(); _ = liveDashboard.hide()
         default: break
         }
     }

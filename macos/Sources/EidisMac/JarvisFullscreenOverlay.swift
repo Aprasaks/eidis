@@ -1940,7 +1940,7 @@ final class JarvisFullscreenOverlay: ObservableObject {
     /// "Hey JARVIS" 백그라운드 호출 (jarvis-mac://wake-dashboard · tools/wakeword/jarvis_wake_daemon.py).
     /// 자비스가 꺼져 있었으면 macOS가 앱을 켜고 이 함수로 들어온다.
     /// 2026-11-28 사용자 지정 순서: 코어 소환 → 흰빛에서 금빛으로 (DECHIVE_Core_Form 3초)
-    /// → 금빛이 될 때 "Welcome home, DECHIVE." → 대시보드.
+    /// → 금빛이 될 때 "Welcome home, DECHIVE." → 바로 듣기 (2026-12-02부터 전체 대시보드는 열지 않음).
     private var wakeTask: Task<Void, Never>?
     /// 호출 인사 전용 목소리. 말하는 동안 해제되지 않도록 붙잡아 둔다.
     private lazy var wakeVoice = JarvisVoiceService()
@@ -1968,13 +1968,13 @@ final class JarvisFullscreenOverlay: ObservableObject {
             for _ in 0..<60 where voice?.isSpeaking == true {
                 try? await Task.sleep(for: .milliseconds(100))
             }
-            // 금빛 코어를 잠깐 보여 준 뒤 (호출 후 최소 3.6초) 대시보드로
+            // 2026-12-02 DECHIVE 결정: 호출하면 전체 대시보드를 열지 않는다 (전체 현황은 CPU ~28%이고, 이제 거의 쓰지 않음).
+            // 인사 뒤 바로 듣고, 필요한 보드만 말로 연다. 전체 현황은 "전체 현황 보여줘"라고 할 때만.
             let shown = Date().timeIntervalSince(started)
             if shown < 3.6 { try? await Task.sleep(for: .milliseconds(Int((3.6 - shown) * 1000))) }
             guard let dialogue = self?.dialogue else { return }
-            if !(dialogue.liveDashboard.isVisible && dialogue.liveDashboard.mode == .overview) {
-                _ = await dialogue.liveDashboard.show(.overview)
-            }
+            try? await Task.sleep(for: .milliseconds(350))
+            dialogue.activateListening()
         }
     }
 
