@@ -40,8 +40,8 @@ EIDIS_THRESHOLD = 0.8
 # "Hey EIDIS" 호출어 (tools/wakeword/train_hey_eidis.py · 2026-12-01). 바탕화면에서도 "Hey JARVIS"처럼 이디스를 켠다.
 # 한 프레임 반짝임에 깨지 않게 HEY_EIDIS_FRAMES 연속으로 넘어야 한다.
 HEY_EIDIS_MODEL = pathlib.Path.home() / ".jarvis-lab/wakeword/hey_eidis_wake.onnx"
-HEY_EIDIS_THRESHOLD = 0.95
-HEY_EIDIS_FRAMES = 2
+HEY_EIDIS_THRESHOLD = 0.99           # 2026-12-01 본인 녹음 학습 후: 본인 holdout 11/11 탐지 · 헷갈리는 말 1/16
+HEY_EIDIS_FRAMES = 3
 RATE, CHUNK = 16000, 1280          # 80 ms frames (openWakeWord standard)
 THRESHOLD = 0.6
 COOLDOWN = 10.0
