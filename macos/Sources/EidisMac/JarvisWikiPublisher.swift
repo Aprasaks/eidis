@@ -52,7 +52,11 @@ final class JarvisWikiPublisher: ObservableObject {
             fail("git 상태 확인 실패")
             return
         }
-        guard !porcelain.out.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        let dirty = !porcelain.out.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        // 커밋은 했는데 push가 거절된 채 남은 것(12/01 Lucretius)도 다시 올린다.
+        let unpushed = Int((await Self.git(["-C", repo, "rev-list", "--count", "@{u}..HEAD"]))?.out
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? "") ?? 0
+        guard dirty || unpushed > 0 else {
             status = "변경 없음"
             failing = false
             return
@@ -64,10 +68,14 @@ final class JarvisWikiPublisher: ObservableObject {
         let message = titles.isEmpty ? "위키 공개 내용 반영" : "위키 발행 반영: " + titles.joined(separator: ", ")
 
         status = "배포 중…"
-        for args in [["-C", repo, "add", "--", "content"],
-                     ["-C", repo, "commit", "-q", "-m", message, "--", "content"],
+        let commitSteps: [[String]] = dirty ? [["-C", repo, "add", "--", "content"],
+                                               ["-C", repo, "commit", "-q", "-m", message, "--", "content"]] : []
+        for args in commitSteps + [
+                     // 12/01: 다른 곳(파비콘 커밋)이 먼저 push해 Lucretius 배포가 거절됐다. 받아서 올린다.
+                     ["-C", repo, "pull", "-q", "--rebase", "--autostash", "origin", "main"],
                      ["-C", repo, "push", "-q", "origin", "main"]] {
             guard let r = await Self.git(args), r.ok else {
+                if args.contains("--rebase") { _ = await Self.git(["-C", repo, "rebase", "--abort"]) }
                 fail("배포 실패: git " + (args.dropFirst(2).first ?? ""))
                 return
             }
