@@ -114,6 +114,14 @@ class MakeFailure(unittest.TestCase):
         self.assertIn('case "makeFailed":', dash)
 
 
+class PublishedTopics(unittest.TestCase):
+    def test_published_topic_leaves_candidates(self):
+        # 12/01 Lucretius가 발행 뒤에도 지식 지도 '다음 주제'에 남았다
+        self.assertIn("Self.removeTopic(slug: slug)", NIGHT)
+        room = read(MAC / "JarvisWikiRoom.swift")
+        self.assertIn("!written.contains(JarvisWikiNightShift.slug(for: t.title))", room)
+
+
 class BundleApproval(unittest.TestCase):
     def test_digest_covers_wiki_and_carousel(self):
         self.assertIn('hasher.update(data: Data(("carousel:" + bundle.digest).utf8))', APPROVALS)

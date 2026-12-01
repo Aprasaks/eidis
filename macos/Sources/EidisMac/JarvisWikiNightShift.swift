@@ -116,6 +116,21 @@ final class JarvisWikiNightShift: ObservableObject {
     }
 
     /// 아직 초안 폴더가 없는 첫 주제 (DECHIVE가 나중에 폰에서 고를 수 있게 되기 전까지는 첫 항목).
+    /// 글 제목 "Lucretius: The Poet of Atoms…"에서 주제 부분 "Lucretius"
+    nonisolated static func topicPart(of title: String) -> String {
+        String(title.split(separator: ":", maxSplits: 1).first ?? Substring(title)).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// 발행된 글의 주제를 next-topics.json에서 지운다 (지도·다음 밤 주제에 다시 나오지 않게).
+    nonisolated static func removeTopic(slug: String) {
+        guard let data = try? Data(contentsOf: topicsFile),
+              let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return }
+        let kept = list.filter { self.slug(for: $0["title"] as? String ?? "") != slug }
+        guard kept.count != list.count,
+              let out = try? JSONSerialization.data(withJSONObject: kept, options: [.prettyPrinted]) else { return }
+        try? out.write(to: topicsFile, options: .atomic)
+    }
+
     nonisolated static func nextTopic() -> Topic? {
         topics().first { topic in
             let slug = slug(for: topic.title)
@@ -439,6 +454,7 @@ final class JarvisWikiNightShift: ObservableObject {
             publishing = false
             if ok {
                 JarvisWikiApprovals.writeDecision(slug, ["publishedDay": today])
+                Self.removeTopic(slug: slug)
                 JarvisCompletionNotices.shared.announce(agent: "WIKI", text: "위키 글 '\(item.title)'을 21:30에 발행했어요. 인스타는 22:00, Threads는 내일 09:00에 올라가요.",
                                                        pushTitle: "EIDIS · DECHIVE.WIKI", page: "approval")
                 await JarvisWikiPublisher.shared.tick()

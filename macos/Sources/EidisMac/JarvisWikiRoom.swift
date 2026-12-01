@@ -113,7 +113,12 @@ final class JarvisWikiStore: ObservableObject {
         let file = Self.wikiDir.appendingPathComponent("next-topics.json")
         if let data = try? Data(contentsOf: file),
            let topics = try? JSONDecoder().decode([NextTopic].self, from: data) {
-            nextTopics = topics.filter { t in !t.from.isEmpty && t.from.allSatisfy { id in articles.contains { $0.id == id } } }
+            // 이미 발행된 주제는 후보에서 뺀다 (12/01 Lucretius가 발행 뒤에도 '다음 주제'로 지도에 남았다).
+            let written = Set(articles.map { JarvisWikiNightShift.slug(for: JarvisWikiNightShift.topicPart(of: $0.title)) })
+            nextTopics = topics.filter { t in
+                !t.from.isEmpty && t.from.allSatisfy { id in articles.contains { $0.id == id } }
+                    && !written.contains(JarvisWikiNightShift.slug(for: t.title))
+            }
         }
     }
 
