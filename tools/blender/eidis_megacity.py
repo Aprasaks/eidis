@@ -49,13 +49,50 @@ else:
             print("eevee", attr, e)
 
 # ---------- 재질: 어두운 건물 + 창문 불빛 (위치 격자마다 무작위로 켜짐) ----------
-def building_material():
-    m = bpy.data.materials.new("building")
+import os
+ASSETS = os.path.expanduser("~/.jarvis-lab/assets/polyhaven")
+
+def pbr(nt, p, tex, tile=8.0, dark=0.35):
+    """Poly Haven 2K 재질을 상자 투영으로 입힌다 (UV 없이). dark: 밤 장면이라 색을 눌러 둔다."""
+    N = nt.nodes; Lk = nt.links
+    if not tex or not os.path.isdir(os.path.join(ASSETS, tex)):
+        return
+    geo = N.new("ShaderNodeNewGeometry")
+    sc = N.new("ShaderNodeVectorMath"); sc.operation = "SCALE"; sc.inputs["Scale"].default_value = 1.0 / tile
+    Lk.new(geo.outputs["Position"], sc.inputs[0])
+    def img(name, color=True):
+        n = N.new("ShaderNodeTexImage")
+        n.image = bpy.data.images.load(os.path.join(ASSETS, tex, name + ".jpg"), check_existing=True)
+        if not color:
+            n.image.colorspace_settings.name = "Non-Color"
+        n.projection = "BOX"; n.projection_blend = 0.25
+        Lk.new(sc.outputs["Vector"], n.inputs["Vector"])
+        return n
+    d = img("diff")
+    mul = N.new("ShaderNodeMix"); mul.data_type = "RGBA"; mul.blend_type = "MULTIPLY"
+    mul.inputs["Factor"].default_value = 1.0
+    Lk.new(d.outputs["Color"], mul.inputs["A"]); mul.inputs["B"].default_value = (dark, dark * 0.9, dark * 0.85, 1)
+    Lk.new(mul.outputs["Result"], p.inputs["Base Color"])
+    Lk.new(img("rough", False).outputs["Color"], p.inputs["Roughness"])
+    nm = N.new("ShaderNodeNormalMap"); nm.inputs["Strength"].default_value = 1.2
+    Lk.new(img("nor", False).outputs["Color"], nm.inputs["Color"])
+    Lk.new(nm.outputs["Normal"], p.inputs["Normal"])
+
+def plain_material(name, tex, tile, dark):
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    p = m.node_tree.nodes["Principled BSDF"]
+    p.inputs["Base Color"].default_value = (0.03, 0.025, 0.02, 1)
+    pbr(m.node_tree, p, tex, tile, dark)
+    return m
+
+def building_material(tex="concrete_tile_facade", name="building", dark=0.6):
+    m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree; N = nt.nodes; Lk = nt.links
     p = N["Principled BSDF"]
     p.inputs["Base Color"].default_value = (0.035, 0.028, 0.026, 1)
     p.inputs["Roughness"].default_value = 0.42
+    pbr(nt, p, tex, 10.0, dark)
     geo = N.new("ShaderNodeNewGeometry")
     scale = N.new("ShaderNodeVectorMath"); scale.operation = "MULTIPLY"
     scale.inputs[1].default_value = (0.9, 0.9, 1.3)
@@ -103,6 +140,10 @@ def building_material():
     return m
 
 M_B = building_material()
+M_CEDAR = building_material("japanese_cedar_planks", "building_cedar", 0.5)
+M_METAL = plain_material("ledge_metal", "rusty_metal_sheet", 4.0, 0.45)
+M_ROOF = plain_material("eave_roof", "grey_roof_tiles", 3.0, 0.5)
+MATS = [M_B, M_CEDAR, M_METAL, M_ROOF]   # 재질 번호: 0 콘크리트 몸체, 1 삼나무 몸체, 2 금속 턱, 3 기와 처마
 M_EMBER = bpy.data.materials.new("ember"); M_EMBER.use_nodes = True
 pe = M_EMBER.node_tree.nodes["Principled BSDF"]
 pe.inputs["Emission Color"].default_value = (1.0, 0.45, 0.12, 1); pe.inputs["Emission Strength"].default_value = 10
@@ -120,32 +161,37 @@ LENGTH = float(arg("--length", "2400"))
 HALF_W, HALF_H = 95.0, 70.0          # 통로 단면 (가운데 비어 있는 '하늘 길')
 CLEAR = 0.58                          # 가운데 비워 둘 비율
 
-def cube_m(bm, size, loc, frame):
-    """frame(로컬 좌표 → 월드) 행렬로 놓는 상자."""
+def cube_m(bm, size, loc, frame, mi=0):
+    """frame(로컬 좌표 → 월드) 행렬로 놓는 상자. mi = 재질 번호."""
     m = frame @ Matrix.Translation(Vector(loc)) @ Matrix.Diagonal((*size, 1.0))
-    bmesh.ops.create_cube(bm, size=1.0, matrix=m)
+    res = bmesh.ops.create_cube(bm, size=1.0, matrix=m)
+    if mi:
+        for v in res["verts"]:
+            for f in v.link_faces:
+                f.material_index = mi
 
 def tower(bm, frame, w, d, h):
     """층층이 줄어드는 탑 + 층마다 튀어나온 턱 + 가끔 처마와 꼭대기 구조물. 로컬 위쪽 = +Z."""
     tiers = random.choice([1, 2, 2, 3, 3, 4])
+    body = 1 if random.random() < 0.3 else 0
     z = 0.0
     fw, fd = w, d
     shares = [random.uniform(0.6, 1.0) for _ in range(tiers)]
     total = sum(shares)
     for t in range(tiers):
         th = h * shares[t] / total
-        cube_m(bm, (fw, fd, th), (0, 0, z + th / 2), frame)
+        cube_m(bm, (fw, fd, th), (0, 0, z + th / 2), frame, body)
         # 턱 (몇 층마다 둘러진 띠)
         if random.random() < 0.55:
             step = random.uniform(4.5, 8.0)
             k = z + step
             while k < z + th - 1:
-                cube_m(bm, (fw * 1.06, fd * 1.06, 0.35), (0, 0, k), frame)
+                cube_m(bm, (fw * 1.06, fd * 1.06, 0.35), (0, 0, k), frame, 2)
                 k += step
         z += th
         if random.random() < 0.28:        # 처마: 넓게 뻗은 지붕판 두 겹
-            cube_m(bm, (fw * 1.35, fd * 1.35, 0.5), (0, 0, z + 0.25), frame)
-            cube_m(bm, (fw * 1.15, fd * 1.15, 0.4), (0, 0, z + 0.75), frame)
+            cube_m(bm, (fw * 1.35, fd * 1.35, 0.5), (0, 0, z + 0.25), frame, 3)
+            cube_m(bm, (fw * 1.15, fd * 1.15, 0.4), (0, 0, z + 0.75), frame, 3)
             z += 1.0
         fw *= random.uniform(0.68, 0.9)
         fd *= random.uniform(0.68, 0.9)
@@ -188,7 +234,8 @@ def skyline(side):
         y += dy
     me = bpy.data.meshes.new(f"skyline_{side}")
     bm.to_mesh(me); bm.free()
-    me.materials.append(M_B)
+    for mm in MATS:
+        me.materials.append(mm)
     ob = bpy.data.objects.new(me.name, me)
     scn.collection.objects.link(ob)
     return ob
@@ -207,7 +254,7 @@ for k in range(4):
 # ---------- 가운데 빛의 길: 바닥·천장 한가운데로 소실점까지 이어지는 주황 띠 ----------
 M_AVE = bpy.data.materials.new("avenue"); M_AVE.use_nodes = True
 pa = M_AVE.node_tree.nodes["Principled BSDF"]
-pa.inputs["Emission Color"].default_value = (1.0, 0.5, 0.15, 1); pa.inputs["Emission Strength"].default_value = 6
+pa.inputs["Emission Color"].default_value = (1.0, 0.5, 0.15, 1); pa.inputs["Emission Strength"].default_value = 2.5
 bm = bmesh.new()
 for zc in (-HALF_H * 0.62, HALF_H * 0.62):   # 카메라 길(|z|<=22)을 피한다
     y = 0.0
@@ -233,7 +280,13 @@ scn.collection.objects.link(bpy.data.objects.new("embers", me))
 # ---------- 연기 (주황빛 안개) ----------
 world = bpy.data.worlds.new("void"); scn.world = world; world.use_nodes = True
 wn = world.node_tree
-wn.nodes["Background"].inputs["Color"].default_value = (0.003, 0.0015, 0.001, 1)
+hdr = os.path.join(ASSETS, "shanghai_bund_2k.hdr")
+if os.path.exists(hdr):
+    env = wn.nodes.new("ShaderNodeTexEnvironment"); env.image = bpy.data.images.load(hdr)
+    wn.links.new(env.outputs["Color"], wn.nodes["Background"].inputs["Color"])
+    wn.nodes["Background"].inputs["Strength"].default_value = float(arg("--hdri", "0.3"))
+else:
+    wn.nodes["Background"].inputs["Color"].default_value = (0.003, 0.0015, 0.001, 1)
 vol = wn.nodes.new("ShaderNodeVolumePrincipled")
 vol.inputs["Density"].default_value = float(arg("--fog", "0.0045"))
 vol.inputs["Color"].default_value = (1.0, 0.6, 0.35, 1)
