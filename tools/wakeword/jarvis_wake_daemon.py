@@ -5,6 +5,7 @@
 - Model: openWakeWord "hey_jarvis_v0.1" (~/.jarvis-lab/wakeword/hey_jarvis_v0.1.onnx).
 - On a hit it opens jarvis-mac://wake-dashboard. macOS launches JARVIS if it is not running,
   then JARVIS shows the core, says "Opening your dashboard, DECHIVE." and opens the dashboard.
+- Before opening the URL it wakes the displays (caffeinate -u), so a dark screen lights up too.
 - 10 s cooldown after a hit so one phrase triggers once.
 - CPU saver: the model only runs while there is sound above the room's noise floor.
   The last 1.6 s of audio is kept so the start of "Hey" is not lost when the gate opens.
@@ -49,6 +50,17 @@ def log(*parts):
 
 
 CRASH_DIR = pathlib.Path.home() / "Library/Logs/DiagnosticReports"
+
+
+def wake_display():
+    """Turn the screens back on if they went dark (2026-12-01).
+
+    `caffeinate -u` declares user activity, which wakes sleeping displays the same way a
+    key press would. It returns at once (runs 3 s in the background) so the wake URL is not delayed.
+    If macOS locked the screen when the display slept, the lock screen comes up first.
+    """
+    subprocess.Popen(["/usr/bin/caffeinate", "-u", "-t", "3"],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def jarvis_running():
@@ -137,6 +149,7 @@ def main():
                     # "Hey JARVIS" → 흰빛→금빛 코어 · Welcome home · 대시보드
                     last_hit = now
                     log(f"wake {jarvis:.2f}")
+                    wake_display()
                     subprocess.run(["/usr/bin/open", "jarvis-mac://wake-dashboard"], check=False)
                     model.reset()
                 elif hey_streak >= HEY_EIDIS_FRAMES and now - last_hit > COOLDOWN:
@@ -144,12 +157,14 @@ def main():
                     last_hit = now
                     hey_streak = 0
                     log(f"hey eidis {hey_eidis:.2f}")
+                    wake_display()
                     subprocess.run(["/usr/bin/open", "jarvis-mac://wake-dashboard"], check=False)
                     model.reset()
                 elif eidis >= EIDIS_THRESHOLD and now - last_hit > COOLDOWN:
                     # "이디스" → "What can I help you with?" 후 바로 듣기
                     last_hit = now
                     log(f"eidis {eidis:.2f}")
+                    wake_display()
                     subprocess.run(["/usr/bin/open", "jarvis-mac://wake-eidis"], check=False)
                     model.reset()
                 if open_frames == 0:

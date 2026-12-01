@@ -44,3 +44,11 @@ class WakeDaemonCpuAndCrashGuard(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WakeDaemonDarkScreen(unittest.TestCase):
+    """화면이 꺼져 있어도 'Hey EIDIS'가 화면부터 켠다 (2026-12-01)."""
+    def test_wakes_display_before_url(self):
+        src = (ROOT / "tools/wakeword/jarvis_wake_daemon.py").read_text(encoding="utf-8")
+        self.assertIn('["/usr/bin/caffeinate", "-u", "-t", "3"]', src)
+        self.assertEqual(src.count('wake_display()\n                    subprocess.run(["/usr/bin/open", "jarvis-mac://wake-'), 3)
