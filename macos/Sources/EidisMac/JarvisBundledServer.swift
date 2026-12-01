@@ -226,6 +226,12 @@ final class JarvisAppLifecycle: NSObject, NSApplicationDelegate {
                 .queryItems?.first(where: { $0.name == "card" })?.value ?? ""
             if let card = JarvisDeckCard(rawValue: name) { JarvisDeckBus.shared.spin(to: card) }
         }
+        // 보드 열기 시험: jarvis-mac://board?name=weather|stocks|calendar (정해진 이름만 · 뉴런 세포 확인용)
+        for url in urls where url.scheme == "jarvis-mac" && url.host == "board" {
+            let name = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "name" })?.value ?? ""
+            fullscreen.openBoard(named: name)
+        }
         // "이디스" 호출어: 대시보드 없이 "What can I help you with?" → 바로 듣기
         for url in urls where url.scheme == "jarvis-mac" && url.host == "wake-eidis" {
             if server.ready { localModelWarmup.warmNow() }

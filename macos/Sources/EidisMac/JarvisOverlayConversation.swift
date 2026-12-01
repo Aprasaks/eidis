@@ -989,6 +989,19 @@ final class JarvisOverlayConversation: ObservableObject {
         let match: (String) -> (opens: Bool, run: () async -> String)?
     }
 
+    /// jarvis-mac://board?name=… 시험용: 듣기 중이어도 정해진 보드만 연다 (2026-12-01 뉴런 세포 확인용).
+    func openBoardForTest(_ name: String) {
+        switch name {
+        case "weather": showOnly(.weather); Task { _ = await weatherCenter.handle(.show(nil, false)) }
+        case "stocks": showOnly(.stock); Task { _ = await stockBoard.open(.watchlist) }
+        case "calendar": showOnly(.calendar); Task { _ = await calendar.show(.show, phrase: "일정 보여줘") }
+        case "close":
+            if calendar.visible { calendar.close() }
+            weatherCenter.hide(); stockBoard.hide()
+        default: break
+        }
+    }
+
     /// PanelHost: 패널은 항상 하나만. 예전에는 스킬마다 다른 패널 닫는 코드를 따로 갖고 있었다.
     private func showOnly(_ panel: SkillPanel) {
         if panel != .calendar, calendar.visible { calendar.close() }

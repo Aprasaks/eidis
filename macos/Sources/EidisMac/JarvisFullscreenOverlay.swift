@@ -320,6 +320,9 @@ private struct JarvisSummonedView: View {
     @State private var closeHovered = false
     @State private var showDiagnostics = false
     @State private var showChatMemoryReview = false
+    /// EIDIS 뉴런 세포: 세포가 보드를 다 만든 뒤에 실제 보드를 보여 준다 (JarvisNeuronField)
+    @State private var boardRevealed = true
+    @State private var revealToken = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         if dialogue.chromeWorkspaceVisible {
@@ -390,13 +393,32 @@ private struct JarvisSummonedView: View {
                                 area.size.height * (wide ? 0.44 : 0.37))
             let overviewFrame = JarvisOverviewGeometry.coreFrame(width: area.size.width, height: area.size.height)
             let overviewCoreSize = overviewFrame.width
+            // EIDIS 뉴런 세포 (2026-12-01): 금빛 코어 영상 대신 뇌 모양 세포. 보드를 열면 세포가 그 보드를 그린다.
+            let neuronMode = JarvisNeuron.enabled
+            let sidePad = max(18, area.size.width * 0.017)
+            let boardLeft = sidePad + conversationWidth + 16
+            let boardRect = CGRect(x: boardLeft, y: 38,
+                                   width: max(120, area.size.width - boardLeft - sidePad),
+                                   height: max(120, area.size.height - 38 - 16))
+            let fullBrain = min(area.size.width * 0.62, area.size.height * 0.95)
+            let neuronHome: CGRect = commandCenter ? overviewFrame
+                : workspaceActive ? CGRect(x: sidePad, y: 38, width: conversationWidth,
+                                           height: min(area.size.height * 0.26, conversationWidth * 0.75))
+                : CGRect(x: (area.size.width - fullBrain) / 2, y: (area.size.height - fullBrain * 0.8) / 2,
+                         width: fullBrain, height: fullBrain * 0.8)
+            let neuronTarget: JarvisNeuronTarget? = (neuronMode && workspaceActive)
+                ? JarvisNeuronBoards.target(rect: boardRect, calendar: calendar, weather: weatherCenter, stock: stockBoard,
+                                            social: dialogue.socialDashboardChannel.map { "\($0.rawValue)" },
+                                            briefing: dialogue.briefingVisible, browser: browser.isVisible,
+                                            live: liveDashboard.isVisible, vault: vault.isVisible, dashboard: dashboard.isVisible)
+                : nil
             ZStack {
                 // Full-HD original has a black backdrop. Match it without
                 // chroma-key artifacts or a visibly scaled transparency matte.
                 Color.black.opacity(appeared ? 1 : 0)
                     .ignoresSafeArea()
                 // 소환 연출: 코어 루프 자리에 생성 영상을 먼저 틀고, 끝나면 루프를 처음부터 이어 튼다
-                if formPlaying && !commandCenter && !workspaceActive, let form = JarvisCinematics.form {
+                if !neuronMode && formPlaying && !commandCenter && !workspaceActive, let form = JarvisCinematics.form {
                     JarvisCinematicClip(url: form) {
                         corePlayback.player.seek(to: .zero)
                         withAnimation(.easeOut(duration: 0.2)) { formPlaying = false }
@@ -406,6 +428,15 @@ private struct JarvisSummonedView: View {
                     .zIndex(10)
                     .allowsHitTesting(false)
                 }
+                if neuronMode {
+                    JarvisNeuronField(home: neuronHome, target: neuronTarget,
+                                      activity: dialogue.isThinking ? 1 : (dialogue.isSpeaking ? 0.7 : (dialogue.isListening ? 0.55 : 0.12)),
+                                      igniteToken: dialogue.formReplay)
+                        .frame(width: area.size.width, height: area.size.height)
+                        .position(x: area.size.width / 2, y: area.size.height / 2)
+                        .opacity(appeared ? (liveDashboard.wikiRoomOpen ? 0 : (liveDashboard.workroomProject == nil ? 1 : 0.18)) : 0)
+                        .zIndex(commandCenter ? 9 : 0)
+                } else {
                 JarvisLoopingCore(videoURL: videoURL, compact: compactCore,
                                   persistentPlayback: corePlayback)
                     .onChange(of: dialogue.formReplay) { _, _ in
@@ -453,6 +484,7 @@ private struct JarvisSummonedView: View {
                     // it away from the interactive side panels.
                     .zIndex(commandCenter ? 9 : 0)
                     .allowsHitTesting(false)
+                }
 
                 // 실제로 일하는 에이전트가 있으면 코어 주위가 그 색으로 맥동한다 (JarvisCoreAura).
                 if commandCenter && liveDashboard.workroomProject == nil && !liveDashboard.snsRoomOpen && !liveDashboard.wikiRoomOpen {
@@ -580,6 +612,7 @@ private struct JarvisSummonedView: View {
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .opacity(neuronMode && !boardRevealed ? 0 : 1)
                     }
                     .padding(.horizontal, max(18, area.size.width * 0.017))
                     .padding(.top, 38)
@@ -606,6 +639,16 @@ private struct JarvisSummonedView: View {
                         }
                     }
             )
+            .onChange(of: neuronTarget?.kind) { _, key in
+                revealToken += 1
+                guard neuronMode, key != nil, !reduceMotion else { boardRevealed = true; return }
+                boardRevealed = false
+                let token = revealToken
+                DispatchQueue.main.asyncAfter(deadline: .now() + JarvisNeuron.assembleSeconds) {
+                    guard token == revealToken else { return }
+                    withAnimation(.easeOut(duration: 0.35)) { boardRevealed = true }
+                }
+            }
             .onChange(of: workspaceActive) { _, _ in
                 // Old text field was unmounted as we switched workspaces.
                 // Never leave Space permanently disabled by a stale FocusState.
@@ -1933,6 +1976,14 @@ final class JarvisFullscreenOverlay: ObservableObject {
                 _ = await dialogue.liveDashboard.show(.overview)
             }
         }
+    }
+
+    /// 보드 열기 시험용 (jarvis-mac://board?name=weather · 2026-12-01 뉴런 세포 확인용).
+    /// 아무 명령이나 받지 않고 정해진 보드 이름만 연다.
+    func openBoard(named name: String) {
+        guard ["weather", "stocks", "calendar", "close"].contains(name) else { return }
+        show()
+        dialogue?.openBoardForTest(name)
     }
 
     /// "이디스" 호출어 (jarvis-mac://wake-eidis · tools/wakeword/eidis_wake.onnx, P8 E3).
