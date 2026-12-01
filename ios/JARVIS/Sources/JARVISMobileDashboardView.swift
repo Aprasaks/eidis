@@ -365,8 +365,9 @@ struct JARVISWikiApprovalView: View {
         }
         .onAppear { nearby.refreshWiki() }
         .sheet(item: $reading) { JARVISWikiDraftReader(item: $0) }
-        .confirmationDialog("이 묶음을 승인할까요?", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
-                            titleVisibility: .visible, presenting: confirm) { item in
+        // 2026-12-02: confirmationDialog가 스크롤 안 카드에서 안 뜨던 문제 → alert로 바꿈
+        .alert("이 묶음을 승인할까요?", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
+               presenting: confirm) { item in
             Button("묶음 승인") { nearby.refreshWiki(action: "approve", item: item) }
             Button("취소", role: .cancel) {}
         } message: { item in
@@ -378,9 +379,10 @@ struct JARVISWikiApprovalView: View {
     private func card(_ item: JARVISWikiDraft) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             if let data = item.image.flatMap({ Data(base64Encoded: $0) }), let image = UIImage(data: data) {
-                Image(uiImage: image).resizable().scaledToFill()
-                    .frame(maxWidth: .infinity).frame(height: 160).clipped()
+                Color.clear.frame(maxWidth: .infinity).frame(height: 160)
+                    .overlay(Image(uiImage: image).resizable().scaledToFill().allowsHitTesting(false))
                     .clipShape(RoundedRectangle(cornerRadius: 9))
+                    .contentShape(Rectangle())
             }
             HStack(spacing: 6) {
                 Text(item.statusLabel).font(.caption2.weight(.bold))
@@ -412,8 +414,9 @@ struct JARVISWikiApprovalView: View {
                 } else if item.status == "published", let link = item.url.flatMap(URL.init(string:)) {
                     Link("사이트에서 보기", destination: link).font(.subheadline)
                 }
+                if nearby.wikiActing == item.slug { ProgressView().padding(.leading, 4) }
             }
-            .disabled(nearby.wikiBusy)
+            .disabled(nearby.wikiActing != nil)
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
         .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 13))

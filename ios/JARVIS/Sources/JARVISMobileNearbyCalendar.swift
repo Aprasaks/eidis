@@ -445,11 +445,16 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
 
     @Published private(set) var wikiItems: [JARVISWikiDraft] = []
     @Published private(set) var wikiStatus = "위키 초안 확인 전"
+    /// 목록 새로고침 중(미리보기 ~430KB라 느릴 수 있다). 승인·보류 버튼은 이걸로 잠그지 않는다.
     @Published private(set) var wikiBusy = false
+    /// 승인·보류·다시 하기를 보내는 중인 묶음 slug
+    @Published private(set) var wikiActing: String?
 
-    /// action: "list" | "approve" | "reject". 승인은 폰이 본 버전(digest)에만 묶인다.
+    /// action: "list" | "approve" | "reject" | "retry". 승인은 폰이 본 버전(digest)에만 묶인다.
+    /// 2026-12-02: 목록을 받는 동안 누른 승인이 소리 없이 버려지던 문제 → 목록과 결정을 따로 보낸다.
     func refreshWiki(action: String = "list", item: JARVISWikiDraft? = nil) {
-        guard !wikiBusy else { return }
+        let isList = action == "list"
+        if isList { guard !wikiBusy else { return } } else { guard wikiActing == nil else { return } }
         guard connected || remembered else { wikiStatus = "맥북을 먼저 한 번 등록해 주세요"; return }
         let requestID = UUID().uuidString
         var object: [String: Any] = ["kind": "wikiRequest", "requestID": requestID, "action": action]
@@ -458,12 +463,17 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
             object["digest"] = item.digest
             object["ownerApproved"] = true
         }
-        wikiBusy = true
-        sendToMac(object, id: requestID, expect: "wikiReply", timeout: 30) { [weak self] data in
+        if isList { wikiBusy = true } else {
+            wikiActing = item?.slug
+            wikiStatus = action == "approve" ? "승인을 맥으로 보내는 중…" : action == "retry" ? "다시 하기를 보내는 중…" : "보류를 보내는 중…"
+        }
+        sendToMac(object, id: requestID, expect: "wikiReply", timeout: isList ? 30 : 45) { [weak self] data in
             guard let self else { return }
-            self.wikiBusy = false
+            if isList { self.wikiBusy = false } else { self.wikiActing = nil }
             guard let data, let reply = try? JSONDecoder().decode(JARVISWikiReply.self, from: data) else {
-                self.wikiStatus = "맥북이 연결되면 위키 초안을 받아올게요"; return
+                self.wikiStatus = isList ? "맥북이 연결되면 위키 초안을 받아올게요"
+                    : "맥북 답을 못 받았어요. 새로고침해서 승인됐는지 확인해 주세요"
+                return
             }
             self.wikiItems = reply.items
             let waiting = reply.items.filter { $0.status == "ready" }.count
