@@ -52,3 +52,8 @@ class WakeDaemonDarkScreen(unittest.TestCase):
         src = (ROOT / "tools/wakeword/jarvis_wake_daemon.py").read_text(encoding="utf-8")
         self.assertIn('["/usr/bin/caffeinate", "-u", "-t", "3"]', src)
         self.assertEqual(src.count('wake_display()\n                    subprocess.run(["/usr/bin/open", "jarvis-mac://wake-'), 3)
+
+    def test_listens_with_builtin_mic(self):
+        src = (ROOT / "tools/wakeword/jarvis_wake_daemon.py").read_text(encoding="utf-8")
+        self.assertIn("def builtin_mic():", src)
+        self.assertIn("sd.InputStream(device=mic,", src)

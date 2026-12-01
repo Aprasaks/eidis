@@ -5,6 +5,7 @@
 - Model: openWakeWord "hey_jarvis_v0.1" (~/.jarvis-lab/wakeword/hey_jarvis_v0.1.onnx).
 - On a hit it opens jarvis-mac://wake-dashboard. macOS launches JARVIS if it is not running,
   then JARVIS shows the core, says "Opening your dashboard, DECHIVE." and opens the dashboard.
+- Always listens with the MacBook's built-in mic (not AirPods), falling back to the default input.
 - Before opening the URL it wakes the displays (caffeinate -u), so a dark screen lights up too.
 - 10 s cooldown after a hit so one phrase triggers once.
 - CPU saver: the model only runs while there is sound above the room's noise floor.
@@ -63,6 +64,20 @@ def wake_display():
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def builtin_mic():
+    """Listen with the MacBook's own microphone, not whatever the default input is (2026-12-01).
+
+    When AirPods are connected macOS makes them the default input. Their Bluetooth call-quality
+    mic blurs "Hey EIDIS", and keeping it open holds the AirPods in low-quality call mode.
+    Falls back to the default input if no built-in mic is found (e.g. a Mac without one).
+    """
+    for index, device in enumerate(sd.query_devices()):
+        name = device["name"]
+        if device["max_input_channels"] > 0 and "MacBook" in name and ("마이크" in name or "Microphone" in name):
+            return index, name
+    return None, "default input"
+
+
 def jarvis_running():
     return subprocess.run(["/usr/bin/pgrep", "-x", "EidisMac"], capture_output=True).returncode == 0
 
@@ -118,7 +133,9 @@ def main():
     guard_tick = time.time()
     log("listening for 'Hey JARVIS'" + (" + 'EIDIS'" if EIDIS_MODEL.exists() else "")
         + (" + 'Hey EIDIS'" if HEY_EIDIS_MODEL.exists() else ""))
-    with sd.InputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=CHUNK) as stream:
+    mic, mic_name = builtin_mic()
+    log(f"microphone: {mic_name}")
+    with sd.InputStream(device=mic, samplerate=RATE, channels=1, dtype="int16", blocksize=CHUNK) as stream:
         heard = 0.0
         last_minute = 0
         noise = 200.0                  # running estimate of the room's quiet level (RMS)
