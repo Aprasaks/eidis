@@ -846,7 +846,7 @@ final class JarvisCarouselRunner: ObservableObject {
     static let bundleRules = """
     # 위키 묶음 (02:00 · Claude 한 번)
 
-    이 실행에서는 아래 규칙의 "source.md"를 "draft/article.md(사실 확인을 마친 뒤의 글)"로 읽는다. 이미지는 images.txt에 적힌 draft/ 안의 파일만 상대 경로로 쓴다.
+    이 실행에서는 아래 규칙의 "source.md"를 "draft/article.md(사실 확인을 마친 뒤의 글)"로 읽는다. 슬라이드 이미지는 images.txt에 적힌 draft/ 안의 파일만 상대 경로로 쓴다. draft/article.md의 그림 줄 ![…](IMAGE_URL 같은 자리표시)은 절대 바꾸지 않는다.
     글은 한 번만 읽고, 확인을 마친 그 글로 SNS까지 만든다. 사용량을 아끼기 위해 같은 출처를 여러 번 열지 않는다.
 
     ## 1단계 · 사실 확인 (draft/ 폴더)

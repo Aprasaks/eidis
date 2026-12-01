@@ -8,6 +8,7 @@ strings reliably, so EIDIS does it here.
     python3 -I wiki_draft_check.py <draft-folder>                # check only
     python3 -I wiki_draft_check.py <draft-folder> --fetch-image  # also fetch image-candidate.json
     python3 -I wiki_draft_check.py <draft-folder> --drop-missing-media
+    python3 -I wiki_draft_check.py <draft-folder> --restore-placeholders
 
 Prints one JSON line: {"ok": bool, "errors": [...], "words": n, "media": n}.
 Exit code 0 only when ok.
@@ -160,6 +161,25 @@ def drop_missing_media(folder: Path) -> int:
     return dropped
 
 
+def restore_placeholders(folder: Path) -> int:
+    """Put media placeholders back where the body links the image file itself
+    (e.g. ](draft/image.jpg) or ](image.jpg)); 12/01 the 02:00 run did that."""
+    pkg = json.loads((folder / "package.json").read_text(encoding="utf-8"))
+    body = (folder / "article.md").read_text(encoding="utf-8")
+    fixed = 0
+    for m in pkg.get("media", []):
+        if not isinstance(m, dict) or not m.get("file") or not m.get("placeholder"):
+            continue
+        if m["placeholder"] in body:
+            continue
+        pattern = r"\]\((?:\./)?(?:draft/)?" + re.escape(m["file"]) + r"\)"
+        body, n = re.subn(pattern, lambda _: "](" + m["placeholder"] + ")", body)
+        fixed += n
+    if fixed:
+        (folder / "article.md").write_text(body, encoding="utf-8")
+    return fixed
+
+
 def image_url_allowed(url: str) -> bool:
     p = urllib.parse.urlparse(url)
     return p.scheme == "https" and p.hostname in IMAGE_HOSTS and p.path.lower().endswith((".jpg", ".jpeg", ".png"))
@@ -203,6 +223,11 @@ def main(argv: list[str]) -> int:
     notes = {}
     if "--fetch-image" in argv[2:]:
         notes["image"] = fetch_image(folder)
+    if "--restore-placeholders" in argv[2:]:
+        try:
+            notes["restored"] = restore_placeholders(folder)
+        except (OSError, ValueError):
+            pass
     if "--drop-missing-media" in argv[2:] or "--fetch-image" in argv[2:]:
         try:
             notes["dropped"] = drop_missing_media(folder)

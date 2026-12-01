@@ -149,6 +149,18 @@ class DraftChecker(unittest.TestCase):
             self.assertNotIn("Caption, CC0.", body)
             self.assertEqual(checker.check(Path(d))[0], [])
 
+    def test_image_path_in_body_is_turned_back_into_placeholder(self):
+        # 12/01 Lucretius: 02:00 Claude가 ](IMAGE_URL)을 ](draft/image.jpg)로 바꿔 검증 실패
+        with tempfile.TemporaryDirectory() as d:
+            media = [{"id": "m1", "file": "image.jpg", "placeholder": "IMAGE_URL", "alt": "a",
+                      "credit": "c", "rightsNote": "r"}]
+            make_draft(Path(d), body_extra="\n![a](draft/image.jpg)\n", media=media)
+            (Path(d) / "image.jpg").write_bytes(b"\xff\xd8\xff")
+            self.assertEqual(checker.restore_placeholders(Path(d)), 1)
+            self.assertIn("](IMAGE_URL)", (Path(d) / "article.md").read_text())
+            self.assertEqual(checker.check(Path(d))[0], [])
+        self.assertIn('"--restore-placeholders"', NIGHT)
+
     def test_image_hosts_are_restricted(self):
         self.assertTrue(checker.image_url_allowed("https://upload.wikimedia.org/wikipedia/commons/a/ab/X.jpg"))
         self.assertFalse(checker.image_url_allowed("http://upload.wikimedia.org/x.jpg"))

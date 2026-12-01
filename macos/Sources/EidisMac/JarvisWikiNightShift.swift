@@ -333,6 +333,8 @@ final class JarvisWikiNightShift: ObservableObject {
         guard verdict == "FACTCHECK: PASS" || verdict == "FACTCHECK: FIXED" else {
             return (false, "사실 확인 결과가 PASS/FIXED가 아님 (" + String(verdict.prefix(40)) + ")")
         }
+        // 12/01: Claude가 본문 그림 주소를 슬라이드처럼 draft/image.jpg로 바꿔 검사에서 떨어졌다. 자리표시를 되돌린다.
+        _ = await Self.runPython([Self.checker.path, work.path, "--restore-placeholders"], success: { code, _ in code == 0 })
         _ = await Self.runPython([Self.checker.path, work.path, "--drop-missing-media"], success: { code, _ in code == 0 })
         let (ok, summary) = await Self.runChecker(work)
         guard ok else { return (false, "검증 후 초안 검사 실패 · " + String(summary.prefix(300))) }
