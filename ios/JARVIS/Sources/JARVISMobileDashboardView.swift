@@ -394,9 +394,18 @@ struct JARVISWikiApprovalView: View {
             Text("\(item.words)단어 · 출처 \(item.sources.count)개 · 확인한 주장 \(item.claimCount)개")
                 .font(.caption).foregroundStyle(JARVISPalette.muted)
             if let bundle = item.bundle { bundleSection(bundle) }
+            if let failure = item.failure, item.status == "makeFailed" {
+                Text((item.failedStep == "draft" ? "01:00 초안 실패 · " : "02:00 검증·SNS 실패 · ") + failure)
+                    .font(.caption).foregroundStyle(.red).lineLimit(4)
+            }
             HStack {
-                Button("전문 보기") { reading = item }.buttonStyle(.bordered)
-                if item.status == "ready" || item.status == "failed" {
+                if !item.body.isEmpty { Button("전문 보기") { reading = item }.buttonStyle(.bordered) }
+                if item.status == "makeFailed" {
+                    // 2026-12-01: 실패해도 멈추지 않고 여기서 다시 할지 정한다. 다시 해도 발행은 하지 않는다(끝나면 다시 승인 대기).
+                    Button("다시 하기") { nearby.refreshWiki(action: "retry", item: item) }
+                        .buttonStyle(.borderedProminent).tint(JARVISPalette.gold).foregroundStyle(JARVISPalette.black)
+                    Button("건너뛰기") { nearby.refreshWiki(action: "reject", item: item) }.buttonStyle(.bordered)
+                } else if item.status == "ready" || item.status == "failed" {
                     Button(item.bundle == nil ? "승인" : "묶음 승인") { confirm = item }
                         .buttonStyle(.borderedProminent).tint(JARVISPalette.gold).foregroundStyle(JARVISPalette.black)
                     Button("보류") { nearby.refreshWiki(action: "reject", item: item) }.buttonStyle(.bordered)
@@ -496,6 +505,9 @@ struct JARVISWikiDraft: Decodable, Identifiable {
     let bundle: JARVISWikiBundle?
     /// 승인된 묶음의 발행일 (yyyyMMdd)
     let publishDay: String?
+    /// 제작 실패 이유와 단계(draft|verify)
+    let failure: String?
+    let failedStep: String?
 
     var statusLabel: String {
         switch status {
@@ -506,6 +518,8 @@ struct JARVISWikiDraft: Decodable, Identifiable {
         case "rejected": "보류"
         case "failed": "발행 실패"
         case "test": "시험 실행 · 승인 불가"
+        case "makeFailed": "제작 실패 · 다시 할까요?"
+        case "retrying": "다시 만드는 중"
         default: "준비 중"
         }
     }
@@ -513,7 +527,8 @@ struct JARVISWikiDraft: Decodable, Identifiable {
         switch status {
         case "ready": JARVISPalette.gold
         case "approved", "published": .green
-        case "failed": .red
+        case "failed", "makeFailed": .red
+        case "retrying": .orange
         default: JARVISPalette.muted
         }
     }

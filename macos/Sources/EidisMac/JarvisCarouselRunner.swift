@@ -257,6 +257,57 @@ final class JarvisCarouselRunner: ObservableObject {
         }
     }
 
+    /// Claude 초안(사실 확인 + 슬라이드·캡션·Threads)이 끝난 뒤: 위키 검사·편집실 → 렌더링 → 글자 수 → 시각 검수.
+    private func continueAfterDraft(_ dir: URL) async {
+        if let slug = meta?.wikiSlug {
+            // 사실 확인 결과를 이디스가 검사하고, 통과한 초안만 편집실 검토 단계에 올린다 (--publish 없음).
+            stage = .checking
+            append("📚 위키 사실 확인 결과 검사 · 주장 문장 대조 · 편집실 검토 단계 올리기")
+            let (ok, message) = await JarvisWikiNightShift.shared.acceptVerifiedDraft(slug: slug, runDir: dir)
+            guard ok else { return fail("위키 검증 실패 · " + message) }
+            try? Data(message.utf8).write(to: dir.appendingPathComponent("wiki-staged.txt"))
+            append("✅ " + message)
+        }
+        guard await renderAll(dir) else { return }
+        guard await checkTextLimits(dir) else { return }
+        launchClaude(in: dir, phase: .check)
+    }
+
+    enum RetryMode { case resumed, restarted, busy }
+
+    /// 폰 "다시 하기" (위키 묶음 실패, 2026-12-01). Claude 결과(factcheck.md PASS/FIXED + 슬라이드·캡션·리포트)가
+    /// 남아 있으면 Claude를 다시 부르지 않고 이디스 검사부터 이어 간다. 없으면 처음부터 다시 만든다.
+    func retryWikiBundle(slug: String, runName: String?) -> RetryMode {
+        guard !isRunning else { return .busy }
+        let fm = FileManager.default
+        if let runName, let dir = Self.runDirectory(named: runName),
+           let data = try? Data(contentsOf: dir.appendingPathComponent("meta.json")),
+           var saved = try? JSONDecoder().decode(Meta.self, from: data), saved.wikiSlug == slug {
+            let factcheck = (try? String(contentsOf: dir.appendingPathComponent("draft/factcheck.md"), encoding: .utf8)) ?? ""
+            let verdict = factcheck.split(separator: "\n").last.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+            let draftDone = ["slides.html", "caption.txt", "report.md"].allSatisfy { fm.fileExists(atPath: dir.appendingPathComponent($0).path) }
+            if draftDone, verdict == "FACTCHECK: PASS" || verdict == "FACTCHECK: FIXED" {
+                saved.status = "running"
+                saved.trigger = "retry"
+                runDirectory = dir
+                meta = saved
+                saveMeta()
+                metasCache = nil
+                cancelled = false
+                error = nil
+                slides = []
+                logs = ((try? String(contentsOf: dir.appendingPathComponent("run.log"), encoding: .utf8)) ?? "")
+                    .split(separator: "\n").suffix(200).map(String.init)
+                stage = .checking
+                append("📱 폰에서 다시 하기 · Claude 결과는 그대로 두고 이디스 검사부터 다시")
+                Task { await self.continueAfterDraft(dir) }
+                return .resumed
+            }
+        }
+        startWikiBundle(slug: slug, trigger: "retry")
+        return .restarted
+    }
+
     func cancel() {
         cancelled = true
         if let process, process.isRunning { process.terminate() }
@@ -460,18 +511,7 @@ final class JarvisCarouselRunner: ObservableObject {
         switch phase {
         case .draft:
             guard code == 0 else { return fail("Claude Code가 오류로 끝났습니다 (코드 \(code)).") }
-            if let slug = meta?.wikiSlug {
-                // 사실 확인 결과를 이디스가 검사하고, 통과한 초안만 편집실 검토 단계에 올린다 (--publish 없음).
-                stage = .checking
-                append("📚 위키 사실 확인 결과 검사 · 주장 문장 대조 · 편집실 검토 단계 올리기")
-                let (ok, message) = await JarvisWikiNightShift.shared.acceptVerifiedDraft(slug: slug, runDir: dir)
-                guard ok else { return fail("위키 검증 실패 · " + message) }
-                try? Data(message.utf8).write(to: dir.appendingPathComponent("wiki-staged.txt"))
-                append("✅ " + message)
-            }
-            guard await renderAll(dir) else { return }
-            guard await checkTextLimits(dir) else { return }
-            launchClaude(in: dir, phase: .check)
+            await continueAfterDraft(dir)
         case .check:
             let review = (try? String(contentsOf: dir.appendingPathComponent("review.md"), encoding: .utf8)) ?? ""
             let last = review.split(separator: "\n").last.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
@@ -490,6 +530,11 @@ final class JarvisCarouselRunner: ObservableObject {
             // 아이폰 잠금화면 알림: 검토할 캐러셀이 생겼다. 위키 묶음은 새벽에 울리지 않고 08:00 알림 하나로 모은다.
             if meta?.wikiSlug == nil {
                 JarvisPushNotifier.shared.send(title: "🎨 새 캐러셀 완성", body: (meta?.title ?? "위키 글") + " · 확인하고 승인해 주세요")
+            } else if meta?.trigger == "retry", let slug = meta?.wikiSlug {
+                // 폰에서 다시 하기로 다시 만든 묶음은 끝나는 대로 알린다.
+                JarvisWikiApprovals.writeDecision(slug, ["retrying": false, "failure": ""])
+                JarvisPushNotifier.shared.send(title: "📚 위키 묶음 준비됨 · 승인해 주세요",
+                                               body: (meta?.title ?? slug) + " · 21:00까지 승인하면 오늘 21:30 발행", page: "approval")
             }
             saveMeta()
             append("검토 대기 · 게시는 승인 후에만 진행됩니다.")
@@ -584,6 +629,10 @@ final class JarvisCarouselRunner: ObservableObject {
     // MARK: Helpers
 
     private func fail(_ message: String) {
+        // 위키 묶음이 돌다가 실패하면(사용자 중단 제외) 멈추지 않고 폰 승인 탭에 "제작 실패"로 올린다.
+        if meta?.status == "running", !cancelled, let slug = meta?.wikiSlug {
+            JarvisWikiNightShift.shared.makeFailed(slug: slug, step: "verify", run: runDirectory?.lastPathComponent, message: message)
+        }
         error = message
         stage = .failed
         meta?.status = "failed"
@@ -754,6 +803,10 @@ final class JarvisCarouselRunner: ObservableObject {
             }
             saved.status = "interrupted"
             if let out = try? JSONEncoder().encode(saved) { try? out.write(to: dir.appendingPathComponent("meta.json")) }
+            if let slug = saved.wikiSlug, Date().timeIntervalSince(saved.startedAt) < 24 * 3600 {
+                JarvisWikiNightShift.shared.makeFailed(slug: slug, step: "verify", run: dir.lastPathComponent,
+                                                       message: "앱이 다시 켜지면서 제작이 끊겼어요")
+            }
         }
         metasCache = nil
         guard let (dir, saved) = resume else { return }

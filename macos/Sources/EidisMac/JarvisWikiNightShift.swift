@@ -184,10 +184,41 @@ final class JarvisWikiNightShift: ObservableObject {
         launchDraft(topic: topic, slug: slug, day: "dryrun-" + Self.dayKey(), dryRun: true)
     }
 
-    private func launchDraft(topic: Topic, slug: String, day: String, dryRun: Bool) {
+    /// 폰 "다시 하기" (01:00 초안 실패): 같은 주제로 Codex를 다시 돌리고, 성공하면 바로 Claude 검증·SNS까지 이어 간다.
+    func retryDraft(slug: String) -> Bool {
+        guard !drafting, codex == nil, !JarvisCarouselRunner.shared.isRunning else { return false }
+        let state = JarvisWikiApprovals.state(slug)
+        guard let title = state["title"] as? String ?? Self.topics().first(where: { Self.slug(for: $0.title) == slug })?.title
+        else { return false }
+        let topic = Self.topics().first { Self.slug(for: $0.title) == slug }
+            ?? Topic(title: title, note: state["note"] as? String ?? "", from: state["linkedFrom"] as? [String] ?? [])
+        let day = state["night"] as? String ?? Self.dayKey()
+        try? FileManager.default.removeItem(at: Self.drafts.appendingPathComponent(slug).appendingPathComponent("reference"))
+        return launchDraft(topic: topic, slug: slug, day: day, dryRun: state["dryRun"] as? Bool == true, retry: true)
+    }
+
+    /// 01:00 초안 또는 02:00 검증·SNS가 실패하면 멈추지 않고 폰 승인 탭에 "제작 실패"로 올린다 (2026-12-01).
+    /// 폰에서 다시 하기 / 건너뛰기를 고른다. 새벽(08시 전)에는 울리지 않고 08:00 승인 알림에 함께 센다.
+    func makeFailed(slug: String, step: String, run: String?, message: String) {
+        JarvisWikiApprovals.writeDecision(slug, ["failure": String(message.prefix(300)), "failedStep": step,
+                                                 "failedRun": run ?? "", "retrying": false,
+                                                 "failedAt": ISO8601DateFormatter().string(from: Date())])
+        let day = (JarvisWikiApprovals.state(slug)["night"] as? String) ?? Self.dayKey()
+        if step == "verify" { Self.updateRecord(day, ["verify": "failed", "error": String(message.prefix(300))]) }
+        status = (step == "draft" ? "위키 초안 실패" : "위키 검증·SNS 실패") + " · 폰에서 다시 할지 정해 주세요"
+        let hour = Calendar.current.dateComponents(in: Self.seoul, from: Date()).hour ?? 12
+        guard hour >= 8 else { return }
+        let title = (JarvisWikiApprovals.state(slug)["title"] as? String) ?? slug
+        JarvisPushNotifier.shared.send(title: "⚠️ 위키 제작 실패 · 다시 할까요?",
+                                       body: title + " · " + String(message.prefix(80)) + " · 폰 Wiki 탭에서 다시 하기/건너뛰기",
+                                       page: "approval")
+    }
+
+    @discardableResult
+    private func launchDraft(topic: Topic, slug: String, day: String, dryRun: Bool, retry: Bool = false) -> Bool {
         let fm = FileManager.default
         let executable = "/opt/homebrew/bin/codex"
-        guard fm.isExecutableFile(atPath: executable) else { status = "Codex CLI 없음"; return }
+        guard fm.isExecutableFile(atPath: executable) else { status = "Codex CLI 없음"; return false }
         let dir = Self.drafts.appendingPathComponent(slug, isDirectory: true)
         let reference = dir.appendingPathComponent("reference", isDirectory: true)
         do {
@@ -199,13 +230,14 @@ final class JarvisWikiNightShift: ObservableObject {
             try JSONSerialization.data(withJSONObject: ["title": topic.title, "slug": slug, "note": topic.note,
                                                          "linkedFrom": topic.from], options: [.prettyPrinted])
                 .write(to: reference.appendingPathComponent("topic.json"))
-            let state: [String: Any] = ["night": day, "dryRun": dryRun, "stage": "drafting"]
+            let state: [String: Any] = ["night": day, "dryRun": dryRun, "stage": "drafting", "title": topic.title,
+                                        "note": topic.note, "linkedFrom": topic.from, "retrying": retry]
             try JSONSerialization.data(withJSONObject: state, options: [.prettyPrinted])
                 .write(to: dir.appendingPathComponent("state.json"))
         } catch {
             status = "위키 초안 폴더 준비 실패"
             Self.updateRecord(day, ["draft": "failed", "error": "folder"])
-            return
+            return false
         }
         let prompt = Self.codexPrompt(title: topic.title, slug: slug)
         try? prompt.write(to: reference.appendingPathComponent("task.md"), atomically: true, encoding: .utf8)
@@ -243,7 +275,8 @@ final class JarvisWikiNightShift: ObservableObject {
         do { try p.run() } catch {
             Self.updateRecord(day, ["draft": "failed", "error": "codex did not start"])
             status = "Codex 실행 실패"
-            return
+            makeFailed(slug: slug, step: "draft", run: nil, message: "Codex를 실행하지 못했어요")
+            return false
         }
         codex = p
         drafting = true
@@ -255,6 +288,7 @@ final class JarvisWikiNightShift: ObservableObject {
             NSLog("EIDIS wiki draft: 55 min limit reached, stopping Codex")
             proc.terminate()
         }
+        return true
     }
 
     private func draftFinished(code: Int32, slug: String, day: String, dryRun: Bool) async {
@@ -266,12 +300,20 @@ final class JarvisWikiNightShift: ObservableObject {
         try? FileManager.default.removeItem(at: dir.appendingPathComponent("reference"))
         // 이미지는 이디스가 직접 받는다: upload.wikimedia.org · jpg/png · 2MB 이하만. 아니면 그림 없이 간다.
         let (ok, summary) = await Self.runChecker(dir, extra: ["--fetch-image"])
-        JarvisWikiApprovals.writeDecision(slug, ["stage": ok ? "drafted" : "draftFailed"])
+        let retry = JarvisWikiApprovals.state(slug)["retrying"] as? Bool == true
+        JarvisWikiApprovals.writeDecision(slug, ["stage": code == 0 && ok ? "drafted" : "draftFailed"])
         if code == 0 && ok {
             Self.updateRecord(day, ["draft": "drafted", "check": summary, "finishedAt": Date().timeIntervalSince1970])
             status = "위키 초안 완성 · 02:00 Claude 검증 대기"
-            if dryRun { JarvisCarouselRunner.shared.startWikiBundle(slug: slug, trigger: "dryrun") }
+            // 시험 실행과 폰 "다시 하기"는 02:00을 기다리지 않고 바로 Claude 검증·SNS로 간다 (retrying 표시는 유지).
+            if dryRun || retry {
+                JarvisCarouselRunner.shared.startWikiBundle(slug: slug, trigger: dryRun ? "dryrun" : "retry")
+            } else {
+                JarvisWikiApprovals.writeDecision(slug, ["failure": "", "retrying": false])
+            }
         } else {
+            makeFailed(slug: slug, step: "draft", run: nil,
+                       message: code == 0 ? "초안 검사 실패 · " + String(summary.prefix(200)) : "Codex가 끝나지 못했어요 (코드 \(code))")
             Self.updateRecord(day, ["draft": "failed", "check": summary, "exitCode": Int(code),
                                     "finishedAt": Date().timeIntervalSince1970])
             status = "위키 초안 검사 실패 · 아침에 확인 필요"
@@ -357,7 +399,7 @@ final class JarvisWikiNightShift: ObservableObject {
             Self.updateRecord(day, ["verify": "failed", "error": String(tail.suffix(300))])
             return (false, "편집실 검토 단계 실패 · " + String(tail.suffix(200)))
         }
-        JarvisWikiApprovals.writeDecision(slug, ["stage": "staged", "carouselRun": runDir.lastPathComponent])
+        JarvisWikiApprovals.writeDecision(slug, ["stage": "staged", "carouselRun": runDir.lastPathComponent, "failure": ""])
         Self.updateRecord(day, ["verify": "staged", "runID": runDir.lastPathComponent, "factcheck": verdict])
         return (true, dryRun ? "시험 초안 · 편집실 검토 단계까지 (승인·발행 불가)" : "편집실 검토 단계까지 완료 · 폰 승인 대기")
     }
@@ -422,9 +464,10 @@ final class JarvisWikiNightShift: ObservableObject {
     private func morningReminderIfDue() {
         let knowledge = Self.knowledgeWaitingCount()
         let wiki = JarvisWikiApprovals.waitingCount()
-        guard knowledge + wiki > 0, once("morning") else { return }
-        JarvisPushNotifier.shared.send(title: "승인 대기: Knowledge \(knowledge)편 · Wiki \(wiki)편",
-                                       body: wiki > 0 ? "위키는 글·인스타·Threads를 한 번에 승인해요. 21:00까지 승인하면 오늘 21:30에 발행돼요." : "폰 승인 탭에서 확인해 주세요.",
+        let failed = JarvisWikiApprovals.failedCount()
+        guard knowledge + wiki + failed > 0, once("morning") else { return }
+        JarvisPushNotifier.shared.send(title: "승인 대기: Knowledge \(knowledge)편 · Wiki \(wiki)편" + (failed > 0 ? " · 제작 실패 \(failed)건" : ""),
+                                       body: failed > 0 ? "위키 제작이 실패했어요. 폰 Wiki 탭에서 다시 하기를 누르면 이어서 만들어요." : wiki > 0 ? "위키는 글·인스타·Threads를 한 번에 승인해요. 21:00까지 승인하면 오늘 21:30에 발행돼요." : "폰 승인 탭에서 확인해 주세요.",
                                        page: "approval")
     }
 

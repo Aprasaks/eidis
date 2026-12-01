@@ -65,7 +65,7 @@ class Schedule(unittest.TestCase):
         self.assertIn("if approvedAt < at(approvalDeadline, on: approvedAt) { return dayKey(approvedAt) }", NIGHT)
 
     def test_reminders_only_when_something_waits(self):
-        self.assertIn("guard knowledge + wiki > 0, once(\"morning\")", NIGHT)
+        self.assertIn("guard knowledge + wiki + failed > 0, once(\"morning\")", NIGHT)
         self.assertIn('"승인 대기: Knowledge \\(knowledge)편 · Wiki \\(wiki)편"', NIGHT)
         self.assertIn('guard JarvisWikiApprovals.waitingCount() > 0, once("evening")', NIGHT)
         self.assertIn('"Wiki 마감 1시간 전"', NIGHT)
@@ -84,11 +84,41 @@ class Schedule(unittest.TestCase):
         self.assertIn('n.get("draft") == "running"', read(ROOT / "macos/scripts/install-app.sh"))
 
 
+class MakeFailure(unittest.TestCase):
+    """2026-12-01: 제작(01:00 초안 · 02:00 검증·SNS)이 실패해도 멈추지 않고 폰 승인 탭에 올려 다시 할지 묻는다."""
+
+    def test_failures_reach_the_phone(self):
+        self.assertIn('makeFailed(slug: slug, step: "draft"', NIGHT)
+        self.assertIn('JarvisWikiNightShift.shared.makeFailed(slug: slug, step: "verify"', RUNNER)
+        self.assertIn('if meta?.status == "running", !cancelled, let slug = meta?.wikiSlug', RUNNER)
+        self.assertIn(': failure != nil ? "makeFailed"', APPROVALS)
+        self.assertIn('"⚠️ 위키 제작 실패 · 다시 할까요?"', NIGHT)
+        self.assertIn("guard hour >= 8 else { return }", NIGHT)
+
+    def test_retry_reuses_claude_work_and_never_publishes(self):
+        self.assertIn('} else if action == "retry" {', APPROVALS)
+        self.assertIn('verdict == "FACTCHECK: PASS" || verdict == "FACTCHECK: FIXED"', RUNNER)
+        self.assertIn("return .resumed", RUNNER)
+        retry = APPROVALS[APPROVALS.index("private func retry("):APPROVALS.index("nonisolated static func failedCount")]
+        self.assertNotIn("runClient", retry)
+        self.assertIn('let decidable = approve ? ["ready", "failed"] : ["ready", "failed", "makeFailed"]', APPROVALS)
+
+    def test_phone_reply_stays_under_limit(self):
+        # 12/01 묶음 미리보기 두 개가 겹쳐 500KB를 넘겨 Wiki 탭이 비었다
+        self.assertIn("static let replyBudget = 430_000", APPROVALS)
+        self.assertIn('previews: ["ready", "failed", "makeFailed"].contains(item.status)', APPROVALS)
+
+    def test_iphone_offers_retry(self):
+        dash = read(IOS / "JARVISMobileDashboardView.swift")
+        self.assertIn('"다시 하기"', dash)
+        self.assertIn('case "makeFailed":', dash)
+
+
 class BundleApproval(unittest.TestCase):
     def test_digest_covers_wiki_and_carousel(self):
         self.assertIn('hasher.update(data: Data(("carousel:" + bundle.digest).utf8))', APPROVALS)
         self.assertIn("guard item.digest == digest", APPROVALS)
-        self.assertIn('guard item.status == "ready" || item.status == "failed"', APPROVALS)
+        self.assertIn("guard decidable.contains(item.status)", APPROVALS)
         self.assertIn("approve: true, viaWikiBundle: true", APPROVALS)
         # 승인은 예약일 뿐 즉시 발행하지 않는다
         decide = APPROVALS[APPROVALS.index("private func decide("):APPROVALS.index("// MARK: Draft folders")]

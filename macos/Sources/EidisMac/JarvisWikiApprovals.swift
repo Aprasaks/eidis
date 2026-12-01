@@ -29,6 +29,8 @@ final class JarvisWikiApprovals {
         var message: String?
         if action == "approve" || action == "reject" {
             message = decide(request, approve: action == "approve")
+        } else if action == "retry" {
+            message = retry(request)
         }
         var reply: [String: Any] = ["kind": "wikiReply", "requestID": requestID, "items": items()]
         if let message { reply["message"] = message }
@@ -41,8 +43,10 @@ final class JarvisWikiApprovals {
               let digest = request["digest"] as? String,
               let item = Self.load(slug) else { return "요청을 확인할 수 없어요." }
         guard item.digest == digest else { return "초안이 바뀌었어요. 새로고침한 뒤 다시 확인해 주세요." }
-        // 승인 대기(ready)와 발행 실패(failed)만 결정할 수 있다. 시험 초안(test)은 절대 승인되지 않는다.
-        guard item.status == "ready" || item.status == "failed" else { return "이미 처리된 초안이에요." }
+        // 승인 대기(ready)와 발행 실패(failed)만 승인할 수 있다. 시험 초안(test)은 절대 승인되지 않는다.
+        // 제작 실패(makeFailed)는 보류(건너뛰기)만 된다. 다시 하려면 retry.
+        let decidable = approve ? ["ready", "failed"] : ["ready", "failed", "makeFailed"]
+        guard decidable.contains(item.status) else { return "이미 처리된 초안이에요." }
         let now = Date()
         let stamp = ISO8601DateFormatter().string(from: now)
         if !approve {
@@ -65,6 +69,40 @@ final class JarvisWikiApprovals {
         return "'\(item.title)' 승인했어요. \(when) 21:30 위키 발행 → 22:00 인스타 → 다음 날 09:00 Threads 순서로 올라가요."
     }
 
+    /// 제작 실패(01:00 초안 또는 02:00 검증·SNS)를 폰에서 다시 시작한다 (2026-12-01 DECHIVE 요청).
+    /// 02:00 단계는 Claude 결과가 남아 있으면 그대로 두고 이디스 검사부터 다시 한다 (토큰을 다시 쓰지 않는다).
+    /// 결과가 없으면 Claude를 처음부터 다시 돌린다. 어느 쪽이든 끝나면 다시 승인 대기로 온다. 발행은 하지 않는다.
+    private func retry(_ request: [String: Any]) -> String {
+        guard request["ownerApproved"] as? Bool == true,
+              let slug = request["slug"] as? String, Self.validSlug(slug),
+              let digest = request["digest"] as? String,
+              let item = Self.load(slug) else { return "요청을 확인할 수 없어요." }
+        guard item.digest == digest else { return "상태가 바뀌었어요. 새로고침한 뒤 다시 확인해 주세요." }
+        guard item.status == "makeFailed" else { return "다시 할 실패 기록이 없어요." }
+        guard !JarvisCarouselRunner.shared.isRunning, !JarvisWikiNightShift.shared.drafting,
+              !JarvisAgentTerminalBay.shared.nightShiftRunning else {
+            return "지금 다른 제작이 돌고 있어요. 끝난 뒤 다시 눌러 주세요."
+        }
+        let state = Self.state(slug)
+        let step = state["failedStep"] as? String ?? "verify"
+        Self.writeDecision(slug, ["failure": "", "retrying": true, "retryAt": ISO8601DateFormatter().string(from: Date())])
+        if step == "draft" {
+            guard JarvisWikiNightShift.shared.retryDraft(slug: slug) else {
+                Self.writeDecision(slug, ["failure": "초안을 다시 시작하지 못했어요", "retrying": false])
+                return "초안을 다시 시작하지 못했어요."
+            }
+            return "'\(item.title)' 초안부터 다시 써요 (Codex → Claude 검증·SNS). 끝나면 승인 알림이 와요."
+        }
+        let mode = JarvisCarouselRunner.shared.retryWikiBundle(slug: slug, runName: state["failedRun"] as? String)
+        return mode == .resumed
+            ? "'\(item.title)' 검증 결과는 그대로 두고 이디스 검사부터 다시 해요. 끝나면 승인 알림이 와요."
+            : "'\(item.title)' 사실 확인·SNS를 처음부터 다시 해요 (Claude). 끝나면 승인 알림이 와요."
+    }
+
+    nonisolated static func failedCount() -> Int {
+        slugs().compactMap { load($0) }.filter { $0.status == "makeFailed" }.count
+    }
+
     // MARK: Draft folders
 
     /// 묶음 안의 캐러셀(같은 밤 Claude가 같은 초안으로 만든 것). digest는 슬라이드·캡션·Threads 글 전체.
@@ -77,6 +115,9 @@ final class JarvisWikiApprovals {
         let bundle: Bundle?
         /// 승인된 경우 발행일(yyyyMMdd): 21:00 전 승인이면 그날, 아니면 다음 날
         let publishDay: String?
+        /// 제작 실패 이유와 단계(draft|verify)
+        var failure: String? = nil
+        var failedStep: String? = nil
     }
 
     nonisolated static func validSlug(_ slug: String) -> Bool {
@@ -127,7 +168,30 @@ final class JarvisWikiApprovals {
         return nil
     }
 
+    /// 폰 메시지 한도는 500KB(암호화 포함). 12/01 시험 묶음 + Lucretius 묶음 미리보기가 겹쳐 넘치는 바람에
+    /// 답장이 아예 안 가서 Wiki 탭이 비었다. 결정할 묶음만 미리보기를 싣고, 전체를 430KB 안으로 줄인다.
+    static let replyBudget = 430_000
+
     private func items() -> [[String: Any]] {
+        var rows = rawItems()
+        func size() -> Int { (try? JSONSerialization.data(withJSONObject: rows))?.count ?? Int.max }
+        let actionable: Set<String> = ["ready", "failed", "makeFailed"]
+        // 줄이는 순서: 결정할 필요 없는 글의 그림·미리보기 → 결정할 글의 그림 → 결정할 글의 미리보기
+        for pass in 0..<3 where size() > Self.replyBudget {
+            for i in rows.indices.reversed() where size() > Self.replyBudget {
+                let important = actionable.contains(rows[i]["status"] as? String ?? "")
+                if pass == 0 && important { continue }
+                if pass == 0 || pass == 2, var bundle = rows[i]["bundle"] as? [String: Any] {
+                    bundle["previews"] = [String](); rows[i]["bundle"] = bundle
+                }
+                if pass <= 1 { rows[i]["image"] = nil }
+                if pass == 0 { rows[i]["body"] = String((rows[i]["body"] as? String ?? "").prefix(600)) }
+            }
+        }
+        return rows
+    }
+
+    private func rawItems() -> [[String: Any]] {
         let loaded = Self.slugs().compactMap { Self.load($0) }.sorted { $0.updatedAt > $1.updatedAt }.prefix(12)
         var publishedShown = 0
         return loaded.map { item in
@@ -138,6 +202,7 @@ final class JarvisWikiApprovals {
                                       "updatedAt": ISO8601DateFormatter().string(from: item.updatedAt)]
             if let url = item.url { row["url"] = url }
             if let day = item.publishDay { row["publishDay"] = day }
+            if let failure = item.failure { row["failure"] = failure; row["failedStep"] = item.failedStep ?? "verify" }
             // 폰 메시지 한도(500KB): 본문·그림은 결정이 필요한 글과 가장 최근 발행 글 하나에만 싣는다.
             let heavy = item.status != "published" || publishedShown == 0
             if item.status == "published" { publishedShown += 1 }
@@ -148,7 +213,7 @@ final class JarvisWikiApprovals {
                 row["body"] = String(item.body.prefix(600))
             }
             if let bundle = item.bundle {
-                row["bundle"] = Self.bundlePayload(bundle, previews: ["ready", "approved", "failed", "test"].contains(item.status))
+                row["bundle"] = Self.bundlePayload(bundle, previews: ["ready", "failed", "makeFailed"].contains(item.status))
             }
             return row
         }
@@ -190,12 +255,27 @@ final class JarvisWikiApprovals {
     /// 초안 하나 읽기. status:
     /// draft(편집실 준비 전) · ready(검토 단계까지 올라감·승인 대기) · approved(승인됨·21:30 발행 대기)
     /// · failed(21:30 발행 실패) · published · rejected · test(시험 실행 · 승인 불가)
+    /// · makeFailed(01:00 초안 또는 02:00 검증·SNS 실패 · 폰에서 다시 하기/건너뛰기) · retrying(다시 만드는 중)
     nonisolated static func load(_ slug: String) -> Item? {
         let dir = drafts.appendingPathComponent(slug)
+        let state = state(slug)
+        let failure = (state["failure"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        let retrying = state["retrying"] as? Bool == true
         guard let article = try? Data(contentsOf: dir.appendingPathComponent("article.md")),
               let packageData = try? Data(contentsOf: dir.appendingPathComponent("package.json")),
-              let pkg = try? JSONSerialization.jsonObject(with: packageData) as? [String: Any] else { return nil }
-        let state = state(slug)
+              let pkg = try? JSONSerialization.jsonObject(with: packageData) as? [String: Any] else {
+            // 초안 파일조차 없는 01:00 실패도 폰에 보여야 다시 할 수 있다.
+            guard failure != nil || retrying, state["rejected"] as? Bool != true else { return nil }
+            let digest = SHA256.hash(data: Data(("failed:" + slug + (failure ?? "") + String(retrying)).utf8))
+                .map { String(format: "%02x", $0) }.joined()
+            let modified = (try? dir.appendingPathComponent("state.json").resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate ?? Date.distantPast
+            return Item(slug: slug, title: state["title"] as? String ?? slug, summary: "", domain: "", body: "",
+                        sources: [], claimCount: 0, words: 0, digest: digest,
+                        status: retrying ? "retrying" : "makeFailed", url: nil, imageFile: nil,
+                        updatedAt: modified, bundle: nil, publishDay: nil,
+                        failure: failure, failedStep: state["failedStep"] as? String)
+        }
         let revision = state["revisionId"] as? String ?? ""
         let bundle = bundle(for: slug)
         var hasher = SHA256()
@@ -209,6 +289,8 @@ final class JarvisWikiApprovals {
         let approved = approvedAt != nil && state["approvedDigest"] as? String == digest
         let status = published?["published"] as? Bool == true ? "published"
             : state["rejected"] as? Bool == true ? "rejected"
+            : retrying ? "retrying"
+            : failure != nil ? "makeFailed"
             : revision.isEmpty ? "draft"
             : isDryRun(slug) ? "test"
             : state["publishFailed"] as? Bool == true ? "failed"
@@ -227,7 +309,8 @@ final class JarvisWikiApprovals {
                     url: status == "published" ? entity.map { JarvisWikiPublisher.publicBase + "/knowledge/" + $0 } : nil,
                     imageFile: media.map { dir.appendingPathComponent($0) },
                     updatedAt: modified, bundle: bundle,
-                    publishDay: status == "approved" ? approvedAt.map { JarvisWikiNightShift.publishDay(approvedAt: $0) } : nil)
+                    publishDay: status == "approved" ? approvedAt.map { JarvisWikiNightShift.publishDay(approvedAt: $0) } : nil,
+                    failure: status == "makeFailed" ? failure : nil, failedStep: state["failedStep"] as? String)
     }
 
     /// 긴 변 640px JPEG (약 40~70KB) — 폰 메시지 한도(500KB) 안에서 충분하다.

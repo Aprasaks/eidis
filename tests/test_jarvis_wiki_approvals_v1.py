@@ -23,7 +23,7 @@ class WikiApprovals(unittest.TestCase):
     def test_approval_is_owner_and_digest_bound(self):
         self.assertIn('request["ownerApproved"] as? Bool == true', APPROVALS)
         self.assertIn("guard item.digest == digest", APPROVALS)
-        self.assertIn('guard item.status == "ready"', APPROVALS)
+        self.assertIn('let decidable = approve ? ["ready", "failed"]', APPROVALS)
         self.assertIn('"--publish"]', APPROVALS)
         self.assertNotIn("password", APPROVALS.lower().replace("비밀번호는 스크립트가", ""))
 
