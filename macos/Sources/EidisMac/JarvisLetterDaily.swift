@@ -147,8 +147,10 @@ final class JarvisLetterDaily {
         running = false
         let resultFile = Self.logs.appendingPathComponent(day + "-result.md")
         let result = (try? String(contentsOf: resultFile, encoding: .utf8)) ?? ""
-        let first = result.split(separator: "\n").first.map(String.init)?
-            .replacingOccurrences(of: "RESULT:", with: "").trimmingCharacters(in: .whitespaces) ?? ""
+        // Claude가 RESULT 줄 앞에 다른 말을 붙이기도 한다: RESULT: 줄을 찾아 쓴다.
+        let lines = result.split(separator: "\n").map(String.init)
+        let resultLine = lines.first { $0.trimmingCharacters(in: .whitespaces).hasPrefix("RESULT:") } ?? lines.first ?? ""
+        let first = resultLine.replacingOccurrences(of: "RESULT:", with: "").trimmingCharacters(in: .whitespaces)
         let ok = code == 0 && !first.isEmpty
         Self.updateRecord(day, ["state": ok ? "done" : "failed", "exitCode": Int(code), "summary": first,
                                 "finishedAt": Date().timeIntervalSince1970])
