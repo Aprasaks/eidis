@@ -49,11 +49,26 @@
   #board .empty { padding: 18px 4px 6px; font-size: 19px; opacity: .8; }
   #board .row, #board .strip div, #board .chip { opacity: 0; transform: translateY(8px); transition: opacity .5s ease, transform .6s ease; }
   #board.open .row, #board.open .strip div, #board.open .chip { opacity: 1; transform: none; transition-delay: calc(.55s + var(--i, 0) * .07s); }
+  /* 확대: 고른 항목이 보드에서 떨어져 나와 시야 앞으로 다가온다. 보드는 뒤로 물러난다 */
+  #board { transition-property: opacity, filter, transform, clip-path; }
+  #board.open.recede { opacity: .5; filter: blur(3px); transform: scale(.965) translateY(-8px); transition-duration: .6s; transition-delay: 0s; }
+  #board .row.sel, #board .strip div.sel { background: rgba(255,255,255,.18); border-radius: 12px; }
+  #focus { position: absolute; left: 506px; top: 236px; width: 660px; box-sizing: border-box; padding: 30px 36px 30px; border-radius: 30px;
+           color: rgb(var(--ink)); font-family: "Avenir Next", "Apple SD Gothic Neo", -apple-system, sans-serif; transform-origin: 0 0;
+           background: linear-gradient(160deg, rgba(255,255,255,calc(var(--glass) + .18)), rgba(255,255,255,calc(var(--glass) + .06)));
+           -webkit-backdrop-filter: blur(24px) saturate(1.45) brightness(var(--bb)); backdrop-filter: blur(24px) saturate(1.45) brightness(var(--bb));
+           box-shadow: inset 0 0 0 1px rgba(255,255,255,calc(var(--edge) + .1)), inset 0 1px 0 rgba(255,255,255,.9), 0 30px 90px rgba(255,236,210,.22); }
+  #focus .eyebrow { font-size: 15px; letter-spacing: .14em; opacity: .75; font-weight: 600; }
+  #focus .title { font-size: 36px; font-weight: 500; margin: 10px 0 4px; line-height: 1.25; }
+  #focus .big { font-size: 54px; font-weight: 300; letter-spacing: -.01em; margin-bottom: 16px; font-variant-numeric: tabular-nums; }
+  #focus .line { display: grid; grid-template-columns: 120px 1fr; padding: 11px 2px; border-top: 1px solid rgba(var(--ink), .18); font-size: 21px; }
+  #focus .line span:first-child { opacity: .7; font-size: 18px; }
+  #focus .note { margin-top: 14px; font-size: 19px; line-height: 1.55; opacity: .85; white-space: pre-wrap; }
   #dbg { position: fixed; left: 12px; bottom: 10px; color: #fff; font: 12px -apple-system, sans-serif;
          text-shadow: 0 1px 3px #000; opacity: .8; pointer-events: none; }
 </style>
 <canvas id="c"></canvas>
-<div id="stage"><div id="board"></div></div>
+<div id="stage"><div id="board"></div><div id="focus" hidden></div></div>
 <div id="dbg" hidden></div>
 <script>
 (() => {
@@ -230,6 +245,47 @@ void main() {
   const BC = [1090, 345];                 // 보드 가운데 (이미지 좌표)
   const boardEl = document.getElementById("board"), stage = document.getElementById("stage");
   let boardKind = null, boardAt = -1e9, hideAt = -1e9, starFrom = null;
+  let boardData = null, contentKey = "", focusIdx = null;
+  const focusEl = document.getElementById("focus");
+  const ORD = ["첫 번째", "두 번째", "세 번째", "네 번째", "다섯 번째", "여섯 번째", "일곱 번째", "여덟 번째"];
+  const itemEls = () => boardEl.querySelectorAll(".row, .strip div");
+  // 보드 안의 항목 자리 (무대 좌표)
+  function itemRect(i) {
+    const el = itemEls()[i]; if (!el) return null;
+    let x = 0, y = 0, n = el;
+    while (n && n !== stage) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
+    return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+  }
+  function focusItem(i) {
+    const it = boardData?.items?.[i]; if (!it) return;
+    const kindWord = { calendar: "일정", weather: "시간", stocks: "종목" }[boardData.kind] || "항목";
+    focusEl.innerHTML = `<div class="eyebrow">${esc(it.eyebrow || (ORD[i] || (i + 1) + "번째") + " " + kindWord)}</div>`
+      + (it.title ? `<div class="title">${esc(it.title)}</div>` : "") + (it.big ? `<div class="big">${esc(it.big)}</div>` : "")
+      + (it.lines || []).filter(([, v]) => v).map(([l, v]) => `<div class="line"><span>${esc(l)}</span><span>${esc(v)}</span></div>`).join("")
+      + (it.note ? `<div class="note">${esc(it.note)}</div>` : "");
+    itemEls().forEach((el, k) => el.classList.toggle("sel", k === i));
+    boardEl.classList.add("recede");
+    const from = itemRect(i);
+    focusEl.hidden = false;
+    focusEl.getAnimations().forEach((a) => a.cancel());
+    const fl = 506, ft = 236, fw = 660;
+    const start = from ? `translate(${from.x - fl}px, ${from.y - ft}px) scale(${from.w / fw})` : "translateY(30px) scale(.9)";
+    focusEl.animate([{ transform: start, opacity: .2, filter: "blur(6px)" }, { transform: "none", opacity: 1, filter: "blur(0)" }],
+                    { duration: 750, easing: "cubic-bezier(.2,.8,.2,1)", fill: "both" });
+    focusIdx = i;
+  }
+  function unfocus(instant) {
+    if (focusIdx === null) return;
+    const from = itemRect(focusIdx), fl = 506, ft = 236, fw = 660;
+    itemEls().forEach((el) => el.classList.remove("sel"));
+    boardEl.classList.remove("recede");
+    focusIdx = null;
+    if (instant) { focusEl.hidden = true; return; }
+    const end = from ? `translate(${from.x - fl}px, ${from.y - ft}px) scale(${from.w / fw})` : "translateY(30px) scale(.9)";
+    const a = focusEl.animate([{ transform: "none", opacity: 1, filter: "blur(0)" }, { transform: end, opacity: 0, filter: "blur(6px)" }],
+                              { duration: 600, easing: "cubic-bezier(.5,0,.7,.4)", fill: "both" });
+    a.onfinish = () => { if (focusIdx === null) focusEl.hidden = true; };
+  }
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   function renderBoard(p) {
     let i = 0, h = `<div class="eyebrow">${esc(p.eyebrow)}</div>`;
@@ -246,15 +302,22 @@ void main() {
     release() { wakeTarget = 0; },
     showBoard(p) {
       if (typeof p === "string") p = JSON.parse(p);
-      renderBoard(p);
-      if (boardKind === p.kind) return;            // 같은 보드: 내용만 바꾼다
+      const { focus = null, ...content } = p, key = JSON.stringify(content);
+      boardData = p;
+      if (boardKind === p.kind) {                  // 같은 보드: 바뀐 내용만 다시 그리고, 확대 상태를 맞춘다
+        if (key !== contentKey) { contentKey = key; const f = focusIdx; renderBoard(p); if (f !== null) itemEls()[f]?.classList.add("sel"); }
+        if (focus !== focusIdx) { if (focus === null) unfocus(); else focusItem(focus); }
+        return;
+      }
+      unfocus(true); contentKey = key; renderBoard(p);
       boardKind = p.kind; boardAt = performance.now() / 1000; starFrom = null;
       boardEl.classList.remove("open", "closing");
       setTimeout(() => { if (boardKind === p.kind) boardEl.classList.add("open"); }, 760);
+      if (focus !== null) setTimeout(() => { if (boardKind === p.kind && focusIdx === null) focusItem(focus); }, 1700);
     },
     hideBoard() {
       if (!boardKind) return;
-      boardKind = null; hideAt = performance.now() / 1000;
+      unfocus(); boardKind = null; hideAt = performance.now() / 1000; contentKey = "";
       boardEl.classList.add("closing"); boardEl.classList.remove("open");
     },
     altitude: () => sunAltitude(clock()),
@@ -265,7 +328,12 @@ void main() {
       metrics: [["최고", "7°"], ["최저", "-2°"], ["습도", "41%"], ["바람", "9 km/h"]],
       strip: [["16시", "☀︎", "5°"], ["17시", "☀︎", "4°"], ["18시", "☾", "2°"], ["19시", "☾", "1°"], ["20시", "☁︎", "0°"], ["21시", "☁︎", "0°"]] });
     if (e.key === "c") eidis.showBoard({ kind: "calendar", eyebrow: "오늘 · 12월 2일 화요일", big: "3", sub: "개의 일정이 있어요",
-      rows: [["10:00", "디자인 리뷰", "회의실 A"], ["14:30", "EIDIS 방 작업", ""], ["19:00", "저녁 약속", "성수"]] });
+      rows: [["10:00", "디자인 리뷰", "회의실 A"], ["14:30", "EIDIS 방 작업", ""], ["19:00", "저녁 약속", "성수"]],
+      items: [{ title: "디자인 리뷰", big: "10:00 – 11:00", lines: [["날짜", "12월 2일 수요일"], ["장소", "회의실 A"], ["알림", "10분 전"]] },
+              { title: "EIDIS 방 작업", big: "14:30 – 18:00", lines: [["날짜", "12월 2일 수요일"]], note: "창유리 보드, 확대 기능 마무리" },
+              { title: "저녁 약속", big: "19:00", lines: [["날짜", "12월 2일 수요일"], ["장소", "성수"]] }] });
+    if (e.key >= "1" && e.key <= "3" && boardData) eidis.showBoard({ ...boardData, focus: +e.key - 1 });
+    if (e.key === "0" && boardData) eidis.showBoard({ ...boardData, focus: null });
   });
   const easeIO = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
   const orbitAt = (th) => [1084 + 0.95052 * 288 * Math.cos(th) + 0.31068 * 54.5 * Math.sin(th),

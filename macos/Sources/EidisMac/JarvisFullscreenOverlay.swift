@@ -427,7 +427,8 @@ private struct JarvisSummonedView: View {
                 if roomMode {
                     JarvisRoomBackdrop(wakeToken: dialogue.formReplay,
                                        engaged: workspaceActive || roomGlass || commandCenter || dialogue.isListening || dialogue.isThinking || dialogue.isSpeaking,
-                                       board: roomGlass ? JarvisRoomBoards.payload(calendar: calendar, weather: weatherCenter, stock: stockBoard) : nil)
+                                       board: roomGlass ? JarvisRoomBoards.payload(calendar: calendar, weather: weatherCenter, stock: stockBoard,
+                                                                                    focus: dialogue.roomFocus) : nil)
                         .frame(width: area.size.width, height: area.size.height)
                         .position(x: area.size.width / 2, y: area.size.height / 2)
                         .opacity(appeared ? 1 : 0)
@@ -2001,7 +2002,7 @@ final class JarvisFullscreenOverlay: ObservableObject {
     /// 보드 열기 시험용 (jarvis-mac://board?name=weather · 2026-12-01 뉴런 세포 확인용).
     /// 아무 명령이나 받지 않고 정해진 보드 이름만 연다.
     func openBoard(named name: String) {
-        guard ["weather", "stocks", "calendar", "close"].contains(name) else { return }
+        guard ["weather", "stocks", "calendar", "close", "unfocus", "focus1", "focus2", "focus3", "focus4", "focus5", "focus6"].contains(name) else { return }
         show()
         dialogue?.openBoardForTest(name)
     }

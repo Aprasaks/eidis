@@ -82,3 +82,28 @@ class EidisRoomGlassBoards(unittest.TestCase):
         self.assertIn("#board.open", self.html)
         # 밝은 하늘에선 진한 글자, 어두운 하늘에선 하얀 글자
         self.assertIn('stage.style.setProperty("--ink"', self.html)
+
+
+class EidisRoomFocus(unittest.TestCase):
+    """2026-12-02: "두 번째 일정 확대해 줘" → 그 항목이 보드에서 떨어져 나와 시야 앞으로. "원래대로" → 돌아간다."""
+    def setUp(self):
+        self.room = (SRC / "JarvisRoom.swift").read_text()
+        self.conv = (SRC / "JarvisOverlayConversation.swift").read_text()
+        self.html = (SCENE / "eidis-room.html").read_text()
+
+    def test_intent_words(self):
+        self.assertIn('let words = ["첫", "두", "세", "네", "다섯", "여섯", "일곱", "여덟"]', self.room)
+        self.assertIn('if t.contains("마지막") { return .item(-1) }', self.room)
+        # "소리 작게" 같은 다른 명령을 가로채지 않게 '작게'는 쓰지 않는다
+        self.assertNotIn('"작게"', self.room)
+
+    def test_focus_flows_to_scene(self):
+        self.assertIn("@Published var roomFocus: Int?", self.conv)
+        self.assertIn("let focus = JarvisRoomFocusIntent.parse(prompt) {\n            return applyRoomFocus(focus)", self.conv)
+        self.assertIn("focus: dialogue.roomFocus", (SRC / "JarvisFullscreenOverlay.swift").read_text())
+        self.assertIn('p["focus"] = focus.flatMap', self.room)
+        self.assertIn("function focusItem(i)", self.html)
+        self.assertIn('boardEl.classList.add("recede")', self.html)
+
+    def test_focus_resets_when_board_changes(self):
+        self.assertIn("    private func showOnly(_ panel: SkillPanel) {\n        roomFocus = nil", self.conv)

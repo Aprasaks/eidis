@@ -34,6 +34,8 @@ final class JarvisOverlayConversation: ObservableObject {
     @Published private(set) var status = "DECHIVE 인사 중…"
     /// "Hey JARVIS" 호출마다 1씩 올리면 코어 생성 연출(흰빛 → 금빛)을 처음부터 다시 튼다.
     @Published var formReplay = 0
+    /// 방의 창유리 보드에서 확대해 앞으로 당겨 온 항목 (0부터, JarvisRoomBoards)
+    @Published var roomFocus: Int?
     @Published private(set) var question = ""
     @Published private(set) var answer = ""
     @Published private(set) var sourceURL: URL?
@@ -995,7 +997,11 @@ final class JarvisOverlayConversation: ObservableObject {
         case "weather": showOnly(.weather); Task { _ = await weatherCenter.handle(.show(nil, false)) }
         case "stocks": showOnly(.stock); Task { _ = await stockBoard.open(.watchlist) }
         case "calendar": showOnly(.calendar); Task { _ = await calendar.show(.show, phrase: "일정 보여줘") }
+        case "focus1", "focus2", "focus3", "focus4", "focus5", "focus6":   // 창유리 보드 확대 시험
+            _ = applyRoomFocus(.item((Int(name.dropFirst(5)) ?? 1) - 1))
+        case "unfocus": _ = applyRoomFocus(.clear)
         case "close":
+            roomFocus = nil
             if calendar.visible { calendar.close() }
             weatherCenter.hide(); stockBoard.hide(); _ = liveDashboard.hide()
         default: break
@@ -1004,6 +1010,7 @@ final class JarvisOverlayConversation: ObservableObject {
 
     /// PanelHost: 패널은 항상 하나만. 예전에는 스킬마다 다른 패널 닫는 코드를 따로 갖고 있었다.
     private func showOnly(_ panel: SkillPanel) {
+        roomFocus = nil
         if panel != .calendar, calendar.visible { calendar.close() }
         if panel != .weather { weatherCenter.hide() }
         if panel != .stock { stockBoard.hide() }
@@ -1062,13 +1069,36 @@ final class JarvisOverlayConversation: ObservableObject {
         ]
     }
 
+    /// 창유리 보드의 항목을 앞으로 당겨 오거나(확대) 돌려보낸다. 답할 말을 돌려준다.
+    func applyRoomFocus(_ focus: JarvisRoomFocusIntent) -> String {
+        switch focus {
+        case .clear:
+            roomFocus = nil
+            return "DECHIVE, 원래대로 돌려놓을게요."
+        case .item(let n):
+            let count = JarvisRoomBoards.itemCount(calendar: calendar, weather: weatherCenter, stock: stockBoard)
+            let index = n < 0 ? count - 1 : n
+            guard let reply = JarvisRoomBoards.focusReply(index, calendar: calendar, weather: weatherCenter, stock: stockBoard) else {
+                return count == 0 ? "DECHIVE, 확대할 항목이 없어요." : "DECHIVE, 그 번호는 없어요. 지금은 \(count)개까지 있어요."
+            }
+            roomFocus = index
+            return reply
+        }
+    }
+
     /// 규칙으로 스킬을 판별해 실행한다. 해당 없으면 nil.
     private func runSkills(_ prompt: String, token: UUID) async -> String? {
         let rules = skillRules(token: token)
         // "그 화면 닫아"는 지금 떠 있는 스킬 패널을 닫는다
         if Self.isGenericPanelClose(prompt), let open = rules.first(where: { $0.isVisible() }) {
+            roomFocus = nil
             open.hide()
             return open.closedMessage
+        }
+        // 방의 창유리 보드: "두 번째 일정 확대해 줘" → 그 항목을 앞으로, "원래대로" → 보드로 돌려보낸다
+        if JarvisRoom.enabled, JarvisRoomBoards.handles(calendar: calendar, weather: weatherCenter, stock: stockBoard),
+           let focus = JarvisRoomFocusIntent.parse(prompt) {
+            return applyRoomFocus(focus)
         }
         for rule in rules {
             guard let plan = rule.match(prompt) else { continue }

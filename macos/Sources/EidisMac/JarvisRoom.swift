@@ -182,14 +182,39 @@ struct JarvisRoomScene: NSViewRepresentable {
         calendar.visible || weather.visible || stock.visible
     }
 
-    static func payload(calendar: JarvisMacCalendarStore, weather: JarvisWeatherCenter, stock: JarvisStockBoard) -> String? {
-        var p: [String: Any]?
-        if calendar.visible { p = calendarPayload(calendar) }
-        else if weather.visible { p = weatherPayload(weather) }
-        else if stock.visible { p = stockPayload(stock) }
-        guard let p, let data = try? JSONSerialization.data(withJSONObject: p),
+    /// focus: 확대해서 앞으로 당겨 온 항목 번호 (0부터). nil이면 보드만.
+    static func payload(calendar: JarvisMacCalendarStore, weather: JarvisWeatherCenter, stock: JarvisStockBoard,
+                        focus: Int? = nil) -> String? {
+        guard var p = content(calendar: calendar, weather: weather, stock: stock) else { return nil }
+        let count = (p["items"] as? [[String: Any]])?.count ?? 0
+        p["focus"] = focus.flatMap { $0 >= 0 && $0 < count ? $0 : nil } ?? NSNull()
+        guard let data = try? JSONSerialization.data(withJSONObject: p),
               let json = String(data: data, encoding: .utf8) else { return nil }
         return json
+    }
+
+    static func content(calendar: JarvisMacCalendarStore, weather: JarvisWeatherCenter, stock: JarvisStockBoard) -> [String: Any]? {
+        if calendar.visible { return calendarPayload(calendar) }
+        if weather.visible { return weatherPayload(weather) }
+        if stock.visible { return stockPayload(stock) }
+        return nil
+    }
+
+    /// "두 번째 일정 확대해 줘"에 답할 말. 항목이 없으면 nil.
+    static func focusReply(_ index: Int, calendar: JarvisMacCalendarStore, weather: JarvisWeatherCenter,
+                           stock: JarvisStockBoard) -> String? {
+        guard let p = content(calendar: calendar, weather: weather, stock: stock),
+              let items = p["items"] as? [[String: Any]], index >= 0, index < items.count else { return nil }
+        let ord = ["첫 번째", "두 번째", "세 번째", "네 번째", "다섯 번째", "여섯 번째", "일곱 번째", "여덟 번째"]
+        let kind = ["calendar": "일정", "weather": "시간", "stocks": "종목"][p["kind"] as? String ?? ""] ?? "항목"
+        let title = items[index]["title"] as? String ?? ""
+        let big = items[index]["big"] as? String ?? ""
+        let what = [title, big].filter { !$0.isEmpty }.joined(separator: ", ")
+        return "DECHIVE, \(index < ord.count ? ord[index] : "\(index + 1)번째") \(kind)이에요. \(what)."
+    }
+
+    static func itemCount(calendar: JarvisMacCalendarStore, weather: JarvisWeatherCenter, stock: JarvisStockBoard) -> Int {
+        (content(calendar: calendar, weather: weather, stock: stock)?["items"] as? [[String: Any]])?.count ?? 0
     }
 
     private static let ko = Locale(identifier: "ko_KR")
@@ -218,7 +243,15 @@ struct JarvisRoomScene: NSViewRepresentable {
             let when = e.startDate.map { day.isDateInToday($0) ? fmt("HH:mm", $0) : fmt("M/d HH:mm", $0) } ?? ""
             return [when, e.title, e.location]
         }
-        return ["kind": "calendar", "eyebrow": "오늘 · " + fmt("M월 d일 EEEE", now),
+        let details: [[String: Any]] = items.map { e in
+            var time = e.startDate.map { fmt("HH:mm", $0) } ?? ""
+            if let end = e.endDate { time += " – " + fmt("HH:mm", end) }
+            return ["title": e.title, "big": time,
+                    "lines": [["날짜", e.startDate.map { fmt("M월 d일 EEEE", $0) } ?? ""], ["장소", e.location],
+                              ["알림", e.reminderMinutes.map { "\($0)분 전" } ?? ""]],
+                    "note": e.notes]
+        }
+        return ["kind": "calendar", "items": details, "eyebrow": "오늘 · " + fmt("M월 d일 EEEE", now),
                 "big": items.isEmpty ? "" : "\(items.count)", "sub": items.isEmpty ? "" : "개의 일정이 있어요",
                 "rows": rows, "empty": "남은 일정이 없어요"]
     }
@@ -238,11 +271,18 @@ struct JarvisRoomScene: NSViewRepresentable {
         // 지금 시각부터 여섯 시간
         let hourKey = String(d.current.time.prefix(13))
         let start = d.hourly.time.firstIndex { String($0.prefix(13)) > hourKey } ?? 0
-        let strip: [[String]] = (start..<min(start + 6, d.hourly.time.count)).map { i in
+        let hours = Array(start..<min(start + 6, d.hourly.time.count))
+        let details: [[String: Any]] = hours.map { i in
+            let hour = Int(d.hourly.time[i].dropFirst(11).prefix(2)) ?? 0
+            return ["title": "\(w.selected.name) · \(hour)시", "big": deg(d.hourly.temperature_2m[i]),
+                    "lines": [["날씨", WeatherPayload.description(d.hourly.weather_code[i])],
+                              ["강수 확률", d.hourly.precipitation_probability[i].map { "\($0)%" } ?? ""]]]
+        }
+        let strip: [[String]] = hours.map { i in
             let t = d.hourly.time[i], hour = Int(t.dropFirst(11).prefix(2)) ?? 0
             return ["\(hour)시", glyph(d.hourly.weather_code[i], night: hour < 7 || hour >= 18), deg(d.hourly.temperature_2m[i])]
         }
-        return ["kind": "weather", "eyebrow": "\(w.selected.name) · 지금", "big": deg(d.current.temperature_2m),
+        return ["kind": "weather", "items": details, "eyebrow": "\(w.selected.name) · 지금", "big": deg(d.current.temperature_2m),
                 "glyph": glyph(d.current.weather_code, night: night),
                 "sub": "\(WeatherPayload.description(d.current.weather_code)) · 체감 \(deg(d.current.apparent_temperature))",
                 "metrics": metrics, "strip": strip]
@@ -251,14 +291,46 @@ struct JarvisRoomScene: NSViewRepresentable {
     static func stockPayload(_ s: JarvisStockBoard) -> [String: Any] {
         let metrics = s.indices.prefix(3).map { [$0.symbol, $0.lastPrice] }
         var rows: [[String]] = s.quotes.prefix(6).map { q in [q.symbol, s.names[q.symbol] ?? q.symbol, "\(q.lastPrice) \(q.currency)"] }
+        var details: [[String: Any]] = s.quotes.prefix(6).map { q in
+            ["title": s.names[q.symbol] ?? q.symbol, "big": "\(q.lastPrice) \(q.currency)",
+             "lines": [["종목", q.symbol], ["시각", q.timestamp]]]
+        }
         if rows.isEmpty {
             rows = s.topKR.prefix(6).map { r in
                 let rate = r.price.changeRate ?? ""
                 let tone = rate.hasPrefix("-") ? "down" : (rate.isEmpty ? "" : "up")
                 return ["\(r.rank)", s.names[r.symbol] ?? r.symbol, "\(r.price.lastPrice)  \(rate)", tone]
             }
+            details = s.topKR.prefix(6).map { r in
+                ["title": s.names[r.symbol] ?? r.symbol, "big": "\(r.price.lastPrice) \(r.currency)",
+                 "lines": [["종목", r.symbol], ["등락", r.price.changeRate ?? ""], ["거래량", r.tradingVolume ?? ""]]]
+            }
         }
-        return ["kind": "stocks", "eyebrow": "Markets · " + fmt("HH:mm", Date()), "metrics": metrics,
+        return ["kind": "stocks", "items": details, "eyebrow": "Markets · " + fmt("HH:mm", Date()), "metrics": metrics,
                 "rows": rows, "empty": s.notice]
+    }
+}
+
+/// "두 번째 일정 확대해 줘" · "마지막 거 자세히" · "원래대로" (창유리 보드가 떠 있을 때만 쓴다)
+enum JarvisRoomFocusIntent: Equatable {
+    case item(Int)      // 0부터. -1은 마지막
+    case clear
+
+    static func parse(_ text: String) -> Self? {
+        let t = text.lowercased().filter { !$0.isWhitespace }
+        if ["원래대로", "축소", "확대해제", "확대풀어", "확대그만", "전체보여", "다시전체", "제자리"].contains(where: t.contains) {
+            return .clear
+        }
+        guard ["확대", "크게", "자세히", "키워", "열어", "보여", "띄워", "앞으로"].contains(where: t.contains) else { return nil }
+        if t.contains("마지막") { return .item(-1) }
+        let words = ["첫", "두", "세", "네", "다섯", "여섯", "일곱", "여덟"]
+        for (i, w) in words.enumerated().reversed() where t.contains(w + "번째") || t.contains(w + "째") {
+            return .item(i)
+        }
+        if let m = t.range(of: #"([1-8])번(째)?"#, options: .regularExpression),
+           let n = Int(t[m].prefix(1)) {
+            return .item(n - 1)
+        }
+        return nil
     }
 }
