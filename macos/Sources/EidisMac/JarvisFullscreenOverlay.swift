@@ -311,6 +311,8 @@ private struct JarvisSummonedView: View {
     @ObservedObject var stockBoard: JarvisStockBoard
     @ObservedObject var weatherCenter: JarvisWeatherCenter
     @ObservedObject var calendar: JarvisMacCalendarStore
+    /// 프로젝트 보드 (창유리) — 내용이 모이면 다시 그린다
+    @ObservedObject private var projectBoard = JarvisProjectBoard.shared
     @State private var typedText = ""
     @FocusState private var isInputFocused: Bool
     @State private var appeared = false
@@ -2014,7 +2016,8 @@ final class JarvisFullscreenOverlay: ObservableObject {
     /// 보드 열기 시험용 (jarvis-mac://board?name=weather · 2026-12-01 뉴런 세포 확인용).
     /// 아무 명령이나 받지 않고 정해진 보드 이름만 연다.
     func openBoard(named name: String) {
-        guard ["weather", "stocks", "calendar", "close", "unfocus", "focus1", "focus2", "focus3", "focus4", "focus5", "focus6"].contains(name) else { return }
+        guard ["weather", "stocks", "calendar", "close", "unfocus", "focus1", "focus2", "focus3", "focus4", "focus5", "focus6",
+               "dev", "letter", "gunsan", "tableTennis", "wiki"].contains(name) else { return }
         show()
         dialogue?.openBoardForTest(name)
     }

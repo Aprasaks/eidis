@@ -229,7 +229,7 @@ enum JarvisRoomVoice {
 /// 날씨 · 일정 · 주식만 유리에 뜬다. 나머지(브라우저 · 지식 · 현황 등)는 예전 작업 화면을 쓴다.
 @MainActor enum JarvisRoomBoards {
     static func handles(calendar: JarvisMacCalendarStore, weather: JarvisWeatherCenter, stock: JarvisStockBoard) -> Bool {
-        calendar.visible || weather.visible || stock.visible
+        calendar.visible || weather.visible || stock.visible || JarvisProjectBoard.shared.visible
     }
 
     /// focus: 확대해서 앞으로 당겨 온 항목 번호 (0부터). nil이면 보드만.
@@ -244,6 +244,7 @@ enum JarvisRoomVoice {
     }
 
     static func content(calendar: JarvisMacCalendarStore, weather: JarvisWeatherCenter, stock: JarvisStockBoard) -> [String: Any]? {
+        if JarvisProjectBoard.shared.visible { return JarvisProjectBoard.shared.payload() }
         if calendar.visible { return calendarPayload(calendar) }
         if weather.visible { return weatherPayload(weather) }
         if stock.visible { return stockPayload(stock) }
@@ -256,7 +257,7 @@ enum JarvisRoomVoice {
         guard let p = content(calendar: calendar, weather: weather, stock: stock),
               let items = p["items"] as? [[String: Any]], index >= 0, index < items.count else { return nil }
         let ord = ["첫 번째", "두 번째", "세 번째", "네 번째", "다섯 번째", "여섯 번째", "일곱 번째", "여덟 번째"]
-        let kind = ["calendar": "일정", "weather": "시간", "stocks": "종목"][p["kind"] as? String ?? ""] ?? "항목"
+        let kind = ["calendar": "일정", "weather": "시간", "stocks": "종목", "project": "항목"][p["kind"] as? String ?? ""] ?? "항목"
         let title = items[index]["title"] as? String ?? ""
         let big = items[index]["big"] as? String ?? ""
         let what = [title, big].filter { !$0.isEmpty }.joined(separator: ", ")

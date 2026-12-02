@@ -991,7 +991,8 @@ final class JarvisOverlayConversation: ObservableObject {
     /// audited, read-only actions from JarvisCommand, never generated code.
     // MARK: P3 · 스킬 (S1 규약 · S2/S3 날씨·주식·캘린더·브리핑 · PanelHost)
 
-    enum SkillPanel { case calendar, weather, stock, briefing }
+    enum SkillPanel { case calendar, weather, stock, briefing, project }
+    let projectBoard = JarvisProjectBoard.shared
 
     private struct SkillRule {
         let panel: SkillPanel
@@ -1011,8 +1012,12 @@ final class JarvisOverlayConversation: ObservableObject {
         case "focus1", "focus2", "focus3", "focus4", "focus5", "focus6":   // 창유리 보드 확대 시험
             _ = applyRoomFocus(.item((Int(name.dropFirst(5)) ?? 1) - 1))
         case "unfocus": _ = applyRoomFocus(.clear)
+        case "dev", "letter", "gunsan", "tableTennis", "wiki":   // 프로젝트 보드 시험
+            guard let p = JarvisProject(rawValue: name) else { return }
+            showOnly(.project); Task { _ = await projectBoard.open(p) }
         case "close":
             roomFocus = nil
+            projectBoard.hide()
             if calendar.visible { calendar.close() }
             weatherCenter.hide(); stockBoard.hide(); _ = liveDashboard.hide()
         default: break
@@ -1026,6 +1031,7 @@ final class JarvisOverlayConversation: ObservableObject {
         if panel != .weather { weatherCenter.hide() }
         if panel != .stock { stockBoard.hide() }
         if panel != .briefing { hideBriefing() }
+        if panel != .project { projectBoard.hide() }
         _ = browser.hide()
         _ = liveDashboard.hide()
         _ = dashboard.hide()
@@ -1065,6 +1071,17 @@ final class JarvisOverlayConversation: ObservableObject {
                       match: { [unowned self] p in
                           StockBoardIntent.parse(p).map { intent in
                               (intent != .hide, { await self.stockBoard.open(intent) })
+                          }
+                      }),
+            SkillRule(panel: .project, isVisible: { [unowned self] in projectBoard.visible },
+                      hide: { [unowned self] in projectBoard.hide() },
+                      closedMessage: "DECHIVE, 프로젝트 보드를 닫았어요.",
+                      match: { [unowned self] p in
+                          JarvisProjectIntent.parse(p).map { intent in
+                              switch intent {
+                              case .hide: return (false, { self.projectBoard.hide(); return "DECHIVE, 프로젝트 보드를 닫았어요." })
+                              case .show(let project): return (true, { await self.projectBoard.open(project) })
+                              }
                           }
                       }),
             SkillRule(panel: .briefing, isVisible: { [unowned self] in briefingVisible },
