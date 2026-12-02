@@ -1206,6 +1206,9 @@ final class JarvisOverlayConversation: ObservableObject {
         case "detail": _ = openProjectDetail(.open(nil))           // 상세페이지 시험
         case "detail2": _ = openProjectDetail(.open(1))
         case "back": _ = closeProjectDetail()
+        case "dash": _ = openProjectDashboard()                    // 투명 상세 대시보드 시험
+        case "dashClose": _ = closeProjectDashboard()
+        case "scoutTest": Task { _ = await JarvisTopicScout.shared.run(force: true); projectBoard.refreshCandidates() }   // 새 주제 찾기 시험 (후보만 쓴다)
         case "dev", "letter", "gunsan", "tableTennis", "wiki":   // 프로젝트 보드 시험
             guard let p = JarvisProject(rawValue: name) else { return }
             showOnly(.project); Task { _ = await projectBoard.open(p) }
@@ -1322,6 +1325,43 @@ final class JarvisOverlayConversation: ObservableObject {
         return "DECHIVE, \(label) 페이지를 열었어요. 스크롤 내려 줘, 링크 목록 보여 줘처럼 말하면 제가 넘겨 볼게요. 다 보면 원래대로라고 해 주세요."
     }
 
+    /// "상세정보 보여 줘": 하늘 보드 위로 화면 거의 전체의 투명 대시보드를 띄운다 (사이트를 열지 않는다).
+    func openProjectDashboard() -> String {
+        roomFocus = nil
+        if browser.roomDetail { _ = browser.hide() }
+        projectBoard.receded = false
+        projectBoard.refreshCandidates()
+        projectBoard.detailOpen = true
+        return projectBoard.detailSpoken()
+    }
+
+    func closeProjectDashboard() -> String {
+        projectBoard.detailOpen = false
+        return "DECHIVE, 상세를 접었어요."
+    }
+
+    /// "추가해": 오늘 찾은 새 주제 후보를 지식 트리 추가 목록에 넣는다 (DECHIVE가 말로 승인한 것만).
+    func answerTopicApproval(_ intent: JarvisTopicApprovalIntent) -> String {
+        let count = projectBoard.snapshot?.candidates.count ?? 0
+        let all = Array(0..<count)
+        switch intent {
+        case .approve(let which):
+            if which == [] {
+                return "DECHIVE, 후보가 \(count)개예요. 첫 번째, 두 번째처럼 번호로 말해 주시거나 전부 추가해라고 해 주세요."
+            }
+            let added = JarvisTopicScout.approve(which ?? all)
+            projectBoard.refreshCandidates()
+            guard !added.isEmpty else { return "DECHIVE, 그 번호의 후보는 없어요." }
+            return "DECHIVE, 지식 트리에 " + added.map { JarvisKnowledgeStats.short($0, 30) }.joined(separator: ", ")
+                + " 넣어 뒀어요. 569개 원래 목록은 그대로 두고 추가 목록에 따로 적었어요."
+        case .decline(let which):
+            if which == [] { return "DECHIVE, 어느 후보를 뺄까요? 번호로 말해 주세요." }
+            let n = JarvisTopicScout.decline(which ?? all)
+            projectBoard.refreshCandidates()
+            return n == 0 ? "DECHIVE, 그 번호의 후보는 없어요." : "DECHIVE, 후보 \(n)개는 넣지 않을게요."
+        }
+    }
+
     /// 상세페이지 유리 창을 닫고 보드로 돌아간다.
     func closeProjectDetail() -> String {
         _ = browser.hide()
@@ -1335,6 +1375,19 @@ final class JarvisOverlayConversation: ObservableObject {
         // 프로젝트 보드의 상세페이지 (2026-12-02): "상세 보여 줘" → 유리 창, "원래대로"·"닫아" → 보드로
         if JarvisRoom.enabled, projectBoard.visible {
             let t = prompt.filter { !$0.isWhitespace }
+            // 2026-12-03 투명 상세 대시보드: "원래대로"·"닫아"·"보드로" → 하늘 보드로
+            if projectBoard.detailOpen, JarvisRoomFocusIntent.parse(prompt) == .clear || Self.isGenericPanelClose(prompt)
+                || ["보드로", "돌아가", "대시보드닫", "상세닫아", "그만볼래"].contains(where: t.contains) {
+                return closeProjectDashboard()
+            }
+            // 새 주제 후보 승인: "추가해", "첫 번째 추가해", "그건 빼"
+            if projectBoard.project == .dev,
+               let approval = JarvisTopicApprovalIntent.parse(prompt, pending: projectBoard.snapshot?.candidates.count ?? 0) {
+                return answerTopicApproval(approval)
+            }
+            if projectBoard.hasDashboard, JarvisProjectDetailIntent.wantsDashboard(prompt) {
+                return openProjectDashboard()
+            }
             if browser.roomDetail, JarvisRoomFocusIntent.parse(prompt) == .clear || Self.isGenericPanelClose(prompt)
                 || ["보드로", "돌아가", "페이지닫아", "상세닫아", "창닫아"].contains(where: t.contains) {
                 return closeProjectDetail()

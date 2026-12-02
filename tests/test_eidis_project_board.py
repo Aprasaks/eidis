@@ -28,7 +28,11 @@ class ProjectBoard(unittest.TestCase):
 
     def test_read_only_sources(self):
         # 읽기만: 공개 Sanity 읽기 API, GitHub 공개 API, 레터 숫자 전용 통계 API, 맥의 로컬 파일
-        self.assertIn("apicdn.sanity.io/v2024-01-01/data/query/production", BOARD)
+        stats = (SRC / "JarvisKnowledgeStats.swift").read_text(encoding="utf-8")   # 2026-12-03 dev 숫자는 지식 통계로 옮김
+        self.assertIn("apicdn.sanity.io/v2024-01-01/data/query/production", stats)
+        # 통계에서 POST는 맥 안의 Qwen(새 주제 찾기) 하나뿐
+        self.assertEqual(stats.count('httpMethod = "POST"'), 1)
+        self.assertIn('URL(string: "http://127.0.0.1:11434/api/chat")', stats)
         self.assertIn("letter.dechive.app/api/letter-stats", BOARD)
         self.assertNotRegex(BOARD, r'httpMethod\s*=\s*"(POST|PUT|PATCH|DELETE)"')
 
@@ -69,7 +73,7 @@ class ProjectDetailWindow(unittest.TestCase):
 
     def test_voice_routing(self):
         self.assertIn("enum JarvisProjectDetailIntent", BOARD)
-        self.assertIn('["상세", "페이지", "사이트", "원문", "링크", "실제화면", "들어가"]', BOARD)
+        self.assertIn('["상세", "자세히", "대시보드", "페이지", "사이트", "원문", "링크", "실제화면", "들어가"]', BOARD)
         self.assertIn("if let detail = JarvisProjectDetailIntent.parse(prompt) { return openProjectDetail(detail) }", CONV)
         self.assertIn("return closeProjectDetail()", CONV)
         self.assertIn('boardEl.classList.toggle("recede", !!p.recede || focusIdx !== null);', HTML)

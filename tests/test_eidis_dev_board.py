@@ -1,0 +1,85 @@
+"""2026-12-03 dechive.dev 보드: 홈페이지 열어 줘 · 569 트리 기준 진행 · 꾸준함 · 밤마다 새 주제 후보 · 투명 상세 대시보드."""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "macos/Sources/EidisMac"
+BOARD = (SRC / "JarvisProjectBoard.swift").read_text()
+STATS = (SRC / "JarvisKnowledgeStats.swift").read_text()
+CHAT = (SRC / "JarvisOverlayConversation.swift").read_text()
+ROOM = (SRC / "JarvisRoom.swift").read_text()
+RUNNER = (SRC / "JarvisCarouselRunner.swift").read_text()
+HTML = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text()
+
+
+class HomepageOpensDev(unittest.TestCase):
+    def test_homepage_means_dechive_dev(self):
+        project = BOARD.split("static func project(in text: String)")[1].split("static func parse")[0]
+        self.assertIn('["홈페이지", "홈피"].contains(where: t.contains) { return .dev }', project)
+        # 다른 프로젝트 이름이 먼저 걸리도록 맨 뒤에 둔다 ("탁구협회 홈페이지" → 탁구협회)
+        self.assertLess(project.index("return .tableTennis"), project.index('"홈페이지"'))
+
+    def test_homepage_is_not_a_detail_request(self):
+        detail = BOARD.split("enum JarvisProjectDetailIntent")[1].split("extension JarvisProjectDetailIntent")[0]
+        self.assertIn('guard !t.contains("홈페이지")', detail)
+
+
+class KnowledgeProgress(unittest.TestCase):
+    def test_counts_against_the_569_tree_and_additions(self):
+        self.assertIn("JarvisKnowledgeCatalog.load()", STATS)
+        self.assertIn("s.total = catalog.topics.count + additions", STATS)
+        self.assertIn("resolvedSlug", STATS)
+
+    def test_skipped_uses_frontier_not_the_farthest_article(self):
+        self.assertIn("static func frontier", STATS)
+        self.assertIn(">= 0.8", STATS)
+        self.assertIn("$0.number < front && !done.contains($0.number)", STATS)
+
+    def test_steadiness_signals(self):
+        for must in ("daysSinceLast", "week", "aiGap", "aiMonthly", "daily"):
+            self.assertIn(must, STATS)
+        self.assertIn('"AI Update 멈춘 지"', BOARD)
+
+
+class TopicScout(unittest.TestCase):
+    def test_runs_once_at_night_and_only_writes_candidates(self):
+        self.assertIn("(22 * 60)..<(24 * 60)", STATS)
+        self.assertIn("JarvisTopicScout.shared.start()", RUNNER)
+        self.assertIn("JarvisLocalModelGate.acquire(gate)", STATS)
+        run = STATS.split("func run(force: Bool = false)")[1].split("enum JarvisTopicApprovalIntent")[0]
+        self.assertNotIn("additionsFile", run)          # 후보만 쓴다. 트리에는 "추가해"로만
+        self.assertNotIn("topics.json", run)
+
+    def test_approval_goes_to_additions_not_topics_json(self):
+        approve = STATS.split("nonisolated static func approve")[1].split("nonisolated static func decline")[0]
+        self.assertIn("additionsFile", approve)
+        self.assertNotIn("topics", approve.replace("additions", ""))
+
+    def test_approval_intent_only_on_dev_with_pending(self):
+        self.assertIn("guard pending > 0 else { return nil }", STATS)
+        self.assertIn("projectBoard.project == .dev", CHAT)
+        # 후보가 여럿인데 번호가 없으면 되묻는다
+        self.assertIn('if which == [] {', CHAT)
+
+
+class DetailDashboard(unittest.TestCase):
+    def test_detail_opens_transparent_dashboard_not_browser(self):
+        self.assertIn("JarvisProjectDetailIntent.wantsDashboard(prompt)", CHAT)
+        dash = CHAT.split("func openProjectDashboard()")[1].split("func closeProjectDashboard()")[0]
+        self.assertNotIn("openDetail", dash)
+        self.assertIn("projectBoard.detailOpen = true", dash)
+        self.assertIn('if detailOpen, let d = detailPayload() { p["detail"] = d }', BOARD)
+
+    def test_page_draws_dashboard_from_detail(self):
+        self.assertIn('<div id="dash" hidden></div>', HTML)
+        self.assertIn("if (detail) showDash(detail); else hideDash();", HTML)
+        for part in ("분야별 진행", "발행 흐름", "새 주제 후보", "다음 차례", "건너뛴 글", "최근 글"):
+            self.assertIn(part, HTML)
+
+    def test_room_frame_is_not_wider_than_screen(self):
+        body = ROOM.split("var body: some View {")[1].split(".clipped()")[0]
+        self.assertIn(".background {", body)
+
+
+if __name__ == "__main__":
+    unittest.main()

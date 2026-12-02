@@ -65,14 +65,19 @@ struct JarvisRoomBackdrop: View {
     @State private var releaseTask: Task<Void, Never>?
 
     var body: some View {
+        // 2026-12-03: 채우기 그림은 배경으로만 깐다. ZStack 안에 두면 화면보다 넓어져서
+        // 장면(웹뷰)도 같이 넓어지고, 화면 기준으로 맞추는 상세 대시보드의 양옆이 잘렸다.
         ZStack {
+            Color.clear
+            if JarvisRoom.sceneDirectory != nil {
+                JarvisRoomScene(command: command, board: board, voice: voice, level: level)
+            }
+        }
+        .background {
             if let fallback {
                 Image(nsImage: fallback)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
-            }
-            if JarvisRoom.sceneDirectory != nil {
-                JarvisRoomScene(command: command, board: board, voice: voice, level: level)
             }
         }
         .clipped()

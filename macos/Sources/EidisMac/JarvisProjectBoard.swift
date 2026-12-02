@@ -54,7 +54,8 @@ enum JarvisProjectDetailIntent: Equatable {
 
     static func parse(_ text: String) -> Self? {
         let t = text.lowercased().filter { !$0.isWhitespace }
-        guard ["상세", "페이지", "사이트", "원문", "링크", "실제화면", "들어가"].contains(where: t.contains),
+        guard !t.contains("홈페이지"),      // "홈페이지 열어 줘"는 dechive.dev 보드를 여는 말
+              ["상세", "자세히", "대시보드", "페이지", "사이트", "원문", "링크", "실제화면", "들어가"].contains(where: t.contains),
               ["보여", "열어", "띄워", "들어가", "가줘", "가자"].contains(where: t.contains),
               !["보여주지마", "열지마", "닫아"].contains(where: t.contains) else { return nil }
         if t.contains("마지막") { return .open(-1) }
@@ -62,6 +63,15 @@ enum JarvisProjectDetailIntent: Equatable {
         for (i, w) in words.enumerated().reversed() where t.contains(w + "번째") || t.contains(w + "째") { return .open(i) }
         if let m = t.range(of: #"([1-8])번"#, options: .regularExpression), let n = Int(t[m].prefix(1)) { return .open(n - 1) }
         return .open(nil)
+    }
+}
+
+extension JarvisProjectDetailIntent {
+    /// "상세정보 보여 줘", "자세히 보여 줘", "대시보드 보여 줘" → 투명 대시보드. "사이트 열어 줘"·"원문"·"두 번째 상세페이지"는 예전처럼 유리 창.
+    static func wantsDashboard(_ text: String) -> Bool {
+        let t = text.lowercased().filter { !$0.isWhitespace }
+        guard parse(text) == .open(nil) else { return false }
+        return !["사이트", "원문", "링크", "실제화면", "상세페이지", "페이지열", "들어가"].contains(where: t.contains)
     }
 }
 
@@ -76,6 +86,8 @@ enum JarvisProjectIntent: Equatable {
         if ["레터", "뉴스레터", "letter"].contains(where: t.contains) { return .letter }
         if ["닷데브", "데브사이트", "dechive.dev", "dechivedev", ".dev", "데카이브데브", "디카이브데브"].contains(where: t.contains) { return .dev }
         if ["위키", "wiki"].contains(where: t.contains) { return .wiki }
+        // 2026-12-03 DECHIVE: "데카이브 데브"는 잘 못 알아들으니 "홈페이지 열어 줘"가 곧 dechive.dev
+        if ["홈페이지", "홈피"].contains(where: t.contains) { return .dev }
         return nil
     }
 
@@ -107,13 +119,17 @@ final class JarvisProjectBoard: ObservableObject {
         var insight = ""                     // 이디스 진단 (화면)
         var next = ""                        // 다음 할 일 하나 (화면)
         var spoken = ""                      // 보드를 열 때 이디스가 하는 말
+        var say = ""                         // 하늘 보드의 판단 한 문장 (비면 insight)
+        var facts: [[String]] = []           // 하늘 보드 숫자 [이름, 값, tone]
+        var stats: JarvisKnowledgeStats?     // dechive.dev 상세 대시보드 재료
+        var candidates: [JarvisTopicScout.Candidate] = []
     }
 
     @Published private(set) var project: JarvisProject?
     @Published private(set) var snapshot: Snapshot?
     var visible: Bool { project != nil }
 
-    func hide() { project = nil; snapshot = nil; receded = false }
+    func hide() { project = nil; snapshot = nil; receded = false; detailOpen = false }
 
     /// 보드를 열고(불러오는 중 화면) 숫자를 모아 분석한 뒤 이디스가 할 말을 돌려준다.
     func open(_ p: JarvisProject) async -> String {
@@ -187,41 +203,57 @@ final class JarvisProjectBoard: ObservableObject {
         return f.date(from: s) ?? ISO8601DateFormatter().date(from: s)
     }
 
-    // dechive.dev: Sanity 공개 읽기 API (키 없음)
+    // dechive.dev (2026-12-03 DECHIVE): 지식을 몇 개 썼는지(569 트리 기준) · 꾸준한지 · 트리에 더할 새 주제
     nonisolated static func dev() async -> Snapshot {
         var s = Snapshot()
-        let groq = #"{"k":count(*[_type=="knowledge" && !(_id in path("drafts.**"))]),"u":count(*[_type=="aiUpdate" && !(_id in path("drafts.**"))]),"k7":count(*[_type=="knowledge" && !(_id in path("drafts.**")) && dateTime(publishedAt) > dateTime(now()) - 604800]),"lk":*[_type=="knowledge" && !(_id in path("drafts.**"))]|order(publishedAt desc)[0]{title,publishedAt,"slug":slug.current},"lu":*[_type=="aiUpdate" && !(_id in path("drafts.**"))]|order(publishedAt desc)[0]{title,publishedAt,"slug":slug.current}}"#
-        var comps = URLComponents(string: "https://5e2ms6sb.apicdn.sanity.io/v2024-01-01/data/query/production")!
-        comps.queryItems = [URLQueryItem(name: "query", value: groq)]
-        guard let url = comps.url else { return s }
-        let (status, data, _) = await JarvisSitePulse.get(url)
-        guard status == 200, let data,
-              let r = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["result"] as? [String: Any] else {
+        guard let k = await JarvisKnowledgeStats.fetch() else {
             s.big = "–"; s.sub = "콘텐츠 숫자를 읽지 못했어요"
             s.insight = "Sanity에서 숫자를 읽지 못했어요."
             s.spoken = "DECHIVE, 데카이브 닷 데브 콘텐츠 숫자를 지금 읽지 못했어요."
             return s
         }
-        let k = r["k"] as? Int ?? 0, u = r["u"] as? Int ?? 0, k7 = r["k7"] as? Int ?? 0
-        let lk = r["lk"] as? [String: Any], lu = r["lu"] as? [String: Any]
-        let lkDate = iso(lk?["publishedAt"] as? String), luDate = iso(lu?["publishedAt"] as? String)
-        let updateGap = days(since: luDate) ?? 999
-        s.big = "\(k)"; s.sub = "Knowledge 글 · 이번 주 +\(k7)"
-        s.metrics = [["Knowledge", "\(k)"], ["AI Update", "\(u)"], ["이번 주", "+\(k7)"]]
-        s.rows.append(["최신 Knowledge", lk?["title"] as? String ?? "–", lkDate.map(JarvisSitePulse.relative) ?? "", ""])
-        s.rows.append(["최신 AI Update", lu?["title"] as? String ?? "–", luDate.map(JarvisSitePulse.relative) ?? "", updateGap > 14 ? "down" : ""])
-        s.rows.append(["방문자", "아직 측정 안 함", "통계 장치 없음", "down"])
-        if let slug = lk?["slug"] as? String { s.links["최신 Knowledge"] = "https://dechive.dev/knowledge/" + slug }
-        if let slug = lu?["slug"] as? String { s.links["최신 AI Update"] = "https://dechive.dev/ai-update/" + slug }
-        if updateGap > 14 {
-            s.insight = "Knowledge는 이번 주 \(k7)편으로 잘 쌓이는데, AI Update는 \(updateGap)일째 새 글이 없어요."
-            s.next = "레터 기사 중 겹치는 주제를 AI Update로 옮겨 다시 켜기"
-            s.spoken = "DECHIVE, 데카이브 닷 데브는 Knowledge가 이번 주 \(k7)편 올라와서 흐름이 좋아요. 그런데 AI Update가 \(updateGap)일째 멈춰 있어요. 레터 기사 중에 겹치는 주제로 다시 켜 볼까요?"
+        let pending = JarvisTopicScout.pending()
+        let quiet = k.daysSinceLast ?? 0
+        let aiGap = k.aiGap ?? 0
+        let percent = k.total > 0 ? Int((Double(k.published) / Double(k.total) * 100).rounded()) : 0
+        s.big = "\(k.published)"; s.sub = "Knowledge \(k.total)개 중 · 이번 주 +\(k.week)"
+        s.metrics = [["Knowledge", "\(k.published)/\(k.total)"], ["이번 주", "+\(k.week)"], ["AI Update", "\(aiGap)일 전"]]
+        // 하늘 보드: 판단 한 문장 + 숫자 셋 + 다음 할 일
+        let knowledgeSay = quiet >= 3 ? "Knowledge가 \(quiet)일째 멈춰 있어요" :
+            (k.week >= 3 ? "Knowledge는 이번 주 \(k.week)편으로 꾸준한데" : "Knowledge는 이번 주 \(k.week)편이에요")
+        if aiGap > 14 {
+            s.say = quiet >= 3 ? knowledgeSay + ". AI Update도 \(aiGap)일째예요." : knowledgeSay + (k.week >= 3 ? ", AI Update가 \(aiGap)일째 멈춰 있어요." : ". AI Update는 \(aiGap)일째 멈춰 있어요.")
         } else {
-            s.insight = "Knowledge 이번 주 \(k7)편, AI Update도 최근 \(updateGap)일 안에 올라왔어요."
-            s.next = "방문자 통계를 달아서 어떤 글이 읽히는지 보기"
-            s.spoken = "DECHIVE, 데카이브 닷 데브는 Knowledge \(k)편, 이번 주에만 \(k7)편이 올라왔어요. 다음은 방문자 통계를 달아서 어떤 글이 읽히는지 보는 거예요."
+            s.say = knowledgeSay + (k.week >= 3 && quiet < 3 ? ", AI Update도 살아 있어요." : ".")
         }
+        s.facts = [["Knowledge · \(percent)%", "\(k.published)/\(k.total)", ""],
+                   [quiet == 0 ? "오늘도 올라옴" : "마지막 글", quiet == 0 ? "+\(k.week)" : "\(quiet)일 전", quiet >= 3 ? "down" : (quiet == 0 ? "up" : "")],
+                   ["AI Update 멈춘 지", "\(aiGap)일", aiGap > 14 ? "down" : ""]]
+        if quiet == 0 { s.facts[1][0] = "이번 주 · 오늘도 올라옴" }
+        let nextUp = k.upcoming.first
+        if !pending.isEmpty {
+            s.next = "새 주제 후보 \(pending.count)개 — 상세에서 보고 \"추가해\""
+        } else if let nextUp {
+            s.next = "다음 글 \(nextUp.code) " + JarvisKnowledgeStats.short(nextUp.title, 22)
+        }
+        s.insight = s.say
+        // 상세에서 볼 줄들
+        if let last = k.recent.first {
+            s.rows.append(["최신 Knowledge", last.title, JarvisSitePulse.relative(last.date), ""])
+            s.links["최신 Knowledge"] = "https://dechive.dev/knowledge/" + last.slug
+        }
+        s.rows.append(["AI Update", "\(k.aiCount)편", "\(aiGap)일째 새 글 없음", aiGap > 14 ? "down" : ""])
+        s.rows.append(["건너뛴 글", "\(k.skipped.count)편", k.skipped.map(\.code).joined(separator: " "), k.skipped.isEmpty ? "" : "down"])
+        s.stats = k
+        s.candidates = pending
+        // 이디스가 하는 말
+        var talk = "DECHIVE, 데카이브 닷 데브예요. Knowledge는 \(k.total)개 중 \(k.published)개가 올라갔고, "
+        talk += quiet >= 3 ? "마지막 글 뒤로 \(quiet)일째 멈춰 있어요." : "이번 주에 \(k.week)편 썼어요."
+        if aiGap > 14 { talk += " AI Update는 \(aiGap)일째 새 글이 없어요." }
+        if !k.skipped.isEmpty { talk += " 중간에 건너뛴 글이 \(k.skipped.count)편 있어요." }
+        talk += pending.isEmpty ? (nextUp.map { " 다음 차례는 " + JarvisKnowledgeStats.short($0.title, 30) + "예요." } ?? "")
+                                : " 트리에 더할 새 주제 후보도 \(pending.count)개 찾아 뒀어요. 상세정보 보여 줘라고 하면 같이 볼 수 있어요."
+        s.spoken = talk
         return s
     }
 
@@ -378,7 +410,75 @@ final class JarvisProjectBoard: ObservableObject {
                                 "metrics": snapshot.metrics, "rows": snapshot.rows, "items": snapshot.items]
         if !snapshot.insight.isEmpty { p["insight"] = snapshot.insight }
         if !snapshot.next.isEmpty { p["next"] = snapshot.next }
+        if !snapshot.say.isEmpty { p["say"] = snapshot.say }
+        if !snapshot.facts.isEmpty { p["facts"] = snapshot.facts }
         if receded { p["recede"] = true }
+        if detailOpen, let d = detailPayload() { p["detail"] = d }
         return p
+    }
+
+    // MARK: 상세 대시보드 (2026-12-03 DECHIVE: "상세정보 보여줘" → 화면 거의 전체에 투명 대시보드)
+
+    /// 하늘 보드가 떠 있을 때 "상세정보 보여 줘" → 이디스가 직접 그린 투명 대시보드. 재료가 없는 보드는 예전처럼 사이트를 연다.
+    @Published var detailOpen = false
+    var hasDashboard: Bool { snapshot?.stats != nil }
+
+    func refreshCandidates() {
+        guard snapshot != nil else { return }
+        snapshot?.candidates = JarvisTopicScout.pending()
+        if let s = snapshot, s.candidates.isEmpty, s.next.hasPrefix("새 주제 후보"), let up = s.stats?.upcoming.first {
+            snapshot?.next = "다음 글 \(up.code) " + JarvisKnowledgeStats.short(up.title, 22)
+        }
+    }
+
+    func detailPayload() -> [String: Any]? {
+        guard let project, let snapshot, let k = snapshot.stats else { return nil }
+        let f = DateFormatter(); f.timeZone = JarvisKnowledgeStats.seoul; f.locale = Locale(identifier: "ko_KR")
+        func md(_ d: Date?) -> String { guard let d else { return "–" }; f.dateFormat = "M월 d일"; return f.string(from: d) }
+        let quiet = k.daysSinceLast ?? 0, aiGap = k.aiGap ?? 0
+        let site = snapshot.rows.first { $0.first == "사이트" }
+        var d: [String: Any] = [
+            "title": project.title, "when": snapshot.eyebrow.components(separatedBy: " · ").last ?? "",
+            "say": snapshot.say,
+            "kpis": [["올라간 지식", "\(k.published)", "/ \(k.total)", ""],
+                     ["이번 주", "+\(k.week)", "편", k.week >= 3 ? "up" : ""],
+                     ["마지막 글", quiet == 0 ? "오늘" : "\(quiet)일 전", md(k.lastDate), quiet >= 3 ? "down" : ""],
+                     ["AI Update", "\(aiGap)일째", "마지막 " + md(k.aiLast), aiGap > 14 ? "down" : ""]],
+            "categories": k.categories.map { [$0.name, $0.done, $0.total] as [Any] },
+            "daily": k.daily.map { [$0.day, $0.count] as [Any] },
+            "upcoming": k.upcoming.map { [$0.code, JarvisKnowledgeStats.short($0.title, 30)] },
+            "skipped": k.skipped.map { [$0.code, JarvisKnowledgeStats.short($0.title, 30)] },
+            "candidates": snapshot.candidates.map { ["title": $0.title, "category": $0.category, "after": $0.after,
+                                                       "reason": $0.reason, "source": JarvisKnowledgeStats.short($0.source, 34)] },
+            "ai": ["count": k.aiCount, "gap": aiGap, "last": md(k.aiLast),
+                   "months": k.aiMonthly.map { [String($0.month.suffix(2)).replacingOccurrences(of: "^0", with: "", options: .regularExpression) + "월", $0.count] as [Any] }],
+            "recent": k.recent.map { [JarvisKnowledgeStats.short($0.title, 30), JarvisSitePulse.relative($0.date)] },
+            "site": [site?[1] ?? "–", site?[2] ?? "", site?[3] ?? ""],
+            "additions": k.additions
+        ]
+        if let scout = JarvisTopicScout.latest() { d["scoutDate"] = scout.date; d["scoutSources"] = scout.sources.count }
+        return d
+    }
+
+    /// 상세 대시보드를 열 때 이디스가 하는 말
+    func detailSpoken() -> String {
+        guard let k = snapshot?.stats else { return "" }
+        var talk = "DECHIVE, 상세 대시보드예요."
+        let lead = k.categories.filter { $0.done > 0 }.max { Double($0.done) / Double($0.total) < Double($1.done) / Double($1.total) }
+        if let lead { talk += " 분야별로는 \(lead.name.dropFirst(3))가 \(lead.total)개 중 \(lead.done)개로 가장 앞서 있어요." }
+        if let up = k.upcoming.first { talk += " 다음 차례는 \(up.code), " + JarvisKnowledgeStats.short(up.title, 30) + "예요." }
+        let pending = snapshot?.candidates ?? []
+        if pending.isEmpty {
+            if let scout = JarvisTopicScout.latest(), !scout.sources.isEmpty {
+                talk += " 새 주제는 최근 기사 \(scout.sources.count)편을 봤는데, 밑바탕 개념이 다 트리에 있어서 더할 게 없었어요."
+            } else {
+                talk += " 새 주제 후보는 아직 없어요. 매일 밤 열 시 넘어 한 번씩 찾아볼게요."
+            }
+        } else {
+            let ord = ["첫 번째", "두 번째", "세 번째"]
+            talk += " 새 주제 후보는 \(pending.count)개예요. " + pending.enumerated().map { "\(ord[min($0.offset, 2)]), \($0.element.title)" }.joined(separator: ". ")
+            talk += ". 트리에 넣으려면 추가해라고 해 주세요."
+        }
+        return talk
     }
 }

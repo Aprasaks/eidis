@@ -96,6 +96,8 @@ final class JarvisCarouselRunner: ObservableObject {
         JarvisWikiNightShift.shared.start()
         // DECHIVE LETTER: 08:30~20:00 하루 한 번 기사 자동 편집·게시 (실제 사진, 발송 없음 · JarvisLetterDaily)
         JarvisLetterDaily.shared.start()
+        // dechive.dev 지식 트리: 22:00~24:00 하루 한 번 새 주제 후보 찾기 (후보만, "추가해"라고 해야 트리에 들어간다)
+        JarvisTopicScout.shared.start()
         // 승인된 캐러셀만 22:00~23:30 KST에 Instagram API로 게시 (JarvisInstagramPublisher).
         JarvisInstagramPublisher.shared.startSchedule()
         // 채널 성장 기록 (1시간마다 실제 값, 하루 한 줄 · JarvisGrowthLog)
