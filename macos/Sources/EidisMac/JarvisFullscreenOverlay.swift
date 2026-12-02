@@ -387,7 +387,7 @@ private struct JarvisSummonedView: View {
         GeometryReader { area in
             let commandCenter = liveDashboard.isVisible && liveDashboard.mode == .overview
             // EIDIS의 방 (2026-12-02): 날씨 · 일정 · 주식은 작업 화면 대신 방의 창유리에 피어난다 (JarvisRoomBoards)
-            let roomGlass = JarvisRoom.enabled && !commandCenter && dialogue.socialDashboardChannel == nil && !browser.isVisible
+            let roomGlass = JarvisRoom.enabled && !commandCenter && dialogue.socialDashboardChannel == nil && (!browser.isVisible || browser.roomDetail)
                 && !vault.isVisible && !liveDashboard.isVisible && !dashboard.isVisible && !dialogue.briefingVisible
                 && JarvisRoomBoards.handles(calendar: calendar, weather: weatherCenter, stock: stockBoard)
             let workspaceActive = !commandCenter && !roomGlass && (dialogue.socialDashboardChannel != nil || browser.isVisible ||
@@ -444,6 +444,15 @@ private struct JarvisSummonedView: View {
                         .ignoresSafeArea()
                         .allowsHitTesting(false)
                         .animation(.easeInOut(duration: 0.5), value: workspaceActive)
+                    // 프로젝트 보드의 상세페이지: 방 안 밝은 유리 창 (방은 그대로 밝게, 보드는 뒤로 물러난다)
+                    if roomGlass && browser.roomDetail, let url = browser.currentURL {
+                        roomDetailPanel(url: url)
+                            .frame(width: min(area.size.width * 0.60, 1240), height: area.size.height * 0.74)
+                            .position(x: area.size.width * 0.56, y: area.size.height * 0.43)
+                            .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.94)),
+                                                    removal: .opacity.combined(with: .scale(scale: 0.97))))
+                            .zIndex(6)
+                    }
                 }
                 if !roomMode && !neuronMode && formPlaying && !commandCenter && !workspaceActive, let form = JarvisCinematics.form {
                     JarvisCinematicClip(url: form) {
@@ -964,6 +973,50 @@ private struct JarvisSummonedView: View {
         .overlay(RoundedRectangle(cornerRadius: 16)
             .stroke(Color.orange.opacity(0.34), lineWidth: 1))
         .accessibilityIdentifier("jarvis-workspace-conversation")
+    }
+
+    /// 방 안 유리 창의 상세페이지 (밝은 유리 · 진한 글자). 닫으면 보드로 돌아간다.
+    private func roomDetailPanel(url: URL) -> some View {
+        let ink = Color(red: 0.10, green: 0.15, blue: 0.25)
+        return VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Circle()
+                    .fill(RadialGradient(colors: [.white, Color(red: 1, green: 0.82, blue: 0.58), .clear],
+                                         center: .center, startRadius: 0, endRadius: 7))
+                    .frame(width: 14, height: 14)
+                Text(browser.title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(ink.opacity(0.85))
+                Text(browser.pageTitle.isEmpty ? (browser.currentURL?.host ?? "") : browser.pageTitle)
+                    .font(.system(size: 13))
+                    .foregroundStyle(ink.opacity(0.55))
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                if browser.isLoading { ProgressView().controlSize(.small) }
+                Button { browser.back() } label: { Image(systemName: "chevron.left") }
+                    .disabled(!browser.canGoBack)
+                Button { _ = dialogue.closeProjectDetail() } label: { Image(systemName: "xmark") }
+                    .accessibilityLabel("상세페이지 닫고 보드로")
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(ink.opacity(0.75))
+            .padding(.horizontal, 18)
+            .frame(height: 46)
+            if let error = browser.errorText {
+                Text(error).font(.system(size: 13)).foregroundStyle(ink).padding(10)
+            }
+            JarvisEmbeddedBrowser(browser: browser, url: url)
+                .background(Color.white)
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .padding([.horizontal, .bottom], 10)
+                .accessibilityIdentifier("eidis-room-detail-web-view")
+        }
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 26))
+        .background(Color.white.opacity(0.28), in: RoundedRectangle(cornerRadius: 26))
+        .environment(\.colorScheme, .light)
+        .overlay(RoundedRectangle(cornerRadius: 26).stroke(Color.white.opacity(0.75), lineWidth: 1))
+        .shadow(color: Color(red: 1, green: 0.92, blue: 0.82).opacity(0.35), radius: 40)
+        .accessibilityIdentifier("eidis-room-detail")
     }
 
     private func embeddedBrowserPanel(url: URL) -> some View {
@@ -2017,7 +2070,7 @@ final class JarvisFullscreenOverlay: ObservableObject {
     /// 아무 명령이나 받지 않고 정해진 보드 이름만 연다.
     func openBoard(named name: String) {
         guard ["weather", "stocks", "calendar", "close", "unfocus", "focus1", "focus2", "focus3", "focus4", "focus5", "focus6",
-               "dev", "letter", "gunsan", "tableTennis", "wiki"].contains(name) else { return }
+               "dev", "letter", "gunsan", "tableTennis", "wiki", "detail", "detail2", "back"].contains(name) else { return }
         show()
         dialogue?.openBoardForTest(name)
     }

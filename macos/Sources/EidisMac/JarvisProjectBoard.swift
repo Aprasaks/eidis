@@ -47,6 +47,24 @@ enum JarvisProject: String, CaseIterable {
 }
 
 /// "탁구협회 보여 줘", "레터 어때", "군산닷컴 상태 알려 줘", "위키 현황", "프로젝트 보드 닫아"
+/// 프로젝트 보드가 떠 있을 때: "상세 보여 줘", "사이트 열어 줘", "두 번째 상세페이지 보여 줘", "그 글 원문 보여 줘"
+/// (숫자만 있는 "두 번째 보여 줘"는 기존처럼 그 항목을 앞으로 당겨 확대한다 — JarvisRoomFocusIntent)
+enum JarvisProjectDetailIntent: Equatable {
+    case open(Int?)     // 0부터, -1은 마지막, nil이면 지금 확대한 항목이나 사이트
+
+    static func parse(_ text: String) -> Self? {
+        let t = text.lowercased().filter { !$0.isWhitespace }
+        guard ["상세", "페이지", "사이트", "원문", "링크", "실제화면", "들어가"].contains(where: t.contains),
+              ["보여", "열어", "띄워", "들어가", "가줘", "가자"].contains(where: t.contains),
+              !["보여주지마", "열지마", "닫아"].contains(where: t.contains) else { return nil }
+        if t.contains("마지막") { return .open(-1) }
+        let words = ["첫", "두", "세", "네", "다섯", "여섯", "일곱", "여덟"]
+        for (i, w) in words.enumerated().reversed() where t.contains(w + "번째") || t.contains(w + "째") { return .open(i) }
+        if let m = t.range(of: #"([1-8])번"#, options: .regularExpression), let n = Int(t[m].prefix(1)) { return .open(n - 1) }
+        return .open(nil)
+    }
+}
+
 enum JarvisProjectIntent: Equatable {
     case show(JarvisProject)
     case hide
@@ -84,6 +102,7 @@ final class JarvisProjectBoard: ObservableObject {
         var sub = ""
         var metrics: [[String]] = []
         var rows: [[String]] = []            // [이름, 값, 상태, tone]
+        var links: [String: String] = [:]    // 행 이름 → 상세페이지 주소 ("상세 보여 줘")
         var items: [[String: Any]] = []      // 확대용 자세히
         var insight = ""                     // 이디스 진단 (화면)
         var next = ""                        // 다음 할 일 하나 (화면)
@@ -94,11 +113,12 @@ final class JarvisProjectBoard: ObservableObject {
     @Published private(set) var snapshot: Snapshot?
     var visible: Bool { project != nil }
 
-    func hide() { project = nil; snapshot = nil }
+    func hide() { project = nil; snapshot = nil; receded = false }
 
     /// 보드를 열고(불러오는 중 화면) 숫자를 모아 분석한 뒤 이디스가 할 말을 돌려준다.
     func open(_ p: JarvisProject) async -> String {
         project = p
+        receded = false
         snapshot = Snapshot(eyebrow: "\(p.title) · 확인 중", big: "…", sub: "사이트와 저장소를 읽고 있어요")
         let snap = await Self.collect(p)
         guard project == p else { return "" }
@@ -122,6 +142,7 @@ final class JarvisProjectBoard: ObservableObject {
         let (ok, label) = await site
         let c = await commit
         s.rows.insert(["사이트", ok ? "정상" : "문제", label, ok ? "" : "down"], at: 0)
+        s.links["사이트"] = p.url
         // 탁구협회는 하루 방문자만 본다 (DECHIVE 결정) — 커밋 같은 개발 정보는 올리지 않는다
         if let c, p != .tableTennis { s.rows.append(["마지막 커밋", c.title, JarvisSitePulse.relative(c.date), ""]) }
         s.items = s.rows.map { r in
@@ -169,7 +190,7 @@ final class JarvisProjectBoard: ObservableObject {
     // dechive.dev: Sanity 공개 읽기 API (키 없음)
     nonisolated static func dev() async -> Snapshot {
         var s = Snapshot()
-        let groq = #"{"k":count(*[_type=="knowledge" && !(_id in path("drafts.**"))]),"u":count(*[_type=="aiUpdate" && !(_id in path("drafts.**"))]),"k7":count(*[_type=="knowledge" && !(_id in path("drafts.**")) && dateTime(publishedAt) > dateTime(now()) - 604800]),"lk":*[_type=="knowledge" && !(_id in path("drafts.**"))]|order(publishedAt desc)[0]{title,publishedAt},"lu":*[_type=="aiUpdate" && !(_id in path("drafts.**"))]|order(publishedAt desc)[0]{title,publishedAt}}"#
+        let groq = #"{"k":count(*[_type=="knowledge" && !(_id in path("drafts.**"))]),"u":count(*[_type=="aiUpdate" && !(_id in path("drafts.**"))]),"k7":count(*[_type=="knowledge" && !(_id in path("drafts.**")) && dateTime(publishedAt) > dateTime(now()) - 604800]),"lk":*[_type=="knowledge" && !(_id in path("drafts.**"))]|order(publishedAt desc)[0]{title,publishedAt,"slug":slug.current},"lu":*[_type=="aiUpdate" && !(_id in path("drafts.**"))]|order(publishedAt desc)[0]{title,publishedAt,"slug":slug.current}}"#
         var comps = URLComponents(string: "https://5e2ms6sb.apicdn.sanity.io/v2024-01-01/data/query/production")!
         comps.queryItems = [URLQueryItem(name: "query", value: groq)]
         guard let url = comps.url else { return s }
@@ -190,6 +211,8 @@ final class JarvisProjectBoard: ObservableObject {
         s.rows.append(["최신 Knowledge", lk?["title"] as? String ?? "–", lkDate.map(JarvisSitePulse.relative) ?? "", ""])
         s.rows.append(["최신 AI Update", lu?["title"] as? String ?? "–", luDate.map(JarvisSitePulse.relative) ?? "", updateGap > 14 ? "down" : ""])
         s.rows.append(["방문자", "아직 측정 안 함", "통계 장치 없음", "down"])
+        if let slug = lk?["slug"] as? String { s.links["최신 Knowledge"] = "https://dechive.dev/knowledge/" + slug }
+        if let slug = lu?["slug"] as? String { s.links["최신 AI Update"] = "https://dechive.dev/ai-update/" + slug }
         if updateGap > 14 {
             s.insight = "Knowledge는 이번 주 \(k7)편으로 잘 쌓이는데, AI Update는 \(updateGap)일째 새 글이 없어요."
             s.next = "레터 기사 중 겹치는 주제를 AI Update로 옮겨 다시 켜기"
@@ -231,6 +254,8 @@ final class JarvisProjectBoard: ObservableObject {
                        (run?["summary"] as? String).map { String($0.prefix(30)) } ?? "", runOK || run == nil ? "" : "down"])
         s.rows.append(["발행호", realIssues == 0 ? "아직 0호" : "\(realIssues)호", realIssues == 0 ? "시험 발송본만 있음" : "", realIssues == 0 ? "down" : ""])
         if subs == nil { s.rows.append(["구독자", "숫자를 못 읽음", "통계 비밀 값 확인 필요", "down"]) }
+        // 레터는 목록 페이지가 첫 화면이다 (/reports, /issues 목록 주소는 없다)
+        s.links["오늘 자동 편집"] = "https://letter.dechive.app/"
         s.rows.append(["방문자", "아직 측정 안 함", "통계 장치 없음", "down"])
         if realIssues == 0 {
             s.insight = "기사가 \(articles)편 쌓였는데 아직 구독자에게 나간 호가 없어요." + (subs.map { " 구독자 \($0.active)명이 기다리고 있어요." } ?? "")
@@ -334,12 +359,26 @@ final class JarvisProjectBoard: ObservableObject {
 
     // MARK: 창유리 보드에 보낼 내용
 
+    /// "상세 보여 줘": 항목 번호(0부터)가 있으면 그 행, 없으면 사이트. 주소가 없는 행이면 사이트로.
+    func detail(_ index: Int?) -> (url: URL, label: String)? {
+        guard let project, let snapshot else { return nil }
+        if let index, index >= 0, index < snapshot.rows.count {
+            let name = snapshot.rows[index][0]
+            if let link = snapshot.links[name], let url = URL(string: link) { return (url, name) }
+        }
+        return URL(string: project.url).map { ($0, "사이트") }
+    }
+
+    /// 상세페이지가 유리 창에 떠 있으면 보드는 뒤로 물러난다
+    @Published var receded = false
+
     func payload() -> [String: Any]? {
         guard let snapshot else { return nil }
         var p: [String: Any] = ["kind": "project", "eyebrow": snapshot.eyebrow, "big": snapshot.big, "sub": snapshot.sub,
                                 "metrics": snapshot.metrics, "rows": snapshot.rows, "items": snapshot.items]
         if !snapshot.insight.isEmpty { p["insight"] = snapshot.insight }
         if !snapshot.next.isEmpty { p["next"] = snapshot.next }
+        if receded { p["recede"] = true }
         return p
     }
 }

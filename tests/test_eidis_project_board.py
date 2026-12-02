@@ -54,3 +54,22 @@ class ProjectBoard(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ProjectDetailWindow(unittest.TestCase):
+    """2026-12-02: 보드에서 "상세 보여 줘" → 방 안 밝은 유리 창에 실제 페이지, "원래대로" → 보드로."""
+    def test_detail_opens_in_room_glass(self):
+        overlay = (SRC / "JarvisFullscreenOverlay.swift").read_text(encoding="utf-8")
+        browser = (SRC / "JarvisOverlayBrowser.swift").read_text(encoding="utf-8")
+        self.assertIn("(!browser.isVisible || browser.roomDetail)", overlay)
+        self.assertIn("if roomGlass && browser.roomDetail, let url = browser.currentURL {", overlay)
+        self.assertIn("func openDetail(_ url: URL, title: String) -> Bool {", browser)
+        self.assertIn("guard JarvisBrowserControlPolicy.safePublicURL(url) else { return false }", browser)
+        self.assertIn("roomDetail = false", browser)
+
+    def test_voice_routing(self):
+        self.assertIn("enum JarvisProjectDetailIntent", BOARD)
+        self.assertIn('["상세", "페이지", "사이트", "원문", "링크", "실제화면", "들어가"]', BOARD)
+        self.assertIn("if let detail = JarvisProjectDetailIntent.parse(prompt) { return openProjectDetail(detail) }", CONV)
+        self.assertIn("return closeProjectDetail()", CONV)
+        self.assertIn('boardEl.classList.toggle("recede", !!p.recede || focusIdx !== null);', HTML)

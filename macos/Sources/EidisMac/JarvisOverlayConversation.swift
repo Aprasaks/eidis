@@ -1012,6 +1012,9 @@ final class JarvisOverlayConversation: ObservableObject {
         case "focus1", "focus2", "focus3", "focus4", "focus5", "focus6":   // 창유리 보드 확대 시험
             _ = applyRoomFocus(.item((Int(name.dropFirst(5)) ?? 1) - 1))
         case "unfocus": _ = applyRoomFocus(.clear)
+        case "detail": _ = openProjectDetail(.open(nil))           // 상세페이지 시험
+        case "detail2": _ = openProjectDetail(.open(1))
+        case "back": _ = closeProjectDetail()
         case "dev", "letter", "gunsan", "tableTennis", "wiki":   // 프로젝트 보드 시험
             guard let p = JarvisProject(rawValue: name) else { return }
             showOnly(.project); Task { _ = await projectBoard.open(p) }
@@ -1114,9 +1117,39 @@ final class JarvisOverlayConversation: ObservableObject {
         }
     }
 
+    /// 프로젝트 보드의 상세페이지를 방 안 유리 창에 연다 (보드는 뒤로 물러난다).
+    func openProjectDetail(_ intent: JarvisProjectDetailIntent) -> String {
+        guard case .open(let n) = intent else { return "" }
+        let rows = projectBoard.snapshot?.rows.count ?? 0
+        let index = n.map { $0 < 0 ? rows - 1 : $0 } ?? roomFocus
+        guard let (url, label) = projectBoard.detail(index) else { return "DECHIVE, 열 수 있는 페이지가 없어요." }
+        guard browser.openDetail(url, title: (projectBoard.project?.title ?? "") + " · " + label) else {
+            return "DECHIVE, 그 주소는 안전하게 열 수 없어서 열지 않았어요."
+        }
+        roomFocus = nil
+        projectBoard.receded = true
+        return "DECHIVE, \(label) 페이지를 열었어요. 스크롤 내려 줘, 링크 목록 보여 줘처럼 말하면 제가 넘겨 볼게요. 다 보면 원래대로라고 해 주세요."
+    }
+
+    /// 상세페이지 유리 창을 닫고 보드로 돌아간다.
+    func closeProjectDetail() -> String {
+        _ = browser.hide()
+        projectBoard.receded = false
+        return "DECHIVE, 보드로 돌아왔어요."
+    }
+
     /// 규칙으로 스킬을 판별해 실행한다. 해당 없으면 nil.
     private func runSkills(_ prompt: String, token: UUID) async -> String? {
         let rules = skillRules(token: token)
+        // 프로젝트 보드의 상세페이지 (2026-12-02): "상세 보여 줘" → 유리 창, "원래대로"·"닫아" → 보드로
+        if JarvisRoom.enabled, projectBoard.visible {
+            let t = prompt.filter { !$0.isWhitespace }
+            if browser.roomDetail, JarvisRoomFocusIntent.parse(prompt) == .clear || Self.isGenericPanelClose(prompt)
+                || ["보드로", "돌아가", "페이지닫아", "상세닫아", "창닫아"].contains(where: t.contains) {
+                return closeProjectDetail()
+            }
+            if let detail = JarvisProjectDetailIntent.parse(prompt) { return openProjectDetail(detail) }
+        }
         // "그 화면 닫아"는 지금 떠 있는 스킬 패널을 닫는다
         if Self.isGenericPanelClose(prompt), let open = rules.first(where: { $0.isVisible() }) {
             roomFocus = nil

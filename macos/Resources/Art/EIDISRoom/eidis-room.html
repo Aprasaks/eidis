@@ -364,11 +364,12 @@ void main() {
     release() { wakeTarget = 0; },
     showBoard(p) {
       if (typeof p === "string") p = JSON.parse(p);
-      const { focus = null, ...content } = p, key = JSON.stringify(content);
+      const { focus = null, recede = false, ...content } = p, key = JSON.stringify(content);
       boardData = p;
       if (boardKind === p.kind) {                  // 같은 보드: 바뀐 내용만 다시 그리고, 확대 상태를 맞춘다
         if (key !== contentKey) { contentKey = key; const f = focusIdx; renderBoard(p); if (f !== null) itemEls()[f]?.classList.add("sel"); }
         if (focus !== focusIdx) { if (focus === null) unfocus(); else focusItem(focus); }
+        boardEl.classList.toggle("recede", !!p.recede || focusIdx !== null);   // 상세페이지 유리 창이 뜨면 뒤로 물러난다
         return;
       }
       unfocus(true); contentKey = key; renderBoard(p);

@@ -41,6 +41,8 @@ final class JarvisOverlayBrowser: ObservableObject {
     @Published private(set) var lastControlReceipt = ""
     @Published private(set) var navigationCompletionCount = 0
     @Published private(set) var lastObservedURL: URL?
+    /// 방의 유리 창에 띄운 상세페이지 (프로젝트 보드에서 "상세 보여 줘", 2026-12-02). 닫으면 보드로 돌아간다.
+    @Published private(set) var roomDetail = false
     private var linkSourceURL: URL?
     private weak var webView: WKWebView?
 
@@ -95,6 +97,23 @@ final class JarvisOverlayBrowser: ObservableObject {
         isLoading = true
         isVisible = true
         return "DECHIVE, \(channel.title) 프로필을 이디스 안에서 불러오는 중입니다."
+    }
+
+    /// 프로젝트 보드의 상세페이지를 방 안 유리 창에 연다. 보기 전용 · 같은 임시 WebKit 창 (로그인·발행은 누르지 않는다).
+    func openDetail(_ url: URL, title: String) -> Bool {
+        guard JarvisBrowserControlPolicy.safePublicURL(url) else { return false }
+        clearLinkState()
+        lastControlReceipt = ""
+        socialProfileOpen = false
+        self.title = title
+        query = title
+        errorText = nil
+        pageTitle = ""
+        currentURL = url
+        isLoading = true
+        roomDetail = true
+        isVisible = true
+        return true
     }
 
     // Browser Control 1.0 always acts inside this temporary non-persistent
@@ -392,6 +411,7 @@ final class JarvisOverlayBrowser: ObservableObject {
 
     func hide() -> String {
         socialProfileOpen = false
+        roomDetail = false
         isVisible = false
         isEditingWebText = false
         webView?.stopLoading()
