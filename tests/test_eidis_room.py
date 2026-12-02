@@ -142,3 +142,17 @@ class EidisRoomVoiceCaption(unittest.TestCase):
     def test_korean_is_default(self):
         lang = (SRC / "JarvisConversationLanguage.swift").read_text()
         self.assertIn('string(forKey: "jarvis.conversation.language") == "en"', lang)
+
+
+class EidisSkyBoardHandwriting(unittest.TestCase):
+    """2026-12-02: 프로젝트 보드는 카드 없이 궤도·EIDIS가 사라진 자리에 손글씨로 쓰인다."""
+    def test_sky_board_and_handwriting_font(self):
+        html = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text()
+        self.assertIn('font-family: "EIDIS Hand"', html)
+        self.assertIn('url("NanumPenScript.ttf")', html)
+        self.assertIn("function renderSky(p)", html)
+        self.assertIn("ringCol *= 1. - uOrbitDim;", html)
+        self.assertTrue((ROOT / "macos/Resources/Art/EIDISRoom/NanumPenScript.ttf").exists())
+        self.assertTrue((ROOT / "macos/Resources/Art/EIDISRoom/NanumPenScript-OFL.txt").exists())
+        swift = (ROOT / "macos/Sources/EidisMac/JarvisRoom.swift").read_text()
+        self.assertIn('case "ttf": mime = "font/ttf"', swift)

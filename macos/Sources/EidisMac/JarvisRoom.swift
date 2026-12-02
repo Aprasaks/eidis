@@ -197,6 +197,7 @@ struct JarvisRoomScene: NSViewRepresentable {
             case "html": mime = "text/html"
             case "jpg", "jpeg": mime = "image/jpeg"
             case "png": mime = "image/png"
+            case "ttf": mime = "font/ttf"   // 2026-12-02 손글씨 (나눔손글씨 펜, OFL)
             default: mime = "application/octet-stream"
             }
             task.didReceive(URLResponse(url: url, mimeType: mime, expectedContentLength: data.count,

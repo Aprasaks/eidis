@@ -17,7 +17,7 @@
   canvas { display: block; width: 100vw; height: 100vh; }
   /* 창유리 보드: 밝고 투명한 유리. 방 그림과 같은 좌표(1672x941)의 무대 위에 있어서 시선이 다가가면 함께 움직인다 */
   #stage { position: fixed; left: 0; top: 0; width: 1672px; height: 941px; transform-origin: 0 0; pointer-events: none;
-           --ink: 255, 255, 255; --glass: .2; --edge: .6; --bb: 1.3; }
+           --ink: 255, 255, 255; --halo: 4, 8, 20; --warn: 255, 196, 120; --good: 150, 226, 170; --glass: .2; --edge: .6; --bb: 1.3; }
   #board { position: absolute; left: 772px; top: 146px; width: 636px; box-sizing: border-box; padding: 26px 30px 24px;
            border-radius: 26px; color: rgb(var(--ink)); font-family: "Avenir Next", "Apple SD Gothic Neo", -apple-system, sans-serif;
            background: linear-gradient(160deg, rgba(255,255,255,calc(var(--glass) + .10)), rgba(255,255,255,var(--glass)) 55%, rgba(255,255,255,calc(var(--glass) * .7)));
@@ -61,6 +61,39 @@
   #board .insight p { margin: 7px 0 0; font-size: 19px; line-height: 1.5; }
   #board .insight .next { font-weight: 600; }
   #board .insight .next::before { content: "다음 → "; opacity: .7; font-weight: 500; }
+  /* 2026-12-02 손글씨: 나눔손글씨 펜 (SIL OFL 1.1 · NanumPenScript-OFL.txt) */
+  @font-face { font-family: "EIDIS Hand"; src: local("Nanum Pen Script"), local("NanumPen"), url("NanumPenScript.ttf") format("truetype"); font-display: block; }
+  /* 2026-12-02 하늘 보드: 카드 없이, 궤도와 EIDIS 글자가 사라진 그 자리에 글이 쓰인다 */
+  #board.sky { left: 694px; top: 166px; width: 780px; padding: 0; text-align: center; word-break: keep-all;
+               font-family: "EIDIS Hand", "Apple SD Gothic Neo", sans-serif; font-weight: normal; background: none; border-radius: 0;
+               -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; clip-path: none; transform: none;
+               text-shadow: 0 1px 2px rgba(var(--halo), .55), 0 0 22px rgba(var(--halo), .45); }
+  #board.sky::before { content: ""; position: absolute; inset: -70px -90px; z-index: -1; opacity: 0; transition: opacity 1.2s ease;
+                       background: radial-gradient(closest-side, rgba(var(--halo), .42), rgba(var(--halo), 0)); }
+  #board.sky.open::before { opacity: 1; }
+  #board.sky.open { filter: none; }
+  #board.sky .eyebrow { opacity: 0; letter-spacing: .6em; transition: opacity .9s ease .2s, letter-spacing 1.4s cubic-bezier(.2,.8,.2,1) .2s; }
+  #board.sky.open .eyebrow { opacity: .8; letter-spacing: .12em; }
+  #board.sky .eyebrow { font-size: 24px; font-weight: normal; text-transform: none; }
+  #board.sky .say { margin: 12px auto 0; max-width: 740px; font-size: 54px; font-weight: normal; line-height: 1.12; letter-spacing: -.005em;
+                    opacity: 0; filter: blur(10px); letter-spacing: .08em; transition: opacity 1s ease .35s, filter 1.1s ease .35s, letter-spacing 1.4s cubic-bezier(.2,.8,.2,1) .35s; }
+  #board.sky.open .say { opacity: 1; filter: blur(0); letter-spacing: -.005em; }
+  #board.sky .say em { font-style: normal; color: rgb(var(--warn)); }
+  #board.sky .line { height: 1px; margin: 26px auto 22px; width: 92%; transform: scaleX(0); opacity: .9;
+                     background: linear-gradient(90deg, rgba(var(--ink), 0), rgba(var(--ink), .85) 50%, rgba(var(--ink), 0));
+                     box-shadow: 0 0 12px rgba(255, 230, 190, .8); transition: transform 1.1s cubic-bezier(.2,.8,.2,1) .05s; }
+  #board.sky.open .line { transform: scaleX(1); }
+  #board.sky .facts { display: flex; justify-content: center; gap: 0; }
+  #board.sky .fact { padding: 0 34px; border-left: 1px solid rgba(var(--ink), .22); opacity: 0; transform: translateY(10px);
+                     transition: opacity .7s ease, transform .8s ease; transition-delay: calc(.9s + var(--i, 0) * .12s); }
+  #board.sky .fact:first-child { border-left: 0; }
+  #board.sky.open .fact { opacity: 1; transform: none; }
+  #board.sky .fact b { display: block; font-size: 70px; font-weight: normal; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  #board.sky .fact b.down { color: rgb(var(--warn)); } #board.sky .fact b.up { color: rgb(var(--good)); }
+  #board.sky .fact span { display: block; margin-top: 2px; font-size: 24px; opacity: .82; }
+  #board.sky .next { margin-top: 22px; font-size: 28px; opacity: 0; transition: opacity .8s ease 1.5s; }
+  #board.sky.open .next { opacity: .95; }
+  #board.sky .next::before { content: "다음 →  "; opacity: .65; }
   #board .empty { padding: 18px 4px 6px; font-size: 19px; opacity: .8; }
   #board .row, #board .strip div, #board .chip { opacity: 0; transform: translateY(8px); transition: opacity .5s ease, transform .6s ease; }
   #board.open .row, #board.open .strip div, #board.open .chip { opacity: 1; transform: none; transition-delay: calc(.55s + var(--i, 0) * .07s); }
@@ -234,13 +267,13 @@ void main() {
   vec2 S = mix(C + U * A * cos(uTheta) + V * B * sin(uTheta), uStarAlt, uStarMix);
   bool starFront = sin(uTheta) > 0. || uStarMix > .01;
   vec3 st = star(px - S, (1. + uPulse * 3.) * (starFront ? 1. : .75) * uStarGain);
-  ringCol *= 1. - uOrbitDim * .85;
+  ringCol *= 1. - uOrbitDim;
   col += ringCol * (1. - front) * (.7 + .3 * lit);
   if (!starFront) col += st;
   vec4 tx = texture2D(tText, uv);
   float sweep = exp(-pow((px.x - mix(C.x - 260., C.x + 260., uSweep)) / 26., 2.)) * step(.001, uSweep) * step(uSweep, .999);
   vec3 txc = tx.rgb * (1. + sweep * 1.4 + uWake * .15);
-  col = mix(col, txc, tx.a * (.72 + .28 * uWake) * (1. - uOrbitDim * .9));
+  col = mix(col, txc, tx.a * (.72 + .28 * uWake) * (1. - uOrbitDim));
   col += ringCol * front;
   if (starFront) col += st;
 
@@ -277,6 +310,7 @@ void main() {
   let wakeTarget = 0, wake = 0, wakeAt = -1e9, rippleAt = -1e9, rippleC = [1127, 233];
   // 창유리 보드: 앱이 eidis.showBoard({...}) / eidis.hideBoard()를 부른다
   const BC = [1090, 345];                 // 보드 가운데 (이미지 좌표)
+  let BT = BC;                            // 별이 날아가는 곳 (하늘 보드는 빛줄 가운데)
   const boardEl = document.getElementById("board"), stage = document.getElementById("stage");
   let boardKind = null, boardAt = -1e9, hideAt = -1e9, starFrom = null;
   let boardData = null, contentKey = "", focusIdx = null;
@@ -321,7 +355,23 @@ void main() {
     a.onfinish = () => { if (focusIdx === null) focusEl.hidden = true; };
   }
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  // 하늘 보드: 판단 한 문장 → 빛줄 → 숫자 몇 개 → 다음 할 일. 나머지 줄은 "상세"에서 본다
+  const skyKind = (p) => p.kind === "project";
+  function renderSky(p) {
+    let i = 0;
+    const say = p.say || p.insight || p.sub || "";
+    const hi = (t) => esc(t).replace(/(\d+일째)/, "<em>$1</em>");
+    let h = `<div class="eyebrow">${esc((p.eyebrow || "").split(" · ")[0])}</div><div class="say">${hi(say)}</div><div class="line"></div>`;
+    const facts = p.facts || p.metrics || [];
+    if (facts.length) h += `<div class="facts">${facts.slice(0, 3).map(([l, v, tone]) => `<div class="fact" style="--i:${i++}"><b class="${tone || ""}">${esc(v)}</b><span>${esc(l)}</span></div>`).join("")}</div>`;
+    if (p.next) h += `<div class="next">${esc(p.next)}</div>`;
+    boardEl.dataset.kind = p.kind || "";
+    boardEl.classList.add("sky");
+    boardEl.innerHTML = h;
+  }
   function renderBoard(p) {
+    if (skyKind(p)) return renderSky(p);
+    boardEl.classList.remove("sky");
     let i = 0, h = `<div class="eyebrow">${esc(p.eyebrow)}</div>`;
     if (p.big || p.glyph) h += `<div class="hero"><span class="big">${esc(p.big)}</span><span class="glyph">${esc(p.glyph)}</span></div>`;
     if (p.sub) h += `<div class="sub">${esc(p.sub)}</div>`;
@@ -398,6 +448,8 @@ void main() {
         return;
       }
       unfocus(true); contentKey = key; renderBoard(p);
+      if (skyKind(p)) { const ln = boardEl.querySelector(".line");
+        BT = ln ? [boardEl.offsetLeft + ln.offsetLeft + ln.offsetWidth / 2, boardEl.offsetTop + ln.offsetTop] : BC; } else BT = BC;
       boardKind = p.kind; boardAt = performance.now() / 1000; starFrom = null;
       boardEl.classList.remove("open", "closing");
       setTimeout(() => { if (boardKind === p.kind) boardEl.classList.add("open"); }, 760);
@@ -429,6 +481,8 @@ void main() {
     if (e.key === "i") eidis.voice({ state: "idle" });
     if (e.key === "p") eidis.showBoard({ kind: "project", eyebrow: "DECHIVE.DEV · 12월 2일 17:40", big: "46", sub: "Knowledge 글 · 이번 주 +14",
       metrics: [["Knowledge", "46"], ["AI Update", "29"], ["이번 주", "+14"]],
+      say: "Knowledge는 잘 쌓이는데, AI Update가 32일째 멈춰 있어요.",
+      facts: [["Knowledge · 이번 주 +14", "46"], ["AI Update 멈춘 지", "32일", "down"], ["사이트", "정상", "up"]],
       rows: [["사이트", "정상", "정상 · 212ms", ""], ["최신 Knowledge", "Support Vector Machine이란 무엇인가", "15시간 전", ""],
              ["최신 AI Update", "OpenAI, GPT-6 Rosalind Research 공개", "32일 전", "down"], ["방문자", "아직 측정 안 함", "통계 장치 없음", "down"]],
       insight: "Knowledge는 이번 주 14편으로 잘 쌓이는데, AI Update는 32일째 새 글이 없어요.",
@@ -474,7 +528,7 @@ void main() {
         const e = now - boardAt;
         starMix = easeIO(e / .8); orbitDim = easeIO(e / 1.1);
         starGain = 1 + 1.5 * Math.exp(-Math.pow((e - .8) / .18, 2)) - easeIO((e - .85) / .4);
-        if (e > .78 && rippleAt < boardAt) { rippleAt = now; rippleC = BC; }
+        if (e > .78 && rippleAt < boardAt) { rippleAt = now; rippleC = BT; }
       } else if (now - hideAt < 2.5) {
         const h = now - hideAt;
         starGain = easeIO((h - .35) / .3) + 1.2 * Math.exp(-Math.pow((h - .5) / .15, 2));
@@ -485,7 +539,7 @@ void main() {
       starGain *= 1 + levelShown * 1.6 + (voiceState === "think" ? .25 * (Math.sin(now * 5) * .5 + .5) : 0);
       const rs = now - rippleAt, rc = rippleC || orbitAt(theta);
       gl.uniform1f(U.uStarMix, starMix); gl.uniform1f(U.uStarGain, Math.max(0, starGain)); gl.uniform1f(U.uOrbitDim, orbitDim);
-      gl.uniform2f(U.uStarAlt, BC[0], BC[1]); gl.uniform2f(U.uRippleC, rc[0], rc[1]);
+      gl.uniform2f(U.uStarAlt, BT[0], BT[1]); gl.uniform2f(U.uRippleC, rc[0], rc[1]);
       gl.uniform1f(U.uPulse, since >= 0 ? Math.exp(-since / .7) * Math.min(1, since * 8) : 0);
       gl.uniform1f(U.uRipple, rs >= 0 && rs < 2.6 ? rs / 2.6 : 0);
       // 무대(보드)를 장면과 같은 자리 · 같은 확대로
@@ -498,6 +552,9 @@ void main() {
           const inkT = smooth(.3, .5, bright);     // 글씨는 진하거나 하얗거나 — 어중간한 회색은 읽기 어렵다
           const mixc = (a, b) => Math.round(a + (b - a) * inkT);
           stage.style.setProperty("--ink", `${mixc(255, 28)}, ${mixc(255, 42)}, ${mixc(255, 70)}`);
+          stage.style.setProperty("--halo", inkT > .5 ? "255, 250, 240" : "4, 8, 20");
+          stage.style.setProperty("--warn", inkT > .5 ? "184, 84, 10" : "255, 196, 120");     // 밝은 하늘엔 진한 주황 · 초록
+          stage.style.setProperty("--good", inkT > .5 ? "22, 120, 70" : "150, 226, 170");
           stage.style.setProperty("--glass", (.2 + .22 * bright).toFixed(3));
           stage.style.setProperty("--bb", (1.3 - .22 * bright).toFixed(3));
           stage.style.setProperty("--edge", (.6 + .2 * bright).toFixed(3)); } }
