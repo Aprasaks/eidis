@@ -53,6 +53,8 @@ struct JarvisRoomBackdrop: View {
     let wakeToken: Int
     /// 듣기 · 생각 · 말하기 중이거나 보드가 열려 있으면 창 앞에 머문다
     let engaged: Bool
+    /// 창유리에 띄울 보드 (JarvisRoomBoards.payload). nil이면 보드를 접고 별이 궤도로 돌아간다
+    var board: String? = nil
     @State private var fallback: NSImage? = JarvisRoom.fallbackImage()
     @State private var command: JarvisRoomScene.Command?
     @State private var focused = false
@@ -66,7 +68,7 @@ struct JarvisRoomBackdrop: View {
                     .aspectRatio(contentMode: .fill)
             }
             if JarvisRoom.sceneDirectory != nil {
-                JarvisRoomScene(command: command)
+                JarvisRoomScene(command: command, board: board)
             }
         }
         .clipped()
@@ -102,6 +104,7 @@ struct JarvisRoomScene: NSViewRepresentable {
         let js: String
     }
     let command: Command?
+    let board: String?
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -110,19 +113,42 @@ struct JarvisRoomScene: NSViewRepresentable {
         config.setURLSchemeHandler(context.coordinator, forURLScheme: "eidis-room")
         config.suppressesIncrementalRendering = true
         let web = WKWebView(frame: .zero, configuration: config)
+        web.navigationDelegate = context.coordinator
         web.setValue(false, forKey: "drawsBackground")      // 뜨기 전 하얀 번쩍임 없이 정지 그림이 보이게
         web.load(URLRequest(url: URL(string: "eidis-room://scene/eidis-room.html?fps=\(JarvisRoom.fps)")!))
         return web
     }
 
     func updateNSView(_ web: WKWebView, context: Context) {
-        guard let command, command != context.coordinator.lastCommand else { return }
-        context.coordinator.lastCommand = command
+        let c = context.coordinator
+        c.board = board
+        if c.loaded { c.syncBoard(web) }
+        guard let command, command != c.lastCommand else { return }
+        c.lastCommand = command
         web.evaluateJavaScript("window.eidis && \(command.js)")
     }
 
-    final class Coordinator: NSObject, WKURLSchemeHandler {
+    final class Coordinator: NSObject, WKURLSchemeHandler, WKNavigationDelegate {
         var lastCommand: Command?
+        var board: String?
+        var loaded = false
+        private var sentBoard: String?
+
+        /// 보드 내용이 바뀌었을 때만 장면에 보낸다 (페이지가 뜨기 전에 온 것은 뜬 뒤에 보낸다)
+        func syncBoard(_ web: WKWebView) {
+            guard board != sentBoard else { return }
+            sentBoard = board
+            if let board {
+                web.evaluateJavaScript("window.eidis && eidis.showBoard(\(board))")
+            } else {
+                web.evaluateJavaScript("window.eidis && eidis.hideBoard()")
+            }
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            loaded = true
+            syncBoard(webView)
+        }
 
         func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
             guard let dir = JarvisRoom.sceneDirectory, let url = task.request.url else {
@@ -146,5 +172,93 @@ struct JarvisRoomScene: NSViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+    }
+}
+
+/// 창유리 보드에 띄울 내용 (2026-12-02 DECHIVE: "대시보드는 방 안에서 새롭게 생겨난다", 밝고 투명한 유리).
+/// 날씨 · 일정 · 주식만 유리에 뜬다. 나머지(브라우저 · 지식 · 현황 등)는 예전 작업 화면을 쓴다.
+@MainActor enum JarvisRoomBoards {
+    static func handles(calendar: JarvisMacCalendarStore, weather: JarvisWeatherCenter, stock: JarvisStockBoard) -> Bool {
+        calendar.visible || weather.visible || stock.visible
+    }
+
+    static func payload(calendar: JarvisMacCalendarStore, weather: JarvisWeatherCenter, stock: JarvisStockBoard) -> String? {
+        var p: [String: Any]?
+        if calendar.visible { p = calendarPayload(calendar) }
+        else if weather.visible { p = weatherPayload(weather) }
+        else if stock.visible { p = stockPayload(stock) }
+        guard let p, let data = try? JSONSerialization.data(withJSONObject: p),
+              let json = String(data: data, encoding: .utf8) else { return nil }
+        return json
+    }
+
+    private static let ko = Locale(identifier: "ko_KR")
+    private static func fmt(_ pattern: String, _ date: Date) -> String {
+        let f = DateFormatter(); f.locale = ko; f.dateFormat = pattern; return f.string(from: date)
+    }
+    private static func deg(_ v: Double?) -> String { v.map { "\(Int($0.rounded()))°" } ?? "–" }
+
+    static func glyph(_ code: Int?, night: Bool = false) -> String {
+        switch code {
+        case 0, 1: return night ? "☾" : "☀︎"
+        case 2: return night ? "☾" : "⛅︎"
+        case 3: return "☁︎"
+        case 45, 48: return "≋"
+        case 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82: return "☂︎"
+        case 71, 73, 75, 77, 85, 86: return "❄︎"
+        case 95, 96, 99: return "ϟ"
+        default: return ""
+        }
+    }
+
+    static func calendarPayload(_ cal: JarvisMacCalendarStore) -> [String: Any] {
+        let now = Date(), day = Calendar.current
+        let items = cal.entries.filter { ($0.endDate ?? $0.startDate ?? now) >= day.startOfDay(for: now) }.prefix(5)
+        let rows: [[String]] = items.map { e in
+            let when = e.startDate.map { day.isDateInToday($0) ? fmt("HH:mm", $0) : fmt("M/d HH:mm", $0) } ?? ""
+            return [when, e.title, e.location]
+        }
+        return ["kind": "calendar", "eyebrow": "오늘 · " + fmt("M월 d일 EEEE", now),
+                "big": items.isEmpty ? "" : "\(items.count)", "sub": items.isEmpty ? "" : "개의 일정이 있어요",
+                "rows": rows, "empty": "남은 일정이 없어요"]
+    }
+
+    static func weatherPayload(_ w: JarvisWeatherCenter) -> [String: Any] {
+        guard let d = w.snapshot?.data else {
+            return ["kind": "weather", "eyebrow": "\(w.selected.name) · 지금", "big": "…", "sub": "날씨를 불러오는 중"]
+        }
+        let night = d.current.is_day == 0
+        var metrics: [[String]] = []
+        if !d.daily.time.isEmpty {
+            metrics.append(["최고", deg(d.daily.temperature_2m_max.first ?? nil)])
+            metrics.append(["최저", deg(d.daily.temperature_2m_min.first ?? nil)])
+        }
+        if let h = d.current.relative_humidity_2m { metrics.append(["습도", "\(Int(h.rounded()))%"]) }
+        if let v = d.current.wind_speed_10m { metrics.append(["바람", "\(Int(v.rounded())) km/h"]) }
+        // 지금 시각부터 여섯 시간
+        let hourKey = String(d.current.time.prefix(13))
+        let start = d.hourly.time.firstIndex { String($0.prefix(13)) > hourKey } ?? 0
+        let strip: [[String]] = (start..<min(start + 6, d.hourly.time.count)).map { i in
+            let t = d.hourly.time[i], hour = Int(t.dropFirst(11).prefix(2)) ?? 0
+            return ["\(hour)시", glyph(d.hourly.weather_code[i], night: hour < 7 || hour >= 18), deg(d.hourly.temperature_2m[i])]
+        }
+        return ["kind": "weather", "eyebrow": "\(w.selected.name) · 지금", "big": deg(d.current.temperature_2m),
+                "glyph": glyph(d.current.weather_code, night: night),
+                "sub": "\(WeatherPayload.description(d.current.weather_code)) · 체감 \(deg(d.current.apparent_temperature))",
+                "metrics": metrics, "strip": strip]
+    }
+
+    static func stockPayload(_ s: JarvisStockBoard) -> [String: Any] {
+        let metrics = s.indices.prefix(3).map { [$0.symbol, $0.lastPrice] }
+        var rows: [[String]] = s.quotes.prefix(6).map { q in [q.symbol, s.names[q.symbol] ?? q.symbol, "\(q.lastPrice) \(q.currency)"] }
+        if rows.isEmpty {
+            rows = s.topKR.prefix(6).map { r in
+                let rate = r.price.changeRate ?? ""
+                let tone = rate.hasPrefix("-") ? "down" : (rate.isEmpty ? "" : "up")
+                return ["\(r.rank)", s.names[r.symbol] ?? r.symbol, "\(r.price.lastPrice)  \(rate)", tone]
+            }
+        }
+        return ["kind": "stocks", "eyebrow": "Markets · " + fmt("HH:mm", Date()), "metrics": metrics,
+                "rows": rows, "empty": s.notice]
     }
 }

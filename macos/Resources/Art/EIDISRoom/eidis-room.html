@@ -15,10 +15,45 @@
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   canvas { display: block; width: 100vw; height: 100vh; }
+  /* 창유리 보드: 밝고 투명한 유리. 방 그림과 같은 좌표(1672x941)의 무대 위에 있어서 시선이 다가가면 함께 움직인다 */
+  #stage { position: fixed; left: 0; top: 0; width: 1672px; height: 941px; transform-origin: 0 0; pointer-events: none;
+           --ink: 255, 255, 255; --glass: .2; --edge: .6; --bb: 1.3; }
+  #board { position: absolute; left: 772px; top: 146px; width: 636px; box-sizing: border-box; padding: 26px 30px 24px;
+           border-radius: 26px; color: rgb(var(--ink)); font-family: "Avenir Next", "Apple SD Gothic Neo", -apple-system, sans-serif;
+           background: linear-gradient(160deg, rgba(255,255,255,calc(var(--glass) + .10)), rgba(255,255,255,var(--glass)) 55%, rgba(255,255,255,calc(var(--glass) * .7)));
+           -webkit-backdrop-filter: blur(20px) saturate(1.4) brightness(var(--bb)); backdrop-filter: blur(20px) saturate(1.4) brightness(var(--bb));
+           box-shadow: inset 0 0 0 1px rgba(255,255,255,var(--edge)), inset 0 1px 0 rgba(255,255,255,.85), inset 0 0 40px rgba(255,250,240,.12), 0 0 50px rgba(255,236,210,.16);
+           opacity: 0; filter: blur(14px); transform: scale(.93); clip-path: circle(0% at 50% 50%);
+           transition: opacity .7s ease, filter .9s ease, transform 1s cubic-bezier(.2,.8,.2,1), clip-path 1s cubic-bezier(.3,.7,.2,1); }
+  #board.open { opacity: 1; filter: blur(0); transform: scale(1); clip-path: circle(80% at 50% 50%); }
+  #board.closing { transition: opacity .55s ease .15s, filter .5s ease, transform .6s ease, clip-path .65s cubic-bezier(.6,0,.8,.4); }
+  #board .eyebrow { font-size: 15px; letter-spacing: .14em; text-transform: uppercase; opacity: .78; font-weight: 600; }
+  #board .hero { display: flex; align-items: baseline; gap: 16px; margin: 8px 0 4px; }
+  #board .big { font-size: 66px; font-weight: 300; letter-spacing: -.02em; line-height: 1.05; }
+  #board .glyph { font-size: 40px; opacity: .9; }
+  #board .sub { font-size: 21px; opacity: .88; margin-bottom: 14px; }
+  #board .metrics { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  #board .chip { padding: 8px 14px; border-radius: 14px; background: rgba(255,255,255,calc(var(--glass) * .9 + .06));
+                 box-shadow: inset 0 0 0 1px rgba(255,255,255,calc(var(--edge) * .6)); font-size: 16px; }
+  #board .chip b { font-weight: 600; margin-left: 6px; }
+  #board .strip { display: flex; justify-content: space-between; padding: 12px 6px 2px; border-top: 1px solid rgba(var(--ink), .22); }
+  #board .strip div { text-align: center; font-size: 16px; line-height: 1.55; min-width: 64px; }
+  #board .strip .g { font-size: 22px; }
+  #board .rows { border-top: 1px solid rgba(var(--ink), .22); }
+  #board .row { display: grid; grid-template-columns: 96px 1fr auto; gap: 14px; align-items: baseline; padding: 11px 4px;
+                border-bottom: 1px solid rgba(var(--ink), .12); font-size: 20px; }
+  #board .row .a { opacity: .75; font-variant-numeric: tabular-nums; font-size: 18px; }
+  #board .row .c { opacity: .8; font-size: 17px; font-variant-numeric: tabular-nums; }
+  #board .row .c.up { color: rgb(255, 120, 110); opacity: 1; } #board .row .c.down { color: rgb(110, 170, 255); opacity: 1; }
+  #board .row:last-child { border-bottom: 0; }
+  #board .empty { padding: 18px 4px 6px; font-size: 19px; opacity: .8; }
+  #board .row, #board .strip div, #board .chip { opacity: 0; transform: translateY(8px); transition: opacity .5s ease, transform .6s ease; }
+  #board.open .row, #board.open .strip div, #board.open .chip { opacity: 1; transform: none; transition-delay: calc(.55s + var(--i, 0) * .07s); }
   #dbg { position: fixed; left: 12px; bottom: 10px; color: #fff; font: 12px -apple-system, sans-serif;
          text-shadow: 0 1px 3px #000; opacity: .8; pointer-events: none; }
 </style>
 <canvas id="c"></canvas>
+<div id="stage"><div id="board"></div></div>
 <div id="dbg" hidden></div>
 <script>
 (() => {
@@ -69,7 +104,8 @@
 precision highp float;
 uniform sampler2D tDay, tGold, tDusk, tNight, tMask, tMask2, tText;
 uniform vec2 uCanvas;
-uniform float uTime, uZoom, uWake, uPulse, uRipple, uSweep, uLightsOn, uCloudDim, uTheta;
+uniform float uTime, uZoom, uWake, uPulse, uRipple, uSweep, uLightsOn, uCloudDim, uTheta, uStarMix, uStarGain, uOrbitDim;
+uniform vec2 uStarAlt, uRippleC;
 uniform vec4 uW;
 const vec2 IMG = vec2(1672., 941.);
 const vec2 C = vec2(1084., 304.4);          // 궤도 중심 (eidis_room_v2_prep.py)
@@ -145,21 +181,23 @@ void main() {
   float lit = .55 + .45 * uW.x;                                     // 밝은 하늘에선 더 진하게
   float ring = (exp(-dist * dist / .55) * .85 + exp(-dist * dist / 14.) * .16) * (1. + uPulse * 1.5);
   vec3 ringCol = vec3(1., .93, .8) * ring;
-  vec2 S = C + U * A * cos(uTheta) + V * B * sin(uTheta);
-  bool starFront = sin(uTheta) > 0.;
-  vec3 st = star(px - S, (1. + uPulse * 3.) * (starFront ? 1. : .75));
+  // 보드를 부르면 별이 궤도를 떠나 창유리로 날아가고(uStarMix), 그 빛에서 보드가 피어난다
+  vec2 S = mix(C + U * A * cos(uTheta) + V * B * sin(uTheta), uStarAlt, uStarMix);
+  bool starFront = sin(uTheta) > 0. || uStarMix > .01;
+  vec3 st = star(px - S, (1. + uPulse * 3.) * (starFront ? 1. : .75) * uStarGain);
+  ringCol *= 1. - uOrbitDim * .85;
   col += ringCol * (1. - front) * (.7 + .3 * lit);
   if (!starFront) col += st;
   vec4 tx = texture2D(tText, uv);
   float sweep = exp(-pow((px.x - mix(C.x - 260., C.x + 260., uSweep)) / 26., 2.)) * step(.001, uSweep) * step(uSweep, .999);
   vec3 txc = tx.rgb * (1. + sweep * 1.4 + uWake * .15);
-  col = mix(col, txc, tx.a * (.72 + .28 * uWake));
+  col = mix(col, txc, tx.a * (.72 + .28 * uWake) * (1. - uOrbitDim * .9));
   col += ringCol * front;
   if (starFront) col += st;
 
   // 깨어날 때 별에서 퍼지는 빛
   if (uRipple > 0. && uRipple < 1.) {
-    float rd = length((px - S) * vec2(1., 1.6));
+    float rd = length((px - uRippleC) * vec2(1., 1.6));
     for (int i = 0; i < 2; i++) {
       float pr = clamp(uRipple * 1.4 - float(i) * .4, 0., 1.);
       float r = pr * 340.;
@@ -180,20 +218,59 @@ void main() {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const loc = gl.getAttribLocation(pg, "p"); gl.enableVertexAttribArray(loc);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  const U = {}; for (const n of ["uCanvas", "uTime", "uZoom", "uWake", "uPulse", "uRipple", "uSweep", "uLightsOn", "uCloudDim", "uTheta", "uW"]) U[n] = gl.getUniformLocation(pg, n);
+  const U = {}; for (const n of ["uCanvas", "uTime", "uZoom", "uWake", "uPulse", "uRipple", "uSweep", "uLightsOn", "uCloudDim", "uTheta", "uW", "uStarMix", "uStarGain", "uOrbitDim", "uStarAlt", "uRippleC"]) U[n] = gl.getUniformLocation(pg, n);
 
   const TEX = [["tDay", "room_day.jpg"], ["tGold", "room_golden.jpg"], ["tDusk", "room_dusk.jpg"], ["tNight", "room_night.jpg"],
                ["tMask", "room_mask.png"], ["tMask2", "room_mask2.png"], ["tText", "room_orbit_text.png"]];
   const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 
   // ── 부르기 / 놓기 (앱이 window.eidis.wake() 등을 부른다) ──
-  let wakeTarget = 0, wake = 0, wakeAt = -1e9;
+  let wakeTarget = 0, wake = 0, wakeAt = -1e9, rippleAt = -1e9, rippleC = [1127, 233];
+  // 창유리 보드: 앱이 eidis.showBoard({...}) / eidis.hideBoard()를 부른다
+  const BC = [1090, 345];                 // 보드 가운데 (이미지 좌표)
+  const boardEl = document.getElementById("board"), stage = document.getElementById("stage");
+  let boardKind = null, boardAt = -1e9, hideAt = -1e9, starFrom = null;
+  const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  function renderBoard(p) {
+    let i = 0, h = `<div class="eyebrow">${esc(p.eyebrow)}</div>`;
+    if (p.big || p.glyph) h += `<div class="hero"><span class="big">${esc(p.big)}</span><span class="glyph">${esc(p.glyph)}</span></div>`;
+    if (p.sub) h += `<div class="sub">${esc(p.sub)}</div>`;
+    if (p.metrics?.length) h += `<div class="metrics">${p.metrics.map(([l, v]) => `<span class="chip" style="--i:${i++}">${esc(l)}<b>${esc(v)}</b></span>`).join("")}</div>`;
+    if (p.strip?.length) h += `<div class="strip">${p.strip.map(([a, g, b]) => `<div style="--i:${i++}">${esc(a)}<br><span class="g">${esc(g)}</span><br>${esc(b)}</div>`).join("")}</div>`;
+    if (p.rows?.length) h += `<div class="rows">${p.rows.map(([a, b, c, tone]) => `<div class="row" style="--i:${i++}"><span class="a">${esc(a)}</span><span class="b">${esc(b)}</span><span class="c ${tone || ""}">${esc(c)}</span></div>`).join("")}</div>`;
+    else if (p.empty) h += `<div class="rows"><div class="empty">${esc(p.empty)}</div></div>`;
+    boardEl.innerHTML = h;
+  }
   window.eidis = {
-    wake() { wakeTarget = 1; wakeAt = performance.now() / 1000; },
+    wake() { wakeTarget = 1; wakeAt = performance.now() / 1000; if (!boardKind) { rippleAt = wakeAt; rippleC = null; } },
     release() { wakeTarget = 0; },
+    showBoard(p) {
+      if (typeof p === "string") p = JSON.parse(p);
+      renderBoard(p);
+      if (boardKind === p.kind) return;            // 같은 보드: 내용만 바꾼다
+      boardKind = p.kind; boardAt = performance.now() / 1000; starFrom = null;
+      boardEl.classList.remove("open", "closing");
+      setTimeout(() => { if (boardKind === p.kind) boardEl.classList.add("open"); }, 760);
+    },
+    hideBoard() {
+      if (!boardKind) return;
+      boardKind = null; hideAt = performance.now() / 1000;
+      boardEl.classList.add("closing"); boardEl.classList.remove("open");
+    },
     altitude: () => sunAltitude(clock()),
   };
-  if (DEBUG) addEventListener("keydown", (e) => { if (e.key === "w") eidis.wake(); if (e.key === "r") eidis.release(); });
+  if (DEBUG) addEventListener("keydown", (e) => {
+    if (e.key === "w") eidis.wake(); if (e.key === "r") eidis.release(); if (e.key === "h") eidis.hideBoard();
+    if (e.key === "b") eidis.showBoard({ kind: "weather", eyebrow: "서울 · 지금", big: "4°", glyph: "☀︎", sub: "맑음 · 체감 1°",
+      metrics: [["최고", "7°"], ["최저", "-2°"], ["습도", "41%"], ["바람", "9 km/h"]],
+      strip: [["16시", "☀︎", "5°"], ["17시", "☀︎", "4°"], ["18시", "☾", "2°"], ["19시", "☾", "1°"], ["20시", "☁︎", "0°"], ["21시", "☁︎", "0°"]] });
+    if (e.key === "c") eidis.showBoard({ kind: "calendar", eyebrow: "오늘 · 12월 2일 화요일", big: "3", sub: "개의 일정이 있어요",
+      rows: [["10:00", "디자인 리뷰", "회의실 A"], ["14:30", "EIDIS 방 작업", ""], ["19:00", "저녁 약속", "성수"]] });
+  });
+  const easeIO = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  const orbitAt = (th) => [1084 + 0.95052 * 288 * Math.cos(th) + 0.31068 * 54.5 * Math.sin(th),
+                           304.4 - 0.31068 * 288 * Math.cos(th) + 0.95052 * 54.5 * Math.sin(th)];
+  let inkKey = "";
 
   Promise.all(TEX.map(([, f]) => load(f))).then((imgs) => {
     imgs.forEach((im, i) => {
@@ -223,12 +300,41 @@ void main() {
       gl.uniform1f(U.uTime, now - t0 / 1000);
       gl.uniform1f(U.uZoom, 1 + .07 * ez);
       gl.uniform1f(U.uWake, ez);
+      // 보드: 별이 날아가서(0.8초) 빛으로 퍼지며 보드가 피어나고, 닫으면 다시 별이 되어 궤도로 돌아간다
+      const theta = -1.35 + (now - t0 / 1000) * (2 * Math.PI / 96);
+      let starMix = 0, starGain = 1, orbitDim = 0, boardPulse = 0;
+      if (boardKind) {
+        const e = now - boardAt;
+        starMix = easeIO(e / .8); orbitDim = easeIO(e / 1.1);
+        starGain = 1 + 1.5 * Math.exp(-Math.pow((e - .8) / .18, 2)) - easeIO((e - .85) / .4);
+        if (e > .78 && rippleAt < boardAt) { rippleAt = now; rippleC = BC; }
+      } else if (now - hideAt < 2.5) {
+        const h = now - hideAt;
+        starGain = easeIO((h - .35) / .3) + 1.2 * Math.exp(-Math.pow((h - .5) / .15, 2));
+        starMix = 1 - easeIO((h - .55) / .95); orbitDim = 1 - easeIO((h - .7) / 1.1);
+      }
+      const rs = now - rippleAt, rc = rippleC || orbitAt(theta);
+      gl.uniform1f(U.uStarMix, starMix); gl.uniform1f(U.uStarGain, Math.max(0, starGain)); gl.uniform1f(U.uOrbitDim, orbitDim);
+      gl.uniform2f(U.uStarAlt, BC[0], BC[1]); gl.uniform2f(U.uRippleC, rc[0], rc[1]);
       gl.uniform1f(U.uPulse, since >= 0 ? Math.exp(-since / .7) * Math.min(1, since * 8) : 0);
-      gl.uniform1f(U.uRipple, since >= 0 && since < 2.6 ? since / 2.6 : 0);
+      gl.uniform1f(U.uRipple, rs >= 0 && rs < 2.6 ? rs / 2.6 : 0);
+      // 무대(보드)를 장면과 같은 자리 · 같은 확대로
+      { const cw = cv.clientWidth, ch = cv.clientHeight, k = Math.max(cw / 1672, ch / 941), z = 1 + .07 * ez;
+        const ox = (cw - 1672 * k) / 2, oy = (ch - 941 * k) / 2;
+        stage.style.transform = `translate(${(1060 * (1 - z) * k + ox).toFixed(2)}px, ${(330 * (1 - z) * k + oy).toFixed(2)}px) scale(${(z * k).toFixed(4)})`;
+        // 밝은 하늘엔 진한 글자와 더 하얀 유리, 어두운 하늘엔 하얀 글자와 맑은 유리
+        const bright = Math.min(1, W[0] + W[1] * .55), key = bright.toFixed(2);
+        if (key !== inkKey) { inkKey = key;
+          const inkT = smooth(.3, .5, bright);     // 글씨는 진하거나 하얗거나 — 어중간한 회색은 읽기 어렵다
+          const mixc = (a, b) => Math.round(a + (b - a) * inkT);
+          stage.style.setProperty("--ink", `${mixc(255, 28)}, ${mixc(255, 42)}, ${mixc(255, 70)}`);
+          stage.style.setProperty("--glass", (.2 + .22 * bright).toFixed(3));
+          stage.style.setProperty("--bb", (1.3 - .22 * bright).toFixed(3));
+          stage.style.setProperty("--edge", (.6 + .2 * bright).toFixed(3)); } }
       gl.uniform1f(U.uSweep, since > .5 && since < 2.1 ? (since - .5) / 1.6 : 0);
       gl.uniform1f(U.uLightsOn, smooth(6, -5, alt));
       gl.uniform1f(U.uCloudDim, cloud);
-      gl.uniform1f(U.uTheta, -1.35 + (now - t0 / 1000) * (2 * Math.PI / 96));
+      gl.uniform1f(U.uTheta, theta);
       gl.uniform4f(U.uW, W[0], W[1], W[2], W[3]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (DEBUG) dbg.textContent = `${date.toLocaleTimeString("ko-KR")}  해 ${alt.toFixed(1)}°  낮${W[0].toFixed(2)} 황금${W[1].toFixed(2)} 노을${W[2].toFixed(2)} 밤${W[3].toFixed(2)}`;

@@ -27,7 +27,7 @@ class CasualConversationContract(unittest.TestCase):
         ):
             self.assertIn(marker, DETACHED)
         self.assertNotIn('accessibilityIdentifier("jarvis-casual-chat-open")', SCREEN)
-        self.assertIn('let workspaceActive = !commandCenter && (dialogue.socialDashboardChannel', SCREEN)
+        self.assertIn('let workspaceActive = !commandCenter && !roomGlass && (dialogue.socialDashboardChannel', SCREEN)
         self.assertNotIn('dialogue.casualChatMode || dialogue.socialDashboardChannel', SCREEN)
 
     def test_native_chat_is_detached_and_keeps_the_core_continuous(self):

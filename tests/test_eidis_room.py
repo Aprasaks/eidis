@@ -56,3 +56,29 @@ class EidisRoom(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EidisRoomGlassBoards(unittest.TestCase):
+    """2026-12-02 DECHIVE: 대시보드는 방 안에서 새롭게 생겨난다 — 밝고 투명한 유리, 창유리 위."""
+    def setUp(self):
+        self.room = (SRC / "JarvisRoom.swift").read_text()
+        self.overlay = (SRC / "JarvisFullscreenOverlay.swift").read_text()
+        self.html = (SCENE / "eidis-room.html").read_text()
+
+    def test_glass_boards_replace_workspace_in_room(self):
+        self.assertIn("let workspaceActive = !commandCenter && !roomGlass && (", self.overlay)
+        self.assertIn("JarvisRoomBoards.handles(calendar: calendar, weather: weatherCenter, stock: stockBoard)", self.overlay)
+        self.assertIn("board: roomGlass ? JarvisRoomBoards.payload(", self.overlay)
+
+    def test_board_is_born_from_the_star(self):
+        self.assertIn("showBoard(p)", self.html)
+        self.assertIn("hideBoard()", self.html)
+        self.assertIn("vec2 S = mix(C + U * A * cos(uTheta) + V * B * sin(uTheta), uStarAlt, uStarMix);", self.html)
+        self.assertIn('eidis.showBoard(\\(board))', self.room)
+        self.assertIn('eidis.hideBoard()', self.room)
+
+    def test_board_is_bright_glass(self):
+        self.assertIn("backdrop-filter: blur(20px) saturate(1.4) brightness(var(--bb))", self.html)
+        self.assertIn("#board.open", self.html)
+        # 밝은 하늘에선 진한 글자, 어두운 하늘에선 하얀 글자
+        self.assertIn('stage.style.setProperty("--ink"', self.html)

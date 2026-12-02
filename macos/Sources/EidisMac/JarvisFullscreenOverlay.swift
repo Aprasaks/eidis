@@ -384,7 +384,11 @@ private struct JarvisSummonedView: View {
     private var standardBody: some View {
         GeometryReader { area in
             let commandCenter = liveDashboard.isVisible && liveDashboard.mode == .overview
-            let workspaceActive = !commandCenter && (dialogue.socialDashboardChannel != nil || browser.isVisible ||
+            // EIDIS의 방 (2026-12-02): 날씨 · 일정 · 주식은 작업 화면 대신 방의 창유리에 피어난다 (JarvisRoomBoards)
+            let roomGlass = JarvisRoom.enabled && !commandCenter && dialogue.socialDashboardChannel == nil && !browser.isVisible
+                && !vault.isVisible && !liveDashboard.isVisible && !dashboard.isVisible && !dialogue.briefingVisible
+                && JarvisRoomBoards.handles(calendar: calendar, weather: weatherCenter, stock: stockBoard)
+            let workspaceActive = !commandCenter && !roomGlass && (dialogue.socialDashboardChannel != nil || browser.isVisible ||
                 vault.isVisible || liveDashboard.isVisible || dashboard.isVisible || dialogue.briefingVisible || stockBoard.visible || weatherCenter.visible || calendar.visible)
             let compactCore = commandCenter || workspaceActive
             let conversationWidth = min(max(area.size.width * 0.30, 255), 470)
@@ -422,7 +426,8 @@ private struct JarvisSummonedView: View {
                 // 소환 연출: 코어 루프 자리에 생성 영상을 먼저 틀고, 끝나면 루프를 처음부터 이어 튼다
                 if roomMode {
                     JarvisRoomBackdrop(wakeToken: dialogue.formReplay,
-                                       engaged: workspaceActive || commandCenter || dialogue.isListening || dialogue.isThinking || dialogue.isSpeaking)
+                                       engaged: workspaceActive || roomGlass || commandCenter || dialogue.isListening || dialogue.isThinking || dialogue.isSpeaking,
+                                       board: roomGlass ? JarvisRoomBoards.payload(calendar: calendar, weather: weatherCenter, stock: stockBoard) : nil)
                         .frame(width: area.size.width, height: area.size.height)
                         .position(x: area.size.width / 2, y: area.size.height / 2)
                         .opacity(appeared ? 1 : 0)
