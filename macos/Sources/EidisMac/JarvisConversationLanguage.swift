@@ -1,9 +1,9 @@
 import Foundation
 
-/// 이디스 대화 언어. 2026-11-28 사용자 결정 변경: 맥은 전부 영어 (Kokoro af_heart · 호칭 DECHIVE).
-/// UserDefaults "jarvis.conversation.language" = "ko"로 두면 한국어·유나 프리미엄으로 되돌아간다.
+/// 이디스 대화 언어. 2026-12-02 사용자 결정: 전부 한국어 ("영어로 하지 않을 거야").
+/// 듣기는 ko-KR, 말하기는 Mac 유나 음성. UserDefaults "jarvis.conversation.language" = "en"일 때만 예전 영어 모드.
 enum JarvisConversationLanguage {
-    static var english: Bool { UserDefaults.standard.string(forKey: "jarvis.conversation.language") != "ko" }
+    static var english: Bool { UserDefaults.standard.string(forKey: "jarvis.conversation.language") == "en" }
 
     /// 음성 인식 언어
     static var speechLocale: Locale { Locale(identifier: english ? "en-US" : "ko-KR") }

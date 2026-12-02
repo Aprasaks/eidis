@@ -118,3 +118,23 @@ class EidisRewakeWhileOn(unittest.TestCase):
         self.assertIn("if let dialogue, panel?.isVisible == true {", body)
         self.assertIn("dialogue.listenAfterRewake()\n            return", body)
         self.assertIn("func listenAfterRewake() {", conv)
+
+
+class EidisRoomVoiceCaption(unittest.TestCase):
+    """2026-12-02: 이디스가 듣고 · 생각하고 · 말하는 걸 화면 아래 유리 자막으로 확실히 보여 준다."""
+    def test_voice_caption_wired(self):
+        room = (SRC / "JarvisRoom.swift").read_text()
+        overlay = (SRC / "JarvisFullscreenOverlay.swift").read_text()
+        html = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text()
+        self.assertIn("enum JarvisRoomVoice", room)
+        self.assertIn('if listening { state = "listen"; text = heard }', room)
+        self.assertIn("eidis.voice(", room)
+        self.assertIn("eidis.level(", room)
+        self.assertIn("voice: JarvisRoomVoice.payload(listening: dialogue.isListening", overlay)
+        self.assertIn('const WHO = { listen: "듣고 있어요", think: "생각하는 중", speak: "EIDIS" };', html)
+        self.assertIn('<div id="voice" data-s="idle">', html)
+        self.assertIn("starGain *= 1 + levelShown * 1.6", html)
+
+    def test_korean_is_default(self):
+        lang = (SRC / "JarvisConversationLanguage.swift").read_text()
+        self.assertIn('string(forKey: "jarvis.conversation.language") == "en"', lang)

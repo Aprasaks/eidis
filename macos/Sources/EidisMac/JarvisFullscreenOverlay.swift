@@ -428,7 +428,12 @@ private struct JarvisSummonedView: View {
                     JarvisRoomBackdrop(wakeToken: dialogue.formReplay,
                                        engaged: workspaceActive || roomGlass || commandCenter || dialogue.isListening || dialogue.isThinking || dialogue.isSpeaking,
                                        board: roomGlass ? JarvisRoomBoards.payload(calendar: calendar, weather: weatherCenter, stock: stockBoard,
-                                                                                    focus: dialogue.roomFocus) : nil)
+                                                                                    focus: dialogue.roomFocus) : nil,
+                                       voice: JarvisRoomVoice.payload(listening: dialogue.isListening, thinking: dialogue.isThinking,
+                                                                      speaking: dialogue.isSpeaking, heard: dialogue.liveTranscript,
+                                                                      question: dialogue.question,
+                                                                      reply: dialogue.streamingAnswer.isEmpty ? dialogue.answer : dialogue.streamingAnswer),
+                                       level: { [weak d = dialogue] in d?.inputAmplitude ?? 0 })
                         .frame(width: area.size.width, height: area.size.height)
                         .position(x: area.size.width / 2, y: area.size.height / 2)
                         .opacity(appeared ? 1 : 0)

@@ -55,6 +55,10 @@ struct JarvisRoomBackdrop: View {
     let engaged: Bool
     /// 창유리에 띄울 보드 (JarvisRoomBoards.payload). nil이면 보드를 접고 별이 궤도로 돌아간다
     var board: String? = nil
+    /// 듣기 · 생각 · 말하기 자막 (JarvisRoomVoice.payload). 화면 아래 유리에 무엇을 듣고 말하는지 쓴다
+    var voice: String? = nil
+    /// 듣는 동안의 마이크 크기 (0~1). 자막 고리와 궤도의 별이 목소리에 맞춰 커진다
+    var level: () -> Double = { 0 }
     @State private var fallback: NSImage? = JarvisRoom.fallbackImage()
     @State private var command: JarvisRoomScene.Command?
     @State private var focused = false
@@ -68,7 +72,7 @@ struct JarvisRoomBackdrop: View {
                     .aspectRatio(contentMode: .fill)
             }
             if JarvisRoom.sceneDirectory != nil {
-                JarvisRoomScene(command: command, board: board)
+                JarvisRoomScene(command: command, board: board, voice: voice, level: level)
             }
         }
         .clipped()
@@ -105,6 +109,8 @@ struct JarvisRoomScene: NSViewRepresentable {
     }
     let command: Command?
     let board: String?
+    var voice: String? = nil
+    var level: () -> Double = { 0 }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -122,7 +128,10 @@ struct JarvisRoomScene: NSViewRepresentable {
     func updateNSView(_ web: WKWebView, context: Context) {
         let c = context.coordinator
         c.board = board
-        if c.loaded { c.syncBoard(web) }
+        c.voice = voice
+        c.level = level
+        c.web = web
+        if c.loaded { c.syncBoard(web); c.syncVoice(web) }
         guard let command, command != c.lastCommand else { return }
         c.lastCommand = command
         web.evaluateJavaScript("window.eidis && \(command.js)")
@@ -133,6 +142,30 @@ struct JarvisRoomScene: NSViewRepresentable {
         var board: String?
         var loaded = false
         private var sentBoard: String?
+        var voice: String?
+        var level: () -> Double = { 0 }
+        weak var web: WKWebView?
+        private var sentVoice: String?
+        private var levelTimer: Timer?
+
+        /// 자막: 상태나 글자가 바뀔 때만 보낸다. 듣는 동안에는 초당 15번 마이크 크기를 보낸다
+        func syncVoice(_ web: WKWebView) {
+            guard voice != sentVoice else { return }
+            sentVoice = voice
+            web.evaluateJavaScript("window.eidis && eidis.voice && eidis.voice(\(voice ?? #"{"state":"idle"}"#))")
+            let listening = voice?.contains(#""state":"listen""#) == true
+            if listening, levelTimer == nil {
+                levelTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 15, repeats: true) { [weak self] _ in
+                    guard let self, let web = self.web else { return }
+                    let v = max(0, min(1, self.level()))
+                    web.evaluateJavaScript("window.eidis && eidis.level && eidis.level(\(String(format: "%.3f", v)))")
+                }
+            } else if !listening {
+                levelTimer?.invalidate(); levelTimer = nil
+            }
+        }
+
+        deinit { levelTimer?.invalidate() }
 
         /// 보드 내용이 바뀌었을 때만 장면에 보낸다 (페이지가 뜨기 전에 온 것은 뜬 뒤에 보낸다)
         func syncBoard(_ web: WKWebView) {
@@ -148,6 +181,7 @@ struct JarvisRoomScene: NSViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             loaded = true
             syncBoard(webView)
+            syncVoice(webView)
         }
 
         func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
@@ -172,6 +206,22 @@ struct JarvisRoomScene: NSViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+    }
+}
+
+/// 화면 아래 자막에 띄울 이디스의 상태 (2026-12-02 DECHIVE: "이디스가 듣고 말할 때 확실히 알게 해 줘").
+enum JarvisRoomVoice {
+    static func payload(listening: Bool, thinking: Bool, speaking: Bool,
+                        heard: String, question: String, reply: String) -> String {
+        let state: String, text: String
+        if listening { state = "listen"; text = heard }
+        else if thinking { state = "think"; text = question }
+        else if speaking { state = "speak"; text = reply }
+        else { state = "idle"; text = "" }
+        let p: [String: String] = ["state": state, "text": String(text.suffix(400))]
+        guard let data = try? JSONSerialization.data(withJSONObject: p, options: [.sortedKeys]),
+              let json = String(data: data, encoding: .utf8) else { return #"{"state":"idle"}"# }
+        return json
     }
 }
 
@@ -306,7 +356,7 @@ struct JarvisRoomScene: NSViewRepresentable {
                  "lines": [["종목", r.symbol], ["등락", r.price.changeRate ?? ""], ["거래량", r.tradingVolume ?? ""]]]
             }
         }
-        return ["kind": "stocks", "items": details, "eyebrow": "Markets · " + fmt("HH:mm", Date()), "metrics": metrics,
+        return ["kind": "stocks", "items": details, "eyebrow": "주식 · " + fmt("HH:mm", Date()), "metrics": metrics,
                 "rows": rows, "empty": s.notice]
     }
 }
