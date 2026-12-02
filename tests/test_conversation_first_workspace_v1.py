@@ -13,11 +13,11 @@ class ConversationFirstTests(unittest.TestCase):
         self.assertIn("migratedPause = 1.8",CONVERSATION)
         self.assertIn("jarvis.dialogue.fastPauseV1",CONVERSATION)
         self.assertIn("abs(savedPause - 6.5) >= 0.01",CONVERSATION)
-        self.assertIn("min(max(silenceWaitSeconds, 1.2), 8.0)",CONVERSATION)
+        self.assertIn("min(max(silenceWaitSeconds, 0.9), 8.0)",CONVERSATION)
         self.assertIn(">= self.silenceWaitSeconds",CONVERSATION)
         self.assertIn("String(partial.prefix(6000)) != self.liveTranscript",CONVERSATION)
         self.assertIn("self.listener.finish()",CONVERSATION)
-        for option in ('Button("빠르게 · 1.8초")',
+        for option in ('Button("빠르게 · 1.2초")',
                        'Button("보통 · 2.8초")',
                        'Button("천천히 · 4.0초")',
                        'Button("수동 종료 · Space")',

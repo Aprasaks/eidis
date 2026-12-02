@@ -98,6 +98,21 @@ final class JarvisVoiceService: ObservableObject {
         synthesizer.speak(utterance)
     }
 
+    /// 2026-12-02 문장 단위로 바로 말하기: 앞 문장을 끊지 않고 뒤에 이어 붙인다 (한국어 Mac 음성만).
+    /// Qwen이 다음 문장을 만드는 동안 앞 문장을 이미 말하고 있으므로 첫마디가 훨씬 빨리 나온다.
+    func enqueue(_ text: String) {
+        let phrase = KoreanSpeechText.normalize(JarvisConversationLanguage.spoken(text))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !phrase.isEmpty else { return }
+        let utterance = AVSpeechUtterance(string: phrase)
+        utterance.voice = AVSpeechSynthesisVoice(identifier: voiceID)
+            ?? AVSpeechSynthesisVoice(language: "ko-KR")
+        utterance.rate = Float(min(max(speed, 0.38), 0.58))
+        utterance.pitchMultiplier = Float(pitch)
+        utterance.postUtteranceDelay = 0.05
+        synthesizer.speak(utterance)
+    }
+
     /// Kokoro 음성을 만드는 중인 요청 수 (재생 전 구간)
     private var kokoroPending = 0
     var isSpeaking: Bool { synthesizer.isSpeaking || kokoroPending > 0 || JarvisKokoroVoice.shared.isPlaying }

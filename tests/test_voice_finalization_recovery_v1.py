@@ -16,7 +16,7 @@ class VisibleSpeechRecoveryTests(unittest.TestCase):
         self.assertIn('let certainty = provisionalRecovery ? "마지막 임시 전사(오류 후 복구)"',SPEECH)
         self.assertIn('guard sessionId == session else { return "" }',SPEECH)
         self.assertIn("recognitionEpoch &+= 1",SPEECH)
-        self.assertIn("let waitSteps = captured.isEmpty ? 15 : 8",SPEECH)
+        self.assertIn("let waitSteps = captured.isEmpty ? 15 : 5",SPEECH)
 
     def test_display_fallback_only_uses_current_recognizer_words(self):
         self.assertIn("let lastVisibleTranscript = self.liveTranscript",OVERLAY)

@@ -47,7 +47,7 @@ class JarvisLiveDialogueContract(unittest.TestCase):
         self.assertNotIn('.disabled(dialogue.isThinking || dialogue.isSpeaking)', OVERLAY)
 
     def test_session_context_and_core_dashboard_survive(self):
-        for value in ('conversation.suffix(8)', 'conversation.count > 8',
+        for value in ('conversation.suffix(Self.historyLimit)', 'trimConversation()',
                       'dialogueTurns.append(JarvisLiveDialogueTurn(role: "YOU"',
                       'dialogueTurns.append(JarvisLiveDialogueTurn(role: "DECHIVE"',
                       'dialogueTurns.removeAll()', 'private let elevenLabs'):

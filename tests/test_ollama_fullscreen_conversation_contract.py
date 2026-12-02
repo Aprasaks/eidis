@@ -13,8 +13,8 @@ class OllamaFullscreenConversationContract(unittest.TestCase):
         for needle in ['http://127.0.0.1:11434/api/chat', 'JarvisLocalModelConfiguration.selectedModel',
                        '"think": false', '"stream": false',
                        '"num_predict": thinkingMode == .deliberate ? 380 : 260',
-                       'URLSessionConfiguration.ephemeral', 'conversation.suffix(8)',
-                       'conversation.removeAll()', 'conversation.count > 8']:
+                       'URLSessionConfiguration.ephemeral', 'conversation.suffix(Self.historyLimit)',
+                       'conversation.removeAll()', 'trimConversation()']:
             self.assertIn(needle, CHAT)
         self.assertNotIn('api.openai.com', CHAT)
         self.assertNotIn('api.anthropic.com', CHAT)

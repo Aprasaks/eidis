@@ -36,7 +36,7 @@ class SpeechContinuityContract(unittest.TestCase):
 
     def test_longer_pause_and_manual_finish_mode(self):
         self.assertIn("savedPause ?? 1.8", CHAT)
-        self.assertIn("min(max(silenceWaitSeconds, 1.2), 8.0)", CHAT)
+        self.assertIn("min(max(silenceWaitSeconds, 0.9), 8.0)", CHAT)
         self.assertIn(">= self.silenceWaitSeconds", CHAT)
         self.assertNotIn('Toggle(isOn: $dialogue.autoTurnEnabled)', PANEL)
         self.assertIn("func completeUtterance()", CHAT)

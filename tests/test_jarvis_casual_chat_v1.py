@@ -65,7 +65,7 @@ class CasualConversationContract(unittest.TestCase):
             'private func respondCasually(_ prompt: String, token: UUID)',
             'let profile = await personalProfile.contextForQwen()',
             'let related = await thinkingCore.context(for: prompt, mode: .contextual)',
-            'conversation.suffix(8)',
+            'conversation.suffix(Self.historyLimit)',
             '"model": JarvisLocalModelConfiguration.selectedModel',
             'maxReplyChars: 1000',
             'if typed && casualChatMode {',

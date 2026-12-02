@@ -27,7 +27,7 @@ class CasualProjectRecallContract(unittest.TestCase):
         self.assertIn("JarvisCasualProjectKnowledge.isInventoryQuestion(prompt)", CHAT)
         self.assertIn("JarvisCasualProjectKnowledge.inventoryReply(for: projectRecords)", CHAT)
         self.assertIn("JarvisCasualProjectKnowledge.referenceContext(for: projectRecords)", CHAT)
-        self.assertIn('(projectContext.isEmpty ? "" : "\\n" + projectContext)', CHAT)
+        self.assertIn('(projectContext.isEmpty ? "" : "\\n" + String(projectContext.prefix(900)))', CHAT)
         self.assertIn('conversation.append(["role": "assistant", "content": inventory])', CHAT)
 
     def test_personal_call_and_correction_are_handled_without_lecture(self):

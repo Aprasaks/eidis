@@ -17,7 +17,7 @@ class ThinkingIntegrationV1(unittest.TestCase):
     def test_local_context_only_when_needed_and_prompt_untrusted(self):
         for needle in ('JarvisThinkingRoute.mode(for: prompt)',
                        'thinkingCore.context(for: prompt, mode: thinkingMode)',
-                       'let profileContext = await personalProfile.contextForQwen()',
+                       'async let profileFetch = personalProfile.contextForQwen()',
                        'recalledContext.isEmpty', '"num_ctx": JarvisLocalModelConfiguration.contextLength',
                        '"think": false'):
             self.assertIn(needle, CHAT)

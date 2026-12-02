@@ -259,7 +259,7 @@ final class LocalSpeechListener: ObservableObject {
         audioRequest?.endAudio()
         // Give the recognizer a short opportunity to correct a visible
         // partial result. Without text, preserve the old 1.5s maximum.
-        let waitSteps = captured.isEmpty ? 15 : 8
+        let waitSteps = captured.isEmpty ? 15 : 5  // 2026-12-02: 보인 문장이 있으면 0.5초만 기다린다
         for step in 0..<15 {
             if finalReceived || recognitionFailed || sessionId != session ||
                alreadyStopped { break }

@@ -165,11 +165,28 @@ def command(model,owner):
     accepted,_=assess(model,owner,data,COMMAND_THRESHOLD,.25)
     print("ACCEPT" if accepted else "REJECT",flush=True)
 
+def serve(model,owner):
+    # 2026-12-02: 모델을 한 번만 올려 두고 여러 번 확인한다 (매번 새로 띄우면 1.8초).
+    # 프레임: 4바이트 little-endian 길이 + 16kHz mono int16. 길이 0 또는 EOF면 끝.
+    print("READY",flush=True)
+    while True:
+        head=sys.stdin.buffer.read(4)
+        if len(head)<4:return
+        size=int.from_bytes(head,"little")
+        if size==0:return
+        if size>SR*2*120 or size%2:
+            print("REJECT",flush=True);return
+        data=sys.stdin.buffer.read(size)
+        if len(data)!=size:return
+        accepted,_=assess(model,owner,data,COMMAND_THRESHOLD,.25)
+        print("ACCEPT" if accepted else "REJECT",flush=True)
+
 def main():
-    if len(sys.argv)!=2 or sys.argv[1] not in ("wake","command"):raise ValueError("mode")
+    if len(sys.argv)!=2 or sys.argv[1] not in ("wake","command","serve"):raise ValueError("mode")
     owner=load_profile()
     model=VoiceID()
     if sys.argv[1]=="wake":wake(model,owner,WakeDiagnostics())
+    elif sys.argv[1]=="serve":serve(model,owner)
     else:command(model,owner)
 if __name__=="__main__":
     try:main()

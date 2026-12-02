@@ -14,6 +14,7 @@ final class JarvisDaySummary {
     }
     private var state: State
     private var updating = false
+    private var pendingUpdate: Task<Void, Never>?
     private static let file = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent(".jarvis-lab/conversation/day-summary.json")
 
@@ -44,7 +45,14 @@ final class JarvisDaySummary {
         state.buffer.append("DECHIVE: " + String(u.prefix(300)) + "\nEIDIS: " + String(assistant.prefix(300)))
         if state.buffer.count > 12 { state.buffer.removeFirst(state.buffer.count - 12) }
         save()
-        if state.buffer.count >= 4 { Task { await update() } }
+        // 2026-12-02: 대화가 이어지는 동안에는 요약하지 않는다 (같은 Qwen을 두고 다음 대답과 다투지 않게).
+        // 마지막 대화 뒤 40초 동안 조용하면 그때 요약한다.
+        guard state.buffer.count >= 4 else { return }
+        pendingUpdate?.cancel()
+        pendingUpdate = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(40)) } catch { return }
+            await self?.update()
+        }
     }
 
     private func update() async {

@@ -30,7 +30,7 @@ class VoiceFinishContractTests(unittest.TestCase):
         self.assertIn("isListening || (recognitionFailed && !captured.isEmpty)",method)
         self.assertIn("finishConsumed = true",method)
         self.assertIn("LocalSpeechDecision.recoverCapturedText(",method)
-        self.assertIn("let waitSteps = captured.isEmpty ? 15 : 8",method)
+        self.assertIn("let waitSteps = captured.isEmpty ? 15 : 5",method)
         self.assertIn("finalReceived || recognitionFailed || sessionId != session", method)
         self.assertIn("LocalSpeechDecision.acceptedText(", method)
         self.assertIn("guard let recognized else", method)

@@ -55,9 +55,18 @@ enum JarvisVoiceIdentity {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".jarvis-lab/speaker/venv/bin/python")
     }
     static var worker: URL? { Bundle.main.url(forResource:"voice_gate",withExtension:"py") }
+    /// 듣기 시작할 때 확인 프로그램을 미리 띄워 둔다 (첫 확인도 빨라지게).
+    static func prewarm() {
+        Task.detached(priority: .utility) { JarvisVoiceGateServer.shared.prewarm() }
+    }
+
     static func verify(_ bytes: Data) async -> Bool {
         guard !bytes.isEmpty, bytes.count<=16000*2*120, let worker,
               FileManager.default.isExecutableFile(atPath:python.path) else { return false }
+        // 2026-12-02: 띄워 둔 확인 프로그램을 먼저 쓴다 (매번 새로 띄우면 1.8초). 안 되면 예전처럼 한 번 띄워서 확인.
+        if let kept = await Task.detached(priority: .userInitiated, operation: {
+            JarvisVoiceGateServer.shared.verify(bytes)
+        }).value { return kept }
         let executable=python
         // All I/O is local RAM pipes. The worker is time-bounded and no audio
         // or vector is written to a file, log, URL or external service.
@@ -85,5 +94,76 @@ enum JarvisVoiceIdentity {
             p.waitUntilExit()
             return p.terminationStatus==0 && data==Data("ACCEPT\n".utf8)
         }.value
+    }
+}
+
+/// voice_gate.py "serve" 모드를 계속 띄워 두는 연결. 소리는 파이프(RAM)로만 오가고 파일·로그에 남지 않는다.
+final class JarvisVoiceGateServer: @unchecked Sendable {
+    static let shared = JarvisVoiceGateServer()
+    private let queue = DispatchQueue(label: "eidis.voicegate.server")
+    private var process: Process?
+    private var input: FileHandle?
+    private var output: FileHandle?
+    private var pending = Data()
+    private var failures = 0
+
+    func prewarm() { queue.sync { _ = ensureRunning() } }
+
+    /// nil = 계속 띄워 둔 확인 프로그램을 쓸 수 없음 (호출한 쪽이 예전 방식으로 확인)
+    func verify(_ bytes: Data) -> Bool? {
+        queue.sync {
+            guard ensureRunning(), let input, let process else { return nil }
+            var frame = Data()
+            var size = UInt32(bytes.count).littleEndian
+            withUnsafeBytes(of: &size) { frame.append(contentsOf: $0) }
+            frame.append(bytes)
+            do { try input.write(contentsOf: frame) } catch { stop(); return nil }
+            guard let line = readLine(process: process, timeout: 10) else { stop(); return nil }
+            return line == "ACCEPT"
+        }
+    }
+
+    private func ensureRunning() -> Bool {
+        if let process, process.isRunning { return true }
+        stop()
+        guard failures < 3, let worker = JarvisVoiceIdentity.worker,
+              FileManager.default.isExecutableFile(atPath: JarvisVoiceIdentity.python.path) else { return false }
+        let p = Process(), inPipe = Pipe(), outPipe = Pipe()
+        p.executableURL = JarvisVoiceIdentity.python
+        p.arguments = ["-I", "-B", "-u", worker.path, "serve"]
+        p.standardInput = inPipe; p.standardOutput = outPipe
+        p.standardError = FileHandle.nullDevice
+        guard fcntl(inPipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1) != -1 else { return false }
+        do { try p.run() } catch { failures += 1; return false }
+        process = p; input = inPipe.fileHandleForWriting; output = outPipe.fileHandleForReading
+        pending = Data()
+        guard readLine(process: p, timeout: 30) == "READY" else { failures += 1; stop(); return false }
+        failures = 0
+        return true
+    }
+
+    private func readLine(process: Process, timeout: Double) -> String? {
+        guard let output else { return nil }
+        let watchdog = DispatchWorkItem { if process.isRunning { process.terminate() } }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout, execute: watchdog)
+        defer { watchdog.cancel() }
+        while true {
+            if let newline = pending.firstIndex(of: 10) {
+                let line = String(decoding: pending[pending.startIndex..<newline], as: UTF8.self)
+                pending.removeSubrange(pending.startIndex...newline)
+                return line.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            let chunk = output.availableData
+            if chunk.isEmpty { return nil }
+            pending.append(chunk)
+            if pending.count > 4096 { return nil }
+        }
+    }
+
+    private func stop() {
+        try? input?.close()
+        try? output?.close()
+        if let process, process.isRunning { process.terminate() }
+        process = nil; input = nil; output = nil; pending = Data()
     }
 }

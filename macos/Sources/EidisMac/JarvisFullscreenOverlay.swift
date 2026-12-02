@@ -768,7 +768,11 @@ private struct JarvisSummonedView: View {
 
     private var voicePauseMenu: some View {
         Menu {
-            Button("빠르게 · 1.8초") {
+            Button("빠르게 · 1.2초") {
+                dialogue.silenceWaitSeconds = 1.2
+                dialogue.autoTurnEnabled = true
+            }
+            Button("여유 있게 · 1.8초") {
                 dialogue.silenceWaitSeconds = 1.8
                 dialogue.autoTurnEnabled = true
             }
