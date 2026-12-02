@@ -79,35 +79,30 @@
   #focus .line { display: grid; grid-template-columns: 120px 1fr; padding: 11px 2px; border-top: 1px solid rgba(var(--ink), .18); font-size: 21px; }
   #focus .line span:first-child { opacity: .7; font-size: 18px; }
   #focus .note { margin-top: 14px; font-size: 19px; line-height: 1.55; opacity: .85; white-space: pre-wrap; }
-  /* 듣기 · 생각 · 말하기 자막 (2026-12-02 DECHIVE: "이디스가 듣고 말할 때 확실히 알게"). 화면 아래 가운데의 밝은 유리 */
-  #voice { position: fixed; left: 50%; bottom: 6.5vh; transform: translate(-50%, 16px); max-width: min(62vw, 1100px); min-width: 280px;
-           box-sizing: border-box; padding: 16px 30px 17px 22px; border-radius: 999px; display: flex; align-items: center; gap: 18px;
-           color: rgb(26, 38, 64); font-family: "Apple SD Gothic Neo", "Avenir Next", -apple-system, sans-serif;
-           /* 자막은 언제나 읽혀야 하니 시간과 상관없이 우윳빛 유리 + 진한 글자 */
-           background: linear-gradient(160deg, rgba(255,255,255,.62), rgba(255,252,246,.46));
-           -webkit-backdrop-filter: blur(24px) saturate(1.3) brightness(1.25); backdrop-filter: blur(24px) saturate(1.3) brightness(1.25);
-           box-shadow: inset 0 0 0 1px rgba(255,255,255,var(--edge)), inset 0 1px 0 rgba(255,255,255,.85), 0 18px 60px rgba(255,236,210,.18);
-           opacity: 0; filter: blur(8px); transition: opacity .45s ease, transform .55s cubic-bezier(.2,.8,.2,1), filter .5s ease; pointer-events: none; }
-  #voice.on { opacity: 1; transform: translate(-50%, 0); filter: blur(0); }
-  #voice .orb { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%; position: relative;
-                background: radial-gradient(circle at 50% 45%, #fff 0 22%, rgba(255,226,170,.95) 34%, rgba(255,190,120,.0) 70%); }
-  #voice .orb::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; border: 2px solid rgba(214,150,70,.9);
-                        transform: scale(calc(.72 + var(--lv, 0) * .75)); opacity: calc(.35 + var(--lv, 0) * .65); transition: transform .08s linear; }
-  #voice[data-s="think"] .orb::before { border-style: dashed; animation: spin 1.6s linear infinite; transform: none; opacity: .8; }
-  #voice[data-s="speak"] .orb::before { animation: breathe 1.1s ease-in-out infinite; }
-  @keyframes spin { to { rotate: 360deg; } }
-  @keyframes breathe { 0%, 100% { transform: scale(.8); opacity: .45; } 50% { transform: scale(1.12); opacity: .95; } }
-  #voice .tx { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  #voice .who { font-size: 15px; font-weight: 700; letter-spacing: .08em; color: rgb(176, 112, 40); }
-  #voice .said { font-size: 25px; line-height: 1.35; font-weight: 500; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
-  #voice .said:empty::after { content: "말씀하세요"; opacity: .6; }
-  #voice[data-s="think"] .said, #voice[data-s="speak"] .said { font-weight: 400; }
+  /* 듣기 · 생각 · 말하기 (2026-12-02 DECHIVE: "버튼 같은 건 이상해"). 틀도 버튼도 없이, 방에 떠 있는 빛의 물결과 글자.
+     물결은 목소리 크기에 맞춰 일렁이고(듣기), 빛이 한 줄을 따라 흐르고(생각), 부드럽게 숨 쉰다(말하기). */
+  #voice { position: fixed; left: 50%; bottom: 4.2vh; transform: translateX(-50%); width: min(72vw, 1240px);
+           display: flex; flex-direction: column; align-items: center; pointer-events: none;
+           opacity: 0; transition: opacity .7s ease; font-family: "Apple SD Gothic Neo", "Avenir Next", -apple-system, sans-serif; }
+  #voice.on { opacity: 1; }
+  /* 틀이 아니라 그늘: 밝은 바닥 위에서도 빛 글자가 읽히게 아래만 살짝 어둡게 */
+  #voice::before { content: ""; position: absolute; left: 8%; right: 8%; top: -34px; bottom: -26px; z-index: -1; pointer-events: none;
+                   background: radial-gradient(ellipse 50% 50% at 50% 55%, rgba(28, 16, 6, .34), rgba(28, 16, 6, .14) 55%, transparent 100%);
+                   filter: blur(8px); }
+  #voice .said { color: #fff; font-size: 31px; font-weight: 400; line-height: 1.42; letter-spacing: .01em; text-align: center;
+                 text-shadow: 0 0 1px rgba(30, 18, 8, .75), 0 1px 10px rgba(30, 18, 8, .6), 0 2px 28px rgba(30, 18, 8, .45), 0 0 46px rgba(255, 222, 176, .35);
+                 max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+                 transition: opacity .4s ease, filter .4s ease; min-height: 1.42em; }
+  #voice[data-s="think"] .said { opacity: .72; filter: blur(.3px); }
+  #voice canvas { width: 620px; height: 64px; margin-top: 2px; }
+  #voice .who { margin-top: -4px; color: rgba(255, 242, 222, .9); font-size: 12px; font-weight: 600; letter-spacing: .42em; padding-left: .42em;
+                text-shadow: 0 0 2px rgba(45, 28, 12, .55), 0 1px 10px rgba(45, 28, 12, .5); }
   #dbg { position: fixed; left: 12px; bottom: 10px; color: #fff; font: 12px -apple-system, sans-serif;
          text-shadow: 0 1px 3px #000; opacity: .8; pointer-events: none; }
 </style>
 <canvas id="c"></canvas>
 <div id="stage"><div id="board"></div><div id="focus" hidden></div></div>
-<div id="voice" data-s="idle"><div class="orb"></div><div class="tx"><div class="who"></div><div class="said"></div></div></div>
+<div id="voice" data-s="idle"><div class="said"></div><canvas id="wave" width="1240" height="128"></canvas><div class="who"></div></div>
 <div id="dbg" hidden></div>
 <script>
 (() => {
@@ -341,7 +336,37 @@ void main() {
   // 듣기 · 생각 · 말하기 자막: 앱이 eidis.voice({state, text}) 와 eidis.level(0~1) 을 부른다
   const voiceEl = document.getElementById("voice"), whoEl = voiceEl.querySelector(".who"), saidEl = voiceEl.querySelector(".said");
   const WHO = { listen: "듣고 있어요", think: "생각하는 중", speak: "EIDIS" };
+  const waveCv = document.getElementById("wave"), wctx = waveCv.getContext("2d");
+  let waveAmp = 0;
   let voiceState = "idle", voiceOffTimer = 0, level = 0, levelShown = 0;
+  // 빛의 물결: 양 끝은 사라지고 가운데만 일렁이는 세 가닥. 겹치는 곳은 더 밝게(lighter)
+  function drawWave(t, dt) {
+    const W = waveCv.width, H = waveCv.height, mid = H / 2;
+    const target = voiceState === "listen" ? .07 + levelShown * 1.05 : voiceState === "speak" ? .26 + .12 * Math.sin(t * 2.3) : .05;
+    waveAmp += (target - waveAmp) * (1 - Math.exp(-dt / .08));
+    wctx.clearRect(0, 0, W, H);
+    wctx.globalCompositeOperation = "lighter";
+    const strands = [[2.6, 1.9, 0, "255,236,206", 1], [3.7, -2.7, 1.7, "255,206,150", .8], [1.8, 3.4, 3.1, "214,226,255", .6]];
+    for (const [freq, speed, ph, rgb, a] of strands) {
+      const g = wctx.createLinearGradient(0, 0, W, 0);
+      g.addColorStop(0, `rgba(${rgb},0)`); g.addColorStop(.5, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
+      wctx.strokeStyle = g; wctx.lineWidth = 2.6; wctx.shadowColor = `rgba(${rgb},.9)`; wctx.shadowBlur = 16;
+      wctx.beginPath();
+      for (let i = 0; i <= 120; i++) {
+        const x = i / 120, env = Math.pow(Math.sin(Math.PI * x), 2);
+        const y = mid + waveAmp * (H * .42) * env * Math.sin(x * Math.PI * 2 * freq + t * speed + ph);
+        i ? wctx.lineTo(x * W, y) : wctx.moveTo(x * W, y);
+      }
+      wctx.stroke();
+    }
+    if (voiceState === "think") {         // 생각: 빛 한 점이 줄을 따라 오간다
+      const x = (Math.sin(t * 1.6) * .5 + .5) * W, r = W * .12;
+      const g = wctx.createRadialGradient(x, mid, 0, x, mid, r);
+      g.addColorStop(0, "rgba(255,240,215,.95)"); g.addColorStop(1, "rgba(255,240,215,0)");
+      wctx.fillStyle = g; wctx.shadowBlur = 0; wctx.fillRect(x - r, mid - 10, r * 2, 20);
+    }
+    wctx.globalCompositeOperation = "source-over";
+  }
   function setVoice(v) {
     if (typeof v === "string") v = JSON.parse(v);
     const st = v?.state || "idle";
@@ -456,7 +481,7 @@ void main() {
         starMix = 1 - easeIO((h - .55) / .95); orbitDim = 1 - easeIO((h - .7) / 1.1);
       }
       levelShown += ((voiceState === "listen" ? level : 0) - levelShown) * (1 - Math.exp(-dt / .09));
-      if (voiceState === "listen") voiceEl.style.setProperty("--lv", levelShown.toFixed(3));
+      if (voiceEl.classList.contains("on")) drawWave(now, dt);
       starGain *= 1 + levelShown * 1.6 + (voiceState === "think" ? .25 * (Math.sin(now * 5) * .5 + .5) : 0);
       const rs = now - rippleAt, rc = rippleC || orbitAt(theta);
       gl.uniform1f(U.uStarMix, starMix); gl.uniform1f(U.uStarGain, Math.max(0, starGain)); gl.uniform1f(U.uOrbitDim, orbitDim);

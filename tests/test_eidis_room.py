@@ -134,6 +134,10 @@ class EidisRoomVoiceCaption(unittest.TestCase):
         self.assertIn('const WHO = { listen: "듣고 있어요", think: "생각하는 중", speak: "EIDIS" };', html)
         self.assertIn('<div id="voice" data-s="idle">', html)
         self.assertIn("starGain *= 1 + levelShown * 1.6", html)
+        # 2026-12-02: 버튼 같은 틀 없이 빛의 물결 + 떠 있는 글자
+        self.assertIn('<canvas id="wave"', html)
+        self.assertIn("function drawWave(t, dt)", html)
+        self.assertNotIn('<div class="orb">', html)
 
     def test_korean_is_default(self):
         lang = (SRC / "JarvisConversationLanguage.swift").read_text()
