@@ -400,6 +400,17 @@ final class JarvisOverlayConversation: ObservableObject {
         activateListening()
     }
 
+    /// 이미 켜져 있을 때 들어온 "Hey EIDIS" (2026-12-02 DECHIVE): 깨우기 연출과 인사를 다시 하지 않고 듣기 상태로만 간다.
+    /// 대답 중이면 멈추고, 듣는 중이면 "Hey EIDIS"까지 받아 적은 말을 버리고 새로 듣는다.
+    func listenAfterRewake() {
+        if isListening || isThinking || isSpeaking || listeningTask != nil {
+            interruptCurrentReply()
+            isListening = false
+            liveTranscript = ""
+        }
+        activateListening()
+    }
+
     private func interruptCurrentReply() {
         generation = UUID()
         dialogueTask?.cancel()

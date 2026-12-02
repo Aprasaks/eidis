@@ -107,3 +107,14 @@ class EidisRoomFocus(unittest.TestCase):
 
     def test_focus_resets_when_board_changes(self):
         self.assertIn("    private func showOnly(_ panel: SkillPanel) {\n        roomFocus = nil", self.conv)
+
+
+class EidisRewakeWhileOn(unittest.TestCase):
+    """2026-12-02: 켜져 있을 때 "Hey EIDIS"를 다시 하면 처음부터 다시 움직이지 않고 듣기 상태로만 간다."""
+    def test_rewake_only_listens(self):
+        overlay = (SRC / "JarvisFullscreenOverlay.swift").read_text()
+        conv = (SRC / "JarvisOverlayConversation.swift").read_text()
+        body = overlay[overlay.index("func wakeToDashboard() {"):overlay.index("dialogue?.formReplay += 1")]
+        self.assertIn("if let dialogue, panel?.isVisible == true {", body)
+        self.assertIn("dialogue.listenAfterRewake()\n            return", body)
+        self.assertIn("func listenAfterRewake() {", conv)

@@ -1967,6 +1967,13 @@ final class JarvisFullscreenOverlay: ObservableObject {
     private lazy var wakeVoice = JarvisVoiceService()
     func wakeToDashboard() {
         guard wakeTask == nil else { return }
+        // 이미 켜져 있으면 (2026-12-02 DECHIVE): 처음부터 다시 움직이지 않는다 — 연출 · 인사 없이 듣기 상태로만
+        if let dialogue, panel?.isVisible == true {
+            NSLog("EIDIS: wake word while on → listen only")
+            NSApp.activate(ignoringOtherApps: true)
+            dialogue.listenAfterRewake()
+            return
+        }
         NSLog("JARVIS: wake word → core form → dashboard")
         let started = Date()
         show()
