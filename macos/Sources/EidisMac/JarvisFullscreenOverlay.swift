@@ -394,7 +394,9 @@ private struct JarvisSummonedView: View {
             let overviewFrame = JarvisOverviewGeometry.coreFrame(width: area.size.width, height: area.size.height)
             let overviewCoreSize = overviewFrame.width
             // EIDIS 뉴런 세포 (2026-12-01): 금빛 코어 영상 대신 뇌 모양 세포. 보드를 열면 세포가 그 보드를 그린다.
-            let neuronMode = JarvisNeuron.enabled
+            // EIDIS의 방 (2026-12-02): 화면 전체가 방이다. 켜져 있으면 뉴런·금빛 코어 대신 방을 그린다 (JarvisRoom.swift).
+            let roomMode = JarvisRoom.enabled
+            let neuronMode = JarvisNeuron.enabled && !roomMode
             let sidePad = max(18, area.size.width * 0.017)
             let boardLeft = sidePad + conversationWidth + 16
             let boardRect = CGRect(x: boardLeft, y: 38,
@@ -418,7 +420,19 @@ private struct JarvisSummonedView: View {
                 Color.black.opacity(appeared ? 1 : 0)
                     .ignoresSafeArea()
                 // 소환 연출: 코어 루프 자리에 생성 영상을 먼저 틀고, 끝나면 루프를 처음부터 이어 튼다
-                if !neuronMode && formPlaying && !commandCenter && !workspaceActive, let form = JarvisCinematics.form {
+                if roomMode {
+                    JarvisRoomBackdrop(wakeToken: dialogue.formReplay,
+                                       engaged: workspaceActive || commandCenter || dialogue.isListening || dialogue.isThinking || dialogue.isSpeaking)
+                        .frame(width: area.size.width, height: area.size.height)
+                        .position(x: area.size.width / 2, y: area.size.height / 2)
+                        .opacity(appeared ? 1 : 0)
+                    // 보드가 열리면 방은 뒤로 물러나 글자가 잘 읽히게
+                    Color.black.opacity(workspaceActive ? 0.55 : 0)
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                        .animation(.easeInOut(duration: 0.5), value: workspaceActive)
+                }
+                if !roomMode && !neuronMode && formPlaying && !commandCenter && !workspaceActive, let form = JarvisCinematics.form {
                     JarvisCinematicClip(url: form) {
                         corePlayback.player.seek(to: .zero)
                         withAnimation(.easeOut(duration: 0.2)) { formPlaying = false }
@@ -436,7 +450,7 @@ private struct JarvisSummonedView: View {
                         .position(x: area.size.width / 2, y: area.size.height / 2)
                         .opacity(appeared ? (liveDashboard.wikiRoomOpen ? 0 : (liveDashboard.workroomProject == nil ? 1 : 0.18)) : 0)
                         .zIndex(commandCenter ? 9 : 0)
-                } else {
+                } else if !roomMode {
                 JarvisLoopingCore(videoURL: videoURL, compact: compactCore,
                                   persistentPlayback: corePlayback)
                     .onChange(of: dialogue.formReplay) { _, _ in
@@ -496,7 +510,8 @@ private struct JarvisSummonedView: View {
                 // The glowing core is a direct, model-free way to open
                 // the same live workroom as the voice command. Clicking it
                 // again in the workroom returns to the clean central core.
-                if !workspaceActive && liveDashboard.workroomProject == nil && !liveDashboard.snsRoomOpen && !liveDashboard.wikiRoomOpen {
+                // 방 화면에는 누를 코어가 없다 — 화면 가운데를 눌러도 전체 현황이 열리지 않게 (2026-12-02)
+                if !roomMode && !workspaceActive && liveDashboard.workroomProject == nil && !liveDashboard.snsRoomOpen && !liveDashboard.wikiRoomOpen {
                     let hitDiameter = commandCenter
                         ? overviewCoreSize * 0.77
                         : min(area.size.width * 0.43, area.size.height * 0.66)

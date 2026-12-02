@@ -39,6 +39,10 @@ cp "$PACKAGE/Resources/Art/DECHIVE_FullHD_Loop.mp4" "$RESOURCES/DECHIVE_FullHD_L
 for clip in DECHIVE_Core_Form DECHIVE_Core_Dissolve DECHIVE_Debris_Loop; do
   [ -f "$PACKAGE/Resources/Art/$clip.mp4" ] && cp "$PACKAGE/Resources/Art/$clip.mp4" "$RESOURCES/$clip.mp4"
 done
+# EIDIS의 방 (tools/blender/eidis_home*.py · tools/room/make_room_assets.sh): 낮 · 노을 · 밤 방 그림과 "Hey EIDIS" 영상
+for f in "$PACKAGE"/Resources/Art/EIDIS_Room_*; do
+  [ -f "$f" ] && cp "$f" "$RESOURCES/$(basename "$f")"
+done
 # Reactive clips caused unwanted flicker and unnecessary decoders.
 # Leave the source files available in Resources/Art for possible rollback,
 # but package only the single stable core video.

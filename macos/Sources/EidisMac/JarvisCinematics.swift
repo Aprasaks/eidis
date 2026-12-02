@@ -19,17 +19,21 @@ struct JarvisCinematicClip: NSViewRepresentable {
     let url: URL
     var loop = false
     var screenBlend = false
+    /// 끝나면 마지막 장면에 멈춰 있는다 (EIDIS의 방: 창 앞에서 듣기)
+    var holdLastFrame = false
     var onFinish: (() -> Void)? = nil
 
     final class Coordinator {
         let player: AVQueuePlayer
         var looper: AVPlayerLooper?
         var observer: NSObjectProtocol?
-        init(url: URL, loop: Bool, onFinish: (() -> Void)?) {
+        init(url: URL, loop: Bool, holdLastFrame: Bool = false, onFinish: (() -> Void)?) {
             let item = AVPlayerItem(url: url)
             player = AVQueuePlayer()
             player.isMuted = true
             player.preventsDisplaySleepDuringVideoPlayback = false
+            // AVQueuePlayer는 끝나면 항목을 비워 화면이 사라진다 → 멈춰서 마지막 장면을 남긴다
+            if holdLastFrame { player.actionAtItemEnd = .pause }
             if loop {
                 looper = AVPlayerLooper(player: player, templateItem: item)
             } else {
@@ -45,7 +49,7 @@ struct JarvisCinematicClip: NSViewRepresentable {
         }
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(url: url, loop: loop, onFinish: onFinish) }
+    func makeCoordinator() -> Coordinator { Coordinator(url: url, loop: loop, holdLastFrame: holdLastFrame, onFinish: onFinish) }
 
     /// 레이어 크기를 뷰 크기에 맞춰 계속 갱신하는 표면.
     /// (처음 만들 때 크기가 0이라 한 번만 맞추면 영상이 보이지 않았다.)
