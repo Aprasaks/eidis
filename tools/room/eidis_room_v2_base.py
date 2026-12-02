@@ -15,11 +15,24 @@ H, W = gm.shape
 gx, gy = np.meshgrid(np.arange(W, dtype=np.float32), np.arange(H, dtype=np.float32))
 
 def align(img):
+    """기준 그림에 맞춘다 (2026-12-02 수정: 창틀·건물·다리가 휘던 문제).
+    원본 다섯 장은 거의 같은 구도라서 먼저 특징점 호모그래피(직선이 곧게 남는 변환)로 겹친다.
+    예전처럼 픽셀마다 옵티컬 플로를 따르면 무늬 없는 밤하늘에서 엉뚱하게 당겨져 직선이 휘었다.
+    남은 작은 차이는 창 바깥 방 안쪽(소파·러그 등)에서만, 아주 부드럽게(σ30, 최대 4px) 따른다."""
     g = cv2.cvtColor(img.astype(np.uint8), cv2.COLOR_BGR2GRAY)
-    f = cv2.calcOpticalFlowFarneback(gm, g, None, 0.5, 5, 41, 5, 7, 1.5, 0)
-    f[..., 0] = cv2.GaussianBlur(f[..., 0], (0, 0), 6)
-    f[..., 1] = cv2.GaussianBlur(f[..., 1], (0, 0), 6)
-    return cv2.remap(img, gx + f[..., 0], gy + f[..., 1], cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+    sift = cv2.SIFT_create(6000)
+    ka, da = sift.detectAndCompute(g, None); kb, db = sift.detectAndCompute(gm, None)
+    good = [x for x, y in cv2.BFMatcher().knnMatch(da, db, k=2) if x.distance < 0.75 * y.distance]
+    pa = np.float32([ka[m.queryIdx].pt for m in good]); pb = np.float32([kb[m.trainIdx].pt for m in good])
+    Hm, _ = cv2.findHomography(pa, pb, cv2.RANSAC, 4.0)
+    warped = cv2.warpPerspective(img, Hm, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+    gw = cv2.cvtColor(np.clip(warped, 0, 255).astype(np.uint8), cv2.COLOR_BGR2GRAY)
+    f = cv2.calcOpticalFlowFarneback(gm, gw, None, 0.5, 4, 31, 5, 7, 1.5, 0)
+    room = np.ones((H, W), np.float32); room[:600, 480:] = 0          # 창(하늘·도시·창틀)은 호모그래피만
+    room = cv2.GaussianBlur(room, (0, 0), 25)
+    for k in range(2):
+        f[..., k] = np.clip(cv2.GaussianBlur(f[..., k], (0, 0), 30), -4, 4) * room
+    return cv2.remap(warped, gx + f[..., 0], gy + f[..., 1], cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
 
 def struct(img):
     g = cv2.cvtColor(np.clip(img, 0, 255).astype(np.uint8), cv2.COLOR_BGR2GRAY).astype(np.float32)
