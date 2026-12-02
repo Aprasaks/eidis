@@ -24,7 +24,8 @@ class LiveSentenceSpeech(unittest.TestCase):
         self.assertIn("feedLiveSpeech(result, final: true, token: token)", CHAT)
 
     def test_whole_reply_is_not_spoken_twice(self):
-        self.assertIn("if liveSpokenCount == 0 {\n                await elevenLabs.speak(spoken, fallback: macVoice)", CHAT)
+        self.assertIn("if liveSpokenCount == 0 {\n                noteSpokenForBargeIn(speechText)", CHAT)
+        self.assertIn("startBargeListening(token: token)\n                await elevenLabs.speak(spoken, fallback: macVoice)", CHAT)
 
     def test_only_korean_mac_voice_and_not_silent_text_chat(self):
         self.assertIn("!JarvisConversationLanguage.english && JarvisKokoroVoice.shared.isPrimary", CHAT)
@@ -77,3 +78,26 @@ class FastTurnTaking(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VoiceBargeIn(unittest.TestCase):
+    """2026-12-02 말로 끊기: 말하는 동안 듣고, 답에 없는 말이면 멈추고 같은 마이크로 이어 듣는다."""
+    def test_listens_while_speaking_and_takes_over(self):
+        self.assertIn("enum JarvisBargeIn", LIVE)
+        self.assertIn("if liveSpokenCount == 1 { startBargeListening(token: token) }", CHAT)
+        self.assertIn("noteSpokenForBargeIn(speechText)\n                startBargeListening(token: token)", CHAT)
+        take = CHAT.split("private func takeOverFromBargeIn")[1].split("static var liveSpeechAvailable")[0]
+        for must in ("macVoice.stop()", "elevenLabs.stopSpeakingNow()", "dialogueTask?.cancel()",
+                     "isListening = true", "startSilenceDetection(token: generation)"):
+            self.assertIn(must, take)
+        self.assertNotIn("listener.cancel()", take)   # 같은 마이크 그대로 → 첫마디를 놓치지 않는다
+
+    def test_echo_is_stripped_and_stop_word_alone_is_not_a_question(self):
+        self.assertIn("JarvisBargeIn.userWords(heard: questionText, speaking: echo)", CHAT)
+        self.assertIn("if JarvisBargeIn.isOnlyStop(questionText) { questionText = \"\" }", CHAT)
+        self.assertIn("JarvisBargeIn.userWords(heard: partial, speaking: $0)", CHAT)
+
+    def test_closed_after_normal_end_and_can_be_turned_off(self):
+        self.assertIn("stopBargeListening()\n            isSpeaking = false", CHAT)
+        self.assertIn('"jarvis.dialogue.bargeIn"', CHAT)
+        self.assertIn("self.listener.requiresOwnerVoice = false", CHAT)

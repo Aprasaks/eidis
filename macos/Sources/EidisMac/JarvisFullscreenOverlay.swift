@@ -2074,7 +2074,7 @@ final class JarvisFullscreenOverlay: ObservableObject {
     /// 아무 명령이나 받지 않고 정해진 보드 이름만 연다.
     func openBoard(named name: String) {
         guard ["weather", "stocks", "calendar", "close", "unfocus", "focus1", "focus2", "focus3", "focus4", "focus5", "focus6",
-               "dev", "letter", "gunsan", "tableTennis", "wiki", "detail", "detail2", "back"].contains(name) else { return }
+               "dev", "letter", "gunsan", "tableTennis", "wiki", "detail", "detail2", "back", "bargeTest"].contains(name) else { return }
         show()
         dialogue?.openBoardForTest(name)
     }

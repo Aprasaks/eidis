@@ -15,7 +15,7 @@ class ConversationFirstTests(unittest.TestCase):
         self.assertIn("abs(savedPause - 6.5) >= 0.01",CONVERSATION)
         self.assertIn("min(max(silenceWaitSeconds, 0.9), 8.0)",CONVERSATION)
         self.assertIn(">= self.silenceWaitSeconds",CONVERSATION)
-        self.assertIn("String(partial.prefix(6000)) != self.liveTranscript",CONVERSATION)
+        self.assertIn("String(mine.prefix(6000)) != self.liveTranscript",CONVERSATION)
         self.assertIn("self.listener.finish()",CONVERSATION)
         for option in ('Button("빠르게 · 1.2초")',
                        'Button("보통 · 2.8초")',

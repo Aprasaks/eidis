@@ -310,9 +310,11 @@ final class JarvisOverlayConversation: ObservableObject {
                 }
                 return
             }
-            guard self.isListening, !partial.isEmpty,
-                  String(partial.prefix(6000)) != self.liveTranscript else { return }
-            self.liveTranscript = String(partial.prefix(6000))
+            // 끊고 들어온 차례에는 아직 마이크에 남은 이디스 목소리(메아리)를 걷어내고 보여 준다
+            let mine = self.bargeReply.map { JarvisBargeIn.userWords(heard: partial, speaking: $0) } ?? partial
+            guard self.isListening, !mine.isEmpty,
+                  String(mine.prefix(6000)) != self.liveTranscript else { return }
+            self.liveTranscript = String(mine.prefix(6000))
             self.lastPartialAt = Date()
         }
         registerCompletionNotices()
@@ -424,6 +426,9 @@ final class JarvisOverlayConversation: ObservableObject {
     }
 
     private func interruptCurrentReply() {
+        bargeMonitor?.cancel()
+        bargeMonitor = nil
+        bargeReply = nil
         generation = UUID()
         dialogueTask?.cancel()
         learningTask?.cancel()
@@ -448,6 +453,9 @@ final class JarvisOverlayConversation: ObservableObject {
     }
 
     func pauseMicrophone() {
+        bargeMonitor?.cancel()
+        bargeMonitor = nil
+        bargeReply = nil
         wakeTurn = false
         wakeSessionStarted = nil
         wakeSessionTurns = 0
@@ -557,7 +565,12 @@ final class JarvisOverlayConversation: ObservableObject {
             let recovered = utterance.isEmpty ? LocalSpeechDecision.recoverCapturedText(
                 beforeFinishing: lastVisibleTranscript,
                 afterFinishing: self.listener.transcript) : nil
-            let questionText = utterance.isEmpty ? (recovered ?? "") : utterance
+            var questionText = utterance.isEmpty ? (recovered ?? "") : utterance
+            if let echo = self.bargeReply {      // 말로 끊은 차례: 앞에 섞인 이디스 목소리를 걷어낸다
+                questionText = JarvisBargeIn.userWords(heard: questionText, speaking: echo)
+                self.bargeReply = nil
+                if JarvisBargeIn.isOnlyStop(questionText) { questionText = "" }   // "잠깐"만 했으면 계속 듣는다
+            }
             // The raw audio belongs to this turn only. Even the provisional
             // transcript recovery must pass the same speaker gate.
             let requireOwner = self.listener.requiresOwnerVoice
@@ -656,6 +669,123 @@ final class JarvisOverlayConversation: ObservableObject {
     private var liveSpeechChunker = JarvisSpeechChunker()
     private var liveSpokenCount = 0
 
+    /// 2026-12-02 말로 끊기: 이디스가 말하는 동안에도 듣다가, 답에 없는 말이 들리면 멈추고 그 말부터 받아 적는다.
+    /// 이번 차례에 이디스가 소리 낸 글 (원래 글 + 읽힌 글). 끊은 뒤 질문에서 메아리를 걷어낼 때도 쓴다.
+    private var bargeReply: String?
+    private var bargeMonitor: Task<Void, Never>?
+    static var bargeInEnabled: Bool {
+        UserDefaults.standard.object(forKey: "jarvis.dialogue.bargeIn") as? Bool ?? true
+    }
+
+    private func noteSpokenForBargeIn(_ text: String) {
+        let said = KoreanSpeechText.normalize(JarvisConversationLanguage.spoken(text))
+        bargeReply = (bargeReply ?? "") + " " + text + " " + said
+    }
+
+    private func startBargeListening(token: UUID) {
+        guard Self.bargeInEnabled, bargeMonitor == nil, Self.microphoneAlreadyAuthorized,
+              !listener.isListening, !listener.captureBusy, listeningTask == nil else { return }
+        bargeMonitor = Task { [weak self] in
+            // 첫 소리가 스피커에서 나온 뒤에 마이크를 연다
+            do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+            guard let self, token == self.generation, self.isSpeaking else { self?.bargeMonitor = nil; return }
+            self.listener.requiresOwnerVoice = false
+            await self.listener.start()
+            guard token == self.generation, self.isSpeaking, self.listener.isListening else {
+                if token == self.generation, !self.isListening { self.listener.cancel() }
+                self.bargeMonitor = nil
+                return
+            }
+            while !Task.isCancelled, token == self.generation, self.isSpeaking {
+                do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
+                let user = JarvisBargeIn.userWords(heard: self.listener.transcript, speaking: self.bargeReply ?? "")
+                if JarvisBargeIn.shouldInterrupt(userPart: user) {
+                    self.takeOverFromBargeIn(user)
+                    return
+                }
+            }
+            if self.bargeMonitor != nil, !self.isListening { self.bargeMonitor = nil }
+        }
+    }
+
+    /// 말이 정상으로 끝났을 때: 끊기용으로 열어 둔 마이크를 닫는다 (다음 듣기는 평소대로 새로 연다).
+    private func stopBargeListening() {
+        bargeMonitor?.cancel()
+        bargeMonitor = nil
+        bargeReply = nil
+        if !isListening && (listener.isListening || listener.captureBusy) { listener.cancel() }
+    }
+
+    /// 사람이 끼어들었다: 말과 남은 생성을 멈추고, 같은 마이크 그대로 듣기로 넘어간다 (첫마디를 놓치지 않게).
+    private func takeOverFromBargeIn(_ userPart: String) {
+        NSLog("EIDIS barge-in: reply interrupted by voice")
+        bargeMonitor = nil
+        generation = UUID()
+        dialogueTask?.cancel()
+        dialogueTask = nil
+        learningTask?.cancel()
+        learningTask = nil
+        elevenLabs.stopSpeakingNow()
+        macVoice.stop()
+        if let index = dialogueTurns.indices.last, dialogueTurns[index].role == "DECHIVE" {
+            dialogueTurns[index].interrupted = true
+        }
+        isThinking = false
+        isSpeaking = false
+        soundOutputActive = false
+        streamingAnswer = ""
+        isListening = true
+        isActive = true
+        liveTranscript = userPart
+        lastPartialAt = Date()
+        status = "말씀하세요 · 듣고 있어요"
+        startSilenceDetection(token: generation)
+    }
+
+    /// 말로 끊기 시험 (jarvis-mac://board?name=bargeTest): 정해진 문장을 스피커로 말하면서 끊기용 마이크를 연다.
+    /// 아무도 말하지 않았는데 끊기면 메아리를 사람 말로 잘못 본 것. 결과는 ~/.jarvis-lab/conversation/barge-selftest.json
+    func runBargeSelfTest() {
+        guard !isListening, !isThinking, !isSpeaking, listeningTask == nil else { return }
+        let sentences = ["네, DECHIVE. 지금은 말로 끊기 시험 중이에요.",
+                         "제가 말하는 동안 아무 말도 하지 않으면 끝까지 이어서 말해요.",
+                         "오늘 dechive.dev에는 Knowledge 글이 46편 있고, 이번 주에 14편이 늘었어요.",
+                         "AI Update는 32일째 새 글이 없어서, 레터 기사 중 겹치는 주제를 옮겨 다시 켜 보면 좋겠어요."]
+        let token = generation
+        isSpeaking = true
+        soundOutputActive = true
+        sentences.forEach { noteSpokenForBargeIn($0); macVoice.enqueue($0) }
+        startBargeListening(token: token)
+        Task { [weak self] in
+            guard let self else { return }
+            let started = Date()
+            for _ in 0..<20 where !self.macVoice.isSpeaking { try? await Task.sleep(for: .milliseconds(100)) }
+            var micOpen = false, peak = 0.0
+            while self.macVoice.isSpeaking, token == self.generation {
+                micOpen = micOpen || self.listener.isListening
+                peak = max(peak, self.listener.inputLevel)
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            await self.elevenLabs.waitForOutputToFinish(fallback: self.macVoice)
+            let interrupted = token != self.generation
+            let heard = self.listener.transcript
+            let user = JarvisBargeIn.userWords(heard: heard, speaking: self.bargeReply ?? sentences.joined(separator: " "))
+            let result: [String: Any] = ["at": ISO8601DateFormatter().string(from: Date()),
+                                         "interrupted": interrupted, "heard": heard, "notEcho": user,
+                                         "micOpen": micOpen, "peakLevel": peak, "status": self.listener.status,
+                                         "seconds": Date().timeIntervalSince(started)]
+            let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".jarvis-lab/conversation")
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            if let data = try? JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted]) {
+                try? data.write(to: dir.appendingPathComponent("barge-selftest.json"))
+            }
+            if !interrupted {
+                self.stopBargeListening()
+                self.isSpeaking = false
+                self.soundOutputActive = false
+            }
+        }
+    }
+
     static var liveSpeechAvailable: Bool {
         !JarvisConversationLanguage.english && JarvisKokoroVoice.shared.isPrimary
     }
@@ -675,7 +805,9 @@ final class JarvisOverlayConversation: ObservableObject {
             }
             liveSpokenCount += 1
             lastSpokenAt = Date()
+            noteSpokenForBargeIn(cleaned)
             macVoice.enqueue(cleaned)
+            if liveSpokenCount == 1 { startBargeListening(token: token) }
         }
     }
 
@@ -801,6 +933,8 @@ final class JarvisOverlayConversation: ObservableObject {
             lastSpokenAt = Date()
             let voiceStarted = Date()
             if liveSpokenCount == 0 {
+                noteSpokenForBargeIn(speechText)
+                startBargeListening(token: token)
                 await elevenLabs.speak(spoken, fallback: macVoice)
             }
             NSLog("DECHIVE voice synthesis request elapsed_ms=%.1f",
@@ -809,6 +943,7 @@ final class JarvisOverlayConversation: ObservableObject {
             soundOutputActive = elevenLabs.isPlayingVoice || macVoice.isSpeaking
             await elevenLabs.waitForOutputToFinish(fallback: macVoice)
             guard token == generation && !Task.isCancelled else { return }
+            stopBargeListening()
             isSpeaking = false
             soundOutputActive = false
             lastSpokenAt = Date()
@@ -1067,6 +1202,7 @@ final class JarvisOverlayConversation: ObservableObject {
         case "focus1", "focus2", "focus3", "focus4", "focus5", "focus6":   // 창유리 보드 확대 시험
             _ = applyRoomFocus(.item((Int(name.dropFirst(5)) ?? 1) - 1))
         case "unfocus": _ = applyRoomFocus(.clear)
+        case "bargeTest": runBargeSelfTest()                       // 말로 끊기 시험: 스피커 메아리에 스스로 끊기지 않는지
         case "detail": _ = openProjectDetail(.open(nil))           // 상세페이지 시험
         case "detail2": _ = openProjectDetail(.open(1))
         case "back": _ = closeProjectDetail()

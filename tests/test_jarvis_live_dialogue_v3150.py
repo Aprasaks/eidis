@@ -16,7 +16,7 @@ class JarvisLiveDialogueContract(unittest.TestCase):
                       'requiresOnDeviceRecognition = true',
                       'self.transcript = self.assembled.receive('):
             self.assertIn(value, SPEECH)
-        for value in ('listener.$transcript.sink', 'liveTranscript = String(partial.prefix(6000))',
+        for value in ('listener.$transcript.sink', 'liveTranscript = String(mine.prefix(6000))',
                       'lastPartialAt = Date()', 'LIVE · 음성 받아쓰기',
                       '받아쓰기 중 · 멈추면 질문 자동 전송'):
             self.assertIn(value, CHAT + PANEL)

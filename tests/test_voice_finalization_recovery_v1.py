@@ -24,7 +24,7 @@ class VisibleSpeechRecoveryTests(unittest.TestCase):
         self.assertIn("guard !Task.isCancelled && token == self.generation else { return }",OVERLAY)
         self.assertIn("beforeFinishing: lastVisibleTranscript",OVERLAY)
         self.assertIn("afterFinishing: self.listener.transcript",OVERLAY)
-        self.assertIn("let questionText = utterance.isEmpty ? (recovered ??",OVERLAY)
+        self.assertIn("var questionText = utterance.isEmpty ? (recovered ??",OVERLAY)
         self.assertIn("guard !questionText.isEmpty else",OVERLAY)
         self.assertIn("await self.handleQuestion(questionText, token: token)",OVERLAY)
         self.assertNotIn("String(repeating:",DECISION)

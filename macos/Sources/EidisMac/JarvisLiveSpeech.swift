@@ -60,3 +60,62 @@ extension JarvisPhoneChat {
         return tidy(sentence).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
+
+/// 2026-12-02 말로 끊기: 이디스가 말하는 동안에도 마이크를 듣는다.
+/// 스피커에서 나온 이디스 자기 목소리는 받아쓰기에 거의 같은 글로 찍히므로, 지금 말하는 답에 없는 말만 사람 말로 본다.
+enum JarvisBargeIn {
+    /// 이 말이 들리면 한 마디라도 바로 멈춘다
+    static let stopWords = ["잠깐", "잠깐만", "그만", "멈춰", "스톱", "stop", "됐어", "아니야", "아니아니", "이디스", "자비스"]
+
+    private static func compact(_ text: String) -> String {
+        text.lowercased().unicodeScalars
+            .filter { CharacterSet.alphanumerics.contains($0) }
+            .map(String.init).joined()
+    }
+    private static func bigrams(_ s: String) -> Set<String> {
+        let c = Array(s)
+        guard c.count >= 2 else { return [] }
+        return Set((0..<(c.count - 1)).map { String(c[$0...($0 + 1)]) })
+    }
+
+    /// 들린 글에서 이디스 답으로 설명되지 않는 부분 (사람이 한 말). 전부 메아리면 "".
+    static func userWords(heard: String, speaking reply: String) -> String {
+        let replyCompact = compact(reply)
+        let replyPairs = bigrams(replyCompact)
+        let tokens = heard.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        var firstUser: Int? = nil
+        for (i, token) in tokens.enumerated() {
+            let t = compact(token)
+            guard !t.isEmpty else { continue }
+            let echo: Bool
+            if replyCompact.contains(t) {
+                echo = true
+            } else if t.count >= 3 {
+                // 조사·어미가 조금 다르게 찍혀도 이디스 말이면 글자쌍 대부분이 답에 있다
+                let pairs = bigrams(t)
+                let hit = pairs.filter { replyPairs.contains($0) }.count
+                echo = Double(hit) / Double(max(1, pairs.count)) >= 0.6
+            } else {
+                echo = !stopWords.contains(t) && t.count < 2
+            }
+            if !echo { firstUser = i; break }
+        }
+        guard let firstUser else { return "" }
+        return tokens[firstUser...].joined(separator: " ")
+    }
+
+    /// "잠깐", "그만"처럼 멈춤 말만 했는지 (그러면 질문으로 보내지 않고 계속 듣는다)
+    static func isOnlyStop(_ text: String) -> Bool {
+        let tokens = text.split(whereSeparator: { $0.isWhitespace }).map { compact(String($0)) }.filter { !$0.isEmpty }
+        return !tokens.isEmpty && tokens.allSatisfy { t in stopWords.contains(where: { t.hasPrefix($0) }) || t == "요" }
+    }
+
+    /// 사람이 끼어들었다고 볼지: 멈춤 말 하나, 또는 답에 없는 말이 두 낱말 이상 · 한글 네 글자 이상
+    static func shouldInterrupt(userPart: String) -> Bool {
+        let tokens = userPart.split(whereSeparator: { $0.isWhitespace }).map { compact(String($0)) }.filter { !$0.isEmpty }
+        guard !tokens.isEmpty else { return false }
+        if tokens.contains(where: { t in stopWords.contains(where: { t.hasPrefix($0) }) }) { return true }
+        let letters = tokens.joined().count
+        return tokens.count >= 2 && letters >= 4
+    }
+}
