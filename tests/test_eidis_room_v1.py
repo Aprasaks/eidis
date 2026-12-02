@@ -34,8 +34,9 @@ class EidisRoomV1(unittest.TestCase):
 
     def test_assets_packaged(self):
         self.assertIn('for f in "$PACKAGE"/Resources/Art/EIDIS_Room_*; do', self.package)
-        self.assertTrue((ROOT / "macos/Resources/Art/EIDIS_Room_Sunset_Wake.mp4").exists())
-        self.assertTrue((ROOT / "macos/Resources/Art/EIDIS_Room_Sunset_Idle.jpg").exists())
+        for slot in ("Day", "Sunset", "Night"):
+            self.assertTrue((ROOT / f"macos/Resources/Art/EIDIS_Room_{slot}_Wake.mp4").exists(), slot)
+            self.assertTrue((ROOT / f"macos/Resources/Art/EIDIS_Room_{slot}_Idle.jpg").exists(), slot)
 
 
 if __name__ == "__main__":
