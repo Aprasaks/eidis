@@ -94,6 +94,8 @@ final class JarvisCarouselRunner: ObservableObject {
         NSLog("JARVIS SNS carousel scheduler active (KST 02:00-03:00 wiki bundle; review only)")
         // 위키 야간 일정: 01:00 Codex 초안 · 21:30 승인된 묶음 발행 · 08:00/20:00 알림 (JarvisWikiNightShift)
         JarvisWikiNightShift.shared.start()
+        // DECHIVE LETTER: 08:30~20:00 하루 한 번 기사 자동 편집·게시 (실제 사진, 발송 없음 · JarvisLetterDaily)
+        JarvisLetterDaily.shared.start()
         // 승인된 캐러셀만 22:00~23:30 KST에 Instagram API로 게시 (JarvisInstagramPublisher).
         JarvisInstagramPublisher.shared.startSchedule()
         // 채널 성장 기록 (1시간마다 실제 값, 하루 한 줄 · JarvisGrowthLog)

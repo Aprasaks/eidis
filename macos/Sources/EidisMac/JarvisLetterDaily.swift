@@ -1,0 +1,163 @@
+import Foundation
+
+/// DECHIVE LETTER 일일 자동 편집 (2026-12-02 DECHIVE 합의, 모두 KST).
+///
+/// - 08:30~20:00 사이 하루 한 번. 맥이 08:30에 잠들어 있었으면 깨어난 뒤 20:00 전에 돈다.
+/// - 전용 클론 ~/.jarvis-lab/letter/DECHIVE-LETTER 를 origin/main으로 맞춘 뒤
+///   automation/local/run-daily.sh 실행 → Claude가 automation/DAILY_EDITOR.md대로
+///   기사 3~5편(실제 사진 + 모자라면 Codex 보충 이미지)을 쓰고 빌드 통과 후 main에 푸시 → Vercel 배포.
+/// - 발행호·이메일 발송은 하지 않는다. DECHIVE가 요청할 때만 따로 한다.
+/// - 끝나면 폰 알림 한 번(결과 첫 줄). 실패해도 그날 다시 돌리지 않는다(앱 재시작으로 끊긴 경우만 한 번 더).
+/// - 기록: ~/.jarvis-lab/letter/runs/<날짜>.json · 로그: ~/.jarvis-lab/letter/logs/<날짜>.log
+@MainActor
+final class JarvisLetterDaily {
+    static let shared = JarvisLetterDaily()
+
+    nonisolated static let window = (8 * 60 + 30)..<(20 * 60)
+    nonisolated static let timeLimit: TimeInterval = 100 * 60
+    nonisolated static let repoURL = "https://github.com/Aprasaks/DECHIVE-LETTER.git"
+    nonisolated static let home = FileManager.default.homeDirectoryForCurrentUser
+    nonisolated static let lab = home.appendingPathComponent(".jarvis-lab/letter")
+    nonisolated static let work = lab.appendingPathComponent("DECHIVE-LETTER")
+    nonisolated static let runs = lab.appendingPathComponent("runs")
+    nonisolated static let logs = lab.appendingPathComponent("logs")
+
+    private(set) var running = false
+    private var loop: Task<Void, Never>?
+    private var process: Process?
+    private var watchdog: Task<Void, Never>?
+
+    func start() {
+        guard loop == nil else { return }
+        recoverInterrupted()
+        loop = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.tick()
+                do { try await Task.sleep(for: .seconds(60)) } catch { return }
+            }
+        }
+        NSLog("EIDIS LETTER daily editor active (KST 08:30-20:00, once a day)")
+    }
+
+    private func tick() {
+        guard Self.window.contains(JarvisWikiNightShift.minutes()), !running else { return }
+        guard !JarvisCarouselRunner.shared.isRunning, !JarvisWikiNightShift.shared.drafting else { return }
+        let day = JarvisWikiNightShift.dayKey()
+        let record = Self.record(day)
+        let state = record["state"] as? String
+        let attempts = record["attempts"] as? Int ?? 0
+        guard state == nil || (state == "interrupted" && attempts < 2) else { return }
+        launch(day: day, attempts: attempts + 1)
+    }
+
+    // MARK: 기록
+
+    nonisolated static func recordURL(_ day: String) -> URL { runs.appendingPathComponent(day + ".json") }
+
+    nonisolated static func record(_ day: String) -> [String: Any] {
+        guard let data = try? Data(contentsOf: recordURL(day)),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
+        return object
+    }
+
+    nonisolated static func updateRecord(_ day: String, _ values: [String: Any]) {
+        var current = record(day)
+        for (key, value) in values { current[key] = value }
+        try? FileManager.default.createDirectory(at: runs, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        if let data = try? JSONSerialization.data(withJSONObject: current, options: [.prettyPrinted, .sortedKeys]) {
+            try? data.write(to: recordURL(day))
+        }
+    }
+
+    /// 앱이 편집 도중 재시작되면 Claude도 같이 끝난다. "running"은 끊긴 것으로 표시하고 한 번 더 기회를 준다.
+    private func recoverInterrupted() {
+        let day = JarvisWikiNightShift.dayKey()
+        if Self.record(day)["state"] as? String == "running" {
+            Self.updateRecord(day, ["state": "interrupted"])
+        }
+    }
+
+    // MARK: 실행
+
+    private func launch(day: String, attempts: Int) {
+        let fm = FileManager.default
+        guard let claude = JarvisCarouselRunner.claudeExecutable() else {
+            Self.updateRecord(day, ["state": "failed", "error": "claude CLI not found"])
+            JarvisPushNotifier.shared.send(title: "LETTER 자동 편집 실패", body: "Claude Code CLI를 찾지 못했어요.", page: "core")
+            return
+        }
+        try? fm.createDirectory(at: Self.logs, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let log = Self.logs.appendingPathComponent(day + ".log")
+        fm.createFile(atPath: log.path, contents: nil)
+
+        // 전용 클론을 먼저 origin/main으로 맞춘 뒤 실행한다 (실행 중인 스크립트 파일이 바뀌지 않게).
+        let work = Self.work.path
+        let bootstrap = """
+        set -e
+        mkdir -p "\(Self.lab.path)"
+        if [ ! -d "\(work)/.git" ]; then git clone -q \(Self.repoURL) "\(work)"; fi
+        cd "\(work)"
+        git fetch -q origin main
+        git reset -q --hard origin/main
+        exec /bin/bash automation/local/run-daily.sh
+        """
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/bash")
+        p.arguments = ["-c", bootstrap]
+        var env = ProcessInfo.processInfo.environment
+        for key in Array(env.keys) where ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "SANITY", "VERCEL", "GEMINI",
+                                          "ELEVENLABS", "META", "SECRET"].contains(where: { key.uppercased().contains($0) }) {
+            env.removeValue(forKey: key)
+        }
+        let claudeDir = URL(fileURLWithPath: claude).deletingLastPathComponent().path
+        env["PATH"] = [claudeDir, "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"].joined(separator: ":")
+        env["LETTER_CLAUDE"] = claude
+        env["NO_COLOR"] = "1"
+        env["TZ"] = "Asia/Seoul"
+        p.environment = env
+        p.standardInput = FileHandle.nullDevice
+        let handle = FileHandle(forWritingAtPath: log.path)
+        p.standardOutput = handle ?? FileHandle.nullDevice
+        p.standardError = handle ?? FileHandle.nullDevice
+        p.terminationHandler = { proc in
+            let code = proc.terminationStatus
+            try? handle?.close()
+            Task { @MainActor in JarvisLetterDaily.shared.finished(code: code, day: day) }
+        }
+        Self.updateRecord(day, ["state": "running", "attempts": attempts, "startedAt": Date().timeIntervalSince1970])
+        do { try p.run() } catch {
+            Self.updateRecord(day, ["state": "failed", "error": "bash did not start"])
+            return
+        }
+        process = p
+        running = true
+        NSLog("EIDIS LETTER daily editor started (%@)", day)
+        watchdog = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.timeLimit))
+            guard let self, let proc = self.process, proc.isRunning else { return }
+            NSLog("EIDIS LETTER daily editor: time limit reached, stopping")
+            proc.terminate()
+        }
+    }
+
+    private func finished(code: Int32, day: String) {
+        watchdog?.cancel()
+        process = nil
+        running = false
+        let resultFile = Self.logs.appendingPathComponent(day + "-result.md")
+        let result = (try? String(contentsOf: resultFile, encoding: .utf8)) ?? ""
+        let first = result.split(separator: "\n").first.map(String.init)?
+            .replacingOccurrences(of: "RESULT:", with: "").trimmingCharacters(in: .whitespaces) ?? ""
+        let ok = code == 0 && !first.isEmpty
+        Self.updateRecord(day, ["state": ok ? "done" : "failed", "exitCode": Int(code), "summary": first,
+                                "finishedAt": Date().timeIntervalSince1970])
+        if ok {
+            JarvisPushNotifier.shared.send(title: "LETTER · 오늘 기사", body: first + " · letter.dechive.app", page: "core")
+        } else {
+            JarvisPushNotifier.shared.send(title: "LETTER 자동 편집 실패",
+                                           body: "오늘 기사를 올리지 못했어요 (코드 \(code)). 로그: ~/.jarvis-lab/letter/logs/\(day).log",
+                                           page: "core")
+        }
+        NSLog("EIDIS LETTER daily editor finished (code %d): %@", code, first)
+    }
+}
