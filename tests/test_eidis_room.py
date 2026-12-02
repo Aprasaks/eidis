@@ -1,0 +1,58 @@
+"""EIDIS의 방 (2026-12-02): 화면 전체가 방. v2는 실시간 장면 — 서울의 해를 따라 시간이 흐르고, 부르면 깨어난다."""
+import pathlib, unittest
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SRC = ROOT / "macos/Sources/EidisMac"
+SCENE = ROOT / "macos/Resources/Art/EIDISRoom"
+
+
+class EidisRoom(unittest.TestCase):
+    def setUp(self):
+        self.room = (SRC / "JarvisRoom.swift").read_text()
+        self.overlay = (SRC / "JarvisFullscreenOverlay.swift").read_text()
+        self.package = (ROOT / "macos/scripts/package-app.sh").read_text()
+        self.html = (SCENE / "eidis-room.html").read_text()
+
+    def test_room_is_default_and_can_be_turned_off(self):
+        self.assertIn('"eidis.room.enabled") as? Bool ?? true', self.room)
+        self.assertIn("let roomMode = JarvisRoom.enabled", self.overlay)
+        self.assertIn("let neuronMode = JarvisNeuron.enabled && !roomMode", self.overlay)
+
+    def test_room_replaces_core_and_form_clip(self):
+        self.assertIn("JarvisRoomBackdrop(wakeToken: dialogue.formReplay,", self.overlay)
+        self.assertIn("} else if !roomMode {\n                JarvisLoopingCore(videoURL: videoURL, compact: compactCore,", self.overlay)
+        self.assertIn("if !roomMode && !neuronMode && formPlaying", self.overlay)
+        self.assertIn("if !roomMode && !workspaceActive && liveDashboard.workroomProject == nil", self.overlay)
+
+    def test_time_flows_with_real_sun(self):
+        self.assertIn("static func sunAltitude(at date: Date, lat: Double = 37.5665, lng: Double = 126.978)", self.room)
+        self.assertIn("const LAT = 37.5665, LNG = 126.978;", self.html)
+        # 네 장면을 해 높이로 끊김 없이 섞는다
+        self.assertIn("return [1 - g, g * (1 - k), g * k * (1 - n), g * k * n];", self.html)
+        self.assertIn("uLightsOn", self.html)
+
+    def test_orbit_text_and_ring_order(self):
+        # 뒤쪽 고리 → 글자 → 앞쪽 고리: 고리가 EIDIS를 뚫고 돈다
+        back = self.html.index("col += ringCol * (1. - front)")
+        text = self.html.index("col = mix(col, txc,")
+        front = self.html.index("col += ringCol * front;")
+        self.assertLess(back, text); self.assertLess(text, front)
+
+    def test_wake_and_return(self):
+        self.assertIn('command = .init(js: "eidis.wake()")', self.room)
+        self.assertIn('command = .init(js: "eidis.release()")', self.room)
+        self.assertIn("static let returnAfterSeconds: Double = 25", self.room)
+        self.assertIn("guard focused, !engaged else { return }", self.room)
+        self.assertIn('forURLScheme: "eidis-room"', self.room)
+
+    def test_scene_packaged(self):
+        self.assertIn('cp -R "$PACKAGE/Resources/Art/EIDISRoom" "$RESOURCES/EIDISRoom"', self.package)
+        for f in ["eidis-room.html", "room_day.jpg", "room_golden.jpg", "room_dusk.jpg", "room_night.jpg",
+                  "room_mask.png", "room_mask2.png", "room_orbit_text.png"]:
+            self.assertTrue((SCENE / f).exists(), f)
+        for f in ["room_day.jpg", "room_golden.jpg", "room_dusk.jpg", "room_night.jpg", "room_mask.png",
+                  "room_mask2.png", "room_orbit_text.png"]:
+            self.assertIn(f'"{f}"', self.html)
+
+
+if __name__ == "__main__":
+    unittest.main()

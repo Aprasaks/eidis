@@ -1,0 +1,240 @@
+<!doctype html>
+<!--
+  EIDIS의 방 — 실시간 장면 (2026-12-02, DECHIVE)
+  "모니터 너머에 실제로 존재하는 또 하나의 공간." 하루 종일 켜 두면 그 방에도 시간이 흐른다.
+  - 서울의 실제 해 높이로 낮 → 황금빛 → 노을 → 밤 그림을 끊김 없이 섞는다
+  - 구름이 흐르고, 해가 구름에 가리면 방이 잠깐 어두워지고, 잎·찻잔 김·강물이 움직인다
+  - 해가 지면 도시 불빛이 하나씩 켜지고, 밤에는 반짝인다. 유리 구슬 램프는 숨 쉬듯 밝아진다
+  - 궤도 가운데의 EIDIS: 뒤쪽 고리는 글자 뒤, 앞쪽 고리는 글자 앞 — 고리가 글자를 뚫고 돈다. 별은 궤도를 따라 돈다
+  - 부르면(eidis.wake()): 방 조명이 밝아지고 시선이 창으로 살짝 다가가며 별이 깨어나 빛이 퍼진다
+  재료: tools/room/eidis_room_v2_{base,prep,text}.py
+  테스트용 주소 옵션: ?hour=18.2 (그 시각으로 고정)  ?speed=600 (시간을 빨리)  ?fps=30  ?debug=1   키: w 깨우기, r 놓기
+-->
+<meta charset="utf-8">
+<title>EIDIS Room</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #dbg { position: fixed; left: 12px; bottom: 10px; color: #fff; font: 12px -apple-system, sans-serif;
+         text-shadow: 0 1px 3px #000; opacity: .8; pointer-events: none; }
+</style>
+<canvas id="c"></canvas>
+<div id="dbg" hidden></div>
+<script>
+(() => {
+  const Q = new URLSearchParams(location.search);
+  const FIXED_HOUR = Q.has("hour") ? parseFloat(Q.get("hour")) : null;
+  const SPEED = parseFloat(Q.get("speed") || "1");
+  const FPS = parseFloat(Q.get("fps") || "30");
+  const DEBUG = Q.has("debug");
+  const LAT = 37.5665, LNG = 126.978;   // 서울
+
+  // ── 해 높이 (suncalc 방식, JarvisRoom.sunAltitude와 같은 계산) ──
+  function sunAltitude(date) {
+    const rad = Math.PI / 180, e = rad * 23.4397;
+    const d = date.getTime() / 86400000 - 0.5 + 2440588 - 2451545;
+    const m = rad * (357.5291 + 0.98560028 * d);
+    const c = rad * (1.9148 * Math.sin(m) + 0.02 * Math.sin(2 * m) + 0.0003 * Math.sin(3 * m));
+    const l = m + c + rad * 102.9372 + Math.PI;
+    const dec = Math.asin(Math.sin(e) * Math.sin(l));
+    const ra = Math.atan2(Math.sin(l) * Math.cos(e), Math.cos(l));
+    const h = rad * (280.16 + 360.9856235 * d) + rad * LNG - ra;
+    const phi = rad * LAT;
+    return Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(h)) / rad;
+  }
+  const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  // 해 높이 → 네 장면의 비율 [낮, 황금빛, 노을, 밤]
+  function weights(alt) {
+    const g = smooth(15, 4, alt);      // 낮 → 황금빛
+    const k = smooth(4, -2, alt);      // 황금빛 → 노을
+    const n = smooth(-2, -9, alt);     // 노을 → 밤
+    return [1 - g, g * (1 - k), g * k * (1 - n), g * k * n];
+  }
+
+  const t0 = performance.now(), realStart = Date.now();
+  function clock() {   // 장면 속 지금 시각
+    const elapsed = (performance.now() - t0) * SPEED;
+    if (FIXED_HOUR !== null) {
+      const d = new Date(); d.setHours(0, 0, 0, 0);
+      return new Date(d.getTime() + FIXED_HOUR * 3600000 + elapsed);
+    }
+    return new Date(realStart + elapsed);
+  }
+
+  // ── WebGL ──
+  const cv = document.getElementById("c");
+  const gl = cv.getContext("webgl", { antialias: false, alpha: false, powerPreference: "low-power", preserveDrawingBuffer: DEBUG });
+  const VS = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
+  const FS = `
+precision highp float;
+uniform sampler2D tDay, tGold, tDusk, tNight, tMask, tMask2, tText;
+uniform vec2 uCanvas;
+uniform float uTime, uZoom, uWake, uPulse, uRipple, uSweep, uLightsOn, uCloudDim, uTheta;
+uniform vec4 uW;
+const vec2 IMG = vec2(1672., 941.);
+const vec2 C = vec2(1084., 304.4);          // 궤도 중심 (eidis_room_v2_prep.py)
+const float A = 288., B = 54.5;
+const vec2 U = vec2(0.95052, -0.31068);     // 장축 방향 (-18.1°)
+const vec2 V = vec2(0.31068, 0.95052);      // 단축 방향 (아래 = 앞쪽)
+const vec2 F = vec2(1060., 330.);           // 부를 때 다가가는 곳 (창 가운데)
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(float x) { float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+  return mix(hash(vec2(i, 1.7)), hash(vec2(i + 1., 1.7)), f); }
+vec3 room(vec2 uv) {
+  return texture2D(tDay, uv).rgb * uW.x + texture2D(tGold, uv).rgb * uW.y
+       + texture2D(tDusk, uv).rgb * uW.z + texture2D(tNight, uv).rgb * uW.w;
+}
+vec3 star(vec2 d, float gain) {
+  float r2 = dot(d, d);
+  float core = exp(-r2 / 12.5) * 1.6 + exp(-r2 / 400.) * 0.35;
+  float spikes = exp(-abs(d.y) / 1.1) * exp(-abs(d.x) / 24.) + exp(-abs(d.x) / 1.1) * exp(-abs(d.y) / 18.);
+  return vec3(1., .9, .72) * (core + spikes * .85) * gain;
+}
+void main() {
+  vec2 frag = vec2(gl_FragCoord.x, uCanvas.y - gl_FragCoord.y);
+  float s = max(uCanvas.x / IMG.x, uCanvas.y / IMG.y);
+  vec2 px = (frag - (uCanvas - IMG * s) * .5) / s;
+  px = F + (px - F) / uZoom;
+  vec2 uv = px / IMG;
+  vec4 m = texture2D(tMask, uv), m2 = texture2D(tMask2, uv);
+
+  // 잎 · 찻잔 김 · 강물의 작은 움직임
+  float sway = sin(uTime * .7 + px.y * .021 + px.x * .006) * .6 + sin(uTime * 1.27 + px.y * .05) * .4;
+  vec2 disp = m.g * vec2(sway * 1.5, sway * .45);
+  disp += m2.g * vec2(sin(px.y * .12 - uTime * 2.2) * 1.6 + sin(px.y * .05 - uTime * 1.1) * 1.3, .4 * sin(uTime));
+  disp += m.b * vec2(0., sin(px.x * .35 + uTime * 1.7) * .6 + sin(px.x * .11 - uTime * .9) * .5);
+  vec2 uvd = (px + disp) / IMG;
+  vec3 col = room(uvd);
+
+  // 구름이 흐르는 하늘 (두 위상을 엇갈려 섞어서 끝없이 흐르게)
+  if (m.r > .01) {
+    float T = 70., L = 26. * (1. - .65 * uW.w);
+    float p1 = fract(uTime / T), p2 = fract(uTime / T + .5);
+    vec2 o1 = vec2(L * p1, 0.), o2 = vec2(L * p2, 0.);
+    float s1 = texture2D(tMask, (px - o1) / IMG).r, s2 = texture2D(tMask, (px - o2) / IMG).r;
+    float w1 = (1. - abs(2. * p1 - 1.)) * s1, w2 = (1. - abs(2. * p2 - 1.)) * s2;
+    vec3 dr = room((px - o1) / IMG) * w1 + room((px - o2) / IMG) * w2;
+    float ws = w1 + w2;
+    vec2 sd = px - vec2(910., 437.);              // 낮의 해는 흐르지 않게
+    float guard = 1. - uW.x * exp(-dot(sd, sd) / 4000.);
+    if (ws > .001) col = mix(col, dr / ws, m.r * min(ws * 1.3, 1.) * guard);
+  }
+
+  // 해 질 녘 도시 불빛이 하나씩 켜지고, 밤엔 반짝인다
+  if (m2.r > .01) {
+    float h = hash(floor(px / 5.));
+    float on = smoothstep(h - .04, h + .04, uLightsOn);
+    vec3 nightc = texture2D(tNight, uvd).rgb;
+    col += max(nightc - col, 0.) * m2.r * on * (1. - uW.w);
+    float tw = .8 + .2 * sin(uTime * (1.3 + h * 3.) + h * 40.);
+    col *= mix(1., tw, m2.r * max(uW.w, on * .6));
+  }
+  col *= 1. + m.a * .08 * sin(uTime * .9);                         // 유리 구슬 램프
+  col *= 1. - uCloudDim * (1. - m.r * .4);                          // 구름이 해를 가리면
+  col *= 1. + uWake * .07;                                          // 부르면 방이 밝아진다
+  col += uWake * .05 * vec3(1., .82, .55) * m2.b;
+
+  // 궤도: 뒤쪽 고리 → EIDIS → 앞쪽 고리 (고리가 글자를 뚫고 지나간다)
+  vec2 d = px - C;
+  vec2 q = vec2(dot(d, U), dot(d, V));
+  float e = length(q / vec2(A, B));
+  vec2 gr = vec2(q.x / (A * A), q.y / (B * B)) / max(e, 1e-4);
+  float dist = (e - 1.) / max(length(gr), 1e-4);
+  float front = smoothstep(-6., 6., q.y);
+  float lit = .55 + .45 * uW.x;                                     // 밝은 하늘에선 더 진하게
+  float ring = (exp(-dist * dist / .55) * .85 + exp(-dist * dist / 14.) * .16) * (1. + uPulse * 1.5);
+  vec3 ringCol = vec3(1., .93, .8) * ring;
+  vec2 S = C + U * A * cos(uTheta) + V * B * sin(uTheta);
+  bool starFront = sin(uTheta) > 0.;
+  vec3 st = star(px - S, (1. + uPulse * 3.) * (starFront ? 1. : .75));
+  col += ringCol * (1. - front) * (.7 + .3 * lit);
+  if (!starFront) col += st;
+  vec4 tx = texture2D(tText, uv);
+  float sweep = exp(-pow((px.x - mix(C.x - 260., C.x + 260., uSweep)) / 26., 2.)) * step(.001, uSweep) * step(uSweep, .999);
+  vec3 txc = tx.rgb * (1. + sweep * 1.4 + uWake * .15);
+  col = mix(col, txc, tx.a * (.72 + .28 * uWake));
+  col += ringCol * front;
+  if (starFront) col += st;
+
+  // 깨어날 때 별에서 퍼지는 빛
+  if (uRipple > 0. && uRipple < 1.) {
+    float rd = length((px - S) * vec2(1., 1.6));
+    for (int i = 0; i < 2; i++) {
+      float pr = clamp(uRipple * 1.4 - float(i) * .4, 0., 1.);
+      float r = pr * 340.;
+      col += vec3(1., .9, .75) * exp(-pow(rd - r, 2.) / 18.) * pow(1. - pr, 2.) * step(.001, pr) * .7;
+    }
+  }
+  gl_FragColor = vec4(col, 1.);
+}`;
+  function sh(type, src) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  const pg = gl.createProgram();
+  gl.attachShader(pg, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(pg); gl.useProgram(pg);
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(pg, "p"); gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const U = {}; for (const n of ["uCanvas", "uTime", "uZoom", "uWake", "uPulse", "uRipple", "uSweep", "uLightsOn", "uCloudDim", "uTheta", "uW"]) U[n] = gl.getUniformLocation(pg, n);
+
+  const TEX = [["tDay", "room_day.jpg"], ["tGold", "room_golden.jpg"], ["tDusk", "room_dusk.jpg"], ["tNight", "room_night.jpg"],
+               ["tMask", "room_mask.png"], ["tMask2", "room_mask2.png"], ["tText", "room_orbit_text.png"]];
+  const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+
+  // ── 부르기 / 놓기 (앱이 window.eidis.wake() 등을 부른다) ──
+  let wakeTarget = 0, wake = 0, wakeAt = -1e9;
+  window.eidis = {
+    wake() { wakeTarget = 1; wakeAt = performance.now() / 1000; },
+    release() { wakeTarget = 0; },
+    altitude: () => sunAltitude(clock()),
+  };
+  if (DEBUG) addEventListener("keydown", (e) => { if (e.key === "w") eidis.wake(); if (e.key === "r") eidis.release(); });
+
+  Promise.all(TEX.map(([, f]) => load(f))).then((imgs) => {
+    imgs.forEach((im, i) => {
+      gl.activeTexture(gl.TEXTURE0 + i);
+      const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+                            [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      gl.uniform1i(gl.getUniformLocation(pg, TEX[i][0]), i);
+    });
+    const dbg = document.getElementById("dbg"); dbg.hidden = !DEBUG;
+    let last = 0, prev = performance.now() / 1000;
+    function frame(ms) {
+      requestAnimationFrame(frame);
+      if (document.hidden || ms - last < 1000 / FPS - 2) return;
+      last = ms;
+      const now = ms / 1000, dt = Math.min(.2, now - prev); prev = now;
+      const w = Math.round(cv.clientWidth * Math.min(devicePixelRatio, 1.5)), h = Math.round(cv.clientHeight * Math.min(devicePixelRatio, 1.5));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); }
+      const date = clock(), alt = sunAltitude(date), W = weights(alt);
+      const scene = (now - t0 / 1000) * SPEED;   // 움직임의 시간 (speed를 올리면 함께 빨라진다)
+      wake += (wakeTarget - wake) * (1 - Math.exp(-dt / (wakeTarget > wake ? .45 : 1.1)));
+      const since = now - wakeAt;
+      const ez = wake * wake * (3 - 2 * wake);
+      const cloud = .07 * smooth(.58, .85, (Math.sin(scene * .021) * .5 + .5) * .6 + (Math.sin(scene * .057 + 1.3) * .5 + .5) * .4) * W[0];
+      gl.uniform2f(U.uCanvas, w, h);
+      gl.uniform1f(U.uTime, now - t0 / 1000);
+      gl.uniform1f(U.uZoom, 1 + .07 * ez);
+      gl.uniform1f(U.uWake, ez);
+      gl.uniform1f(U.uPulse, since >= 0 ? Math.exp(-since / .7) * Math.min(1, since * 8) : 0);
+      gl.uniform1f(U.uRipple, since >= 0 && since < 2.6 ? since / 2.6 : 0);
+      gl.uniform1f(U.uSweep, since > .5 && since < 2.1 ? (since - .5) / 1.6 : 0);
+      gl.uniform1f(U.uLightsOn, smooth(6, -5, alt));
+      gl.uniform1f(U.uCloudDim, cloud);
+      gl.uniform1f(U.uTheta, -1.35 + (now - t0 / 1000) * (2 * Math.PI / 96));
+      gl.uniform4f(U.uW, W[0], W[1], W[2], W[3]);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (DEBUG) dbg.textContent = `${date.toLocaleTimeString("ko-KR")}  해 ${alt.toFixed(1)}°  낮${W[0].toFixed(2)} 황금${W[1].toFixed(2)} 노을${W[2].toFixed(2)} 밤${W[3].toFixed(2)}`;
+    }
+    requestAnimationFrame(frame);
+    document.documentElement.dataset.ready = "1";
+  });
+})();
+</script>
