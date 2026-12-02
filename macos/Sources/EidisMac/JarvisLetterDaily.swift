@@ -112,6 +112,7 @@ final class JarvisLetterDaily {
         let claudeDir = URL(fileURLWithPath: claude).deletingLastPathComponent().path
         env["PATH"] = [claudeDir, "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"].joined(separator: ":")
         env["LETTER_CLAUDE"] = claude
+        env["LETTER_RESULT"] = Self.logs.appendingPathComponent(day + "-result.md").path
         env["NO_COLOR"] = "1"
         env["TZ"] = "Asia/Seoul"
         p.environment = env

@@ -18,6 +18,9 @@ class LetterDailyContract(unittest.TestCase):
         self.assertIn("git reset -q --hard origin/main", SRC)
         self.assertIn("automation/local/run-daily.sh", SRC)
 
+    def test_result_path_is_set_by_eidis(self):
+        self.assertIn('env["LETTER_RESULT"]', SRC)
+
     def test_never_sends_email_or_makes_issue(self):
         for forbidden in ("letter-send-issue", "letter-issues.json", "CRON_SECRET"):
             self.assertNotIn(forbidden, SRC)
