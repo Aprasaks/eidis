@@ -1206,6 +1206,8 @@ final class JarvisOverlayConversation: ObservableObject {
         case "detail": _ = openProjectDetail(.open(nil))           // 상세페이지 시험
         case "detail2": _ = openProjectDetail(.open(1))
         case "back": _ = closeProjectDetail()
+        case _ where Self.testPhrases[name] != nil:                // 정해진 문장을 실제 질문 경로로 (아무 글이나 받지 않는다)
+            runTestPhrase(name, Self.testPhrases[name]!)
         case "dash": _ = openProjectDashboard()                    // 투명 상세 대시보드 시험
         case "dashClose": _ = closeProjectDashboard()
         case "scoutTest": Task { _ = await JarvisTopicScout.shared.run(force: true); projectBoard.refreshCandidates() }   // 새 주제 찾기 시험 (후보만 쓴다)
@@ -1218,6 +1220,33 @@ final class JarvisOverlayConversation: ObservableObject {
             if calendar.visible { calendar.close() }
             weatherCenter.hide(); stockBoard.hide(); _ = liveDashboard.hide()
         default: break
+        }
+    }
+
+    /// 2026-12-03 dev 보드 말 명령 시험: 정해진 문장만 글자 입력처럼 넣고, 이디스 답을 파일에 남긴다.
+    static let testPhrases: [String: String] = [
+        "sayHome": "홈페이지 열어 줘", "sayDetail": "상세정보 보여 줘", "sayBack": "원래대로",
+        "saySite": "사이트 열어 줘", "sayAdd": "첫 번째 추가해", "sayAddAll": "추가해", "sayClose": "프로젝트 보드 닫아"
+    ]
+    private func runTestPhrase(_ name: String, _ phrase: String) {
+        if isListening { pauseMicrophone() }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            try? await Task.sleep(for: .milliseconds(400))
+            let before = self.dialogueTurns.last?.id
+            self.submitTyped(phrase)
+            let start = Date()
+            var reply = ""
+            while Date().timeIntervalSince(start) < 45 {
+                try? await Task.sleep(for: .milliseconds(300))
+                if let last = self.dialogueTurns.last, last.id != before, last.role != "YOU" { reply = last.content; break }
+            }
+            let out: [String: Any] = ["name": name, "phrase": phrase, "reply": reply,
+                                      "boardVisible": self.projectBoard.visible, "project": self.projectBoard.project?.rawValue ?? "",
+                                      "detailOpen": self.projectBoard.detailOpen, "roomDetail": self.browser.roomDetail,
+                                      "candidates": self.projectBoard.snapshot?.candidates.count ?? -1]
+            let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".jarvis-lab/conversation/say-test.json")
+            if let data = try? JSONSerialization.data(withJSONObject: out, options: [.prettyPrinted]) { try? data.write(to: url) }
         }
     }
 
@@ -1351,6 +1380,7 @@ final class JarvisOverlayConversation: ObservableObject {
             }
             let added = JarvisTopicScout.approve(which ?? all)
             projectBoard.refreshCandidates()
+            Task { await projectBoard.reload() }
             guard !added.isEmpty else { return "DECHIVE, 그 번호의 후보는 없어요." }
             return "DECHIVE, 지식 트리에 " + added.map { JarvisKnowledgeStats.short($0, 30) }.joined(separator: ", ")
                 + " 넣어 뒀어요. 569개 원래 목록은 그대로 두고 추가 목록에 따로 적었어요."
@@ -1439,6 +1469,11 @@ final class JarvisOverlayConversation: ObservableObject {
     /// S4 라우터: 규칙(기존 판별기 · 영어 매핑 · 승인된 예문)으로 못 알아들은 짧은 요청만 Qwen JSON으로 고른다.
     /// 고르면 그 스킬의 기준 문장을 돌려준다 (실행은 기존 경로). S5: 맞힌 새 표현은 예문 제안으로 남긴다.
     private func routedCommand(_ command: String) async -> String? {
+        // 프로젝트 보드가 떠 있을 때의 말("사이트 열어 줘", "상세정보 보여 줘", "추가해", "원래대로")은 라우터가 바꾸지 않는다.
+        // 2026-12-03: Qwen 라우터가 "사이트 열어 줘"를 관제실 열기로 바꿔서 사이트가 안 열렸다.
+        if projectBoard.visible, JarvisProjectDetailIntent.parse(command) != nil
+            || JarvisTopicApprovalIntent.parse(command, pending: projectBoard.snapshot?.candidates.count ?? 0) != nil
+            || JarvisRoomFocusIntent.parse(command) != nil || Self.isGenericPanelClose(command) { return nil }
         if let learned = JarvisSkillExamples.shared.canonical(for: command) { return learned }
         guard JarvisSkillRouter.looksLikeRequest(command),
               skillRules(token: generation).allSatisfy({ $0.match(command) == nil }),

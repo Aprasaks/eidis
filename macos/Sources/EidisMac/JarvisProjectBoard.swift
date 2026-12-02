@@ -88,6 +88,9 @@ enum JarvisProjectIntent: Equatable {
         if ["위키", "wiki"].contains(where: t.contains) { return .wiki }
         // 2026-12-03 DECHIVE: "데카이브 데브"는 잘 못 알아들으니 "홈페이지 열어 줘"가 곧 dechive.dev
         if ["홈페이지", "홈피"].contains(where: t.contains) { return .dev }
+        // 받아쓰기가 "데카이브 대불", "데카이브 대구", "Open DEB·DEP·DE3"로 적던 말 (2026-12-03 라우터 기록) — 다른 프로젝트 이름이 없으면 dev
+        if ["데카이브대", "디카이브대", "데카이브데", "데카이브뎁", "dechivede"].contains(where: t.contains) { return .dev }
+        if t.range(of: #"^(open)?(the)?de[bpv3]$|^opende[bpv3]"#, options: .regularExpression) != nil { return .dev }
         return nil
     }
 
@@ -99,7 +102,7 @@ enum JarvisProjectIntent: Equatable {
         let close = ["닫아", "꺼줘", "치워", "숨겨", "접어"].contains(where: t.contains)
         if close && (t.contains("프로젝트") || project(in: t) != nil) { return .hide }
         guard let p = project(in: t) else { return nil }
-        let ask = ["보여", "열어", "띄워", "어때", "상태", "현황", "어떻게돼", "어떻게되", "분석", "봐줘", "알려", "점검", "체크", "방문자", "통계"]
+        let ask = ["보여", "열어", "띄워", "open", "show", "어때", "상태", "현황", "어떻게돼", "어떻게되", "분석", "봐줘", "알려", "점검", "체크", "방문자", "통계"]
         return ask.contains(where: t.contains) ? .show(p) : nil
     }
 }
@@ -140,6 +143,14 @@ final class JarvisProjectBoard: ObservableObject {
         guard project == p else { return "" }
         snapshot = snap
         return snap.spoken
+    }
+
+    /// 말없이 숫자만 다시 읽는다 ("추가해" 뒤에 전체 수가 570으로 바뀌게). 상세 대시보드는 열린 채로 둔다.
+    func reload() async {
+        guard let p = project else { return }
+        let snap = await Self.collect(p)
+        guard project == p else { return }
+        snapshot = snap
     }
 
     // MARK: 모으기 + 분석
@@ -466,7 +477,7 @@ final class JarvisProjectBoard: ObservableObject {
         var talk = "DECHIVE, 상세 대시보드예요."
         let lead = k.categories.filter { $0.done > 0 }.max { Double($0.done) / Double($0.total) < Double($1.done) / Double($1.total) }
         if let lead { talk += " 분야별로는 \(lead.name.dropFirst(3))가 \(lead.total)개 중 \(lead.done)개로 가장 앞서 있어요." }
-        if let up = k.upcoming.first { talk += " 다음 차례는 \(up.code), " + JarvisKnowledgeStats.short(up.title, 30) + "예요." }
+        if let up = k.upcoming.first { talk += " 다음 차례는 " + JarvisKnowledgeStats.short(up.title, 30) + "예요." }   // 코드(K03-23)는 소리로 읽으면 어색해서 뺀다
         let pending = snapshot?.candidates ?? []
         if pending.isEmpty {
             if let scout = JarvisTopicScout.latest(), !scout.sources.isEmpty {

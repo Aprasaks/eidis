@@ -36,7 +36,7 @@ class NeuronField(unittest.TestCase):
     def test_board_test_link_is_allowlisted(self):
         server = (MAC / "JarvisBundledServer.swift").read_text(encoding="utf-8")
         self.assertIn('url.host == "board"', server)
-        self.assertIn('guard ["weather", "stocks", "calendar", "close", "unfocus", "focus1", "focus2", "focus3", "focus4", "focus5", "focus6",\n               "dev", "letter", "gunsan", "tableTennis", "wiki", "detail", "detail2", "back", "bargeTest", "dash", "dashClose", "scoutTest"].contains(name) else { return }', self.overlay)
+        self.assertIn('guard ["weather", "stocks", "calendar", "close", "unfocus", "focus1", "focus2", "focus3", "focus4", "focus5", "focus6",\n               "dev", "letter", "gunsan", "tableTennis", "wiki", "detail", "detail2", "back", "bargeTest", "dash", "dashClose", "scoutTest"].contains(name)\n                || JarvisOverlayConversation.testPhrases[name] != nil else { return }', self.overlay)
 
 
 if __name__ == "__main__":

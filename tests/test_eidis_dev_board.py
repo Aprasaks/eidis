@@ -83,3 +83,26 @@ class DetailDashboard(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VoiceRoutingOnBoard(unittest.TestCase):
+    """2026-12-03 실제 질문 경로 시험에서 찾은 것."""
+    def test_router_does_not_rewrite_board_commands(self):
+        routed = CHAT.split("private func routedCommand(_ command: String)")[1].split("if let learned")[0]
+        for must in ("projectBoard.visible", "JarvisProjectDetailIntent.parse(command)", "JarvisTopicApprovalIntent.parse(command"):
+            self.assertIn(must, routed)
+
+    def test_misheard_dechive_dev_goes_to_dev(self):
+        for heard in ('"데카이브대"', '"dechivede"', "de[bpv3]"):
+            self.assertIn(heard, BOARD)
+
+    def test_codes_are_not_read_aloud(self):
+        spoken = BOARD.split("func detailSpoken()")[1].split("\n    }\n")[0]
+        self.assertNotIn("\\(up.code)", spoken)
+
+    def test_totals_refresh_after_approval(self):
+        self.assertIn("Task { await projectBoard.reload() }", CHAT)
+
+    def test_fixed_test_phrases_only(self):
+        self.assertIn('static let testPhrases: [String: String]', CHAT)
+        self.assertIn("JarvisOverlayConversation.testPhrases[name] != nil", (SRC / "JarvisFullscreenOverlay.swift").read_text())
