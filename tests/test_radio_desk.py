@@ -118,9 +118,10 @@ class RadioDeskTest(unittest.TestCase):
 
     def test_draft_without_memo_forbids_invented_anecdote(self):
         prompt = radio.build_draft_prompt({"title": "토큰"}, None, ["가" * 2900], 39)
-        self.assertIn("지어내지 말고", prompt)
+        self.assertIn("지어내지 않는다", prompt)
+        self.assertIn("15초 안", prompt)
         self.assertIn("[확인 필요]", prompt)
-        self.assertIn("2,610~3,190자", prompt)
+        self.assertIn("2,175~3,045자", prompt)
 
     def test_draft_gets_source_article_body(self):
         art = self.tmp / "a.ko.md"
