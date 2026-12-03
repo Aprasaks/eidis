@@ -421,7 +421,7 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
         "폰에 저장된 레터 현황 · \($0.receivedAt.formatted(.dateTime.month().day().hour().minute()))"
     } ?? "레터 현황 확인 전"
 
-    func refreshLetter() {
+    func refreshLetter(force: Bool = false) {
         guard !letterLoading else { return }
         guard connected || remembered else { letterStatus = "맥북을 먼저 한 번 등록해 주세요"; return }
         let id = UUID().uuidString
@@ -443,6 +443,102 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
             self.letterReceivedAt = now
             JARVISLetterCache.save(snapshot, at: now)
             self.letterStatus = "맥 이디스 레터 보드 · \(now.formatted(.dateTime.hour().minute())) 받음"
+        }
+    }
+
+    // MARK: 레터 탭 · 초안 승인·보류·프리뷰, 구독자 전체 명단·해지 (Mac: JarvisLetterPhone.swift)
+
+    @Published private(set) var letterDrafts: [JARVISLetterDraft] = []
+    @Published private(set) var letterDraftNote: String?
+    @Published private(set) var letterDraftsLoading = false
+    /// 승인·보류·해지를 처리 중인 항목 (slug 또는 구독자 id)
+    @Published private(set) var letterActing: String?
+    @Published var letterMessage: String?
+    /// [id, 전체 이메일, 가입일]
+    @Published private(set) var letterSubscriberRows: [[String]]?
+    @Published private(set) var letterSubscribersLoading = false
+    @Published private(set) var letterPreview: JARVISLetterPreview?
+    @Published private(set) var letterPreviewLoading: String?
+
+    private func letterSend(_ fields: [String: Any], timeout: Double,
+                            completion: @escaping (JARVISLetterReply?) -> Void) {
+        guard connected || remembered else { letterMessage = "맥북을 먼저 한 번 등록해 주세요"; completion(nil); return }
+        let id = UUID().uuidString
+        var object = fields
+        object["kind"] = "letterRequest"
+        object["requestID"] = id
+        sendToMac(object, id: id, expect: "letterReply", timeout: timeout) { data in
+            completion(data.flatMap { try? JSONDecoder().decode(JARVISLetterReply.self, from: $0) })
+        }
+    }
+
+    func refreshLetterDrafts() {
+        guard !letterDraftsLoading else { return }
+        letterDraftsLoading = true
+        letterSend(["action": "list"], timeout: 60) { [weak self] reply in
+            guard let self else { return }
+            self.letterDraftsLoading = false
+            guard let reply else { self.letterDraftNote = "맥 응답 없음 · 맥북이 켜져 있는지 확인해 주세요"; return }
+            self.letterDrafts = reply.items ?? []
+            self.letterDraftNote = reply.note
+        }
+    }
+
+    /// 승인·보류. 폰이 본 버전(digest)에만 묶인다.
+    func decideLetter(_ draft: JARVISLetterDraft, approve: Bool) {
+        guard letterActing == nil else { return }
+        letterActing = draft.slug
+        letterMessage = approve ? "'\(draft.title)' 게시하는 중… (빌드·업로드 30초쯤)" : "보류를 맥으로 보내는 중…"
+        letterSend(["action": approve ? "approve" : "hold", "type": draft.type, "date": draft.date, "slug": draft.slug,
+                    "digest": draft.digest, "ownerApproved": true], timeout: 300) { [weak self] reply in
+            guard let self else { return }
+            self.letterActing = nil
+            guard let reply else {
+                self.letterMessage = "맥북 답을 못 받았어요. 새로고침해서 처리됐는지 확인해 주세요"
+                return
+            }
+            if let items = reply.items { self.letterDrafts = items }
+            self.letterMessage = reply.message
+            if approve { self.refreshLetter(force: true) }
+        }
+    }
+
+    func loadLetterPreview(_ draft: JARVISLetterDraft) {
+        guard letterPreviewLoading == nil else { return }
+        letterPreviewLoading = draft.slug
+        letterSend(["action": "preview", "date": draft.date, "slug": draft.slug], timeout: 45) { [weak self] reply in
+            guard let self else { return }
+            self.letterPreviewLoading = nil
+            if let preview = reply?.preview { self.letterPreview = preview } else {
+                self.letterMessage = reply?.message ?? "프리뷰를 받지 못했어요"
+            }
+        }
+    }
+
+    func closeLetterPreview() { letterPreview = nil }
+
+    func refreshLetterSubscribers() {
+        guard !letterSubscribersLoading else { return }
+        letterSubscribersLoading = true
+        letterSend(["action": "subscribers"], timeout: 40) { [weak self] reply in
+            guard let self else { return }
+            self.letterSubscribersLoading = false
+            if let rows = reply?.subscribers { self.letterSubscriberRows = rows }
+            else { self.letterMessage = reply?.subscribersError ?? "구독자 명단을 받지 못했어요" }
+        }
+    }
+
+    /// 해지: 폰에서 본 id와 주소를 함께 보낸다 (맥이 지금 명단과 같은지 확인한 뒤 해지).
+    func unsubscribeLetter(id: String, email: String) {
+        guard letterActing == nil else { return }
+        letterActing = id
+        letterMessage = "\(email) 해지하는 중…"
+        letterSend(["action": "unsubscribe", "id": id, "email": email, "ownerApproved": true], timeout: 45) { [weak self] reply in
+            guard let self else { return }
+            self.letterActing = nil
+            self.letterMessage = reply?.message ?? "맥북 답을 못 받았어요. 새로고침해서 확인해 주세요"
+            if let rows = reply?.subscribers { self.letterSubscriberRows = rows }
+            self.refreshLetter(force: true)
         }
     }
 
@@ -915,7 +1011,7 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
         }
         guard connected, trustedPeer == peer else { return }
         // SNS 응답: 기다리던 requestID일 때만 전달한다.
-        if kind == "socialSnapshot" || kind == "socialApprovalResult" || kind == "pushRegistered" || kind == "planDocs" || kind == "chatReply" || kind == "stockSnapshot" || kind == "learningReply" || kind == "snsPauseReply" || kind == "wikiReply" || kind == "letterSnapshot" {
+        if kind == "socialSnapshot" || kind == "socialApprovalResult" || kind == "pushRegistered" || kind == "planDocs" || kind == "chatReply" || kind == "stockSnapshot" || kind == "learningReply" || kind == "snsPauseReply" || kind == "wikiReply" || kind == "letterSnapshot" || kind == "letterReply" {
             if let id = object["requestID"] as? String { deliverMacReply(id, data) }
             return
         }

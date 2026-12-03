@@ -5,7 +5,8 @@ import Foundation
 /// - 08:30~20:00 사이 하루 한 번. 맥이 08:30에 잠들어 있었으면 깨어난 뒤 20:00 전에 돈다.
 /// - 전용 클론 ~/.jarvis-lab/letter/DECHIVE-LETTER 를 origin/main으로 맞춘 뒤
 ///   automation/local/run-daily.sh 실행 → Claude가 automation/DAILY_EDITOR.md대로
-///   기사 3~5편(실제 사진 + 모자라면 Codex 보충 이미지)을 쓰고 빌드 통과 후 main에 푸시 → Vercel 배포.
+///   기사 3~5편(실제 사진 + 모자라면 Codex 보충 이미지)을 초안으로 쓰고 main에 푸시 (공개 안 됨).
+///   DECHIVE가 아이폰에서 승인한 초안만 JarvisLetterPhone이 게시한다.
 /// - 발행호·이메일 발송은 하지 않는다. DECHIVE가 요청할 때만 따로 한다.
 /// - 끝나면 폰 알림 한 번(결과 첫 줄). 실패해도 그날 다시 돌리지 않는다(앱 재시작으로 끊긴 경우만 한 번 더).
 /// - 기록: ~/.jarvis-lab/letter/runs/<날짜>.json · 로그: ~/.jarvis-lab/letter/logs/<날짜>.log
@@ -173,7 +174,8 @@ final class JarvisLetterDaily {
         Self.updateRecord(day, ["state": ok ? "done" : "failed", "exitCode": Int(code), "summary": first,
                                 "finishedAt": now])
         if ok {
-            JarvisPushNotifier.shared.send(title: "LETTER · 오늘 기사", body: first + " · letter.dechive.app", page: "core")
+            // 2026-12-03: 초안까지만 만든다. 게시는 DECHIVE가 아이폰 레터 탭에서 승인한 것만.
+            JarvisPushNotifier.shared.send(title: "LETTER · 오늘 초안", body: first + " · 레터 탭에서 보고 승인해 주세요", page: "letter")
         } else {
             JarvisPushNotifier.shared.send(title: "LETTER 자동 편집 실패",
                                            body: "오늘 기사를 올리지 못했어요 (코드 \(code)). 로그: ~/.jarvis-lab/letter/logs/\(day).log",

@@ -224,6 +224,9 @@ final class JarvisMacNearbyCalendar: NSObject, ObservableObject {
                 } else if kind == JarvisLetterRemote.requestKind {
                     // 레터 탭: 구독자·승인 기사·오늘 자동 편집 흐름 (읽기 전용)
                     response = await JarvisLetterRemote.snapshot(requestID: id)
+                } else if kind == JarvisLetterPhone.requestKind {
+                    // 레터 탭: 초안 승인·보류·프리뷰, 전체 구독자 명단·해지
+                    response = await JarvisLetterPhone.shared.handle(request, requestID: id)
                 } else if kind == JarvisWikiApprovals.requestKind {
                     // 승인 탭 Wiki: 이디스가 준비한 위키 초안 → 승인하면 이디스 계정으로 발행
                     response = await JarvisWikiApprovals.shared.handle(request, requestID: id)
@@ -471,6 +474,13 @@ final class JarvisMacNearbyCalendar: NSObject, ObservableObject {
         if kind == JarvisLetterRemote.requestKind {
             guard let id = object["requestID"] as? String, UUID(uuidString: id) != nil else { return }
             let response = await JarvisLetterRemote.snapshot(requestID: id)
+            if authorized.contains(remote) { send(response, to: [remote]) }
+            return
+        }
+        if kind == JarvisLetterPhone.requestKind {
+            guard let id = object["requestID"] as? String, UUID(uuidString: id) != nil,
+                  authorized.contains(remote) else { return }
+            let response = await JarvisLetterPhone.shared.handle(object, requestID: id)
             if authorized.contains(remote) { send(response, to: [remote]) }
             return
         }

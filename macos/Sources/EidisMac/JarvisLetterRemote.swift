@@ -12,6 +12,9 @@ enum JarvisLetterRemote {
     static let requestKind = "letterSnapshotRequest"
     private static var cache: (at: Date, body: [String: Any])?
 
+    /// 폰에서 승인·해지하면 다음 요청 때 새로 받는다.
+    static func invalidate() { cache = nil }
+
     /// kind "letterSnapshotRequest" → "letterSnapshot". 사이트 API를 아끼려고 60초 캐시.
     static func snapshot(requestID: String) async -> [String: Any] {
         var reply: [String: Any] = ["kind": "letterSnapshot", "requestID": requestID]

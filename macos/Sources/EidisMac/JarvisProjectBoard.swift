@@ -348,14 +348,18 @@ final class JarvisProjectBoard: ObservableObject {
         let publishNote: String = todayCount > 0 ? "오늘 \(todayCount)편" : ""
         let publishState: String = todayCount > 0 ? "done" : edit
         let issueNote: String = realIssues == 0 ? "아직 0호" : "\(realIssues)호"
+        // 2026-12-03: 초안 → DECHIVE 아이폰 승인 → 게시
+        let waiting: Int = JarvisLetterPhone.items(root: repo).filter { $0.status == "pending" }.count
+        let approveNote: String = waiting > 0 ? "\(waiting)건 대기" : ""
+        let approveState: String = waiting > 0 ? "wait" : (edit == "done" ? "done" : "idle")
         let raw: [[String]] = [   // [아이콘, 이름, 하는 일, 언제, 메모, 상태]
             ["radar", "수집", "RADAR · GitHub", "07:15 · 19:15", radarNote, radarState],
             ["check", "원문 확인", "Claude · 공식 원문", "08:30~", startedAt, edit],
             ["camera", "실제 사진", "Chrome 캡처 · 공식 이미지", "", "", edit],
             ["spark", "보충 이미지", "Codex CLI", "", "", edit],
             ["pen", "집필", "Claude · DECHIVE 기준", "", "", edit],
-            ["rocket", "빌드·게시", "GitHub → Vercel", "", publishNote, publishState],
-            ["phone", "알림", "EIDIS → iPhone", "", "", edit == "fail" ? "fail" : edit],
+            ["phone", "아이폰 승인", "DECHIVE · 레터 탭", "", approveNote, approveState],
+            ["rocket", "빌드·게시", "승인한 것만 → Vercel", "", publishNote, publishState],
             ["mail", "발행호·발송", "DECHIVE가 말할 때", "주 1회", issueNote, "wait"],
         ]
         let flow: [[String]] = raw.map { (row: [String]) -> [String] in   // 실패는 처음 단계(원문 확인)에만 표시하고, 그 뒤는 돌지 않은 단계로 둔다
