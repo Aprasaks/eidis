@@ -14,6 +14,10 @@ struct JARVISSocialSnapshot: Decodable {
         let waitingApprovals: Int?
         let approvedTitle: String?
         let youtubeSubscribers: Int?
+        // 2026-12-03: 유튜브 화면용 (이전 Mac 빌드에서는 없음)
+        let youtubeYesterday: Int?
+        let youtubeViews: Int?
+        let youtubeVideos: Int?
     }
 
     /// 위젯에 보낼 요약 (실제로 받은 값만)

@@ -84,6 +84,8 @@ struct JARVISHomeView: View {
                             JARVISCalendarView(store: calendar, nearby: nearby)
                         } else if selectedPage == .alarm {
                             JARVISAlarmView(store: alarms)
+                        } else if selectedPage == .youtube {
+                            JARVISYouTubeView(nearby: nearby)
                         } else if selectedPage == .letter {
                             JARVISLetterTabView(nearby: nearby)
                         } else if selectedPage == .dashboard {
@@ -188,7 +190,7 @@ struct JARVISHomeView: View {
                 .tracking(4)
                 .shadow(color: Color(red: 1, green: 0.9, blue: 0.75).opacity(0.6), radius: 9)
             Spacer()
-            if selectedPage != .core && selectedPage != .alarm && selectedPage != .calendar {
+            if ![.core, .alarm, .calendar, .youtube].contains(selectedPage) {
                 Text(selectedPage.title)
                     .font(JARVISRoom.hand(26))
                     .shadow(color: .black.opacity(0.5), radius: 8)
@@ -276,7 +278,7 @@ struct JARVISHomeView: View {
         case .stocks: page = .stocks
         case .social: page = .social
         case .chat: withAnimation(.easeOut(duration: 0.3)) { chatOpen = true }; return
-        case .youtube: openURL(Self.youtubeStudio); return
+        case .youtube: page = .youtube
         }
         if let page { withAnimation(.easeInOut(duration: 0.35)) { selectedPage = page } }
     }

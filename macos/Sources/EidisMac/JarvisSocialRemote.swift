@@ -142,6 +142,11 @@ enum JarvisSocialRemote {
         if let title = queue.approvedTitle { summary["approvedTitle"] = title }
         let today = JarvisGrowthLog.formatter().string(from: Date())
         if let subs = JarvisGrowthLog.shared.days[today]?["youtubeSubscribers"] { summary["youtubeSubscribers"] = subs }
+        // 2026-12-03: 아이폰 유튜브 화면용 — 어제 구독자(증감 계산), 총 조회수, 영상 수
+        let yesterday = JarvisGrowthLog.formatter().string(from: Date().addingTimeInterval(-86_400))
+        if let value = JarvisGrowthLog.shared.days[yesterday]?["youtubeSubscribers"] { summary["youtubeYesterday"] = value }
+        if let value = JarvisGrowthLog.shared.days[today]?["youtubeViews"] { summary["youtubeViews"] = value }
+        if let value = JarvisGrowthLog.shared.days[today]?["youtubeVideos"] { summary["youtubeVideos"] = value }
         reply["summary"] = summary
         return reply
     }

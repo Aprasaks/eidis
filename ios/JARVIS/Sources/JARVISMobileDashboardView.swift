@@ -3,7 +3,7 @@ import SwiftUI
 /// Touch and voice both navigate to the same real data surfaces.
 /// A view being available never implies that the Mac data is connected.
 enum JARVISMobilePage: String, CaseIterable, Identifiable {
-    case core, dashboard, alarm, calendar, letter, approval, memory, stocks, projects, knowledge, social, news, system
+    case core, dashboard, alarm, calendar, letter, youtube, approval, memory, stocks, projects, knowledge, social, news, system
 
     var id: String { rawValue }
 
@@ -30,6 +30,7 @@ enum JARVISMobilePage: String, CaseIterable, Identifiable {
         case .dashboard: "전체 현황"
         case .calendar: "일정"
         case .letter: "레터"
+        case .youtube: "유튜브"
         case .alarm: "알람"
         case .approval: "승인"
         case .memory: "기억"
@@ -48,6 +49,7 @@ enum JARVISMobilePage: String, CaseIterable, Identifiable {
         case .dashboard: "square.grid.2x2"
         case .calendar: "calendar"
         case .letter: "envelope.open"
+        case .youtube: "play.rectangle"
         case .alarm: "alarm"
         case .approval: "checkmark.seal"
         case .memory: "brain.head.profile"
@@ -66,6 +68,7 @@ enum JARVISMobilePage: String, CaseIterable, Identifiable {
         case .dashboard: "전체 정보를 한눈에"
         case .calendar: "EIDIS 자체 일정"
         case .letter: "DECHIVE LETTER 구독자·자동 편집"
+        case .youtube: "구독자 수와 칠판 메모"
         case .alarm: "이디스 기상 알람"
         case .approval: "승인 기다리는 게시물"
         case .memory: "기획서와 주식"
@@ -84,6 +87,7 @@ enum JARVISMobilePage: String, CaseIterable, Identifiable {
         case .dashboard: "맥 데이터 연결 준비 중"
         case .calendar: "EIDIS 자체 일정 저장소 · 이 아이폰"
         case .letter: "맥 이디스 레터 보드 · 읽기 전용"
+        case .youtube: "맥 이디스 성장 기록 · YouTube 구독자"
         case .alarm: "EIDIS 자체 알람 · iPhone 시스템"
         case .approval: "SNS 캐러셀 · 지식 글 승인"
         case .memory: "맥 이디스 기획서 · 주식"
@@ -121,6 +125,9 @@ enum JARVISMobilePage: String, CaseIterable, Identifiable {
         }
         if ["레터", "뉴스레터", "letter", "구독자"].contains(where: text.contains) {
             return .letter
+        }
+        if ["유튜브", "youtube"].contains(where: text.contains) {
+            return .youtube
         }
         if ["승인", "검토할", "결재"].contains(where: text.contains) {
             return .approval
