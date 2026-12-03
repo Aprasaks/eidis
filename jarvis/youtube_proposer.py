@@ -304,8 +304,7 @@ class YouTubeTitleProposer:
         now = now or _now()
         if os.environ.get("EIDIS_YOUTUBE_PROPOSER", "1") == "0":
             return False
-        if now.astimezone(KST).hour < 7:
-            return False
+        # 2026-12-04: 시각 제한 없음. 밤 사슬(youtube_night)이 레터 다음 차례에 부른다.
         s = self.state()
         failed = _parse(s.get("last_failure_at"))
         if failed and now - failed < RETRY_AFTER:

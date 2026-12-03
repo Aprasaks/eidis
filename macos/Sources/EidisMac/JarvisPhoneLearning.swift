@@ -2,7 +2,7 @@ import Foundation
 
 /// 기획서 P7 M3 · 폰 대화 학습 (승인형).
 ///
-/// 낮에 폰 이디스와 나눈 대화(~/.jarvis-lab/phone-chat/날짜.jsonl)에서, 밤(03:00~07:00)에 로컬 Qwen이
+/// 낮에 폰 이디스와 나눈 대화(~/.jarvis-lab/phone-chat/날짜.jsonl)에서, 밤 사슬 마지막(00:10~06:00, 앞 작업이 끝난 뒤)에 로컬 Qwen이
 /// "오래 기억할 만한 선호·원칙·목표"만 후보로 뽑는다. 후보는 기존 승인형 학습 저장소(/api/learning)의
 /// "pending"으로 들어가고, DECHIVE가 폰 승인 탭에서 승인한 것만 기억이 된다. 모델 자체는 학습시키지 않는다.
 @MainActor
@@ -21,23 +21,27 @@ final class JarvisPhoneLearning {
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.runIfDue()
-                do { try await Task.sleep(for: .seconds(600)) } catch { return }
+                do { try await Task.sleep(for: .seconds(60)) } catch { return }
             }
         }
     }
 
+    /// 2026-12-04 밤 사슬 ⑦ (마지막): 앞 작업이 다 끝나면 하루 한 번. 알림은 따로 안 보내고 06:00 알람에 같이 센다.
+    private(set) var running = false
+    private static let nightKey = "eidis.phoneLearning.night."
+    private static let countKey = "eidis.phoneLearning.lastNightCount"
+
+    func ranNight(_ day: String) -> Bool { UserDefaults.standard.bool(forKey: Self.nightKey + day) }
+    var lastNightCount: Int { UserDefaults.standard.integer(forKey: Self.countKey) }
+
     private func runIfDue() async {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Asia/Seoul")!
-        let hour = calendar.component(.hour, from: Date())
-        // 밤 지식 작업(00~01시)·캐러셀(01:30~02:30)이 끝난 뒤, DECHIVE가 일어나기 전
-        guard (3..<7).contains(hour), !JarvisAgentTerminalBay.shared.nightShiftRunning else { return }
+        let day = JarvisKnowledgeDailyBudget.dayKey(at: Date())
+        guard !running, !ranNight(day), EidisNightChain.mayStart(.phoneMemory) else { return }
+        running = true
         let added = await extractNewLines()
-        if added > 0 {
-            JarvisPushNotifier.shared.send(title: "🧠 기억할까요? \(added)개",
-                                           body: "어제 폰 대화에서 기억 후보를 찾았어요. 승인 탭에서 고르면 그것만 기억해요.",
-                                           page: "approval")
-        }
+        running = false
+        UserDefaults.standard.set(added, forKey: Self.countKey)
+        UserDefaults.standard.set(true, forKey: Self.nightKey + day)
     }
 
     /// 아직 안 읽은 대화 줄만 읽어서 후보를 만든다. 만든 후보 수를 돌려준다.

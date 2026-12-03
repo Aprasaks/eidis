@@ -72,12 +72,12 @@ extension JarvisProjectBoard {
 
     /// 오늘 위키 글이 어디까지 왔는지 한 줄 (창문 "다음 →" 자리)
     nonisolated static func wikiStatusLine(_ w: WikiFacts) -> String {
-        let topic = (w.nextTopics.first?["title"] as? String).map { "다음 주제 " + $0 + " · 01:00" }
+        let topic = (w.nextTopics.first?["title"] as? String).map { "다음 주제 " + $0 + " · 오늘 밤" }
         guard let item = w.item else { return topic ?? "다음 주제 없음 · 후보를 골라 주세요" }
         let t = JarvisWikiNightShift.topicPart(of: item.title)
         switch item.status {
         case "ready": return t + " · 승인 대기"
-        case "approved": return t + " · 승인됨, " + (item.publishDay == JarvisWikiNightShift.dayKey() ? "오늘" : "내일") + " 21:30 발행"
+        case "approved": return t + " · 승인됨, 밤 00:00 발행"
         case "published": return topic ?? (t + " · 발행됨")
         case "failed": return t + " · 발행 실패"
         case "makeFailed": return t + " · 제작 실패"
@@ -183,19 +183,19 @@ extension JarvisProjectBoard {
         }
         let s7: [String] = switch status {
         case "published": ["발행됨", "done"]
-        case "approved": [(w.item?.publishDay == JarvisWikiNightShift.dayKey() ? "오늘" : "내일") + " 21:30 예정", "wait"]
+        case "approved": ["밤 00:00 예정", "wait"]
         case "failed": ["발행 실패", "fail"]
         default: ["–", "idle"]
         }
         let s8: [String] = status == "published" ? ["dechive.wiki 반영", "done"] : ["–", "idle"]
         return [
-            ["pen", "초안 쓰기", "Codex", "01:00", s1[0], s1[1]],
-            ["camera", "이미지", "EIDIS · Wikimedia", "01:00", s2[0], s2[1]],
-            ["check", "출처 확인", "Claude", "02:00", s3[0], s3[1]],
-            ["spark", "다음 주제 3개", "Claude", "02:00", s4[0], s4[1]],
-            ["radar", "편집실 올리기", "EIDIS", "02:00", s5[0], s5[1]],
-            ["phone", "승인", "DECHIVE · 폰", "21:00까지", s6[0], s6[1]],
-            ["rocket", "위키 발행", "EIDIS", "21:30", s7[0], s7[1]],
+            ["pen", "초안 쓰기", "Codex", "사슬②", s1[0], s1[1]],
+            ["camera", "이미지", "EIDIS · Wikimedia", "사슬②", s2[0], s2[1]],
+            ["check", "출처 확인", "Claude", "사슬③", s3[0], s3[1]],
+            ["spark", "다음 주제 3개", "Claude", "사슬③", s4[0], s4[1]],
+            ["radar", "편집실 올리기", "EIDIS", "사슬③", s5[0], s5[1]],
+            ["phone", "승인", "DECHIVE · 폰", "06:00~", s6[0], s6[1]],
+            ["rocket", "위키 발행", "EIDIS", "00:00", s7[0], s7[1]],
             ["globe", "사이트 반영", "Vercel", "발행 직후", s8[0], s8[1]],
         ]
     }

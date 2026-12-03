@@ -29,11 +29,16 @@ struct JarvisKnowledgeInventory: Decodable {
 }
 
 enum JarvisKnowledgeNightPolicy {
+    /// 2026-12-04 밤 사슬 ①: 00:10에 시작, 01:10 마감 (00:00은 위키·인스타 발행 시간).
+    static let startMinute = 10
+    static let deadlineMinute = 70
+
     static func deadline(at date: Date) -> Date? {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Seoul")!
-        guard calendar.component(.hour, from: date) == 0 else { return nil }
-        return calendar.date(byAdding: .hour, value: 1, to: calendar.startOfDay(for: date))
+        let minute = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
+        guard (startMinute..<deadlineMinute).contains(minute) else { return nil }
+        return calendar.startOfDay(for: date).addingTimeInterval(TimeInterval(deadlineMinute * 60))
     }
     static func mayStart(at now: Date, deadline: Date) -> Bool {
         // No new generation in the final five minutes.

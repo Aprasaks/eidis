@@ -1,17 +1,21 @@
 import Foundation
 
-/// dechive.wiki 야간 제작·발행 일정 (2026-11-30 DECHIVE 합의, 모두 KST).
+/// dechive.wiki 야간 제작·발행 일정 (2026-11-30 DECHIVE 합의 → 2026-12-04 밤 사슬로 바꿈, 모두 KST).
 ///
-/// - 00:00~01:00 Knowledge 3편 (Codex · JarvisAgentTerminalBay, 그대로)
-/// - 01:00~02:00 위키 초안 1편 (Codex · 이 파일). 주제 = next-topics.json에서 아직 초안이 없는 첫 항목.
+/// 2026-12-04: 맥은 00:00~09:00만 켜져 있다고 본다. 시간표 전체는 EidisNightChain.
+/// - 00:00 위키 발행 (전날 폰으로 승인한 묶음) → 인스타 (위키 발행 뒤) → 06:00 Threads.
+/// - 00:10 Knowledge 3편 (Codex · JarvisAgentTerminalBay) → 끝나면 위키 초안 → 끝나면 Claude 검증·SNS.
+/// - 승인 마감 23:59: 그날 승인한 건 다음 00:00에 나간다. 06:00 폰 알람 하나 (밤새 한 일 + 승인 대기).
+///
+/// - 위키 초안 1편 (Codex · 이 파일). 주제 = next-topics.json에서 아직 초안이 없는 첫 항목.
 ///               ~/.jarvis-lab/wiki/drafts/<slug>/ 에 eidis_studio.py 형식(article.md + package.json)으로 쓴다.
-/// - 02:00~03:00 Claude 한 번: 초안 사실 확인·수정 + 같은 글로 인스타 캐러셀·Threads 글
+/// - 초안 다음 Claude 한 번: 초안 사실 확인·수정 + 같은 글로 인스타 캐러셀·Threads 글
 ///               (JarvisCarouselRunner.startWikiBundle). 통과하면 편집실에 --publish 없이 검토 단계까지만 올린다.
 /// - 아침: 폰 승인 탭 Wiki에 묶음(위키 글 + 캐러셀 + Threads) 하나. 승인 한 번이 셋 모두를 덮는다 (digest 하나).
-/// - 21:30 위키 발행 (eidis_studio.py --publish → JarvisWikiPublisher가 dechive.wiki에 배포)
-///   22:00 인스타 (JarvisInstagramPublisher · 위키가 발행된 묶음만), 다음 날 09:00 Threads.
-/// - 21:00까지 승인되지 않으면 다음 날 같은 시각으로 넘어간다. 늦게 몰래 올리지 않는다.
-/// - 알림: 08:00 "승인 대기: Knowledge n편 · Wiki n편"(기다리는 게 있을 때만), 20:00 "Wiki 마감 1시간 전"(위키가 아직 미승인일 때만).
+/// - 00:00 위키 발행 (eidis_studio.py --publish → JarvisWikiPublisher가 dechive.wiki에 배포)
+///   이어서 인스타 (JarvisInstagramPublisher · 위키가 발행된 묶음만), 06:00 Threads.
+/// - 23:59까지 승인되지 않으면 다음 00:00으로 넘어간다. 늦게 몰래 올리지 않는다.
+/// - 알림: 06:00 하나 (EidisNightChain: 밤새 한 일 + 승인 대기). 예전 08:00·20:00 알림은 없앴다.
 ///
 /// 모든 공개 게시는 DECHIVE의 폰 승인 뒤에만 일어난다. 편집실 비밀번호는 eidis_studio.py가 키체인에서 직접 읽는다.
 @MainActor
@@ -19,12 +23,11 @@ final class JarvisWikiNightShift: ObservableObject {
     static let shared = JarvisWikiNightShift()
 
     // MARK: 시간표 (KST, 하루 중 분)
-    nonisolated static let draftWindow = 60..<120          // 01:00~02:00 Codex 집필
-    nonisolated static let verifyWindow = 120..<180        // 02:00~03:00 Claude 검증·SNS
-    nonisolated static let approvalDeadline = 21 * 60      // 21:00 승인 마감
-    nonisolated static let publishWindow = (21 * 60 + 30)..<(22 * 60)   // 21:30 위키 발행
-    nonisolated static let morningReminder = (8 * 60)..<(9 * 60)
-    nonisolated static let eveningReminder = (20 * 60)..<(21 * 60)
+    // 2026-12-04 밤 사슬: 초안·검증은 시각 대신 차례(EidisNightChain), 발행은 00:00
+    nonisolated static let draftWindow = EidisNightChain.chainWindow     // Knowledge가 끝나면 Codex 집필
+    nonisolated static let verifyWindow = EidisNightChain.chainWindow    // 초안이 끝나면 Claude 검증·SNS
+    nonisolated static let approvalDeadline = 24 * 60      // 23:59 승인 마감 → 다음 00:00 발행
+    nonisolated static let publishWindow = EidisNightChain.publishWindow // 00:00 위키 발행
     nonisolated static let codexLimit: TimeInterval = 55 * 60
 
     nonisolated static let home = FileManager.default.homeDirectoryForCurrentUser
@@ -37,7 +40,7 @@ final class JarvisWikiNightShift: ObservableObject {
     nonisolated static let siteSnapshot = home.appendingPathComponent("Desktop/dechive-wiki-site/content/snapshot.json")
     nonisolated static let seoul = TimeZone(identifier: "Asia/Seoul")!
 
-    @Published private(set) var status = "01:00 위키 집필 대기"
+    @Published private(set) var status = "밤 사슬 위키 집필 대기"
     @Published private(set) var drafting = false
     @Published private(set) var draftingTitle: String?
 
@@ -54,15 +57,14 @@ final class JarvisWikiNightShift: ObservableObject {
                 do { try await Task.sleep(for: .seconds(60)) } catch { return }
             }
         }
-        NSLog("EIDIS wiki night shift active (KST 01:00 Codex draft · 02:00 Claude check+SNS · 21:30 publish after phone approval)")
+        NSLog("EIDIS wiki night shift active (KST 00:00 publish after phone approval · night chain Codex draft → Claude check+SNS)")
     }
 
     private func tick() async {
         let minutes = Self.minutes()
-        if Self.draftWindow.contains(minutes) { startDraftIfDue() }
+        if EidisNightChain.mayStart(.wikiDraft, minute: minutes) { startDraftIfDue() }
         if Self.publishWindow.contains(minutes) { await publishApprovedIfDue() }
-        if Self.morningReminder.contains(minutes) { morningReminderIfDue() }
-        if Self.eveningReminder.contains(minutes) { eveningReminderIfDue() }
+        // 아침 승인 알림·저녁 마감 알림은 EidisNightChain의 06:00 알람 하나로 합쳤다 (2026-12-04)
         checkMissedPublishWindow()
     }
 
@@ -89,10 +91,9 @@ final class JarvisWikiNightShift: ObservableObject {
         return calendar.startOfDay(for: date).addingTimeInterval(TimeInterval(minute * 60))
     }
 
-    /// 승인 시각으로 정해지는 위키 발행일: 그날 21:00 전 승인이면 그날 21:30, 아니면 다음 날 21:30.
+    /// 승인 시각으로 정해지는 위키 발행일: 그날 23:59까지 승인하면 다음 날 00:00 (2026-12-04).
     nonisolated static func publishDay(approvedAt: Date) -> String {
-        if approvedAt < at(approvalDeadline, on: approvedAt) { return dayKey(approvedAt) }
-        return dayKey(approvedAt.addingTimeInterval(24 * 3600))
+        dayKey(at(approvalDeadline, on: approvedAt))
     }
 
     // MARK: - 주제
@@ -565,46 +566,20 @@ final class JarvisWikiNightShift: ObservableObject {
             if ok {
                 JarvisWikiApprovals.writeDecision(slug, ["publishedDay": today])
                 Self.removeTopic(slug: slug)
-                JarvisCompletionNotices.shared.announce(agent: "WIKI", text: "위키 글 '\(item.title)'을 21:30에 발행했어요. 인스타는 22:00, Threads는 내일 09:00에 올라가요.",
+                JarvisCompletionNotices.shared.announce(agent: "WIKI", text: "위키 글 '\(item.title)'을 00:00에 발행했어요. 인스타는 곧, Threads는 06:00에 올라가요.",
                                                        pushTitle: "EIDIS · DECHIVE.WIKI", page: "approval")
                 await JarvisWikiPublisher.shared.tick()
             } else {
                 JarvisWikiApprovals.writeDecision(slug, ["publishFailed": true])
-                NSLog("EIDIS wiki 21:30 publish failed: %@", tail)
-                JarvisCompletionNotices.shared.announce(agent: "WIKI", text: "위키 글 '\(item.title)' 21:30 발행이 실패했어요. 인스타·Threads도 올리지 않아요. 폰에서 다시 승인하면 다음 날 21:30에 시도해요.",
+                NSLog("EIDIS wiki 00:00 publish failed: %@", tail)
+                JarvisCompletionNotices.shared.announce(agent: "WIKI", text: "위키 글 '\(item.title)' 00:00 발행이 실패했어요. 인스타·Threads도 올리지 않아요. 폰에서 다시 승인하면 다음 00:00에 시도해요.",
                                                        pushTitle: "EIDIS · DECHIVE.WIKI", page: "approval")
             }
             return   // 하루에 한 편
         }
     }
 
-    // MARK: - 알림 (하루 한 번씩, 기다리는 게 없으면 안 보낸다)
-
-    private func once(_ name: String) -> Bool {
-        let key = "eidis.wikiNight.\(name).\(Self.dayKey())"
-        guard !UserDefaults.standard.bool(forKey: key) else { return false }
-        UserDefaults.standard.set(true, forKey: key)
-        return true
-    }
-
-    private func morningReminderIfDue() {
-        let knowledge = Self.knowledgeWaitingCount()
-        let wiki = JarvisWikiApprovals.waitingCount()
-        let failed = JarvisWikiApprovals.failedCount()
-        guard knowledge + wiki + failed > 0, once("morning") else { return }
-        JarvisPushNotifier.shared.send(title: "승인 대기: Knowledge \(knowledge)편 · Wiki \(wiki)편" + (failed > 0 ? " · 제작 실패 \(failed)건" : ""),
-                                       body: failed > 0 ? "위키 제작이 실패했어요. 폰 Wiki 탭에서 다시 하기를 누르면 이어서 만들어요." : wiki > 0 ? "위키는 글·인스타·Threads를 한 번에 승인해요. 21:00까지 승인하면 오늘 21:30에 발행돼요." : "폰 승인 탭에서 확인해 주세요.",
-                                       page: "approval")
-    }
-
-    private func eveningReminderIfDue() {
-        guard JarvisWikiApprovals.waitingCount() > 0, once("evening") else { return }
-        JarvisPushNotifier.shared.send(title: "Wiki 마감 1시간 전",
-                                       body: "21:00까지 승인하면 오늘 21:30 위키 · 22:00 인스타 · 내일 09:00 Threads. 지나면 하루씩 미뤄져요.",
-                                       page: "approval")
-    }
-
-    /// 21:30~22:00 사이 맥이 잠들어 발행을 놓쳤으면 다음 날로 넘기고 그 사실만 알린다 (몰래 늦게 올리지 않는다).
+    /// 00:00~00:30 사이 맥이 잠들어 발행을 놓쳤으면 다음 날로 넘기고 그 사실만 알린다 (몰래 늦게 올리지 않는다).
     private func checkMissedPublishWindow() {
         let window = JarvisMissedPostNotice.wiki
         let last = JarvisMissedPostNotice.lastWindow(window)

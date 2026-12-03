@@ -24,7 +24,7 @@ from .google_youtube import (GoogleYouTubeConnection, YouTubeConnectionError,
 
 ROOT = Path.home() / ".jarvis-lab" / "youtube"
 KST = timezone(timedelta(hours=9))
-DAILY_HOUR_KST = 6
+DAILY_HOUR_KST = 6   # 2026-12-04부터 하루 수집은 밤 사슬(youtube_night)이 부른다. 자동 due()는 light만.
 LIGHT_INTERVAL = 6 * 3600
 RETRY_AFTER_FAILURE = 1800
 RETENTION_REFRESH_DAYS = 7
@@ -129,8 +129,6 @@ class YouTubeCollector:
         failed_at = state.get("last_failure_epoch", 0)
         if time.time() - failed_at < RETRY_AFTER_FAILURE:
             return None
-        if now.hour >= DAILY_HOUR_KST and state.get("last_daily") != now.date().isoformat():
-            return "daily"
         if time.time() - state.get("last_light_epoch", 0) >= LIGHT_INTERVAL:
             return "light"
         return None

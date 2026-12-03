@@ -43,7 +43,7 @@ class KnowledgeProgress(unittest.TestCase):
 
 class TopicScout(unittest.TestCase):
     def test_runs_once_at_night_and_only_writes_candidates(self):
-        self.assertIn("(22 * 60)..<(24 * 60)", STATS)
+        self.assertIn("EidisNightChain.mayStart(.topicScout", STATS)   # 2026-12-04 밤 사슬 ⑥
         self.assertIn("JarvisTopicScout.shared.start()", RUNNER)
         self.assertIn("JarvisLocalModelGate.acquire(gate)", STATS)
         run = STATS.split("func run(force: Bool = false)")[1].split("enum JarvisTopicApprovalIntent")[0]

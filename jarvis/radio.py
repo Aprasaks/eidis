@@ -27,7 +27,7 @@ from .youtube_proposer import _first_json, _now, _parse, _write_text, recent_com
 ROOT = Path.home() / ".jarvis-lab" / "radio"
 STUDIO = Path.home() / "Desktop" / "dechive-radio"
 LETTER_DAILY = Path.home() / ".jarvis-lab/letter/DECHIVE-LETTER/editorial/daily"
-RECOMMEND_AFTER_HOUR = 9          # 하루 한 번, 오전 9시 넘어 (다음 날 아침 6:30 회차를 준비할 시간)
+RECOMMEND_AFTER_HOUR = 0          # 2026-12-04: 하루 한 번, 밤 사슬(youtube_night)이 유튜브 다음에 부른다 (예전 오전 9시)
 EP = re.compile(r"EP\.?\s*0*(\d{1,4})", re.I)
 
 

@@ -84,7 +84,7 @@ class Running(unittest.TestCase):
             exp = FakeExperiments()
             p = yp.YouTubeTitleProposer(object(), object(), exp, root=Path(d))
             self.assertTrue(p.due(NOW))                                   # 12:00 KST, 처음
-            self.assertFalse(p.due(datetime(2026, 12, 2, 20, 0, tzinfo=timezone.utc)))   # 05:00 KST
+            self.assertTrue(p.due(datetime(2026, 12, 2, 17, 0, tzinfo=timezone.utc)))    # 02:00 KST: 밤 사슬에서 돈다 (2026-12-04)
             p._save_state(last_run_at=(NOW - timedelta(days=1)).isoformat())
             self.assertFalse(p.due(NOW))                                  # 3일에 한 번
             p._save_state(last_run_at=None)

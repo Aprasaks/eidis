@@ -25,7 +25,7 @@ class CarouselRunnerSafety(unittest.TestCase):
 
     def test_schedule_runs_after_knowledge_and_respects_night_shift(self):
         # 2026-11-30: 01:00 Codex 위키 초안 뒤 02:00~03:00에 그 초안으로 (예전 01:30 발행 글 → 폐지)
-        self.assertIn("(120..<180).contains(minutes)", RUNNER)
+        self.assertIn("guard EidisNightChain.mayStart(.wikiVerify) else { return }", RUNNER)   # 2026-12-04 밤 사슬 ③
         self.assertIn("JarvisWikiNightShift.shared.draftReadyForVerification(day: today)", RUNNER)
         self.assertIn("JarvisAgentTerminalBay.shared.nightShiftRunning", RUNNER)
         self.assertIn("JarvisCarouselRunner.shared.startDailySchedule()", SERVER)

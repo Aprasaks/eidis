@@ -149,8 +149,8 @@ final class JarvisTopicScout {
     nonisolated static let additionsFile = root.appendingPathComponent("catalog/additions.json")
     nonisolated static let letterArticles = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent(".jarvis-lab/letter/DECHIVE-LETTER")
-    /// 22:00~24:00 사이 하루 한 번 (레터 자동 편집은 20:00 전에 끝난다)
-    nonisolated static let window = (22 * 60)..<(24 * 60)
+    /// 2026-12-04 밤 사슬 ⑥: 유튜브가 끝나면 하루 한 번 (00:10~06:00, EidisNightChain)
+    nonisolated static let window = EidisNightChain.chainWindow
 
     struct Candidate: Codable, Equatable {
         var title: String
@@ -177,7 +177,7 @@ final class JarvisTopicScout {
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.tick()
-                do { try await Task.sleep(for: .seconds(300)) } catch { return }
+                do { try await Task.sleep(for: .seconds(60)) } catch { return }
             }
         }
     }
@@ -185,7 +185,7 @@ final class JarvisTopicScout {
     private func tick() async {
         var cal = Calendar(identifier: .gregorian); cal.timeZone = JarvisKnowledgeStats.seoul
         let c = cal.dateComponents([.hour, .minute], from: Date())
-        guard Self.window.contains((c.hour ?? 0) * 60 + (c.minute ?? 0)) else { return }
+        guard EidisNightChain.mayStart(.topicScout, minute: (c.hour ?? 0) * 60 + (c.minute ?? 0)) else { return }
         guard Self.load(JarvisKnowledgeStats.dayKey(Date())) == nil else { return }
         await run()
     }

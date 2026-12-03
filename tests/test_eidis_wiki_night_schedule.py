@@ -19,6 +19,7 @@ def read(p: Path) -> str:
 
 
 NIGHT = read(MAC / "JarvisWikiNightShift.swift")
+CHAIN = read(MAC / "EidisNightChain.swift")
 APPROVALS = read(MAC / "JarvisWikiApprovals.swift")
 RUNNER = read(MAC / "JarvisCarouselRunner.swift")
 TIMELINE = read(MAC / "JarvisDailyTimeline.swift")
@@ -30,12 +31,12 @@ spec.loader.exec_module(checker)
 
 class Schedule(unittest.TestCase):
     def test_windows(self):
-        self.assertIn("draftWindow = 60..<120", NIGHT)
-        self.assertIn("verifyWindow = 120..<180", NIGHT)
-        self.assertIn("approvalDeadline = 21 * 60", NIGHT)
-        self.assertIn("publishWindow = (21 * 60 + 30)..<(22 * 60)", NIGHT)
-        self.assertIn("morningReminder = (8 * 60)..<(9 * 60)", NIGHT)
-        self.assertIn("eveningReminder = (20 * 60)..<(21 * 60)", NIGHT)
+        # 2026-12-04 밤 사슬: 초안은 Knowledge 다음 차례, 발행 00:00, 승인 마감 23:59
+        self.assertIn("if EidisNightChain.mayStart(.wikiDraft, minute: minutes) { startDraftIfDue() }", NIGHT)
+        self.assertIn("approvalDeadline = 24 * 60", NIGHT)
+        self.assertIn("publishWindow = EidisNightChain.publishWindow", NIGHT)
+        self.assertIn("nonisolated static let publishWindow = 0..<30", CHAIN)
+        self.assertNotIn("eveningReminder", NIGHT)
         self.assertIn("JarvisWikiNightShift.shared.start()", RUNNER)
 
     def test_draft_waits_for_knowledge_and_never_publishes(self):
@@ -62,22 +63,22 @@ class Schedule(unittest.TestCase):
         self.assertIn('item.status == "approved"', NIGHT)
         self.assertIn('state["publishAttemptDay"] as? String != today', NIGHT)
         self.assertIn("JarvisWikiPublisher.shared.tick()", NIGHT)
-        self.assertIn("if approvedAt < at(approvalDeadline, on: approvedAt) { return dayKey(approvedAt) }", NIGHT)
+        self.assertIn("dayKey(at(approvalDeadline, on: approvedAt))", NIGHT)   # 그날 승인 → 다음 00:00
 
     def test_reminders_only_when_something_waits(self):
-        self.assertIn("guard knowledge + wiki + failed > 0, once(\"morning\")", NIGHT)
-        self.assertIn('"승인 대기: Knowledge \\(knowledge)편 · Wiki \\(wiki)편"', NIGHT)
-        self.assertIn('guard JarvisWikiApprovals.waitingCount() > 0, once("evening")', NIGHT)
-        self.assertIn('"Wiki 마감 1시간 전"', NIGHT)
+        # 2026-12-04: 08:00·20:00 알림 → 06:00 알람 하나 (밤새 한 일 + 승인 대기)
+        self.assertIn("morningWindow = (6 * 60)..<(9 * 60)", CHAIN)
+        self.assertIn('"밤 근무 끝 · "', CHAIN)
+        self.assertNotIn('"Wiki 마감 1시간 전"', NIGHT)
 
     def test_missed_publish_window_is_announced_not_posted(self):
         src = read(MAC / "JarvisMissedPostNotice.swift")
-        self.assertIn('static let wiki = Window(name: "Wiki", startMinute: 21 * 60 + 30, endMinute: 22 * 60)', src)
+        self.assertIn('static let wiki = Window(name: "Wiki", startMinute: EidisNightChain.publishWindow.lowerBound,', src)
         self.assertIn("eidis.missedPost.Wiki.", NIGHT)
 
     def test_timeline_rows(self):
-        for time, title in (("00:00", "Knowledge 야간 집필"), ("01:00", "Wiki 집필"), ("02:00", "Wiki 검증·SNS"),
-                            ("09:00", "Threads 게시"), ("21:30", "Wiki 발행"), ("22:00", "인스타")):
+        for time, title in (("00:10", "Knowledge 야간 집필"), ("사슬②", "Wiki 집필"), ("사슬③", "Wiki 검증·SNS"),
+                            ("06:00", "Threads 게시"), ("00:00", "Wiki 발행"), ("00:00", "인스타")):
             self.assertIn(f'time: "{time}", title: "{title}"', TIMELINE)
 
     def test_install_waits_for_wiki_draft(self):

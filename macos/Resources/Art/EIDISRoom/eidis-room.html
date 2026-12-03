@@ -690,7 +690,7 @@ void main() {
       + `</div></div>`;
     h += `<div class="sec flow" style="--i:${i++}"><h3>위키 자동화 <small>매일 · 승인한 글만 발행</small></h3>${flowSVG(d.flow || [], false)}</div>`;
     const topics = d.topics || [], recent = d.recent || [];
-    h += `<div><div class="sec topics" style="--i:${i++}"><h3>다음 주제 <small>맨 위부터 01:00</small></h3>`
+    h += `<div><div class="sec topics" style="--i:${i++}"><h3>다음 주제 <small>맨 위부터 · 밤 사슬</small></h3>`
       + (topics.length ? topics.map(([t, note, from], k) => `<div class="cand"><div class="tt"><b>${k + 1}</b>${esc(t)}</div>${from ? `<div class="mt">${esc(from)}</div>` : ""}${note ? `<div class="rs">${esc(note)}</div>` : ""}</div>`).join("")
                      : `<div class="none">다음 주제가 없어요 · 오늘 밤은 쉬어요</div>`)
       + `</div><div class="sec" style="--i:${i++}"><h3>최근 발행</h3><div class="list rec">`

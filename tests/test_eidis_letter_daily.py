@@ -10,8 +10,9 @@ class LetterDailyContract(unittest.TestCase):
     def test_started_with_daily_schedule(self):
         self.assertIn("JarvisLetterDaily.shared.start()", RUNNER)
 
-    def test_window_is_morning_to_evening_kst(self):
-        self.assertIn("(8 * 60 + 30)..<(20 * 60)", SRC)
+    def test_runs_in_night_chain_after_wiki_verify(self):
+        # 2026-12-04: 08:30~20:00 → 밤 사슬 ④ (위키 검증·SNS가 끝나면, 00:10~06:00)
+        self.assertIn("guard EidisNightChain.mayStart(.letter), !running else { return }", SRC)
 
     def test_runs_dedicated_clone_script(self):
         self.assertIn(".jarvis-lab/letter", SRC)

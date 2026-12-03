@@ -374,7 +374,7 @@ final class JarvisProjectBoard: ObservableObject {
         let approveState: String = waiting > 0 ? "wait" : (edit == "done" ? "done" : "idle")
         let raw: [[String]] = [   // [아이콘, 이름, 하는 일, 언제, 메모, 상태]
             ["radar", "수집", "RADAR · GitHub", "07:15 · 19:15", radarNote, radarState],
-            ["check", "원문 확인", "Claude · 공식 원문", "08:30~", startedAt, edit],
+            ["check", "원문 확인", "Claude · 공식 원문", "밤 사슬", startedAt, edit],
             ["camera", "실제 사진", "Chrome 캡처 · 공식 이미지", "", "", edit],
             ["spark", "보충 이미지", "Codex CLI", "", "", edit],
             ["pen", "집필", "Claude · DECHIVE 기준", "", "", edit],

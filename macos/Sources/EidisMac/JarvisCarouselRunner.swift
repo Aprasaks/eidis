@@ -48,7 +48,7 @@ final class JarvisCarouselRunner: ObservableObject {
     @Published private(set) var meta: Meta?
     @Published private(set) var error: String?
     @Published private(set) var updatedAt = Date()
-    @Published private(set) var scheduleStatus = "매일 02:00 KST 위키 검증·SNS 제작 대기"
+    @Published private(set) var scheduleStatus = "밤 사슬 위키 검증·SNS 제작 대기 (초안이 끝나면)"
     /// One live line (thinking / writing progress) so the screen is never silent.
     @Published private(set) var liveStatus: String?
     private var streamingTool: String?
@@ -91,18 +91,18 @@ final class JarvisCarouselRunner: ObservableObject {
                 do { try await Task.sleep(for: .seconds(60)) } catch { return }
             }
         }
-        NSLog("JARVIS SNS carousel scheduler active (KST 02:00-03:00 wiki bundle; review only)")
-        // 위키 야간 일정: 01:00 Codex 초안 · 21:30 승인된 묶음 발행 · 08:00/20:00 알림 (JarvisWikiNightShift)
+        NSLog("JARVIS SNS carousel scheduler active (night chain step 3 after wiki draft; review only)")
+        // 위키 야간 일정: 00:00 승인된 묶음 발행 · 사슬로 Codex 초안 (JarvisWikiNightShift, EidisNightChain)
         JarvisWikiNightShift.shared.start()
-        // DECHIVE LETTER: 08:30~20:00 하루 한 번 기사 자동 편집·게시 (실제 사진, 발송 없음 · JarvisLetterDaily)
+        // DECHIVE LETTER: 밤 사슬 ④ 하루 한 번 기사 자동 편집 (실제 사진, 발송 없음 · JarvisLetterDaily)
         JarvisLetterDaily.shared.start()
-        // dechive.dev 지식 트리: 22:00~24:00 하루 한 번 새 주제 후보 찾기 (후보만, "추가해"라고 해야 트리에 들어간다)
+        // dechive.dev 지식 트리: 밤 사슬 ⑥ 하루 한 번 새 주제 후보 찾기 (후보만, "추가해"라고 해야 트리에 들어간다)
         JarvisTopicScout.shared.start()
-        // 승인된 캐러셀만 22:00~23:30 KST에 Instagram API로 게시 (JarvisInstagramPublisher).
+        // 승인된 캐러셀만 00:00~01:00 KST(위키 발행 뒤)에 Instagram API로 게시 (JarvisInstagramPublisher).
         JarvisInstagramPublisher.shared.startSchedule()
         // 채널 성장 기록 (1시간마다 실제 값, 하루 한 줄 · JarvisGrowthLog)
         JarvisGrowthLog.shared.start()
-        // 승인된 Threads 글은 09:00~11:00 KST에 게시 (JarvisThreadsPublisher)
+        // 승인된 Threads 글은 06:00~08:00 KST에 게시 (JarvisThreadsPublisher)
         JarvisThreadsPublisher.shared.startSchedule()
         // 맥이 잠든 사이 게시 시간을 놓쳤으면 깨어날 때 폰으로 알린다 (몰래 늦게 올리지는 않는다)
         JarvisMissedPostNotice.shared.start()
@@ -112,6 +112,8 @@ final class JarvisCarouselRunner: ObservableObject {
         JarvisWatchers.shared.start()
         // 위키: 맥 편집실에서 발행하면 2분 안에 내보내기 → GitHub push → Vercel 배포 (JarvisWikiPublisher)
         JarvisWikiPublisher.shared.start()
+        // 2026-12-04 밤 사슬: 00:10~06:00 차례 · 유튜브 서버 차례 · 잠자기 막기 · 06:00 폰 알람 하나
+        EidisNightChain.shared.start()
     }
 
     /// 화면이 다시 그려질 때마다 불리므로 포맷터는 한 번만 만든다.
@@ -127,24 +129,32 @@ final class JarvisCarouselRunner: ObservableObject {
         Self.dayFormatter.string(from: date)
     }
 
+    /// 오늘(KST) 밤 사슬로 시작한 검증·SNS 실행이 있나 (끊긴 실행 한 번은 다시 할 수 있으니 2번째부터 "끝").
+    func scheduledRunToday(_ now: Date = Date()) -> Bool {
+        let todays = allMetas().filter { todayKey($0.startedAt) == todayKey(now) && $0.trigger == "schedule" }
+        return todays.contains { $0.status != "interrupted" } || todays.count >= 2
+    }
+
     private func runIfDue() async {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = Self.seoul
         let now = Date()
         let minutes = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
-        guard (120..<180).contains(minutes) else { return }
+        _ = minutes
+        // 2026-12-04 밤 사슬: 위키 초안이 끝나면 바로 (EidisNightChain ③)
+        guard EidisNightChain.mayStart(.wikiVerify) else { return }
         guard !isRunning, !JarvisAgentTerminalBay.shared.nightShiftRunning, !JarvisWikiNightShift.shared.drafting else { return }
         let today = todayKey(now)
         // 앱 설치·재시작으로 끊긴 실행("interrupted")은 오늘 한 번 더 시도한다. 그 밖의 결과는 하루 한 번.
         let todays = allMetas().filter { todayKey($0.startedAt) == today && $0.trigger == "schedule" }
         let ranToday = todays.contains { $0.status != "interrupted" } || todays.count >= 2
-        guard !ranToday else { scheduleStatus = "오늘 02:00 위키 검증·SNS 제작 완료"; return }
+        guard !ranToday else { scheduleStatus = "오늘 밤 위키 검증·SNS 제작 완료"; return }
         // 오늘 밤 01:00 Codex가 쓴 위키 초안으로만 만든다 (예전처럼 이미 발행된 글을 찾지 않는다).
         guard let slug = JarvisWikiNightShift.shared.draftReadyForVerification(day: today) else {
-            scheduleStatus = "오늘 밤 위키 초안 없음 · 02:00 제작 건너뜀"
+            scheduleStatus = "오늘 밤 위키 초안 없음 · 검증·SNS 건너뜀"
             return
         }
-        scheduleStatus = "02:00 위키 검증·SNS 제작 시작"
+        scheduleStatus = "위키 검증·SNS 제작 시작"
         startWikiBundle(slug: slug, trigger: "schedule")
     }
 
@@ -535,14 +545,14 @@ final class JarvisCarouselRunner: ObservableObject {
             }
             stage = .review
             meta?.status = "review"
-            // 아이폰 잠금화면 알림: 검토할 캐러셀이 생겼다. 위키 묶음은 새벽에 울리지 않고 08:00 알림 하나로 모은다.
+            // 아이폰 잠금화면 알림: 검토할 캐러셀이 생겼다. 위키 묶음은 새벽에 울리지 않고 06:00 알림 하나로 모은다.
             if meta?.wikiSlug == nil {
                 JarvisPushNotifier.shared.send(title: "🎨 새 캐러셀 완성", body: (meta?.title ?? "위키 글") + " · 확인하고 승인해 주세요")
             } else if meta?.trigger == "retry", let slug = meta?.wikiSlug {
                 // 폰에서 다시 하기로 다시 만든 묶음은 끝나는 대로 알린다.
                 JarvisWikiApprovals.writeDecision(slug, ["retrying": false, "failure": ""])
                 JarvisPushNotifier.shared.send(title: "📚 위키 묶음 준비됨 · 승인해 주세요",
-                                               body: (meta?.title ?? slug) + " · 21:00까지 승인하면 오늘 21:30 발행", page: "approval")
+                                               body: (meta?.title ?? slug) + " · 오늘 승인하면 밤 00:00 발행", page: "approval")
             }
             saveMeta()
             append("검토 대기 · 게시는 승인 후에만 진행됩니다.")
@@ -927,7 +937,7 @@ final class JarvisCarouselRunner: ObservableObject {
 
     ## 2단계 · 인스타 캐러셀 + Threads
     - 1단계를 마친 draft/article.md만 근거로 아래 일반 규칙대로 slides.html, caption.txt, threads.txt, report.md를 쓴다.
-    - 이 글은 아직 발행 전이다(폰 승인 뒤 21:30 발행, 인스타 22:00, Threads 다음 날 09:00). 캡션의 링크 문구는 그대로 "Full article: link in bio, dechive.wiki".
+    - 이 글은 아직 발행 전이다(폰 승인 뒤 00:00 발행, 이어서 인스타, Threads 06:00). 캡션의 링크 문구는 그대로 "Full article: link in bio, dechive.wiki".
 
     ## 3단계 · 다음 주제 후보 (next-topics.json)
     - 1단계를 마친 draft/article.md에서 독자가 "이건 뭐지?" 하고 다음에 읽고 싶어질 주제 3개를 고른다(위키 래빗홀). 웹은 더 열지 않는다.

@@ -3,7 +3,7 @@ import Foundation
 
 /// 맥이 잠들어 있거나 이디스가 꺼져 있어서 게시 시간을 놓쳤을 때 폰으로 알려 준다.
 ///
-/// 놓친 글을 아무 시간에나 몰래 올리지 않는다. 해외 독자 기준 시간(인스타 22:00, Threads 09:00 KST)이
+/// 놓친 글을 아무 시간에나 몰래 올리지 않는다. 해외 독자 기준 시간(인스타 00:00, Threads 06:00 KST)이
 /// 중요해서, 승인된 글은 다음 게시 시간에 그대로 올라가고 DECHIVE에게는 놓쳤다는 사실만 알린다.
 @MainActor
 final class JarvisMissedPostNotice {
@@ -16,10 +16,14 @@ final class JarvisMissedPostNotice {
         let startMinute: Int
         let endMinute: Int
     }
-    static let instagram = Window(name: "인스타", startMinute: 22 * 60, endMinute: 23 * 60 + 30)
-    static let threads = Window(name: "Threads", startMinute: 9 * 60, endMinute: 11 * 60)
-    /// 위키 발행 21:30 (JarvisWikiNightShift). 놓치면 다음 날 21:30으로 넘기고 알리기만 한다.
-    static let wiki = Window(name: "Wiki", startMinute: 21 * 60 + 30, endMinute: 22 * 60)
+    // 2026-12-04 밤 사슬 (EidisNightChain): 위키 00:00 → 인스타 → Threads 06:00
+    static let instagram = Window(name: "인스타", startMinute: EidisNightChain.instagramWindow.lowerBound,
+                                  endMinute: EidisNightChain.instagramWindow.upperBound)
+    static let threads = Window(name: "Threads", startMinute: EidisNightChain.threadsWindow.lowerBound,
+                                endMinute: EidisNightChain.threadsWindow.upperBound)
+    /// 위키 발행 00:00 (JarvisWikiNightShift). 놓치면 다음 00:00으로 넘기고 알리기만 한다.
+    static let wiki = Window(name: "Wiki", startMinute: EidisNightChain.publishWindow.lowerBound,
+                             endMinute: EidisNightChain.publishWindow.upperBound)
 
     /// 다음 게시 시간 안내: "오늘 22:00" / "내일 09:00"
     static func nextLabel(_ window: Window, now: Date = Date()) -> String {

@@ -135,7 +135,8 @@ class CollectorContract(unittest.TestCase):
         kst = yc.KST
         early = datetime(2026, 12, 3, 5, 0, tzinfo=kst)
         late = datetime(2026, 12, 3, 7, 0, tzinfo=kst)
-        self.assertEqual(self.c.due(late), "daily")
+        # 2026-12-04: 하루 수집은 밤 사슬(youtube_night)이 부른다. 자동은 6시간마다 light만.
+        self.assertEqual(self.c.due(late), "light")
         self.assertEqual(self.c.due(early), "light")
         self.c._save_state(last_daily="2026-12-03", last_light_epoch=time.time())
         self.assertIsNone(self.c.due(late))

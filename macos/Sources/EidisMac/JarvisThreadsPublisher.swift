@@ -5,7 +5,7 @@ import Foundation
 /// - 대상: meta.status가 approved 또는 posted 이고, threads.txt가 있고, 아직 Threads 게시 기록이 없는 실행.
 /// - 승인 확인: approval.json digest == 지금 파일 digest (threads.txt 포함). 바뀌었으면 게시하지 않는다.
 /// - 길이: 500자를 넘으면 원래 글은 보내지 않고, 따로 승인된 줄인 글(JarvisThreadsFix)만 보낸다.
-/// - 시간: 09:00~11:00 KST (미국 저녁) 하루 한 번만 시도, 실패해도 자동 재시도하지 않는다.
+/// - 시간: 06:00~08:00 KST (미국 동부 오후) 하루 한 번만 시도, 실패해도 자동 재시도하지 않는다. (2026-12-04, 예전 09:00)
 /// - 중복 방지: 게시 직전 "publishing" 기록 → 결과 불명이면 다시 올리지 않는다.
 /// - 토큰은 Keychain에서 읽어 Authorization 헤더로만 보낸다.
 @MainActor
@@ -40,7 +40,7 @@ final class JarvisThreadsPublisher: ObservableObject {
                 && FileManager.default.fileExists(atPath: dir.appendingPathComponent("threads.txt").path)
                 && record(dir) == nil
                 && JarvisThreadsFix.postableText(dir) != nil   // 너무 긴 글은 그날 기회를 쓰지 않는다
-                && JarvisWikiApprovals.socialCleared(dir)      // 위키 묶음은 위키가 발행된 다음 날 09:00
+                && JarvisWikiApprovals.socialCleared(dir)      // 위키 묶음은 위키가 00:00에 발행된 뒤 06:00
         }
     }
 
@@ -49,7 +49,7 @@ final class JarvisThreadsPublisher: ObservableObject {
         calendar.timeZone = TimeZone(identifier: "Asia/Seoul")!
         let now = Date()
         let minutes = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
-        guard (9 * 60 ..< 11 * 60).contains(minutes), !publishing, !JarvisSNSPause.paused else { return }
+        guard EidisNightChain.threadsWindow.contains(minutes), !publishing, !JarvisSNSPause.paused else { return }
         let today = JarvisDailyTimeline.dayKey(now)
         guard !JarvisInstagramPublisher.runs().contains(where: { Self.record($0)?["day"] as? String == today }),
               let dir = Self.nextApproved() else { return }

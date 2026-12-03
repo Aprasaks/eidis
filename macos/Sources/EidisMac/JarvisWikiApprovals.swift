@@ -7,9 +7,9 @@ import ImageIO
 ///
 /// 이디스가 준비한 위키 초안(~/.jarvis-lab/wiki/drafts/<slug>/)을 폰에 보여 준다.
 /// 2026-11-30부터는 묶음 승인: 위키 글 + 같은 밤 만든 인스타 캐러셀 + Threads 글을 한 번에 승인한다.
-/// 승인은 발행 예약일 뿐이다. 21:30에 JarvisWikiNightShift가 이디스 편집실 계정으로 발행하고
+/// 승인은 발행 예약일 뿐이다. 다음 00:00에 JarvisWikiNightShift가 이디스 편집실 계정으로 발행하고
 /// (tools/wiki/eidis_studio.py --publish), 사이트 반영은 JarvisWikiPublisher가 맡는다.
-/// 21:00 뒤에 승인하면 다음 날 21:30으로 넘어간다.
+/// 그날 23:59까지 승인한 건 다음 00:00에 나간다 (2026-12-04 밤 사슬, 예전엔 21:00 마감·21:30 발행).
 ///
 /// 승인은 폰이 본 버전(digest)에만 묶인다: article.md + package.json + 편집실에 준비된 리비전 ID
 /// + 캐러셀 digest(슬라이드·캡션·Threads 글). 하나라도 바뀌면 digest가 달라져 예전 승인은 거절된다.
@@ -61,7 +61,7 @@ final class JarvisWikiApprovals {
             }
             return "'\(item.title)' 묶음을 보류했어요. 위키·인스타·Threads 모두 올리지 않아요."
         }
-        // 승인 = 일정에 올리기. 실제 발행은 21:30(위키) · 22:00(인스타) · 다음 날 09:00(Threads).
+        // 승인 = 일정에 올리기. 실제 발행은 다음 00:00(위키) → 인스타 → 06:00(Threads). (2026-12-04 밤 사슬)
         if let bundle = item.bundle, bundle.status == "review" {
             let result = JarvisCarouselRunner.shared.recordOwnerDecision(runID: bundle.runID, digest: bundle.digest,
                                                                          approve: true, viaWikiBundle: true)
@@ -69,8 +69,8 @@ final class JarvisWikiApprovals {
         }
         Self.writeDecision(slug, ["approvedDigest": digest, "approvedAt": stamp, "publishFailed": false])
         let day = JarvisWikiNightShift.publishDay(approvedAt: now)
-        let when = day == JarvisWikiNightShift.dayKey(now) ? "오늘" : "21시가 지나 내일"
-        return "'\(item.title)' 승인했어요. \(when) 21:30 위키 발행 → 22:00 인스타 → 다음 날 09:00 Threads 순서로 올라가요."
+        _ = day
+        return "'\(item.title)' 승인했어요. 오늘 밤 00:00 위키 발행 → 인스타 → 06:00 Threads 순서로 올라가요."
     }
 
     /// 제작 실패(01:00 초안 또는 02:00 검증·SNS)를 폰에서 다시 시작한다 (2026-12-01 DECHIVE 요청).
@@ -108,7 +108,7 @@ final class JarvisWikiApprovals {
         guard request["ownerApproved"] as? Bool == true,
               let title = request["topic"] as? String, !title.isEmpty, title.count <= 120 else { return "요청을 확인할 수 없어요." }
         guard JarvisWikiNightShift.pinTopic(title: title) else { return "그 주제가 목록에 없어요. 새로고침해 주세요." }
-        return "다음 위키 주제를 '\(title)'(으)로 정했어요. 01:00에 이 주제부터 써요."
+        return "다음 위키 주제를 '\(title)'(으)로 정했어요. 오늘 밤 이 주제부터 써요."
     }
 
     /// 폰 Wiki 탭 '다음 주제' 목록: 아직 초안이 없는 주제만, 01:00에 쓸 순서대로.
@@ -142,7 +142,7 @@ final class JarvisWikiApprovals {
         let body: String, sources: [String], claimCount: Int, words: Int
         let digest: String, status: String, url: String?, imageFile: URL?, updatedAt: Date
         let bundle: Bundle?
-        /// 승인된 경우 발행일(yyyyMMdd): 21:00 전 승인이면 그날, 아니면 다음 날
+        /// 승인된 경우 발행일(yyyyMMdd): 승인한 다음 날 00:00
         let publishDay: String?
         /// 제작 실패 이유와 단계(draft|verify)
         var failure: String? = nil

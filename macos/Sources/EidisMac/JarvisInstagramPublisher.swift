@@ -8,7 +8,8 @@ import CryptoKit
 /// 원칙
 /// - 사용자가 아이폰(또는 Mac)에서 승인한 실행만 게시한다: meta.status == "approved" 이고,
 ///   approval.json의 digest가 지금 파일의 digest와 같아야 한다 (승인 이후 바뀌었으면 게시 안 함).
-/// - 자동 게시는 22:00~23:30 KST 골든타임에 하루 한 번만 시도한다. 실패하면 자동 재시도하지 않는다.
+/// - 자동 게시는 00:00~01:00 KST(미국 동부 오전, 위키 발행 뒤)에 하루 한 번만 시도한다. 실패하면 자동 재시도하지 않는다.
+///   (2026-12-04 밤 사슬: 맥은 00~09시만 켜져 있다. 예전엔 22:00~23:30)
 /// - 중복 게시 방지: 게시 직전에 publishing 표시를 남기고, 결과를 모르는 상태로 끝나면
 ///   자동으로 다시 게시하지 않는다 (사용자가 인스타에서 확인 후 수동 처리).
 /// - 이미지 공개 주소: Instagram API는 이미지를 공개 URL(JPEG)로만 받는다. 게시하는 몇 분 동안만
@@ -30,7 +31,7 @@ final class JarvisInstagramPublisher: ObservableObject {
     private var fileServer: NWListener?
     private var publicCheck = ""
 
-    // MARK: Schedule (22:00~23:30 KST)
+    // MARK: Schedule (00:00~01:00 KST, 위키 발행 뒤)
 
     func startSchedule() {
         guard scheduleTask == nil else { return }
@@ -40,7 +41,7 @@ final class JarvisInstagramPublisher: ObservableObject {
                 do { try await Task.sleep(for: .seconds(60)) } catch { return }
             }
         }
-        NSLog("JARVIS SNS publisher active (approved carousels only, KST 22:00-23:30)")
+        NSLog("JARVIS SNS publisher active (approved carousels only, KST 00:00-01:00 after wiki)")
     }
 
     private func publishIfDue() async {
@@ -49,22 +50,22 @@ final class JarvisInstagramPublisher: ObservableObject {
         let now = Date()
         let minutes = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
         // P6 A3: 게시 15분 전에 Tailscale을 미리 확인한다 (11/27 22:00 실패 원인). 꺼져 있으면 폰으로 알린다.
-        if (21 * 60 + 45 ..< 22 * 60).contains(minutes), !JarvisSNSPause.paused,
+        if (23 * 60 + 45 ..< 24 * 60).contains(minutes), !JarvisSNSPause.paused,
            Self.runs().contains(where: { Self.status(of: $0) == "approved" }) {
             let key = "eidis.ig.precheck." + Self.dayKey(now)
             if !UserDefaults.standard.bool(forKey: key) {
                 UserDefaults.standard.set(true, forKey: key)
                 if !(await Self.tailscaleRunning()) {
-                    JarvisPushNotifier.shared.send(title: "⚠️ 22시 인스타 게시 전에 확인",
+                    JarvisPushNotifier.shared.send(title: "⚠️ 자정 인스타 게시 전에 확인",
                                                    body: "맥의 Tailscale이 꺼져 있어요. 켜야 게시할 수 있어요.", page: "approval")
                 }
             }
         }
-        guard (22 * 60 ..< 23 * 60 + 30).contains(minutes), !publishing, !JarvisSNSPause.paused else { return }
+        guard EidisNightChain.instagramWindow.contains(minutes), !publishing, !JarvisSNSPause.paused else { return }
         // 하루 한 번: 오늘 이미 게시했거나 시도한 기록이 있으면 건너뛴다.
         let today = Self.dayKey(now)
         guard !Self.runs().contains(where: { Self.record($0)?["day"] as? String == today }) else { return }
-        // 위키 묶음의 캐러셀은 그 위키 글이 21:30에 발행된 뒤에만 (JarvisWikiApprovals.socialCleared)
+        // 위키 묶음의 캐러셀은 그 위키 글이 00:00에 발행된 뒤에만 (JarvisWikiApprovals.socialCleared)
         guard let dir = Self.runs().first(where: { Self.status(of: $0) == "approved" && JarvisWikiApprovals.socialCleared($0) }) else { return }
         await publish(dir, trigger: "schedule")
     }
@@ -97,7 +98,7 @@ final class JarvisInstagramPublisher: ObservableObject {
         guard !publishing else { return }
         // 위키 묶음: 위키 글이 아직 발행 전이면 인스타를 먼저 올리지 않는다 (기록도 남기지 않아 그날 기회를 쓰지 않음).
         guard JarvisWikiApprovals.socialCleared(dir) else {
-            lastMessage = "위키 글이 발행된 뒤(21:30)에 올라가요"
+            lastMessage = "위키 글이 발행된 뒤(00:00)에 올라가요"
             return
         }
         publishing = true

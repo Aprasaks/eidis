@@ -2,7 +2,7 @@ import Foundation
 
 /// DECHIVE LETTER 일일 자동 편집 (2026-12-02 DECHIVE 합의, 모두 KST).
 ///
-/// - 08:30~20:00 사이 하루 한 번. 맥이 08:30에 잠들어 있었으면 깨어난 뒤 20:00 전에 돈다.
+/// - 2026-12-04 밤 사슬 ④: 위키 검증·SNS가 끝나면 하루 한 번 (00:10~06:00). 06:00 뒤엔 시작하지 않는다.
 /// - 전용 클론 ~/.jarvis-lab/letter/DECHIVE-LETTER 를 origin/main으로 맞춘 뒤
 ///   automation/local/run-daily.sh 실행 → Claude가 automation/DAILY_EDITOR.md대로
 ///   기사 3~5편(실제 사진 + 모자라면 Codex 보충 이미지)을 초안으로 쓰고 main에 푸시 (공개 안 됨).
@@ -14,7 +14,7 @@ import Foundation
 final class JarvisLetterDaily {
     static let shared = JarvisLetterDaily()
 
-    nonisolated static let window = (8 * 60 + 30)..<(20 * 60)
+    nonisolated static let window = EidisNightChain.chainWindow
     nonisolated static let timeLimit: TimeInterval = 100 * 60
     /// 시작 직후(2분 안) 실패 = 네트워크가 아직 없거나 git이 막힌 경우. 15분 뒤 다시, 하루 최대 8번 더.
     nonisolated static let quickFailure: TimeInterval = 120
@@ -41,17 +41,18 @@ final class JarvisLetterDaily {
                 do { try await Task.sleep(for: .seconds(60)) } catch { return }
             }
         }
-        NSLog("EIDIS LETTER daily editor active (KST 08:30-20:00, once a day)")
+        NSLog("EIDIS LETTER daily editor active (night chain step 4, KST 00:10-06:00, once a day)")
     }
 
     private func tick() {
-        guard Self.window.contains(JarvisWikiNightShift.minutes()), !running else { return }
+        // 2026-12-04 밤 사슬 ④: 위키 검증·SNS가 끝나면 (00:10~06:00, EidisNightChain)
+        guard EidisNightChain.mayStart(.letter), !running else { return }
         guard !JarvisCarouselRunner.shared.isRunning, !JarvisWikiNightShift.shared.drafting else { return }
         let day = JarvisWikiNightShift.dayKey()
         let record = Self.record(day)
         let state = record["state"] as? String
         let attempts = record["attempts"] as? Int ?? 0
-        // 네트워크·git 오류로 바로 끝난 날은 15분마다 다시 시도한다 (20:00까지, 최대 Self.quickRetries번)
+        // 네트워크·git 오류로 바로 끝난 날은 15분마다 다시 시도한다 (06:00까지, 최대 Self.quickRetries번)
         let retryDue = state == "retry" && attempts < Self.quickRetries + 1
             && Date().timeIntervalSince1970 >= (record["retryAt"] as? Double ?? 0)
         guard state == nil || (state == "interrupted" && attempts < 2) || retryDue else { return }

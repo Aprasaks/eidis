@@ -150,7 +150,8 @@ class RadioBoardWiringTest(unittest.TestCase):
         server = (ROOT / "jarvis/server.py").read_text(encoding="utf-8")
         for route in ("/api/radio/idea", "/api/radio/recommend", "/api/radio/choose", '"/api/radio"'):
             self.assertIn(route, server)
-        self.assertIn("self.radio.tick()", server)
+        self.assertIn("self.server.youtube_night.start()", server)   # 2026-12-04: 추천은 밤 사슬 ⑤에서 (radio.tick 자동 실행 없음)
+        self.assertNotIn("self.radio.tick()", server)
         conv = (ROOT / "macos/Sources/EidisMac/JarvisOverlayConversation.swift").read_text(encoding="utf-8")
         self.assertIn("JarvisRadioIntent.memo(in: prompt)", conv)        # 어디서든 라디오 메모
         self.assertIn("projectBoard.project == .radio && JarvisRadioIntent.parse", conv)   # 라우터가 바꾸지 않게

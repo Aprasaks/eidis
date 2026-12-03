@@ -1,0 +1,192 @@
+import AppKit
+import Foundation
+
+/// EIDIS 밤 사슬 (2026-12-04 DECHIVE: "자정부터 아침 6시까지 돌아가는 걸로 싹 정리").
+///
+/// 맥은 00:00~09:00엔 켜져 있고, 09:00 뒤엔 꺼져 있을 수 있다. 그래서 자동화는 전부 이 안에서 끝낸다.
+///
+/// - 00:00 발행: 전날 폰으로 승인한 위키(JarvisWikiNightShift) → 인스타(JarvisInstagramPublisher, 위키 발행 뒤에만)
+/// - 00:10~ 만들기 사슬. 고정 시각이 아니라 "앞 작업이 끝나면 다음". 한 번에 하나만 돈다.
+///   ① Knowledge 3편(Codex) → ② 위키 초안(Codex) → ③ 위키 검증·SNS(Claude) → ④ 레터(Claude)
+///   → ⑤ 유튜브 수집·판정·제안(3일마다)·라디오 추천(서버, /api/youtube/night/run) → ⑥ 지식 트리 새 주제(Qwen)
+///   → ⑦ 폰 대화 기억 후보(Qwen)
+/// - 앞 작업이 멈춰 있으면(안 돌고 끝난 기록도 없으면) 그 작업의 마감 시각이 지나면 다음으로 넘어간다.
+/// - 06:00 이후엔 새 작업을 시작하지 않는다. 06:00 Threads + 폰 알람 하나("밤새 한 일 + 승인 대기").
+/// - 23:55~06:00엔 맥이 저절로 잠들지 않게 붙잡는다 (이미 잠든 맥을 깨우지는 못한다).
+@MainActor
+final class EidisNightChain {
+    static let shared = EidisNightChain()
+
+    // MARK: 시간표 (KST, 하루 중 분)
+    nonisolated static let publishWindow = 0..<30            // 00:00 위키 발행 (+ 인스타는 위키가 발행된 뒤)
+    nonisolated static let instagramWindow = 0..<60          // 00:00~01:00 인스타 (위키 발행 뒤에만)
+    nonisolated static let chainWindow = 10..<(6 * 60)       // 00:10~06:00 만들기 사슬
+    nonisolated static let threadsWindow = (6 * 60)..<(8 * 60)       // 06:00 Threads (미국 동부 저녁)
+    nonisolated static let morningWindow = (6 * 60)..<(9 * 60)       // 06:00 폰 알람 하나
+    nonisolated static let awakeFrom = 23 * 60 + 55                  // 23:55~06:00 잠자기 막기
+
+    enum Step: Int, CaseIterable {
+        case knowledge, wikiDraft, wikiVerify, letter, youtube, topicScout, phoneMemory
+
+        var label: String {
+            switch self {
+            case .knowledge: return "Knowledge"
+            case .wikiDraft: return "위키 초안"
+            case .wikiVerify: return "위키 검증·SNS"
+            case .letter: return "레터"
+            case .youtube: return "유튜브"
+            case .topicScout: return "새 주제"
+            case .phoneMemory: return "기억 후보"
+            }
+        }
+
+        /// 이 시각까지 시작도 기록도 없으면 사슬은 다음으로 넘어간다 (멈춤 방지).
+        var giveUpMinute: Int {
+            switch self {
+            case .knowledge: return 70          // 01:10 (Knowledge 마감과 같다)
+            case .wikiDraft: return 130         // 02:10
+            case .wikiVerify: return 210        // 03:30
+            case .letter: return 300            // 05:00
+            case .youtube: return 330           // 05:30
+            case .topicScout: return 345        // 05:45
+            case .phoneMemory: return 360       // 06:00
+            }
+        }
+    }
+
+    private var loop: Task<Void, Never>?
+    private var awake: NSObjectProtocol?
+    private var youtubeRequestedDay = ""
+
+    func start() {
+        guard loop == nil else { return }
+        loop = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.tick()
+                do { try await Task.sleep(for: .seconds(30)) } catch { return }
+            }
+        }
+        NSLog("EIDIS night chain active (KST 00:00 publish · 00:10-06:00 chain · 06:00 Threads + morning alarm)")
+    }
+
+    private func tick() async {
+        let m = JarvisWikiNightShift.minutes()
+        holdAwake(m >= Self.awakeFrom || m < Self.chainWindow.upperBound)
+        if Self.mayStart(.youtube) { await startYouTubeNight() }
+        if Self.morningWindow.contains(m) { morningAlarmIfDue() }
+    }
+
+    // MARK: - 차례
+
+    /// 이 단계가 지금 시작해도 되나: 사슬 시간 안 · 앞 단계가 모두 끝났거나 마감이 지났고 · 다른 단계가 돌고 있지 않다.
+    static func mayStart(_ step: Step, minute: Int = JarvisWikiNightShift.minutes()) -> Bool {
+        guard chainWindow.contains(minute) else { return false }
+        for other in Step.allCases where other != step {
+            if running(other) { return false }
+            if other.rawValue < step.rawValue, !done(other), minute < other.giveUpMinute { return false }
+        }
+        return true
+    }
+
+    static func running(_ step: Step) -> Bool {
+        switch step {
+        case .knowledge: return JarvisAgentTerminalBay.shared.nightShiftRunning
+        case .wikiDraft: return JarvisWikiNightShift.shared.drafting
+        case .wikiVerify: return JarvisCarouselRunner.shared.isRunning
+        case .letter: return JarvisLetterDaily.shared.running
+        case .youtube: return youtubeNight().running
+        case .topicScout: return JarvisTopicScout.shared.running
+        case .phoneMemory: return JarvisPhoneLearning.shared.running
+        }
+    }
+
+    /// 오늘 밤 이 단계가 끝났나 (성공·실패·건너뜀 모두 "끝").
+    static func done(_ step: Step, now: Date = Date()) -> Bool {
+        let day = JarvisWikiNightShift.dayKey(now)              // yyyyMMdd
+        let iso = JarvisKnowledgeDailyBudget.dayKey(at: now)    // yyyy-MM-dd
+        switch step {
+        case .knowledge:
+            let lock = JarvisKnowledgeCatalog.root.appendingPathComponent("night-shifts/\(iso)/started.lock")
+            return FileManager.default.fileExists(atPath: lock.path) && !running(.knowledge)
+        case .wikiDraft:
+            return JarvisWikiNightShift.record(day)["draft"] != nil && !running(.wikiDraft)
+        case .wikiVerify:
+            return !running(.wikiVerify) && (JarvisCarouselRunner.shared.scheduledRunToday(now)
+                || JarvisWikiNightShift.shared.draftReadyForVerification(day: day) == nil)
+        case .letter:
+            return JarvisLetterDaily.record(day)["state"] != nil && !running(.letter)
+        case .youtube:
+            let y = youtubeNight()
+            return y.day == iso && !y.running
+        case .topicScout:
+            return JarvisTopicScout.load(iso) != nil && !running(.topicScout)
+        case .phoneMemory:
+            return JarvisPhoneLearning.shared.ranNight(iso)
+        }
+    }
+
+    // MARK: - 유튜브 (서버가 돌린다)
+
+    nonisolated static let youtubeNightFile = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".jarvis-lab/youtube/night.json")
+
+    /// 서버의 밤 기록. 60분 넘게 "running"이면 서버가 끊긴 것으로 보고 끝난 것으로 친다.
+    static func youtubeNight() -> (day: String, running: Bool, state: String) {
+        guard let data = try? Data(contentsOf: youtubeNightFile),
+              let j = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return ("", false, "") }
+        let state = j["state"] as? String ?? ""
+        let started = (j["started_epoch"] as? Double) ?? 0
+        let fresh = Date().timeIntervalSince1970 - started < 60 * 60
+        return (j["day"] as? String ?? "", state == "running" && fresh, state)
+    }
+
+    private func startYouTubeNight() async {
+        let iso = JarvisKnowledgeDailyBudget.dayKey(at: Date())
+        guard youtubeRequestedDay != iso, Self.youtubeNight().day != iso,
+              let url = URL(string: "http://127.0.0.1:8765/api/youtube/night/run") else { return }
+        youtubeRequestedDay = iso
+        var req = URLRequest(url: url, timeoutInterval: 20)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = Data("{}".utf8)
+        if (try? await URLSession.shared.data(for: req)) == nil {
+            youtubeRequestedDay = ""     // 서버가 아직 안 떠 있으면 30초 뒤 다시
+        }
+    }
+
+    // MARK: - 06:00 폰 알람 하나
+
+    private func morningAlarmIfDue() {
+        let key = "eidis.nightChain.morning." + JarvisWikiNightShift.dayKey()
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        // 사슬이 아직 돌고 있으면 끝날 때까지 기다린다 (09:00까지)
+        guard !Step.allCases.contains(where: { Self.running($0) }) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        let knowledge = JarvisWikiNightShift.knowledgeWaitingCount()
+        let wiki = JarvisWikiApprovals.waitingCount()
+        let failed = JarvisWikiApprovals.failedCount()
+        let memory = JarvisPhoneLearning.shared.lastNightCount
+        let waiting = knowledge + wiki + memory
+        let steps = Step.allCases.map { ($0.label) + (Self.done($0) ? " ✓" : " –") }.joined(separator: " · ")
+        var parts: [String] = []
+        if knowledge > 0 { parts.append("Knowledge \(knowledge)편") }
+        if wiki > 0 { parts.append("Wiki \(wiki)편") }
+        if memory > 0 { parts.append("기억 후보 \(memory)개") }
+        if failed > 0 { parts.append("제작 실패 \(failed)건") }
+        let title = waiting + failed > 0 ? "밤 근무 끝 · " + parts.joined(separator: " · ") : "밤 근무 끝 · 승인할 것 없음"
+        let body = steps + (waiting + failed > 0 ? "\n맥이 켜져 있을 때(09:00 전) 폰 승인 탭에서 승인하면 오늘 밤 00:00에 나가요." : "")
+        JarvisPushNotifier.shared.send(title: title, body: body, page: "approval")
+    }
+
+    // MARK: - 잠자기 막기
+
+    private func holdAwake(_ on: Bool) {
+        if on, awake == nil {
+            awake = ProcessInfo.processInfo.beginActivity(options: [.idleSystemSleepDisabled],
+                                                          reason: "EIDIS 밤 사슬 (00:00~06:00)")
+        } else if !on, let a = awake {
+            ProcessInfo.processInfo.endActivity(a)
+            awake = nil
+        }
+    }
+}

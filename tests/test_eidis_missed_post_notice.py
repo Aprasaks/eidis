@@ -10,8 +10,8 @@ class MissedPostNotice(unittest.TestCase):
         self.assertNotIn(".publish(", src)
         self.assertIn("NSWorkspace.didWakeNotification", src)
         self.assertIn('guard !UserDefaults.standard.bool(forKey: key) else { return }', src)
-        self.assertIn("startMinute: 22 * 60, endMinute: 23 * 60 + 30", src)
-        self.assertIn("startMinute: 9 * 60, endMinute: 11 * 60", src)
+        self.assertIn("startMinute: EidisNightChain.instagramWindow.lowerBound", src)   # 2026-12-04: 인스타 00:00
+        self.assertIn("startMinute: EidisNightChain.threadsWindow.lowerBound", src)     # Threads 06:00
         runner = (MAC / "JarvisCarouselRunner.swift").read_text(encoding="utf-8")
         self.assertIn("JarvisMissedPostNotice.shared.start()", runner)
 

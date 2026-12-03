@@ -123,7 +123,7 @@ final class JarvisAgentTerminalBay: ObservableObject {
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
             }
         }
-        NSLog("JARVIS Knowledge scheduler active (KST 00:00-01:00; review only)")
+        NSLog("JARVIS Knowledge scheduler active (night chain step 1, KST 00:10-01:10; review only)")
     }
 
     func stopNightScheduler() {

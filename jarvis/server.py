@@ -25,6 +25,7 @@ from .youtube_collector import YouTubeCollector
 from .youtube_editor import YouTubeTitleExperiments
 from .youtube_proposer import YouTubeTitleProposer
 from .youtube_judge import YouTubeTitleJudge
+from .youtube_night import YouTubeNight
 from .radio import RadioDesk
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -106,6 +107,8 @@ class JarvisHandler(BaseHTTPRequestHandler):
             return self._json(200, self.server.youtube_proposer.status())
         if path == "/api/youtube/judge":
             return self._json(200, self.server.youtube_judge.status())
+        if path == "/api/youtube/night":
+            return self._json(200, self.server.youtube_night.status())
         if path == "/api/radio":
             return self._json(200, self.server.radio.status())
         if path == "/api/youtube/oauth/callback":
@@ -324,6 +327,11 @@ class JarvisHandler(BaseHTTPRequestHandler):
                 if set(data) != {"index"} or not isinstance(data["index"], int) or isinstance(data["index"], bool):
                     raise ValueError("index(0부터)만 보내 주세요.")
                 return self._json(200, {"started": radio_desk.choose(data["index"])})
+            if path == "/api/youtube/night/run":
+                # 밤 사슬 ⑤ (맥 앱 EidisNightChain이 레터 다음에 부른다): 수집 → 판정 → 제안(3일마다) → 라디오 추천
+                if data:
+                    raise ValueError("보낼 값이 없습니다.")
+                return self._json(200, {"started": self.server.youtube_night.start()})
             if path == "/api/youtube/judge/run":
                 # 제목 판정: 제안 적용/빼기/보류 + 7일 지난 실험 유지/되돌리기 (DECHIVE가 운영을 맡김)
                 if data:
@@ -562,18 +570,8 @@ class ContinuityServer(HTTPServer):
             self.youtube_collector.tick()
         except Exception:
             logging.warning("EIDIS YouTube collector tick failed")
-        try:
-            self.youtube_proposer.tick()
-        except Exception:
-            logging.warning("EIDIS YouTube proposer tick failed")
-        try:
-            self.youtube_judge.tick()
-        except Exception:
-            logging.warning("EIDIS YouTube judge tick failed")
-        try:
-            self.radio.tick()
-        except Exception:
-            logging.warning("EIDIS radio desk tick failed")
+        # 2026-12-04 밤 사슬: 제목 제안·판정·라디오 추천은 시각을 보고 따로 돌지 않는다.
+        # 맥 앱 EidisNightChain이 차례를 주면 /api/youtube/night/run → youtube_night가 한 줄로 돌린다.
         now = time.monotonic()
         if now - self._last_scan < self.continuity_interval:
             return
@@ -608,6 +606,8 @@ def make_server(host: str = "127.0.0.1", port: int = 8765, db_path: Path | None 
     server.youtube_judge = YouTubeTitleJudge(server.youtube_experiments, server.youtube_proposer, server.youtube_collector)
     server.youtube_proposer.after_run = server.youtube_judge.start
     server.radio = RadioDesk(server.youtube_proposer, server.youtube_collector)
+    server.youtube_night = YouTubeNight(server.youtube_collector, server.youtube_judge,
+                                        server.youtube_proposer, server.radio)
     # Complete the initial check before accepting requests. Diagnostics and
     # other read-only requests do not themselves cause database writes.
     server.service_actions()

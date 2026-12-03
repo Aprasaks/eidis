@@ -13,7 +13,7 @@ class InstagramPublisherContract(unittest.TestCase):
         self.assertIn("JarvisCarouselRunner.contentDigest(of: dir) == approved", SRC)
 
     def test_golden_time_once_per_day_no_blind_retry(self):
-        self.assertIn("(22 * 60 ..< 23 * 60 + 30).contains(minutes)", SRC)
+        self.assertIn("EidisNightChain.instagramWindow.contains(minutes)", SRC)   # 2026-12-04: 00:00~01:00, 위키 발행 뒤
         self.assertIn('Self.record($0)?["day"] as? String == today', SRC)
         self.assertIn('previous["result"] as? String == "publishing"', SRC)
 
