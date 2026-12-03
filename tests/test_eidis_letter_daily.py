@@ -28,6 +28,11 @@ class LetterDailyContract(unittest.TestCase):
     def test_once_a_day_with_single_retry_after_interrupt(self):
         self.assertIn('state == "interrupted" && attempts < 2', SRC)
 
+    def test_quick_failure_retries_every_15_minutes(self):
+        self.assertIn('"state": "retry"', SRC)
+        self.assertIn("retryDelay: TimeInterval = 15 * 60", SRC)
+        self.assertIn('state == "retry" && attempts < Self.quickRetries + 1', SRC)
+
 
 if __name__ == "__main__":
     unittest.main()

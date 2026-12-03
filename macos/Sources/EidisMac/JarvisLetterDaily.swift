@@ -15,6 +15,10 @@ final class JarvisLetterDaily {
 
     nonisolated static let window = (8 * 60 + 30)..<(20 * 60)
     nonisolated static let timeLimit: TimeInterval = 100 * 60
+    /// 시작 직후(2분 안) 실패 = 네트워크가 아직 없거나 git이 막힌 경우. 15분 뒤 다시, 하루 최대 8번 더.
+    nonisolated static let quickFailure: TimeInterval = 120
+    nonisolated static let retryDelay: TimeInterval = 15 * 60
+    nonisolated static let quickRetries = 8
     nonisolated static let repoURL = "https://github.com/Aprasaks/DECHIVE-LETTER.git"
     nonisolated static let home = FileManager.default.homeDirectoryForCurrentUser
     nonisolated static let lab = home.appendingPathComponent(".jarvis-lab/letter")
@@ -46,7 +50,10 @@ final class JarvisLetterDaily {
         let record = Self.record(day)
         let state = record["state"] as? String
         let attempts = record["attempts"] as? Int ?? 0
-        guard state == nil || (state == "interrupted" && attempts < 2) else { return }
+        // 네트워크·git 오류로 바로 끝난 날은 15분마다 다시 시도한다 (20:00까지, 최대 Self.quickRetries번)
+        let retryDue = state == "retry" && attempts < Self.quickRetries + 1
+            && Date().timeIntervalSince1970 >= (record["retryAt"] as? Double ?? 0)
+        guard state == nil || (state == "interrupted" && attempts < 2) || retryDue else { return }
         launch(day: day, attempts: attempts + 1)
     }
 
@@ -152,8 +159,19 @@ final class JarvisLetterDaily {
         let resultLine = lines.first { $0.trimmingCharacters(in: .whitespaces).hasPrefix("RESULT:") } ?? lines.first ?? ""
         let first = resultLine.replacingOccurrences(of: "RESULT:", with: "").trimmingCharacters(in: .whitespaces)
         let ok = code == 0 && !first.isEmpty
+        let record = Self.record(day)
+        let now = Date().timeIntervalSince1970
+        let elapsed = now - (record["startedAt"] as? Double ?? now)
+        let attempts = record["attempts"] as? Int ?? 1
+        // 2026-12-03: 08:30에 맥이 막 깨어나 github.com을 못 찾아(코드 128) 그날 기사가 0편이었다 → 빨리 끝난 실패는 다시 시도
+        if !ok, code != 0, elapsed < Self.quickFailure, attempts < Self.quickRetries + 1,
+           Self.window.contains(JarvisWikiNightShift.minutes() + Int(Self.retryDelay / 60)) {
+            Self.updateRecord(day, ["state": "retry", "exitCode": Int(code), "retryAt": now + Self.retryDelay, "finishedAt": now])
+            NSLog("EIDIS LETTER daily editor: quick failure (code %d), retrying in 15 min", code)
+            return
+        }
         Self.updateRecord(day, ["state": ok ? "done" : "failed", "exitCode": Int(code), "summary": first,
-                                "finishedAt": Date().timeIntervalSince1970])
+                                "finishedAt": now])
         if ok {
             JarvisPushNotifier.shared.send(title: "LETTER · 오늘 기사", body: first + " · letter.dechive.app", page: "core")
         } else {
