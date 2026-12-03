@@ -277,7 +277,10 @@ final class JarvisLetterPhone {
                 flush()
                 let cells = line.trimmingCharacters(in: CharacterSet(charactersIn: "|")).split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }
                 if !cells.allSatisfy({ $0.range(of: "^:?-{3,}:?$", options: .regularExpression) != nil }) {
-                    blocks.append(["table", cells.joined(separator: "  ·  ")])
+                    let row = cells.joined(separator: "  ·  ")
+                    // 연속된 표 줄은 한 덩어리로 (첫 줄은 머리글)
+                    if let last = blocks.last, last.first == "table" { blocks[blocks.count - 1][1] += "\n" + row }
+                    else { blocks.append(["table", row]) }
                 }
                 continue
             }

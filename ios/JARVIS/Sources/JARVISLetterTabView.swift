@@ -157,6 +157,10 @@ struct JARVISLetterTabView: View {
                 .padding(.vertical, 36)
                 .letterCard()
             }
+            if snap == nil {
+                draftsCard
+                subscribersCard
+            }
         }
         .onAppear {
             // 1분 안에 받은 게 있으면 그대로 쓴다 (맥도 60초 캐시)
@@ -697,9 +701,19 @@ struct JARVISLetterPreviewView: View {
                 .padding(.leading, 12)
                 .overlay(Rectangle().fill(Color(red: 1, green: 0.66, blue: 0.27)).frame(width: 3), alignment: .leading)
         case "table":
-            Text(text).font(.system(size: 12, design: .monospaced)).foregroundStyle(Color.black.opacity(0.8))
-                .padding(8).frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.black.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
+            let rows = text.components(separatedBy: "\n")
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
+                    Text(markdown(row)).font(.system(size: 12, weight: i == 0 ? .semibold : .regular))
+                        .foregroundStyle(Color.black.opacity(0.82))
+                        .padding(.vertical, 7).padding(.horizontal, 10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(i == 0 ? Color.black.opacity(0.06) : .clear)
+                    if i < rows.count - 1 { Divider() }
+                }
+            }
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.1), lineWidth: 0.7))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
         default:
             Text(markdown(text)).font(.system(size: 15)).lineSpacing(4).foregroundStyle(Color.black.opacity(0.88))
                 .tint(Color(red: 0.75, green: 0.45, blue: 0.1))
