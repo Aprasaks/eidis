@@ -47,6 +47,8 @@ class RadioDeskTest(unittest.TestCase):
         self.addCleanup(setattr, notices, "PATH", self._notices)
         self.studio = self.tmp / "studio"
         (self.studio / "work_ep038").mkdir(parents=True)
+        (self.studio / "DECHIVE_AI_RADIO_EP038.mp4").write_bytes(b"")
+        (self.studio / "work_ep039").mkdir()          # 만드는 중인 폴더는 회차로 세지 않는다
         (self.studio / "work_ep038" / "script.txt").write_text("지난 대본\n" * 300, encoding="utf-8")
 
     def desk(self, answers):

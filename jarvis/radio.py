@@ -98,7 +98,8 @@ def retention_notice(snapshot: dict) -> tuple[str, str] | None:
 def next_episode(episodes: list[dict], studio: Path = STUDIO) -> int:
     nums = [e["ep"] for e in episodes]
     if studio.is_dir():
-        nums += [int(m.group(1)) for p in studio.iterdir() if (m := re.match(r"work_ep0*(\d+)$", p.name))]
+        # 다 만든 영상(DECHIVE_AI_RADIO_EP0NN.mp4)만 센다 — 작업 폴더(work_ep0NN)는 만들기 전에 생긴다
+        nums += [int(m.group(1)) for p in studio.iterdir() if (m := re.match(r"DECHIVE_AI_RADIO_EP0*(\d+)\.mp4$", p.name))]
     return (max(nums) if nums else 0) + 1
 
 
@@ -257,6 +258,9 @@ class RadioDesk:
         folder = self.root / "picks"
         files = sorted(folder.glob("*.json")) if folder.is_dir() else []
         return _read_json(files[-1], None) if files else None
+
+    def next_ep(self) -> int:
+        return next_episode(radio_episodes(self.collector.latest() or {}), self.studio)
 
     def status(self) -> dict:
         snap = self.collector.latest() or {}

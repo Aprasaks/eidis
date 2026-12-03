@@ -18,6 +18,8 @@ final class JarvisWatchers {
                 await self?.checkCalendar()
                 await self?.checkRain()
                 await self?.checkNews()
+                // 영상 작업실 보드가 떠 있으면 진행 상황을 1분마다 새로 읽는다
+                if JarvisProjectBoard.shared.project == .workroom { await JarvisProjectBoard.shared.reload() }
                 do { try await Task.sleep(for: .seconds(60)) } catch { return }
             }
         }

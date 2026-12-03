@@ -5,7 +5,7 @@ import Foundation
 /// 무엇이 막혔는지(진단)와 다음에 할 일 하나를 먼저 말한다. 읽기만 한다 — 사이트·저장소·DB를 바꾸지 않는다.
 /// 근거 문서: docs/EIDIS_PROJECT_BOARDS_20261202.md
 enum JarvisProject: String, CaseIterable {
-    case dev, letter, gunsan, tableTennis, wiki, youtube, radio
+    case dev, letter, gunsan, tableTennis, wiki, youtube, radio, workroom
 
     var title: String {
         switch self {
@@ -16,6 +16,7 @@ enum JarvisProject: String, CaseIterable {
         case .wiki: "DECHIVE.WIKI"
         case .youtube: "DECHIVE YOUTUBE"
         case .radio: "DECHIVE AI RADIO"
+        case .workroom: "EIDIS 영상 작업실"
         }
     }
     /// 소리 내어 말할 이름
@@ -28,6 +29,7 @@ enum JarvisProject: String, CaseIterable {
         case .wiki: "데카이브 위키"
         case .youtube: "유튜브"
         case .radio: "라디오"
+        case .workroom: "영상 작업실"
         }
     }
     var url: String {
@@ -39,6 +41,7 @@ enum JarvisProject: String, CaseIterable {
         case .wiki: "https://dechive.wiki"
         case .youtube: "https://www.youtube.com/@dechive"
         case .radio: "https://www.youtube.com/@dechive/videos"
+        case .workroom: "http://127.0.0.1:8765/api/workroom"     // "사이트" 줄 = 로컬 서버가 살아 있는지
         }
     }
     var repo: String {
@@ -50,6 +53,7 @@ enum JarvisProject: String, CaseIterable {
         case .wiki: "dechive-wiki-site"
         case .youtube: ""     // 저장소 없음 (커밋 줄을 올리지 않는다)
         case .radio: ""
+        case .workroom: ""
         }
     }
 }
@@ -186,13 +190,14 @@ final class JarvisProjectBoard: ObservableObject {
         case .wiki: s = wiki()
         case .youtube: s = youtube()
         case .radio: s = await radio()
+        case .workroom: s = await workroom()
         }
         let (ok, label) = await site
         let c = await commit
         s.rows.insert(["사이트", ok ? "정상" : "문제", label, ok ? "" : "down"], at: 0)
         s.links["사이트"] = p.url
         // 탁구협회는 하루 방문자만 본다 (DECHIVE 결정) — 커밋 같은 개발 정보는 올리지 않는다
-        if let c, p != .tableTennis, p != .youtube, p != .radio { s.rows.append(["마지막 커밋", c.title, JarvisSitePulse.relative(c.date), ""]) }
+        if let c, p != .tableTennis, p != .youtube, p != .radio, p != .workroom { s.rows.append(["마지막 커밋", c.title, JarvisSitePulse.relative(c.date), ""]) }
         s.items = s.rows.map { r in
             ["title": r[0], "big": r[1], "lines": [["상세", r.count > 2 ? r[2] : ""]]]
         }
