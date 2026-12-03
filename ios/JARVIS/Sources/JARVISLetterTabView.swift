@@ -87,6 +87,44 @@ struct JARVISLetterCache: Codable {
     }
 }
 
+/// 2026-12-04: 초안 목록과 미리보기(사진 포함)를 폰에 저장 → 맥이 꺼져 있어도 보고 승인한다.
+/// 미리보기는 버전(digest)째 저장하고, 결정이 끝난 기사 것은 지운다. 파일 보호: 처음 잠금 해제 뒤에만 읽힘.
+enum JARVISLetterDraftStore {
+    struct Saved: Codable { var items: [JARVISLetterDraft]; var savedAt: Date }
+
+    static func load() -> Saved? {
+        JARVISReplyCache.load("letter-drafts").flatMap { try? JSONDecoder().decode(Saved.self, from: $0) }
+    }
+    static func save(_ items: [JARVISLetterDraft]) {
+        if let data = try? JSONEncoder().encode(Saved(items: items, savedAt: Date())) {
+            JARVISReplyCache.save(data, as: "letter-drafts")
+        }
+    }
+
+    private static func name(date: String, slug: String) -> String { "letter-preview-\(date)-\(slug)" }
+
+    static func savePreview(_ preview: JARVISLetterPreview) {
+        if let data = try? JSONEncoder().encode(preview) {
+            JARVISReplyCache.save(data, as: name(date: preview.date, slug: preview.slug))
+        }
+    }
+    /// 같은 버전만 (anyVersion이면 예전 버전도)
+    static func preview(for draft: JARVISLetterDraft, anyVersion: Bool = false) -> JARVISLetterPreview? {
+        guard let data = JARVISReplyCache.load(name(date: draft.date, slug: draft.slug)),
+              let p = try? JSONDecoder().decode(JARVISLetterPreview.self, from: data) else { return nil }
+        return anyVersion || p.digest == draft.digest ? p : nil
+    }
+    /// 결정할 것이 남은 기사의 미리보기만 남긴다.
+    static func prune(keeping open: [JARVISLetterDraft]) {
+        let keep = Set(open.map { name(date: $0.date, slug: $0.slug) + ".json" }.map { "eidis-reply-" + $0 })
+        let dir = JARVISReplyCache.url("x").deletingLastPathComponent()
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        for f in files where f.hasPrefix("eidis-reply-letter-preview-") && !keep.contains(f) {
+            try? FileManager.default.removeItem(at: dir.appendingPathComponent(f))
+        }
+    }
+}
+
 // MARK: 레터 탭
 
 /// 2026-12-03 DECHIVE: "일정 옆에 letter". 맥 레터 보드와 같은 숫자 — 구독자, 오늘 자동 편집 흐름, 승인 기사.
@@ -105,9 +143,6 @@ struct JARVISLetterTabView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center) {
-                Text("레터")
-                    .font(.system(size: 29, weight: .semibold))
-                    .tracking(-1)
                 Spacer()
                 Button { nearby.refreshLetter() } label: {
                     Image(systemName: "arrow.clockwise")

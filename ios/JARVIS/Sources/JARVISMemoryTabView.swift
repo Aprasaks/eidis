@@ -95,10 +95,7 @@ struct JARVISMemoryTabView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("기억")
-                .font(.system(size: 30, weight: .semibold))
-                .tracking(-1.2)
-                .padding(.top, 25)
+            Color.clear.frame(height: 8)
 
             Picker("기억 항목", selection: $section) {
                 ForEach(Section.allCases) { Text($0.rawValue).tag($0) }

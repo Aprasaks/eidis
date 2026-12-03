@@ -187,12 +187,7 @@ struct JARVISMobileDashboardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 19) {
-            VStack(alignment: .leading, spacing: 9) {
-                Text("전체 현황")
-                    .font(.system(size: 30, weight: .semibold))
-                    .tracking(-1.2)
-            }
-            .padding(.top, 25)
+            Color.clear.frame(height: 8)
 
             VStack(alignment: .leading, spacing: 12) {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 11),
@@ -245,18 +240,8 @@ struct JARVISMobileDataPageView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            if page != .calendar {
-            HStack {
-                Image(systemName: page.icon)
-                    .font(.system(size: 25))
-                    .foregroundStyle(JARVISPalette.gold)
-                Spacer()
-            }
-            .padding(.top, 29)
-            Text(page.title)
-                .font(.system(size: 30, weight: .semibold))
-                .tracking(-0.9)
-            }
+            // 2026-12-03 DECHIVE: 화면 이름·아이콘 제목은 띄우지 않는다 (방에서 무엇을 눌렀는지로 충분)
+            Color.clear.frame(height: 8)
 
             if page == .calendar {
                 JARVISCalendarView(store: calendar, nearby: nearby)

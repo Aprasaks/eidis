@@ -60,14 +60,6 @@ struct JARVISHomeView: View {
                 ScrollViewReader { scroller in
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 0) {
-                        if let place = JARVISRoom.place(for: selectedPage) {
-                            Text(place)
-                                .font(JARVISRoom.hand(30))
-                                .shadow(color: .black.opacity(0.55), radius: 10)
-                                .frame(maxWidth: .infinity)
-                                .padding(.top, 6)
-                                .padding(.bottom, 14)
-                        }
                         if selectedPage == .core {
                             // 첫 화면은 방만: 인사는 대화를 펼쳤을 때만, 방에서는 맥북 연결 상태만 작게
                             // 방에는 글씨를 얹지 않는다. 맥북 연결 상태는 대화를 펼치면 인사 아래에 보인다.
@@ -192,11 +184,6 @@ struct JARVISHomeView: View {
                 .tracking(4)
                 .shadow(color: Color(red: 1, green: 0.9, blue: 0.75).opacity(0.6), radius: 9)
             Spacer()
-            if ![.core, .alarm, .calendar, .youtube, .tableTennis].contains(selectedPage) {
-                Text(selectedPage.title)
-                    .font(JARVISRoom.hand(26))
-                    .shadow(color: .black.opacity(0.5), radius: 8)
-            }
         }
         .frame(height: 58)
     }
