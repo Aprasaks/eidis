@@ -108,7 +108,7 @@ class EidisRoomFocus(unittest.TestCase):
         self.assertIn('boardEl.classList.add("recede")', self.html)
 
     def test_focus_resets_when_board_changes(self):
-        self.assertIn("    private func showOnly(_ panel: SkillPanel) {\n        roomFocus = nil", self.conv)
+        self.assertIn("    private func showOnly(_ panel: SkillPanel) {\n        openedSomethingThisTurn = true\n        roomFocus = nil", self.conv)
 
 
 class EidisRewakeWhileOn(unittest.TestCase):
@@ -158,3 +158,24 @@ class EidisSkyBoardHandwriting(unittest.TestCase):
         self.assertTrue((ROOT / "macos/Resources/Art/EIDISRoom/NanumPenScript-OFL.txt").exists())
         swift = (ROOT / "macos/Sources/EidisMac/JarvisRoom.swift").read_text()
         self.assertIn('case "ttf": mime = "font/ttf"', swift)
+
+
+class EidisQuietOpenAndReveal(unittest.TestCase):
+    """2026-12-03 DECHIVE: 부를 때 EIDIS 글자는 한 글자씩, 뭔가를 켰을 때 이디스는 말하지 않는다."""
+    root = ROOT
+    chat = (root / "macos/Sources/EidisMac/JarvisOverlayConversation.swift").read_text()
+    html = (root / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text()
+
+    def test_letters_reveal_one_by_one_on_wake(self):
+        self.assertIn("uniform float uTime, uZoom, uWake, uPulse, uRipple, uReveal,", self.html)
+        self.assertIn("float la = clamp(uReveal - li, 0., 1.);", self.html)
+        self.assertIn("revealAt = wakeAt;", self.html)
+        self.assertNotIn("uSweep", self.html)
+
+    def test_opening_something_is_silent(self):
+        for opener in ("openedSomethingThisTurn = true\n        roomFocus = nil",
+                       "projectBoard.detailOpen = true\n        openedSomethingThisTurn = true",
+                       "projectBoard.hierarchyOpen = true\n        openedSomethingThisTurn = true"):
+            self.assertIn(opener, self.chat)
+        self.assertIn("let silentOpen = openedSomethingThisTurn", self.chat)
+        self.assertIn("isSpeaking = !silentOpen", self.chat)

@@ -24,7 +24,7 @@ class LiveSentenceSpeech(unittest.TestCase):
         self.assertIn("feedLiveSpeech(result, final: true, token: token)", CHAT)
 
     def test_whole_reply_is_not_spoken_twice(self):
-        self.assertIn("if liveSpokenCount == 0 {\n                noteSpokenForBargeIn(speechText)", CHAT)
+        self.assertIn("if liveSpokenCount == 0 && !silentOpen {\n                noteSpokenForBargeIn(speechText)", CHAT)
         self.assertIn("startBargeListening(token: token)\n                await elevenLabs.speak(spoken, fallback: macVoice)", CHAT)
 
     def test_only_korean_mac_voice_and_not_silent_text_chat(self):

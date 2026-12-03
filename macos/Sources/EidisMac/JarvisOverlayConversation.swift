@@ -811,6 +811,7 @@ final class JarvisOverlayConversation: ObservableObject {
         learningTask = nil
         let prompt = String(text.prefix(6000))
         let requestStarted = Date()
+        openedSomethingThisTurn = false
         question = prompt
         liveTranscript = ""
         dialogueTurns.append(JarvisLiveDialogueTurn(role: "YOU", content: prompt))
@@ -905,14 +906,16 @@ final class JarvisOverlayConversation: ObservableObject {
                 lastDiscussionTopic = prompt
             }
             // Text chat stays silent. Voice turns still use the existing TTS.
+            // 뭔가를 켠 차례도 조용히: 말하지 않고 바로 다음 말을 듣는다.
+            let silentOpen = openedSomethingThisTurn
             if typed && casualChatMode {
                 status = "일상 채팅 · 다음 이야기를 입력해 주세요"
                 isSpeaking = false
                 soundOutputActive = false
                 return
             }
-            status = "답변 읽는 중… Esc로 즉시 종료할 수 있습니다."
-            isSpeaking = true
+            status = silentOpen ? "열었어요" : "답변 읽는 중… Esc로 즉시 종료할 수 있습니다."
+            isSpeaking = !silentOpen
             // Pronunciation rule: DECHIVE is addressed as 데카이브 in speech.
             let speechText: String
             if (JarvisActionIntent.parse(prompt) != nil ||
@@ -927,7 +930,7 @@ final class JarvisOverlayConversation: ObservableObject {
             lastSpokenReply = speechText
             lastSpokenAt = Date()
             let voiceStarted = Date()
-            if liveSpokenCount == 0 {
+            if liveSpokenCount == 0 && !silentOpen {
                 noteSpokenForBargeIn(speechText)
                 startBargeListening(token: token)
                 await elevenLabs.speak(spoken, fallback: macVoice)
@@ -935,9 +938,11 @@ final class JarvisOverlayConversation: ObservableObject {
             NSLog("DECHIVE voice synthesis request elapsed_ms=%.1f",
                   Date().timeIntervalSince(voiceStarted)*1000)
             guard token == generation && !Task.isCancelled else { return }
-            soundOutputActive = elevenLabs.isPlayingVoice || macVoice.isSpeaking
-            await elevenLabs.waitForOutputToFinish(fallback: macVoice)
-            guard token == generation && !Task.isCancelled else { return }
+            if !silentOpen {
+                soundOutputActive = elevenLabs.isPlayingVoice || macVoice.isSpeaking
+                await elevenLabs.waitForOutputToFinish(fallback: macVoice)
+                guard token == generation && !Task.isCancelled else { return }
+            }
             stopBargeListening()
             isSpeaking = false
             soundOutputActive = false
@@ -1185,7 +1190,12 @@ final class JarvisOverlayConversation: ObservableObject {
     }
 
     /// PanelHost: 패널은 항상 하나만. 예전에는 스킬마다 다른 패널 닫는 코드를 따로 갖고 있었다.
+    /// 2026-12-03 DECHIVE: 보드·상세·지식 계층 같은 걸 켰을 때 이디스는 말하지 않는다 (무엇을 말할지는 DECHIVE가 나중에 정한다).
+    /// 이번 차례에 뭔가를 켰으면 true — 답은 기록만 하고 소리 · 말 자막은 내지 않는다.
+    private var openedSomethingThisTurn = false
+
     private func showOnly(_ panel: SkillPanel) {
+        openedSomethingThisTurn = true
         roomFocus = nil
         if panel != .calendar, calendar.visible { calendar.close() }
         if panel != .weather { weatherCenter.hide() }
@@ -1270,6 +1280,7 @@ final class JarvisOverlayConversation: ObservableObject {
                 return count == 0 ? "DECHIVE, 확대할 항목이 없어요." : "DECHIVE, 그 번호는 없어요. 지금은 \(count)개까지 있어요."
             }
             roomFocus = index
+            openedSomethingThisTurn = true
             return reply
         }
     }
@@ -1286,6 +1297,7 @@ final class JarvisOverlayConversation: ObservableObject {
         roomFocus = nil
         projectBoard.hierarchyOpen = false
         projectBoard.receded = true
+        openedSomethingThisTurn = true
         return "DECHIVE, \(label) 페이지를 열었어요. 스크롤 내려 줘, 링크 목록 보여 줘처럼 말하면 제가 넘겨 볼게요. 다 보면 원래대로라고 해 주세요."
     }
 
@@ -1297,6 +1309,7 @@ final class JarvisOverlayConversation: ObservableObject {
         projectBoard.receded = false
         projectBoard.refreshCandidates()
         projectBoard.detailOpen = true
+        openedSomethingThisTurn = true
         return projectBoard.detailSpoken()
     }
 
@@ -1312,6 +1325,7 @@ final class JarvisOverlayConversation: ObservableObject {
         projectBoard.detailOpen = false
         projectBoard.receded = false
         projectBoard.hierarchyOpen = true
+        openedSomethingThisTurn = true
         let store = JarvisWikiStore.shared
         let domains = Set(store.articles.map(\.domain)).count
         return store.articles.isEmpty

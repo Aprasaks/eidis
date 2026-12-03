@@ -235,7 +235,7 @@ enum JarvisRoomVoice {
 }
 
 /// 창유리 보드에 띄울 내용 (2026-12-02 DECHIVE: "대시보드는 방 안에서 새롭게 생겨난다", 밝고 투명한 유리).
-/// 날씨 · 일정 · 주식만 유리에 뜬다. 나머지(브라우저 · 지식 · 현황 등)는 예전 작업 화면을 쓴다.
+/// 날씨 · 일정 · 주식 · 프로젝트 보드가 유리에 뜬다. 예전 까만 작업 화면은 2026-12-03에 지웠다.
 @MainActor enum JarvisRoomBoards {
     static func handles(calendar: JarvisMacCalendarStore, weather: JarvisWeatherCenter, stock: JarvisStockBoard) -> Bool {
         calendar.visible || weather.visible || stock.visible || JarvisProjectBoard.shared.visible
