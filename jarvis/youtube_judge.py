@@ -21,6 +21,7 @@ import re
 import threading
 
 from .google_youtube import YouTubeConnectionError
+from . import notices
 from .youtube_collector import KST, ROOT, _read_json, _write_json
 from .youtube_proposer import _first_json, _info, _now, _parse, best_titles
 
@@ -84,6 +85,25 @@ def build_judge_prompt(pending: list[dict], info: dict, history: list[dict], bes
     )
 
 
+def judge_notice(actions: list[dict]) -> str:
+    """판정 한 번에서 DECHIVE에게 먼저 말할 것: 실제로 YouTube가 바뀌었거나 결과가 난 것만 (빼기·보류는 조용히)."""
+    count = lambda a: sum(1 for x in actions if x.get("action") == a)
+    applied, reverted, win, flat = count("applied"), count("reverted"), count("kept-win"), count("kept-flat")
+    failed = sum(1 for x in actions if str(x.get("action", "")).endswith("-failed"))
+    parts = []
+    if applied:
+        parts.append(f"새 제목 {applied}개를 적용했어요")
+    if reverted:
+        parts.append(f"{reverted}개는 조회수가 떨어져서 원래 제목으로 되돌렸어요")
+    if win:
+        parts.append(f"{win}개는 바꾼 제목이 더 잘 나가서 그대로 둬요")
+    if flat:
+        parts.append(f"{flat}개는 2주 동안 차이가 없어서 그대로 둬요")
+    if failed:
+        parts.append(f"{failed}개는 YouTube에 반영하지 못했어요")
+    return ("유튜브 제목 실험 소식이에요. " + ", ".join(parts) + ".") if parts else ""
+
+
 class YouTubeTitleJudge:
     def __init__(self, experiments, proposer, collector, root: Path | None = None):
         self.experiments, self.proposer, self.collector = experiments, proposer, collector
@@ -142,8 +162,12 @@ class YouTubeTitleJudge:
         try:
             state["last_actions"] = self.run()
             state["last_error"] = None
+            talk = judge_notice(state["last_actions"])
+            if talk:
+                notices.post("youtube", talk, "judge-" + state["last_run_at"])
         except Exception as exc:
             state["last_error"] = str(exc) if isinstance(exc, (YouTubeConnectionError, ValueError, RuntimeError)) else "판정 중 오류"
+            notices.post("youtube", "유튜브 제목 판정을 못 했어요. " + state["last_error"], "judge-error-" + state["last_day"])
         finally:
             _write_json(self.root / "judge.json", state)
             self.running = False

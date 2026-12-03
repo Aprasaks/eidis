@@ -27,6 +27,7 @@ from .youtube_proposer import YouTubeTitleProposer
 from .youtube_judge import YouTubeTitleJudge
 from .youtube_night import YouTubeNight
 from .radio import RadioDesk
+from . import notices
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 DB_PATH = Path(os.environ.get("JARVIS_DB", str(Path.home() / ".jarvis-lab" / "memory.sqlite3")))
@@ -109,6 +110,17 @@ class JarvisHandler(BaseHTTPRequestHandler):
             return self._json(200, self.server.youtube_judge.status())
         if path == "/api/youtube/night":
             return self._json(200, self.server.youtube_night.status())
+        if path == "/api/notices":
+            # 이디스가 먼저 말할 소식 (앱이 1분마다 읽는다). 읽을 때 라디오 30초 결과도 한 번 살핀다.
+            try:
+                after = int(parse_qs(urlsplit(self.path).query).get("after", ["0"])[0])
+            except ValueError:
+                return self._json(400, {"error": "after는 숫자여야 합니다."})
+            try:
+                self.server.radio.check_retention()
+            except Exception:
+                logging.warning("EIDIS radio retention check failed")
+            return self._json(200, notices.since(after))
         if path == "/api/radio":
             return self._json(200, self.server.radio.status())
         if path == "/api/youtube/oauth/callback":

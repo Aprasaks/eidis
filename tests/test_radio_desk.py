@@ -4,7 +4,7 @@ import tempfile
 import time
 import unittest
 
-from jarvis import radio
+from jarvis import notices, radio
 
 
 SNAP = {"videos": [
@@ -41,6 +41,10 @@ def wait(desk, flag):
 class RadioDeskTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
+        # 말 걸기 소식은 진짜 ~/.jarvis-lab/notices.jsonl이 아니라 임시 폴더에 (진짜 파일에 쓰면 이디스가 소리 내어 말한다)
+        self._notices = notices.PATH
+        notices.PATH = self.tmp / "notices.jsonl"
+        self.addCleanup(setattr, notices, "PATH", self._notices)
         self.studio = self.tmp / "studio"
         (self.studio / "work_ep038").mkdir(parents=True)
         (self.studio / "work_ep038" / "script.txt").write_text("지난 대본\n" * 300, encoding="utf-8")

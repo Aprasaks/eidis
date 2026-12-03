@@ -17,6 +17,7 @@ final class JarvisWatchers {
             while !Task.isCancelled {
                 await self?.checkCalendar()
                 await self?.checkRain()
+                await self?.checkNews()
                 do { try await Task.sleep(for: .seconds(60)) } catch { return }
             }
         }
@@ -89,5 +90,47 @@ final class JarvisWatchers {
             ? "Rain is likely in \(["군산": "Gunsan", "서울": "Seoul", "고양": "Goyang"][town.name] ?? town.name) within the hour (\(nextHour)%)."
             : "한 시간 안에 \(town.name)에 비가 올 것 같아요 (강수확률 \(nextHour)%)."
         JarvisCompletionNotices.shared.announce(agent: "Weather", text: text, pushTitle: "☔️ 곧 비")
+    }
+
+    // MARK: 서버 일꾼들이 바꾼 것 (2026-12-03 DECHIVE: "켜 있는 동안 뭔가 바뀌었다. 그러면 나에게 말을 건네야지.")
+    // 제목 판정기 · 라디오 데스크가 ~/.jarvis-lab/notices.jsonl에 한 줄씩 남기면 여기서 말한다.
+    // 낮: 바로 말하고 폰에도. 밤(08시 전): 06:00 폰 알람 하나만 울리게 모아 두었다가, 08시 넘어 처음 조용할 때 한 번에 말한다.
+
+    private static let newsSeqKey = "eidis.notices.seq"
+    private static let nightNewsKey = "eidis.notices.night"
+
+    private func checkNews() async {
+        let defaults = UserDefaults.standard
+        let first = defaults.object(forKey: Self.newsSeqKey) == nil
+        let seq = defaults.integer(forKey: Self.newsSeqKey)
+        guard let url = URL(string: "http://127.0.0.1:8765/api/notices?after=\(seq)"),
+              let (data, response) = try? await URLSession.shared.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let latest = object["latest"] as? Int else { return }
+        let items = (object["items"] as? [[String: Any]]) ?? []
+        defaults.set(latest, forKey: Self.newsSeqKey)
+        // 처음 켰을 때 오래된 소식까지 쏟아내지 않는다 (12시간 안의 것만)
+        let fresh = items.filter { item in
+            guard first else { return true }
+            return (item["at"] as? String).flatMap(Self.iso).map { Date().timeIntervalSince($0) < 12 * 3600 } ?? false
+        }
+        var night = defaults.stringArray(forKey: Self.nightNewsKey) ?? []
+        if JarvisCompletionNotices.isQuietHours() {
+            night += fresh.compactMap { $0["text"] as? String }
+            defaults.set(Array(night.suffix(8)), forKey: Self.nightNewsKey)
+            return
+        }
+        if !night.isEmpty {
+            defaults.removeObject(forKey: Self.nightNewsKey)
+            JarvisCompletionNotices.shared.announce(agent: "EIDIS", text: "밤사이 소식이에요. " + night.joined(separator: " "),
+                                                    pushTitle: "EIDIS · 밤사이 소식", push: false)
+        }
+        for item in fresh {
+            guard let text = item["text"] as? String else { continue }
+            let area = item["area"] as? String
+            JarvisCompletionNotices.shared.announce(agent: "EIDIS", text: text,
+                                                    pushTitle: area == "radio" ? "📻 EIDIS · 라디오" : "▶️ EIDIS · 유튜브")
+        }
     }
 }

@@ -21,12 +21,15 @@ import statistics
 import threading
 import time
 
+from . import notices
 from .youtube_collector import KST, ROOT as YT_ROOT, _read_json, _write_json
 from .youtube_proposer import _first_json, _now, _parse, _write_text, recent_comments
 
 ROOT = Path.home() / ".jarvis-lab" / "radio"
 STUDIO = Path.home() / "Desktop" / "dechive-radio"
 LETTER_DAILY = Path.home() / ".jarvis-lab/letter/DECHIVE-LETTER/editorial/daily"
+NEW_STRUCTURE_FROM = 39          # 2026-12-03부터 대본 첫 30초를 이탈 데이터대로 (8초 훅 · 15초 약속 · 한 줄 인사)
+MIN_VIEWS_FOR_RETENTION = 30     # 이보다 적게 본 회차의 30초 수치는 흔들려서 말하지 않는다
 RECOMMEND_AFTER_HOUR = 0          # 2026-12-04: 하루 한 번, 밤 사슬(youtube_night)이 유튜브 다음에 부른다 (예전 오전 9시)
 EP = re.compile(r"EP\.?\s*0*(\d{1,4})", re.I)
 
@@ -64,6 +67,32 @@ def radio_episodes(snapshot: dict, now: datetime | None = None) -> list[dict]:
                     "age_days": round(age, 1)})
     out.sort(key=lambda r: r["published_at"])
     return out
+
+
+def retention_notice(snapshot: dict) -> tuple[str, str] | None:
+    """새 구조로 쓴 회차의 30초 생존율이 처음 잡히면 예전 회차 평균과 비교한 한마디 (key, text)."""
+    rows = []
+    for v in snapshot.get("videos", []) if isinstance(snapshot, dict) else []:
+        if not isinstance(v, dict) or v.get("short") or v.get("privacy") != "public":
+            continue
+        m = EP.search(str(v.get("title") or ""))
+        at30 = (v.get("retention") or {}).get("at_30s")
+        if m and isinstance(at30, (int, float)):
+            rows.append((int(m.group(1)), at30, int(v.get("views") or 0), v.get("id")))
+    old = [r[1] for r in rows if r[0] < NEW_STRUCTURE_FROM]
+    new = sorted((r for r in rows if r[0] >= NEW_STRUCTURE_FROM and r[2] >= MIN_VIEWS_FOR_RETENTION), key=lambda r: r[0])
+    if len(old) < 5 or not new:
+        return None
+    base = statistics.median(old)
+    ep, at30, _views, vid = new[-1]
+    diff = round((at30 - base) * 100)
+    verdict = "예전보다 확실히 덜 나가요" if diff >= 5 else ("예전보다 더 나가요" if diff <= -5 else "예전과 비슷해요")
+    text = f"라디오 {ep}회차 첫 30초 결과가 나왔어요. {round(at30 * 100)}%가 남았고, 예전 회차 평균은 {round(base * 100)}%라 {verdict}."
+    if len(new) >= 3:
+        text += f" 새 구조 {len(new)}편 평균은 {round(statistics.mean(r[1] for r in new) * 100)}%예요."
+    else:
+        text += f" 새 구조는 아직 {len(new)}편이라, 3편쯤 쌓이면 판단할게요."
+    return f"retention-{vid}", text
 
 
 def next_episode(episodes: list[dict], studio: Path = STUDIO) -> int:
@@ -243,6 +272,12 @@ class RadioDesk:
             return False
         return not self.picks_path(now.astimezone(KST).date().isoformat()).exists()
 
+    def check_retention(self) -> None:
+        """새 구조 회차의 30초 결과가 잡혔으면 한 번 말할 거리로 남긴다 (같은 회차는 한 번만)."""
+        said = retention_notice(self.collector.latest() or {})
+        if said:
+            notices.post("radio", said[1], said[0])
+
     def tick(self) -> None:
         if self.recommending or self.drafting or time.monotonic() < self._next_check:
             return
@@ -259,10 +294,14 @@ class RadioDesk:
         def run():
             state = _read_json(self.root / "state.json", {}) or {}
             try:
-                work()
+                said = work()
                 state[flag + "_error"] = None
+                if isinstance(said, dict) and said.get("notice"):
+                    notices.post("radio", said["notice"], f"{flag}-{_now().isoformat()}")
             except Exception as exc:
                 state[flag + "_error"] = str(exc)[:200] if isinstance(exc, (ValueError, RuntimeError)) else "오류"
+                notices.post("radio", ("라디오 추천을" if flag == "recommending" else "라디오 대본을") + " 못 만들었어요. "
+                             + state[flag + "_error"], f"{flag}-error-{_now().isoformat()}")
             finally:
                 state[flag + "_at"] = _now().isoformat()
                 _write_json(self.root / "state.json", state)
@@ -298,7 +337,9 @@ class RadioDesk:
                 p["source"] = "memo"
         day = {"date": _today(), "at": _now().isoformat(), "ep": ep, "picks": picks, "chosen": None, "draft": None}
         _write_json(self.picks_path(), day)
-        return day
+        lead = picks[0]["title"].split(" — ")[0]
+        return dict(day, notice=f"오늘 라디오 후보 {len(picks)}개를 골라 뒀어요. 1번은 {lead}예요."
+                    + (" DECHIVE 메모에서 왔어요." if picks[0].get("memo_id") else ""))
 
     # ── 고르기 → 대본 초안 ───────────────────────────────────────────────
     def choose(self, index) -> bool:
@@ -323,4 +364,6 @@ class RadioDesk:
         _write_json(self.picks_path(day["date"]), day)
         if pick.get("memo_id"):
             self._mark_idea(pick["memo_id"], "used")
-        return day
+        checks = day["draft"]["checks"]
+        return dict(day, notice=f"라디오 {day['ep']}회차 대본 초안이 나왔어요."
+                    + (f" 확인할 곳이 {checks}군데 있어요." if checks else " 대본 열어 줘라고 하시면 열어 드릴게요."))
