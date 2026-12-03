@@ -105,7 +105,9 @@ extension JarvisProjectBoard {
                                 at30: ytNumber((v["retention"] as? [String: Any])?["at_30s"]),
                                 avgPercent: ytNumber((v["analytics"] as? [String: Any])?["averageViewPercentage"]))
         }.sorted { ($0.published ?? .distantPast) > ($1.published ?? .distantPast) }
-        y.errors = ((snap["errors"] as? [String: Any]) ?? [:]).keys.sorted()
+        // 수집기 오류 키 → 화면에 쓸 말 (댓글은 force-ssl 권한이 생기기 전까지 못 읽는다)
+        let errorNames = ["comments": "댓글(권한 필요)", "lifetime": "영상별 분석", "detail": "28일 상세", "retention": "이탈 그래프"]
+        y.errors = ((snap["errors"] as? [String: Any]) ?? [:]).keys.sorted().map { errorNames[$0] ?? $0 }
         return y
     }
 
@@ -309,7 +311,7 @@ extension JarvisProjectBoard {
             "kind": "youtube", "title": "DECHIVE YOUTUBE", "when": t.string(from: Date()),
             "kpis": [["구독자", ytCount(y.subscribers), y.net28.map { "28일 " + ytSigned($0) } ?? "", (y.net28 ?? 0) > 0 ? "up" : ""],
                      ["28일 조회수", ytCount(y.views28), "쇼츠 \(ytCount(y.shortsViews))", ""],
-                     ["시청 시간", "\(Int((minutes / 60).rounded()))", "시간 · 28일", ""],
+                     ["시청 시간", "\(Int((minutes / 60).rounded()))시간", "28일", ""],
                      ["롱폼 30초", at30.map { "\(Int(($0.value * 100).rounded()))%" } ?? "–", "까지 남음",
                       (at30?.value ?? 1) < 0.6 ? "down" : "up"]],
             "daily": daily, "traffic": traffic, "videos": videos, "retention": retention,
