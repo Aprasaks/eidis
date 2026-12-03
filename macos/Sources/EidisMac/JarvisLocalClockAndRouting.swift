@@ -96,7 +96,19 @@ enum JarvisDialogueInput {
         if ["이제쉬어","대화끝","대화종료","대기해","이제대기해","잠깐쉬어","나중에얘기하자","나중에이야기하자","그만듣고있어","그만들어"].contains(compact) {
             return ("네, 필요하면 다시 불러 주세요.",true)
         }
+        if stopsListening(text) { return (stopListeningReply,true) }
         return nil
+    }
+
+    /// 2026-12-03 DECHIVE: "듣기 꺼줘" → 지금 듣고 있는 마이크를 끈다 (대시보드가 열려 있어도 다시 듣지 않는다).
+    /// "Hey EIDIS" 호출은 그대로 살아 있어서, 다시 부르면 다시 듣는다.
+    static let stopListeningReply = "네, 듣기 끌게요. 필요하면 Hey EIDIS로 불러 주세요."
+    static func stopsListening(_ text: String) -> Bool {
+        var compact = command(text).filter { !$0.isWhitespace }.trimmingCharacters(in: CharacterSet(charactersIn: ".!?？!！~"))
+        if compact.hasSuffix("요") { compact.removeLast() }
+        return ["듣기꺼줘","듣기꺼","듣기꺼봐","듣기꺼라","듣기끄기","듣기끄자","듣기꺼주세","듣기멈춰","듣기중지","듣기종료","듣기그만",
+                "듣는거꺼줘","듣는거꺼","듣고있는거꺼줘","듣고있는거꺼","이제듣지마","듣지마","그만들어줘",
+                "마이크꺼줘","마이크꺼","마이크끄기","음성인식꺼줘","음성인식꺼"].contains(compact)
     }
 
     static func asksTodayTasks(_ text: String) -> Bool {

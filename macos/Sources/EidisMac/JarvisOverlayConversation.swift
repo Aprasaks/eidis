@@ -836,6 +836,7 @@ final class JarvisOverlayConversation: ObservableObject {
             // 위키 보드가 떠 있을 때 "상태 보여 줘"는 지식 계층이다 — 라우터가 전체 대시보드로 바꾸지 않게 (2026-12-03)
             let wikiState = JarvisRoom.enabled && projectBoard.project == .wiki && JarvisWikiHierarchyIntent.wants(stripped)
             if command == stripped, deckCardRequest(stripped) == nil, !wikiState,
+               !JarvisDialogueInput.stopsListening(stripped),
                let routed = await routedCommand(stripped) { command = routed }
             let localReply = JarvisDialogueInput.personalWakeGreeting(prompt) ?? JarvisDialogueInput.presenceOrEnd(command)
             var response: String
@@ -947,7 +948,13 @@ final class JarvisOverlayConversation: ObservableObject {
             isSpeaking = false
             soundOutputActive = false
             lastSpokenAt = Date()
-            if wakeTurn && wakeStandbyEnabled && localReply?.end != true,
+            if JarvisDialogueInput.stopsListening(command) {
+                // "듣기 꺼줘": 어느 길로 들어왔든 다시 듣지 않는다. 호출어("Hey EIDIS")만 남는다.
+                pauseMicrophone()
+                dashboardDictationEnabled = false
+                finishMiniTurn()
+                status = "듣기 꺼짐 · Hey EIDIS로 다시 불러 주세요"
+            } else if wakeTurn && wakeStandbyEnabled && localReply?.end != true,
                let started = wakeSessionStarted,
                Date().timeIntervalSince(started) < wakeSessionLimit,
                wakeSessionTurns < 30 {
@@ -1167,7 +1174,7 @@ final class JarvisOverlayConversation: ObservableObject {
         "sayWiki": "위키 열어줘", "sayState": "상태 보여줘",
         "sayYouTube": "유튜브 보여줘", "sayExp": "제목 실험 보여 줘", "sayDown": "스크롤 내려 줘", "sayUp": "위로 올려 줘", "sayPropose": "제목 제안해 줘",
         "sayRadio": "라디오 보여 줘", "sayRadioAgain": "추천 다시 해 줘", "sayWork": "영상 작업실 보여 줘",
-        "sayCloseAll": "대시보드 전부 닫아", "sayDetailClose": "상세정보 닫아"
+        "sayCloseAll": "대시보드 전부 닫아", "sayDetailClose": "상세정보 닫아", "sayStopListening": "듣기 꺼줘"
     ]
     private func runTestPhrase(_ name: String, _ phrase: String) {
         if isListening { pauseMicrophone() }
@@ -1182,7 +1189,10 @@ final class JarvisOverlayConversation: ObservableObject {
                 try? await Task.sleep(for: .milliseconds(300))
                 if let last = self.dialogueTurns.last, last.id != before, last.role != "YOU" { reply = last.content; break }
             }
+            try? await Task.sleep(for: .seconds(2))   // 대답 뒤에 다시 듣기 시작했는지 본다
             let out: [String: Any] = ["name": name, "phrase": phrase, "reply": reply,
+                                      "listeningAfter": self.isListening || self.listeningTask != nil,
+                                      "dictation": self.dashboardDictationEnabled,
                                       "boardVisible": self.projectBoard.visible, "project": self.projectBoard.project?.rawValue ?? "",
                                       "detailOpen": self.projectBoard.detailOpen, "roomDetail": self.browser.roomDetail,
                                       "hierarchyOpen": self.projectBoard.hierarchyOpen,
