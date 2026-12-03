@@ -49,6 +49,12 @@ def _parse(value) -> datetime | None:
         return None
 
 
+def _write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    os.chmod(path, 0o600)
+
+
 def claude_executable() -> str | None:
     home = Path.home()
     dirs = []
@@ -152,6 +158,79 @@ def build_prompt(candidates: list[dict], descriptions: dict, best: list[dict], h
         '출력은 JSON 하나만: {"proposals":[{"video":"영상ID","title":"새 제목","reason":"왜 (40자 이내 한국어)"}]}\n\n'
         "자료:\n" + json.dumps(brief, ensure_ascii=False)
     )
+
+
+VIDIQ_TOOLS = ("mcp__claude-in-chrome__tabs_context_mcp,mcp__claude-in-chrome__tabs_create_mcp,"
+               "mcp__claude-in-chrome__navigate,mcp__claude-in-chrome__get_page_text,mcp__claude-in-chrome__tabs_close_mcp")
+VIDIQ_SEARCH = "https://app.vidiq.com/research/search?term="
+MAX_KEYWORDS = 8
+VIDIQ_FRESH = timedelta(days=7)
+PLACEHOLDER = re.compile(r"^(trending keyword\d*|keyword\d+|high-scoring\d*|emerging\d*)$", re.I)
+
+
+def build_vidiq_prompt(candidates: list[dict]) -> str:
+    titles = [{"id": c["id"], "title": c["title"], "short": c["short"]} for c in candidates]
+    return (
+        "너는 DECHIVE 유튜브 채널의 키워드 조사원이다. Claude in Chrome 도구로 vidIQ만 읽는다 (DECHIVE가 로그인해 둔 Chrome).\n"
+        f"1) 아래 영상 제목들을 보고, 한국 시청자가 YouTube에서 실제로 검색할 만한 한국어 키워드를 최대 {MAX_KEYWORDS}개 고른다"
+        " (영상마다 1개 안팎, 2~4단어).\n"
+        "2) tabs_context_mcp(createIfEmpty) → tabs_create_mcp로 새 탭을 열고, 키워드마다 "
+        + VIDIQ_SEARCH + "<URL 인코딩한 키워드> 로 navigate 한 뒤 get_page_text로 읽는다."
+        " 숫자가 아직 안 보이면 get_page_text를 한 번 더 한다.\n"
+        "3) 읽을 것: 종합 점수(0~100), 월간 검색수, 경쟁도(말과 숫자), 관련 키워드 표(키워드·검색량·종합)."
+        " 'Trending keyword1', 'keyword2', 'High-scoring3', 'Emerging4'는 잠긴 가짜 줄이니 버린다.\n"
+        "4) 다 읽으면 만든 탭을 닫는다. app.vidiq.com/research/search 말고 다른 주소는 열지 않는다. 클릭·입력·결제·업그레이드는 하지 않는다."
+        " 로그인 화면이 나오면 바로 멈추고 error에 '로그인 필요'라고 쓴다.\n"
+        '출력은 JSON 하나만: {"keywords":[{"term":"키워드","for":"영상ID","score":36,"volume":"<750","competition":"매우 낮음 9.5",'
+        '"related":[["관련 키워드","검색량",종합점수]]}],"error":null}\n\n'
+        "영상:\n" + json.dumps(titles, ensure_ascii=False)
+    )
+
+
+def parse_vidiq(text: str) -> tuple[list[dict], str | None]:
+    data = _first_json(text) or {}
+    out = []
+    for k in data.get("keywords") or []:
+        if not isinstance(k, dict) or not str(k.get("term") or "").strip():
+            continue
+        related = [r for r in (k.get("related") or [])
+                   if isinstance(r, list) and r and not PLACEHOLDER.match(str(r[0]).strip())]
+        out.append({"term": str(k["term"])[:60], "for": str(k.get("for") or "")[:20], "score": k.get("score"),
+                    "volume": str(k.get("volume") or ""), "competition": str(k.get("competition") or ""),
+                    "related": [[str(r[0])[:40]] + [str(x)[:20] for x in r[1:3]] for r in related[:5]]})
+    return out[:MAX_KEYWORDS], (str(data["error"])[:200] if data.get("error") else None)
+
+
+def vidiq_notes(keywords: list[dict], when: str) -> str:
+    lines = [f"# vidIQ 키워드 ({when}, 무료 플랜: 관련 키워드 3개까지만 보임)", "",
+             "키워드 | 대상 영상 | 종합 점수 | 월간 검색수 | 경쟁도 | 관련 키워드 (검색량 · 종합)"]
+    for k in keywords:
+        rel = ", ".join(f"{r[0]} ({' · '.join(r[1:])})" for r in k["related"])
+        lines.append(f"{k['term']} | {k['for']} | {k['score']} | {k['volume']} | {k['competition']} | {rel}")
+    return "\n".join(lines) + "\n"
+
+
+def _first_json(text: str) -> dict | None:
+    if not isinstance(text, str):
+        return None
+    start = text.find("{")
+    while start != -1:
+        depth = 0
+        for i in range(start, len(text)):
+            if text[i] == "{":
+                depth += 1
+            elif text[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    try:
+                        data = json.loads(text[start:i + 1])
+                    except ValueError:
+                        break
+                    if isinstance(data, dict):
+                        return data
+                    break
+        start = text.find("{", start + 1)
+    return None
 
 
 def parse_proposals(text: str) -> list[dict]:
@@ -261,7 +340,7 @@ class YouTubeTitleProposer:
         reply = _request_json(VIDEOS + "?" + urlencode({"part": "snippet", "id": ",".join(ids[:50])}), token=access)
         return {i.get("id"): i.get("snippet", {}).get("description", "") for i in reply.get("items", [])}
 
-    def _ask_claude(self, prompt: str) -> str:
+    def _ask_claude(self, prompt: str, chrome: bool = False) -> str:
         claude = claude_executable()
         if not claude:
             raise RuntimeError("Claude Code CLI를 찾지 못했습니다.")
@@ -273,9 +352,17 @@ class YouTubeTitleProposer:
         cmd = [claude, "-p", prompt, "--output-format", "json", "--max-turns", "1",
                "--disallowedTools", "Bash,Edit,Write,Read,Glob,Grep,WebFetch,WebSearch,Task,NotebookEdit",
                "--no-session-persistence"]
+        if chrome:
+            # vidIQ 읽기: Chrome에서 탭 열기 · 주소 이동 · 글 읽기만. 클릭·입력·자바스크립트·파일·명령은 막는다.
+            cmd = [claude, "-p", prompt, "--chrome", "--output-format", "json", "--max-turns", "40",
+                   "--allowedTools", VIDIQ_TOOLS,
+                   "--disallowedTools", "Bash,Edit,Write,Read,Glob,Grep,WebFetch,WebSearch,Task,NotebookEdit,"
+                   "mcp__claude-in-chrome__computer,mcp__claude-in-chrome__javascript_tool,mcp__claude-in-chrome__form_input,"
+                   "mcp__claude-in-chrome__browser_batch,mcp__claude-in-chrome__find,mcp__claude-in-chrome__read_page",
+                   "--no-session-persistence"]
         try:
             done = subprocess.run(cmd, cwd=work, env=env, stdin=subprocess.DEVNULL, capture_output=True,
-                                  text=True, timeout=CLAUDE_TIMEOUT)
+                                  text=True, timeout=CLAUDE_TIMEOUT * (2 if chrome else 1))
         except subprocess.TimeoutExpired:
             raise RuntimeError("Claude가 제한 시간 안에 답하지 않았습니다.") from None
         if done.returncode != 0:
@@ -284,9 +371,29 @@ class YouTubeTitleProposer:
             text = json.loads(done.stdout).get("result", "")
         except ValueError:
             text = done.stdout
-        (work / "last-answer.txt").write_text(text[:20000], encoding="utf-8")
-        os.chmod(work / "last-answer.txt", 0o600)
+        name = "last-vidiq.txt" if chrome else "last-answer.txt"
+        (work / name).write_text(text[:20000], encoding="utf-8")
+        os.chmod(work / name, 0o600)
         return text
+
+    def read_vidiq(self, candidates: list[dict]) -> str:
+        """후보 영상 키워드를 vidIQ에서 읽어 vidiq.md에 쓴다. 실패해도 제안은 계속한다 (이유만 돌려준다)."""
+        if os.environ.get("EIDIS_YOUTUBE_VIDIQ", "1") == "0":
+            return "꺼 둠"
+        # 7일 안에 읽어 둔 vidIQ 메모가 있으면 그대로 쓴다 (Chrome을 열지 않는다)
+        at = _parse((_read_json(self.root / "vidiq.json", {}) or {}).get("at"))
+        if at and _now() - at < VIDIQ_FRESH and (self.root / "vidiq.md").exists():
+            return f"vidIQ 메모 사용 ({max(0, (_now() - at).days)}일 전에 읽음)"
+        try:
+            keywords, error = parse_vidiq(self._ask_claude(build_vidiq_prompt(candidates), chrome=True))
+        except RuntimeError as exc:
+            return "vidIQ 못 읽음: " + str(exc)
+        if not keywords:
+            return "vidIQ 못 읽음: " + (error or "키워드가 비어 있음")
+        when = _now().astimezone(KST).strftime("%Y-%m-%d %H:%M KST")
+        _write_text(self.root / "vidiq.md", vidiq_notes(keywords, when))
+        _write_json(self.root / "vidiq.json", {"at": _now().isoformat(), "keywords": keywords})
+        return f"vidIQ 키워드 {len(keywords)}개"
 
     def run(self) -> dict:
         snapshot = self.collector.latest() or {}
@@ -299,6 +406,7 @@ class YouTubeTitleProposer:
             return {"proposed": [], "note": "바꿔 볼 만한 후보가 없었어요.", "candidates": 0}
         descriptions = self._descriptions([c["id"] for c in candidates])
         comments = recent_comments(_read_json(self.collector.comments_path, {}) if hasattr(self.collector, "comments_path") else {})
+        vidiq_note = self.read_vidiq(candidates)
         vidiq_path = self.root / "vidiq.md"
         vidiq = vidiq_path.read_text(encoding="utf-8") if vidiq_path.exists() else ""
         prompt = build_prompt(candidates, descriptions, best_titles(snapshot), history, comments, vidiq)
@@ -316,4 +424,4 @@ class YouTubeTitleProposer:
             except (ValueError, YouTubeConnectionError) as exc:
                 skipped.append(str(exc))
         return {"proposed": proposed, "skipped": skipped, "candidates": len(candidates),
-                "used_vidiq": bool(vidiq)}
+                "used_vidiq": bool(vidiq), "vidiq": vidiq_note}

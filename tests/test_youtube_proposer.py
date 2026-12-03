@@ -87,3 +87,25 @@ class Running(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VidIQ(unittest.TestCase):
+    def test_placeholder_rows_dropped(self):
+        kw, err = yp.parse_vidiq('{"keywords":[{"term":"AI 직원","score":68,"volume":"77,425","related":'
+                                 '[["ai 에이전트 활용","20,959",65],["Trending keyword1","25000000",99],["keyword2","1",99]]}],"error":null}')
+        self.assertEqual([r[0] for r in kw[0]["related"]], ["ai 에이전트 활용"])
+        self.assertIsNone(err)
+
+    def test_fresh_memo_skips_chrome(self):
+        from jarvis.youtube_collector import _write_json
+        with tempfile.TemporaryDirectory() as d:
+            p = yp.YouTubeTitleProposer(object(), object(), FakeExperiments(), root=Path(d))
+            (Path(d) / "vidiq.md").write_text("메모")
+            _write_json(Path(d) / "vidiq.json", {"at": datetime.now(timezone.utc).isoformat()})
+            with patch.object(p, "_ask_claude", side_effect=AssertionError("Chrome을 열면 안 됨")):
+                self.assertIn("vidIQ 메모 사용", p.read_vidiq([]))
+
+    def test_chrome_reader_cannot_click_or_type(self):
+        src = (ROOT / "jarvis/youtube_proposer.py").read_text(encoding="utf-8")
+        self.assertIn("mcp__claude-in-chrome__computer,mcp__claude-in-chrome__javascript_tool,mcp__claude-in-chrome__form_input", src)
+        self.assertIn('"--allowedTools", VIDIQ_TOOLS', src)
