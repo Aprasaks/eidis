@@ -182,6 +182,34 @@
   #dash .ask { font-size: 21px; margin-top: 4px; color: rgb(var(--good)); }
   #dash .sec, #dash .cat { opacity: 0; transform: translateY(8px); transition: opacity .5s ease, transform .6s ease; }
   #dash.open .sec, #dash.open .cat { opacity: 1; transform: none; transition-delay: calc(.35s + var(--i, 0) * .045s); }
+  /* 레터 상세 (2026-12-03 DECHIVE: 구독자 이메일 · 승인 기사 · 자동화가 도는 모습) */
+  #dash.letter .body { grid-template-columns: 380px 1fr 560px; }
+  #dash .subs div { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 6px 0; font-size: 22px; border-top: 1px solid rgba(255,255,255,.1); }
+  #dash .subs div:first-child { border-top: 0; }
+  #dash .subs .c { opacity: .6; font-size: 19px; font-variant-numeric: tabular-nums; }
+  #dash .subs .new { color: rgb(var(--good)); }
+  #dash .arts div { display: grid; grid-template-columns: 62px 1fr; gap: 10px; padding: 5px 0; font-size: 21px; border-top: 1px solid rgba(255,255,255,.1); }
+  #dash .arts div:first-child { border-top: 0; }
+  #dash .arts .c { opacity: .6; font-size: 19px; font-variant-numeric: tabular-nums; }
+  #dash .arts .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #dash .arts .today .c { color: rgb(var(--good)); opacity: 1; }
+  #dash .flow svg { display: block; width: 100%; height: 560px; overflow: visible; }
+  #dash .flow text { fill: #fff; font-family: "EIDIS Hand", sans-serif; }
+  #dash .flow .ring { fill: rgba(255,255,255,.08); stroke: rgba(255,255,255,.35); stroke-width: 1.5; }
+  #dash .flow .done .ring { fill: rgba(150,226,170,.16); stroke: rgb(150,226,170); }
+  #dash .flow .run .ring { fill: rgba(255,236,206,.2); stroke: rgb(255,236,206); animation: flowPulse 1.4s ease-in-out infinite; }
+  #dash .flow .fail .ring { fill: rgba(255,190,110,.18); stroke: rgb(255,190,110); }
+  #dash .flow .wait .ring { stroke-dasharray: 4 4; }
+  #dash .flow .idle, #dash .flow .wait { opacity: .62; }
+  #dash .flow .ic { fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  #dash .flow .done .ic { stroke: rgb(150,226,170); } #dash .flow .fail .ic { stroke: rgb(255,190,110); }
+  #dash .flow .pipe { stroke: rgba(255,255,255,.22); stroke-width: 2; fill: none; }
+  #dash .flow .pipe.live { stroke: rgba(150,226,170,.45); }
+  #dash .flow .pipe.cut { stroke: rgba(255,190,110,.5); stroke-dasharray: 5 6; }
+  #dash .flow .dot { fill: rgb(255,236,206); filter: drop-shadow(0 0 6px rgba(255,236,206,.9)); }
+  #dash .flow .spin { transform-box: fill-box; transform-origin: center; animation: flowSpin 6s linear infinite; }
+  @keyframes flowPulse { 0%,100% { stroke-opacity: 1; stroke-width: 1.5; } 50% { stroke-opacity: .4; stroke-width: 5; } }
+  @keyframes flowSpin { to { transform: rotate(360deg); } }
   #board.under { opacity: 0 !important; filter: blur(8px) !important; transition: opacity .5s ease, filter .5s ease; }
   #dbg { position: fixed; left: 12px; bottom: 10px; color: #fff; font: 12px -apple-system, sans-serif;
          text-shadow: 0 1px 3px #000; opacity: .8; pointer-events: none; }
@@ -521,7 +549,59 @@ void main() {
         + `<text x="${(x + bw * .2).toFixed(1)}" y="${H + 24}" font-size="19" text-anchor="middle" opacity=".65">${esc(m)}</text>`;
     }).join("") + `</svg>`;
   }
+  // 레터 자동화 흐름도: 아이콘 노드 + 흐르는 점 (n8n·MCP 흐름처럼). 상태: done · run · fail · idle · wait
+  const FLOW_ICON = {
+    radar: '<circle cx="12" cy="12" r="2"/><path d="M12 12 L19 6"/><path d="M5.6 18.4a9 9 0 1 1 12.8 0"/><path d="M8.5 15.5a5 5 0 1 1 7 0"/>',
+    check: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 13l2.5 2.5L16 11"/>',
+    camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+    spark: '<path d="M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7z"/>',
+    pen: '<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>',
+    rocket: '<path d="M12 3c4 2 6 6 5 11l-2 3H9l-2-3C6 9 8 5 12 3z"/><circle cx="12" cy="10" r="1.8"/><path d="M9 17l-2 4M15 17l2 4"/>',
+    phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
+    mail: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  };
+  function flowSVG(flow) {
+    const W = 560, top = 26, step = 66, cx = 40, r = 23;
+    let pipes = "", nodes = "";
+    flow.forEach(([ic, name, who, when, note, st], k) => {
+      const y = top + k * step;
+      if (k < flow.length - 1) {
+        const next = flow[k + 1][5], y2 = y + step;
+        const weekly = k === flow.length - 2;                       // 발행호는 매일 흐름과 따로: 점선 갈래
+        const live = !weekly && (st === "done" || st === "run") && next !== "idle";
+        const cut = st === "fail" || next === "fail";
+        const d = weekly ? `M${cx} ${y + r} C ${cx + 60} ${y + 34}, ${cx + 60} ${y2 - 34}, ${cx} ${y2 - r}` : `M${cx} ${y + r} L${cx} ${y2 - r}`;
+        pipes += `<path class="pipe${live ? " live" : ""}${cut || weekly ? " cut" : ""}" d="${d}"/>`;
+        if (live || st === "run") pipes += `<circle class="dot" r="4"><animateMotion dur="${st === "run" ? 0.9 : 1.6}s" begin="${(k * .22).toFixed(2)}s" repeatCount="indefinite" path="${d}"/></circle>`;
+      }
+      nodes += `<g class="${st}"><circle class="ring" cx="${cx}" cy="${y}" r="${r}"/>`
+        + `<g transform="translate(${cx - 12} ${y - 12})"><g class="ic${st === "run" || (ic === "radar" && st === "done") ? " spin" : ""}"><rect width="24" height="24" fill="none" stroke="none"/>${FLOW_ICON[ic] || ""}</g></g>`
+        + `<text x="${cx + 40}" y="${y - 3}" font-size="25">${esc(name)}</text>`
+        + `<text x="${cx + 40}" y="${y + 21}" font-size="18" opacity=".62">${esc(who)}</text>`
+        + `<text x="${W}" y="${y - 3}" font-size="19" text-anchor="end" opacity=".7">${esc(when)}</text>`
+        + `<text x="${W}" y="${y + 21}" font-size="19" text-anchor="end" class="${st === "fail" ? "down" : st === "done" ? "up" : ""}" style="fill:${st === "fail" ? "rgb(255,190,110)" : st === "done" ? "rgb(150,226,170)" : "#fff"}">${esc(note)}</text></g>`;
+    });
+    return `<svg viewBox="0 0 ${W} ${top + flow.length * step}">${pipes}${nodes}</svg>`;
+  }
+  function renderLetterDash(d) {
+    let i = 0;
+    const tone = (t) => t ? ` class="${t}"` : "";
+    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)} · 상세 · ${esc(d.when)}</div><div class="say">${esc(d.say || "")}</div></div><div class="kpis">`
+      + (d.kpis || []).map(([l, v, sub, t]) => `<div class="kpi"><b${tone(t)}>${esc(v)}</b><span>${esc(l)}</span><i>${esc(sub)}</i></div>`).join("")
+      + `</div></div><div class="body">`;
+    const subs = d.subscribers || [], week = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+    h += `<div class="sec" style="--i:${i++}"><h3>구독자 <small>${subs.length}명 · 최근 순</small></h3><div class="subs">`
+      + (subs.length ? subs.slice(0, 16).map(([e, since]) => `<div><span>${esc(e)}</span><span class="c${since >= week ? " new" : ""}">${esc((since || "").slice(5).replace("-", "/"))}</span></div>`).join("")
+                     : `<div class="none">명단을 읽지 못했어요</div>`) + `</div></div>`;
+    const arts = d.articles || [];
+    h += `<div class="sec" style="--i:${i++}"><h3>승인된 기사 <small>최근 ${arts.length}편</small></h3><div class="arts">`
+      + arts.map(([t, day]) => `<div class="${day === d.today ? "today" : ""}"><span class="c">${esc((day || "").slice(5).replace("-", "/"))}</span><span class="t">${esc(t)}</span></div>`).join("") + `</div></div>`;
+    h += `<div class="sec flow" style="--i:${i++}"><h3>자동화 흐름 <small>매일 · 발행호는 주 1회</small></h3>${flowSVG(d.flow || [])}</div>`;
+    dashEl.innerHTML = h + `</div>`;
+  }
   function renderDash(d) {
+    if (d.kind === "letter") { dashEl.classList.add("letter"); return renderLetterDash(d); }
+    dashEl.classList.remove("letter");
     let i = 0;
     const tone = (t) => t ? ` class="${t}"` : "";
     const say = esc(d.say || "").replace(/(\d+일째)/, "<em>$1</em>");

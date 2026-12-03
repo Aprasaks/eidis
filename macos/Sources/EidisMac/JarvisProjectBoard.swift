@@ -126,6 +126,7 @@ final class JarvisProjectBoard: ObservableObject {
         var facts: [[String]] = []           // 하늘 보드 숫자 [이름, 값, tone]
         var stats: JarvisKnowledgeStats?     // dechive.dev 상세 대시보드 재료
         var candidates: [JarvisTopicScout.Candidate] = []
+        var letter: [String: Any]?           // 레터 상세 대시보드 재료 (구독자 명단·승인 기사·자동화 흐름)
     }
 
     @Published private(set) var project: JarvisProject?
@@ -308,7 +309,82 @@ final class JarvisProjectBoard: ObservableObject {
         let editNote = run == nil ? "" : (runOK ? " 오늘 자동 편집은 잘 끝났어요." : " 오늘 자동 편집은 확인이 필요해요.")
         s.next = run != nil && !runOK ? "오늘 자동 편집 기록 확인하기" : (realIssues == 0 ? "첫 호 묶기 (발송은 DECHIVE가 직접)" : "다음 호에 넣을 기사 고르기")
         s.spoken = "DECHIVE, 레터 " + head + " 게시 기사는 \(articles)편, 발행호는 \(realIssues)호예요." + editNote
+        s.letter = await letterDetail(subs: subs, run: run, realIssues: realIssues)
         return s
+    }
+
+    /// "상세정보 보여 줘" 레터 대시보드 재료. 이메일은 사이트 API가 가린 형태(he***@gmail.com)로만 받는다.
+    nonisolated static func letterDetail(subs: (active: Int, week: Int)?, run: [String: Any]?, realIssues: Int) async -> [String: Any] {
+        let repo = letterRepo.appendingPathComponent("DECHIVE-LETTER")
+        // 승인 기사: 등록부 + 원고 제목
+        var articles: [[String]] = []
+        if let d = try? Data(contentsOf: repo.appendingPathComponent("src/data/approved-editorial-articles.json")),
+           let list = (try? JSONSerialization.jsonObject(with: d)) as? [[String: Any]] {
+            for a in list.reversed() {
+                guard let path = a["path"] as? String else { continue }
+                let text = (try? String(contentsOf: repo.appendingPathComponent(path), encoding: .utf8)) ?? ""
+                func front(_ key: String) -> String {
+                    guard let r = text.range(of: "(?m)^" + key + #":\s*"?([^"\n]+)"?"#, options: .regularExpression) else { return "" }
+                    return String(text[r]).replacingOccurrences(of: #"^[a-z_]+:\s*"?|"$"#, with: "", options: .regularExpression)
+                }
+                let title = front("title"), category = front("category")
+                articles.append([title.isEmpty ? (a["slug"] as? String ?? "") : title, a["approvedAt"] as? String ?? "", category])
+            }
+            articles.sort { $0[1] > $1[1] }
+        }
+        let f = DateFormatter(); f.timeZone = TimeZone(identifier: "Asia/Seoul"); f.dateFormat = "yyyy-MM-dd"
+        let today = f.string(from: Date())
+        let todayCount = articles.filter { $0[1] == today }.count
+        // 수집기(GitHub Actions) 마지막 결과 시각
+        let radar = (try? FileManager.default.attributesOfItem(atPath: repo.appendingPathComponent("radar/latest.json").path))?[.modificationDate] as? Date
+        let t = DateFormatter(); t.timeZone = TimeZone(identifier: "Asia/Seoul"); t.dateFormat = "M/d HH:mm"
+        // 오늘 자동 편집 상태 → 흐름도 단계 상태 (done · run · fail · idle)
+        let state = run?["state"] as? String
+        let edit: String = state == "done" ? "done" : state == "running" ? "run" : (state == "failed" || state == "interrupted") ? "fail" : "idle"
+        let startedAt = (run?["startedAt"] as? Double).map { t.string(from: Date(timeIntervalSince1970: $0)) } ?? ""
+        let failNote = (run?["exitCode"] as? Int) == 128 ? "네트워크 없어 시작 못 함" : "확인 필요"
+        let radarNote: String = radar.map { t.string(from: $0) + " 완료" } ?? "기록 없음"
+        let radarState: String = radar == nil ? "idle" : "done"
+        let publishNote: String = todayCount > 0 ? "오늘 \(todayCount)편" : ""
+        let publishState: String = todayCount > 0 ? "done" : edit
+        let issueNote: String = realIssues == 0 ? "아직 0호" : "\(realIssues)호"
+        let raw: [[String]] = [   // [아이콘, 이름, 하는 일, 언제, 메모, 상태]
+            ["radar", "수집", "RADAR · GitHub", "07:15 · 19:15", radarNote, radarState],
+            ["check", "원문 확인", "Claude · 공식 원문", "08:30~", startedAt, edit],
+            ["camera", "실제 사진", "Chrome 캡처 · 공식 이미지", "", "", edit],
+            ["spark", "보충 이미지", "Codex CLI", "", "", edit],
+            ["pen", "집필", "Claude · DECHIVE 기준", "", "", edit],
+            ["rocket", "빌드·게시", "GitHub → Vercel", "", publishNote, publishState],
+            ["phone", "알림", "EIDIS → iPhone", "", "", edit == "fail" ? "fail" : edit],
+            ["mail", "발행호·발송", "DECHIVE가 말할 때", "주 1회", issueNote, "wait"],
+        ]
+        let flow: [[String]] = raw.map { (row: [String]) -> [String] in   // 실패는 처음 단계(원문 확인)에만 표시하고, 그 뒤는 돌지 않은 단계로 둔다
+            guard row[5] == "fail" else { return row }
+            return row[0] == "check" ? Array(row[0...3]) + [failNote, "fail"] : Array(row[0...4]) + ["idle"]
+        }
+        let subscribers = await letterSubscriberList() ?? []
+        return ["kind": "letter", "title": "DECHIVE LETTER", "when": t.string(from: Date()),
+                "kpis": [["구독자", subs.map { "\($0.active)" } ?? "–", "명", ""],
+                         ["이번 주", subs.map { "+\($0.week)" } ?? "–", "명", (subs?.week ?? 0) > 0 ? "up" : ""],
+                         ["승인 기사", "\(articles.count)", "편", ""],
+                         ["오늘", "\(todayCount)", "편", todayCount == 0 ? "down" : "up"]],
+                "subscribers": subscribers, "articles": Array(articles.prefix(14)), "todayCount": todayCount, "today": today,
+                "flow": flow, "editState": edit]
+    }
+
+    /// 구독자 명단 (가린 이메일, 가입일). 사이트 API가 가린 뒤 보내 준다 — 전체 주소는 이 앱에 오지 않는다.
+    nonisolated static func letterSubscriberList() async -> [[String]]? {
+        guard let secret = JarvisSitePulse.statsSecret(),
+              let url = URL(string: "https://letter.dechive.app/api/letter-subscribers") else { return nil }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 12
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        req.setValue("Bearer " + secret, forHTTPHeaderField: "Authorization")
+        guard let (body, response) = try? await URLSession(configuration: .ephemeral).data(for: req),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any],
+              let list = json["subscribers"] as? [[String: Any]] else { return nil }
+        return list.map { [$0["email"] as? String ?? "***", $0["since"] as? String ?? ""] }
     }
 
     nonisolated static func letterSubscribers() async -> (active: Int, week: Int)? {
@@ -431,7 +507,7 @@ final class JarvisProjectBoard: ObservableObject {
 
     /// 하늘 보드가 떠 있을 때 "상세정보 보여 줘" → 이디스가 직접 그린 투명 대시보드. 재료가 없는 보드는 예전처럼 사이트를 연다.
     @Published var detailOpen = false
-    var hasDashboard: Bool { snapshot?.stats != nil }
+    var hasDashboard: Bool { snapshot?.stats != nil || snapshot?.letter != nil }
 
     func refreshCandidates() {
         guard snapshot != nil else { return }
@@ -442,6 +518,7 @@ final class JarvisProjectBoard: ObservableObject {
     }
 
     func detailPayload() -> [String: Any]? {
+        if project == .letter, var d = snapshot?.letter { d["say"] = snapshot?.say ?? ""; return d }
         guard let project, let snapshot, let k = snapshot.stats else { return nil }
         let f = DateFormatter(); f.timeZone = JarvisKnowledgeStats.seoul; f.locale = Locale(identifier: "ko_KR")
         func md(_ d: Date?) -> String { guard let d else { return "–" }; f.dateFormat = "M월 d일"; return f.string(from: d) }
@@ -472,6 +549,12 @@ final class JarvisProjectBoard: ObservableObject {
 
     /// 상세 대시보드를 열 때 이디스가 하는 말
     func detailSpoken() -> String {
+        if project == .letter, let d = snapshot?.letter {
+            let subs = (d["subscribers"] as? [[String]])?.count ?? 0
+            let today = d["todayCount"] as? Int ?? 0
+            return "DECHIVE, 레터 상세예요. 왼쪽은 구독자 \(subs)명, 가운데는 승인된 기사, 오른쪽은 자동화가 도는 순서예요."
+                + (today > 0 ? " 오늘은 기사 \(today)편이 올라갔어요." : " 오늘은 아직 올라간 기사가 없어요.")
+        }
         guard let k = snapshot?.stats else { return "" }
         var talk = "DECHIVE, 상세 대시보드예요."
         let lead = k.categories.filter { $0.done > 0 }.max { Double($0.done) / Double($0.total) < Double($1.done) / Double($1.total) }

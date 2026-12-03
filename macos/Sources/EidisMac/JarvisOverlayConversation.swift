@@ -1227,7 +1227,7 @@ final class JarvisOverlayConversation: ObservableObject {
     static let testPhrases: [String: String] = [
         "sayHome": "홈페이지 열어 줘", "sayDetail": "상세정보 보여 줘", "sayBack": "원래대로",
         "saySite": "사이트 열어 줘", "sayAdd": "첫 번째 추가해", "sayAddAll": "추가해", "sayClose": "프로젝트 보드 닫아",
-        "sayLetter": "레터 보여줘", "sayLetterOpen": "레터 열어줘"
+        "sayLetter": "레터 보여줘", "sayLetterOpen": "레터 열어줘", "sayDetailPage": "상세페이지 보여줘"
     ]
     private func runTestPhrase(_ name: String, _ phrase: String) {
         if isListening { pauseMicrophone() }
