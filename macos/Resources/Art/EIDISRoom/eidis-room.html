@@ -208,20 +208,20 @@
   #dash.ytexp .body { display: block; overflow: hidden; padding: 18px 0 0;
     -webkit-mask-image: linear-gradient(#000 88%, transparent); mask-image: linear-gradient(#000 88%, transparent); }
   #dash.ytexp .body.end { -webkit-mask-image: none; mask-image: none; }
-  #dash .exps { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 22px; padding-bottom: 24px; }
-  #dash .exp:last-child:nth-child(odd) { grid-column: 1 / 3; justify-self: center; width: calc(50% - 11px); }
-  #dash .exp { padding: 14px 16px 12px; border-radius: 16px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.22);
-    background: rgba(255,255,255,.04); }
-  #dash .exp .top { display: flex; gap: 10px; align-items: center; font-size: 17px; opacity: .85; }
-  #dash .exp .no { font-size: 26px; min-width: 30px; }
-  #dash .exp .st { font-size: 15px; border-radius: 9px; padding: 1px 9px 2px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.4); }
+  /* 한 줄에 실험 하나: 번호·상태 | 원래 제목 → 바뀐 제목 | 성과 · 부를 말 */
+  #dash .exps { display: flex; flex-direction: column; padding-bottom: 24px; }
+  #dash .exp { display: grid; grid-template-columns: 34px 78px 1fr 34px 1fr 330px; gap: 0 14px; align-items: center;
+    padding: 16px 6px; border-top: 1px solid rgba(255,255,255,.12); }
+  #dash .exp:first-child { border-top: 0; }
+  #dash .exp .no { font-size: 26px; text-align: center; }
+  #dash .exp .st { font-size: 15px; text-align: center; border-radius: 9px; padding: 1px 0 2px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.4); }
   #dash .exp .st.applied { box-shadow: inset 0 0 0 1px rgba(255, 236, 206, .75); }
-  #dash .exp .why { margin-left: auto; opacity: .6; font-size: 15px; }
-  #dash .exp .was { margin-top: 8px; opacity: .45; text-decoration: line-through; text-decoration-color: rgba(255,255,255,.35);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #dash .exp .now { font-size: 22px; margin-top: 2px; }
-  #dash .exp .ln { margin-top: 8px; font-size: 16px; opacity: .8; font-variant-numeric: tabular-nums; }
-  #dash .exp .hint { margin-top: 4px; font-size: 15px; opacity: .5; }
+  #dash .exp .was { font-size: 19px; opacity: .5; line-height: 1.3; }
+  #dash .exp .arr { font-size: 24px; opacity: .6; text-align: center; }
+  #dash .exp .now { font-size: 21px; line-height: 1.3; }
+  #dash .exp .now small { display: block; font-size: 14px; opacity: .5; margin-top: 3px; }
+  #dash .exp .res { font-size: 16px; opacity: .85; font-variant-numeric: tabular-nums; text-align: right; line-height: 1.4; }
+  #dash .exp .res i { display: block; font-style: normal; font-size: 15px; opacity: .55; }
   #dash .yt svg { display: block; width: 100%; overflow: visible; }
   #dash .yt text { fill: #fff; font-family: "EIDIS Hand", sans-serif; }
   #dash .vids div { display: grid; grid-template-columns: 52px 1fr 70px 100px 58px; gap: 10px; align-items: baseline;
@@ -740,18 +740,18 @@ void main() {
     let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)}</div><div class="say">${esc(d.say || "")}</div></div><div class="kpis">`
       + (d.kpis || []).map(([l, v, sub, t]) => `<div class="kpi"><b${tone(t)}>${esc(v)}</b><span>${esc(l)}</span><i>${esc(sub)}</i></div>`).join("")
       + `</div></div><div class="body"><div class="exps">`;
-    h += items.length ? items.map((e, i) => `<div class="exp" style="--i:${i}"><div class="top"><span class="no">${e.n}</span>`
-        + `<span class="st ${esc(e.status)}">${esc(e.label)}</span><span class="why">${esc(e.reason || "")}</span></div>`
-        + `<div class="was">${esc(e.before)}</div><div class="now">${esc(e.after)}</div>`
-        + `<div class="ln${e.tone ? " " + e.tone : ""}">${esc(e.line)}</div>`
-        + (e.hint ? `<div class="hint">“${esc(e.hint)}”</div>` : "") + `</div>`).join("")
+    h += items.length ? items.map((e) => `<div class="exp"><span class="no">${e.n}</span>`
+        + `<span class="st ${esc(e.status)}">${esc(e.label)}</span>`
+        + `<div class="was">${esc(e.before)}</div><span class="arr">→</span>`
+        + `<div class="now">${esc(e.after)}${e.reason ? `<small>${esc(e.reason)}</small>` : ""}</div>`
+        + `<div class="res${e.tone ? " " + e.tone : ""}">${esc(e.line)}${e.hint ? `<i>“${esc(e.hint)}”</i>` : ""}</div></div>`).join("")
       : `<div class="none">아직 제목 실험이 없어요</div>`;
     dashEl.innerHTML = h + `</div></div>`;
-    // 말로 스크롤: d.scroll = 몇 줄(카드 두 장) 내렸는지. 다시 그려도 이전 자리에서 부드럽게 이어 간다.
+    // 말로 스크롤: d.scroll = 몇 줄(실험 하나) 내렸는지. 다시 그려도 이전 자리에서 부드럽게 이어 간다.
     const body = dashEl.querySelector(".body"), row = dashEl.querySelector(".exp");
     if (!body || !row) return;
     const max = body.scrollHeight - body.clientHeight;
-    const to = Math.max(0, Math.min(max, (d.scroll || 0) * (row.offsetHeight + 18)));
+    const to = Math.max(0, Math.min(max, (d.scroll || 0) * row.offsetHeight));
     body.scrollTop = ytExpScrollTop;
     body.scrollTo({ top: to, behavior: "smooth" });
     ytExpScrollTop = to;

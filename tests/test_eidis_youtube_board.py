@@ -100,8 +100,10 @@ class YouTubeTitleExperimentScreen(unittest.TestCase):
         self.assertIn('!= "rejected"', self.EXP)
         self.assertIn("let list = JarvisYouTubeExperiments.visible(status)", self.CONV)
 
-    def test_centered_two_columns_and_voice_scroll(self):
-        self.assertIn("#dash .exp:last-child:nth-child(odd) { grid-column: 1 / 3; justify-self: center;", self.HTML)
+    def test_one_row_per_experiment_and_voice_scroll(self):
+        # 2026-12-03 DECHIVE: 카드 격자 말고 한 줄에 하나 — 원래 제목 → 바뀐 제목
+        self.assertIn("#dash .exps { display: flex; flex-direction: column;", self.HTML)
+        self.assertIn('<span class="arr">→</span>', self.HTML)
         self.assertIn("#dash.ytexp .body { display: block; overflow: hidden;", self.HTML)
         self.assertIn('body.scrollTo({ top: to, behavior: "smooth" });', self.HTML)
         self.assertIn("case scroll(Int)", self.EXP)

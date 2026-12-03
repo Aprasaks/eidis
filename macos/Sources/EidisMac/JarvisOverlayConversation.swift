@@ -1367,8 +1367,8 @@ final class JarvisOverlayConversation: ObservableObject {
     func answerYouTubeExperiment(_ intent: JarvisYouTubeExpIntent) async -> String {
         if case .show = intent { return await showYouTubeExperiments() }
         if case .scroll(let step) = intent, var d = projectBoard.ytExp {
-            let rows = (((d["items"] as? [Any])?.count ?? 0) + 1) / 2    // 카드 두 장이 한 줄
-            let last = max(0, rows - 2)                                 // 한 화면에 두 줄 남짓 보인다
+            let rows = (d["items"] as? [Any])?.count ?? 0               // 실험 하나가 한 줄
+            let last = max(0, rows - 4)                                 // 한 화면에 네 줄 남짓 보인다
             let now = d["scroll"] as? Int ?? 0, next = min(last, max(0, now + step))
             if next == now { return step > 0 ? "DECHIVE, 맨 아래예요." : "DECHIVE, 맨 위예요." }
             d["scroll"] = next
