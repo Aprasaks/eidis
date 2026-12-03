@@ -155,8 +155,14 @@ final class EidisNightChain {
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = Data("{}".utf8)
-        if (try? await URLSession.shared.data(for: req)) == nil {
-            youtubeRequestedDay = ""     // 서버가 아직 안 떠 있으면 30초 뒤 다시
+        // 2026-12-04: 서버가 404를 줘도 "보냄"으로 치고 다시 안 불러서 유튜브 차례가 통째로 빠졌다.
+        // 200 + {"started": true}일 때만 보낸 것으로 친다. 아니면 30초 뒤 다시.
+        let reply = try? await URLSession.shared.data(for: req)
+        let ok = (reply?.1 as? HTTPURLResponse)?.statusCode == 200
+        let started = reply.flatMap { (try? JSONSerialization.jsonObject(with: $0.0)) as? [String: Any] }?["started"] as? Bool
+        if !ok || started != true {
+            youtubeRequestedDay = ""
+            NSLog("EIDIS YouTube night not started (HTTP %d)", (reply?.1 as? HTTPURLResponse)?.statusCode ?? 0)
         }
     }
 

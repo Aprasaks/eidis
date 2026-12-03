@@ -108,5 +108,19 @@ class YouTubeNightRun(unittest.TestCase):
         self.assertIn('if path == "/api/youtube/night/run":', server)
 
 
+
+
+class YouTubeNightReachable(unittest.TestCase):
+    """2026-12-04 첫 밤: POST 허용 목록에 없어 404 → 유튜브 차례가 통째로 빠졌다."""
+    def test_server_allows_the_night_run(self):
+        server = (ROOT / "jarvis/server.py").read_text(encoding="utf-8")
+        allow = server.split("def do_POST", 1)[1].split("알 수 없는 경로", 1)[0]
+        self.assertIn('"/api/youtube/night/run"', allow)
+
+    def test_app_retries_unless_started(self):
+        self.assertIn("statusCode == 200", CHAIN)
+        self.assertIn('["started"] as? Bool', CHAIN)
+
+
 if __name__ == "__main__":
     unittest.main()
