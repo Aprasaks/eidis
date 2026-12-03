@@ -7,6 +7,7 @@ import Foundation
 /// - 길이: 500자를 넘으면 원래 글은 보내지 않고, 따로 승인된 줄인 글(JarvisThreadsFix)만 보낸다.
 /// - 시간: 06:00~08:00 KST (미국 동부 오후) 하루 한 번만 시도, 실패해도 자동 재시도하지 않는다. (2026-12-04, 예전 09:00)
 /// - 중복 방지: 게시 직전 "publishing" 기록 → 결과 불명이면 다시 올리지 않는다.
+/// - 주제 태그: threads-topic.txt가 허용 목록(allowedTopics) 중 하나면 topic_tag로 붙인다.
 /// - 토큰은 Keychain에서 읽어 Authorization 헤더로만 보낸다.
 @MainActor
 final class JarvisThreadsPublisher: ObservableObject {
@@ -109,8 +110,10 @@ final class JarvisThreadsPublisher: ObservableObject {
         }
 
         let base = "https://graph.threads.net/v1.0/me"
-        let (cStatus, cJSON) = await Self.request(URL(string: base + "/threads")!, token: token,
-                                                  form: ["media_type": "TEXT", "text": text])
+        var form = ["media_type": "TEXT", "text": text]
+        let topic = Self.topic(dir)
+        if let topic { form["topic_tag"] = topic }
+        let (cStatus, cJSON) = await Self.request(URL(string: base + "/threads")!, token: token, form: form)
         guard cStatus == 200, let container = cJSON?["id"] as? String else {
             return finish("failed", ["error": Self.describe(cStatus, cJSON)])
         }
@@ -126,7 +129,21 @@ final class JarvisThreadsPublisher: ObservableObject {
         var linkParts = URLComponents(string: "https://graph.threads.net/v1.0/\(media)")!
         linkParts.queryItems = [URLQueryItem(name: "fields", value: "permalink")]
         let (_, lJSON) = await Self.request(linkParts.url!, token: token)
-        finish("posted", ["mediaID": media, "permalink": lJSON?["permalink"] as? String ?? ""])
+        finish("posted", ["mediaID": media, "permalink": lJSON?["permalink"] as? String ?? "", "topic": topic ?? ""])
+    }
+
+    // MARK: 주제 태그
+
+    /// 팔로워 0인 계정은 주제 태그가 거의 유일한 노출 경로다
+    /// (2026-12-03 실측: 태그 있는 글 68·79회, 태그 없는 자동 게시 13~20회).
+    /// 태그는 게시 승인 digest 밖에 있으므로, Threads에서 실제로 확인한 커뮤니티 태그만 허용한다.
+    /// 목록에 없는 값이나 파일이 없으면 태그 없이 게시한다 (예전 동작).
+    nonisolated static let allowedTopics = ["History Threads", "Science Threads", "AI Threads", "Philosophy"]
+
+    nonisolated static func topic(_ dir: URL) -> String? {
+        guard let raw = try? String(contentsOf: dir.appendingPathComponent("threads-topic.txt"), encoding: .utf8) else { return nil }
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return allowedTopics.first { $0.caseInsensitiveCompare(value) == .orderedSame }
     }
 
     // MARK: HTTP

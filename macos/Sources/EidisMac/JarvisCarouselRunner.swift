@@ -376,13 +376,13 @@ final class JarvisCarouselRunner: ObservableObject {
             append("Claude Code 시작 · 폴더 읽기/쓰기 + 출처 확인용 웹 읽기만 허용 (명령 실행·게시 차단)")
             task = "CLAUDE.md의 '위키 묶음' 절차를 순서대로 하세요. 1) draft/article.md와 draft/package.json의 모든 주장을 " +
                 "인용된 출처를 직접 열어 대조하고, 근거 없는 문장은 고치거나 지우고, draft/factcheck.md를 쓰세요(마지막 줄 FACTCHECK: PASS/FIXED/FAIL). " +
-                "2) 그 검증된 draft/article.md로 slides.html, caption.txt, threads.txt, report.md 네 파일을 작성하세요. " +
+                "2) 그 검증된 draft/article.md로 slides.html, caption.txt, threads.txt, threads-topic.txt, report.md 다섯 파일을 작성하세요. " +
                 "3) 같은 글에서 이어질 다음 위키 주제 3개를 next-topics.json에 쓰세요(웹을 더 열지 말 것). 글은 한 번만 읽으세요."
         case .draft:
             stage = .writing
             append("Claude Code 시작 · 격리 폴더 읽기/쓰기만 허용 (명령 실행·웹·게시 차단)")
             task = "CLAUDE.md의 규칙대로 source.md의 위키 글로 DECHIVE.WIKI 인스타그램 캐러셀을 만드세요. " +
-                "reference/example-slides.html의 디자인을 따르고 slides.html, caption.txt, threads.txt, report.md 네 파일을 작성하세요."
+                "reference/example-slides.html의 디자인을 따르고 slides.html, caption.txt, threads.txt, threads-topic.txt, report.md 다섯 파일을 작성하세요."
         case .check:
             stage = .checking
             append("Claude 시각 검수 시작 · 렌더링된 PNG를 한 장씩 직접 확인")
@@ -988,6 +988,11 @@ final class JarvisCarouselRunner: ObservableObject {
     - 450자 이내 (공백·줄바꿈 포함, Threads 한도 500자). 이디스가 글자 수를 직접 세고 넘으면 줄인다. 첫 줄은 호기심을 끄는 한 문장, 이어서 짧은 문단 2~3개, 마지막은 독자에게 묻는 질문 1개.
     - 사실은 source.md에서만. 마크다운·해시태그·URL·이모지 금지 (링크는 프로필에 있음).
     - 캡션을 그대로 복사하지 말고 Threads 대화체로 새로 쓴다.
+
+    ## threads-topic.txt (Threads 주제 태그 · 한 줄)
+    - 아래 네 개 중 글에 가장 맞는 것 하나만, 철자 그대로 한 줄로 쓴다: History Threads / Science Threads / AI Threads / Philosophy
+    - 역사·고고학·고대 인물 → History Threads, 자연과학·우주·생물 → Science Threads, AI·머신러닝·컴퓨팅 → AI Threads, 철학·사상 → Philosophy.
+    - 목록 밖의 값은 무시되고 태그 없이 게시된다.
 
     ## report.md (한국어)
     - 슬라이드별 핵심 주장과 그 근거가 된 source.md 문장을 짝지어 적는다.
