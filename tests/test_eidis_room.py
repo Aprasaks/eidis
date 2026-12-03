@@ -210,3 +210,14 @@ class EidisBoardsCentered(unittest.TestCase):
         self.assertIn("if (!focusEl.hidden) centerOnScreen(focusEl,", html)
         self.assertIn("#dash { position: fixed; left: 50%; top: 50%;", html)
         self.assertIn("translate(-50%, -50%) scale(", html)
+
+
+class EidisCloseByVoice(unittest.TestCase):
+    """2026-12-03: "대시보드 전부 닫아" → 다 닫기, "상세정보 닫아" → 상세만 닫기."""
+    def test_close_all_and_detail_close(self):
+        src = (SRC / "JarvisOverlayConversation.swift").read_text()
+        self.assertIn("if Self.isCloseAll(prompt), anythingOpen(rules) { return closeEverything() }", src)
+        self.assertIn("static func isCloseAll(_ phrase: String) -> Bool", src)
+        self.assertIn("static func isDetailClose(_ phrase: String) -> Bool", src)
+        self.assertEqual(src.count("|| Self.isDetailClose(prompt)"), 2)
+        self.assertIn('"sayCloseAll": "대시보드 전부 닫아", "sayDetailClose": "상세정보 닫아"', src)

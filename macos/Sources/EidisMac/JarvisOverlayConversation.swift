@@ -1166,7 +1166,8 @@ final class JarvisOverlayConversation: ObservableObject {
         "sayLetter": "레터 보여줘", "sayLetterOpen": "레터 열어줘", "sayDetailPage": "상세페이지 보여줘",
         "sayWiki": "위키 열어줘", "sayState": "상태 보여줘",
         "sayYouTube": "유튜브 보여줘", "sayExp": "제목 실험 보여 줘", "sayDown": "스크롤 내려 줘", "sayUp": "위로 올려 줘", "sayPropose": "제목 제안해 줘",
-        "sayRadio": "라디오 보여 줘", "sayRadioAgain": "추천 다시 해 줘"
+        "sayRadio": "라디오 보여 줘", "sayRadioAgain": "추천 다시 해 줘",
+        "sayCloseAll": "대시보드 전부 닫아", "sayDetailClose": "상세정보 닫아"
     ]
     private func runTestPhrase(_ name: String, _ phrase: String) {
         if isListening { pauseMicrophone() }
@@ -1433,6 +1434,8 @@ final class JarvisOverlayConversation: ObservableObject {
     /// 규칙으로 스킬을 판별해 실행한다. 해당 없으면 nil.
     private func runSkills(_ prompt: String, token: UUID) async -> String? {
         let rules = skillRules(token: token)
+        // 2026-12-03 DECHIVE: "대시보드 전부 닫아"·"다 꺼 줘" → 떠 있는 창을 한 번에 전부 닫는다
+        if Self.isCloseAll(prompt), anythingOpen(rules) { return closeEverything() }
         // 프로젝트 보드의 상세페이지 (2026-12-02): "상세 보여 줘" → 유리 창, "원래대로"·"닫아" → 보드로
         if JarvisRoom.enabled, projectBoard.visible {
             let t = prompt.filter { !$0.isWhitespace }
@@ -1455,7 +1458,7 @@ final class JarvisOverlayConversation: ObservableObject {
             }
             // 2026-12-03 투명 상세 대시보드: "원래대로"·"닫아"·"보드로" → 하늘 보드로
             if projectBoard.detailOpen, JarvisRoomFocusIntent.parse(prompt) == .clear || Self.isGenericPanelClose(prompt)
-                || ["보드로", "돌아가", "대시보드닫", "상세닫아", "그만볼래"].contains(where: t.contains) {
+                || Self.isDetailClose(prompt) || ["보드로", "돌아가", "대시보드닫", "상세닫아", "그만볼래"].contains(where: t.contains) {
                 return closeProjectDashboard()
             }
             // 새 주제 후보 승인: "추가해", "첫 번째 추가해", "그건 빼"
@@ -1467,7 +1470,7 @@ final class JarvisOverlayConversation: ObservableObject {
                 return openProjectDashboard()
             }
             if browser.roomDetail, JarvisRoomFocusIntent.parse(prompt) == .clear || Self.isGenericPanelClose(prompt)
-                || ["보드로", "돌아가", "페이지닫아", "상세닫아", "창닫아"].contains(where: t.contains) {
+                || Self.isDetailClose(prompt) || ["보드로", "돌아가", "페이지닫아", "상세닫아", "창닫아"].contains(where: t.contains) {
                 return closeProjectDetail()
             }
             if let detail = JarvisProjectDetailIntent.parse(prompt) { return openProjectDetail(detail) }
@@ -2174,6 +2177,37 @@ final class JarvisOverlayConversation: ObservableObject {
 
     /// Follow-up like “그거 닫아” must close the visible panel, rather than
     /// allowing Qwen to claim it is closed without an actual tool call.
+    /// "전부 닫아", "다 꺼 줘", "대시보드 전부 닫아", "싹 치워" — 한 번에 전부.
+    static func isCloseAll(_ phrase: String) -> Bool {
+        let s = phrase.filter { !$0.isWhitespace && !$0.isNewline }
+        let all = ["전부", "모두", "전체", "싹", "다닫", "다꺼", "다치워", "다없애", "다접어", "다숨겨"].contains { s.contains($0) }
+        let closing = ["닫", "꺼", "치워", "숨겨", "접어", "없애"].contains { s.contains($0) }
+        return all && closing
+    }
+
+    /// "상세정보 닫아", "상세 대시보드 꺼 줘", "세부 화면 접어" — 상세 쪽만 닫는다.
+    static func isDetailClose(_ phrase: String) -> Bool {
+        let s = phrase.filter { !$0.isWhitespace && !$0.isNewline }
+        let detail = ["상세", "세부", "자세히"].contains { s.contains($0) }
+        let closing = ["닫", "꺼", "치워", "숨겨", "접어", "없애", "그만"].contains { s.contains($0) }
+        return detail && closing
+    }
+
+    private func anythingOpen(_ rules: [SkillRule]) -> Bool {
+        roomFocus != nil || projectBoard.visible || browser.roomDetail || calendar.visible
+            || rules.contains { $0.isVisible() }
+    }
+
+    func closeEverything() -> String {
+        roomFocus = nil
+        if browser.roomDetail { _ = browser.hide() }
+        projectBoard.hide()
+        if calendar.visible { calendar.close() }
+        weatherCenter.hide(); stockBoard.hide()
+        for rule in skillRules(token: UUID()) where rule.isVisible() { rule.hide() }
+        return "DECHIVE, 다 닫았어요."
+    }
+
     private static func isGenericPanelClose(_ phrase: String) -> Bool {
         let s = phrase.lowercased().filter { !$0.isWhitespace && !$0.isNewline }
         let reference = ["그거", "이거", "그창", "이창", "이화면", "그화면", "패널", "대시보드"].contains { s.contains($0) }
