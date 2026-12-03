@@ -135,7 +135,10 @@ final class JarvisProjectBoard: ObservableObject {
     @Published private(set) var snapshot: Snapshot?
     var visible: Bool { project != nil }
 
-    func hide() { project = nil; snapshot = nil; receded = false; detailOpen = false }
+    func hide() { project = nil; snapshot = nil; receded = false; detailOpen = false; hierarchyOpen = false }
+
+    /// 위키 "상태 보여 줘": 방 위에 지식 계층(세포 지도)을 띄운다. 그동안 하늘 보드는 뒤로 물러난다.
+    @Published var hierarchyOpen = false
 
     /// 보드를 열고(불러오는 중 화면) 숫자를 모아 분석한 뒤 이디스가 할 말을 돌려준다.
     func open(_ p: JarvisProject) async -> String {
@@ -474,8 +477,8 @@ final class JarvisProjectBoard: ObservableObject {
         if !snapshot.say.isEmpty { p["say"] = snapshot.say }
         if !snapshot.facts.isEmpty { p["facts"] = snapshot.facts }
         if !snapshot.chips.isEmpty { p["chips"] = snapshot.chips }
-        if receded { p["recede"] = true }
-        if detailOpen, let d = detailPayload() { p["detail"] = d }
+        if receded || hierarchyOpen { p["recede"] = true }
+        if detailOpen, !hierarchyOpen, let d = detailPayload() { p["detail"] = d }
         return p
     }
 

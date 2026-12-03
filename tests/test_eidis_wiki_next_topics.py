@@ -43,6 +43,16 @@ class WikiNextTopicsTests(unittest.TestCase):
         self.assertIn('if (d.kind === "wiki") { dashEl.classList.remove("letter"); return renderWikiDash(d); }', html)
         self.assertIn("flowSVG(d.flow || [], false)", html)
 
+    def test_wiki_state_opens_hierarchy_in_any_order(self):
+        conv = (MAC / "JarvisOverlayConversation.swift").read_text(encoding="utf-8")
+        self.assertIn("if JarvisWikiHierarchyIntent.wants(prompt) { return openWikiHierarchy() }", conv)
+        # 상세 대시보드·상세페이지를 열면 지식 계층은 접힌다 (순서 무관)
+        self.assertIn("projectBoard.hierarchyOpen = false\n        if browser.roomDetail { _ = browser.hide() }", conv)
+        self.assertIn("roomFocus = nil\n        projectBoard.hierarchyOpen = false\n", conv)
+        layer = (MAC / "JarvisWikiHierarchyLayer.swift").read_text(encoding="utf-8")
+        self.assertIn("JarvisWikiGraphView(store: store, selected: $selected)", layer)
+        self.assertIn('return subject && ask && !t.contains("상세")', layer)
+
 
 if __name__ == "__main__":
     unittest.main()

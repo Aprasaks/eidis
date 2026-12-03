@@ -839,7 +839,9 @@ final class JarvisOverlayConversation: ObservableObject {
             var command = JarvisEnglishCommand.canonical(stripped) ?? stripped
             // P3 S4/S5: 승인된 예문 → 바로, 규칙으로 못 알아들은 짧은 요청 → Qwen 라우터
             // 카드 덱 이름("open YouTube", "open SNS")은 Qwen 라우터가 바꾸기 전에 그대로 덱으로 보낸다 (2026-12-01)
-            if command == stripped, deckCardRequest(stripped) == nil,
+            // 위키 보드가 떠 있을 때 "상태 보여 줘"는 지식 계층이다 — 라우터가 전체 대시보드로 바꾸지 않게 (2026-12-03)
+            let wikiState = JarvisRoom.enabled && projectBoard.project == .wiki && JarvisWikiHierarchyIntent.wants(stripped)
+            if command == stripped, deckCardRequest(stripped) == nil, !wikiState,
                let routed = await routedCommand(stripped) { command = routed }
             let localReply = JarvisDialogueInput.personalWakeGreeting(prompt) ?? JarvisDialogueInput.presenceOrEnd(command)
             var response: String
@@ -1227,7 +1229,8 @@ final class JarvisOverlayConversation: ObservableObject {
     static let testPhrases: [String: String] = [
         "sayHome": "홈페이지 열어 줘", "sayDetail": "상세정보 보여 줘", "sayBack": "원래대로",
         "saySite": "사이트 열어 줘", "sayAdd": "첫 번째 추가해", "sayAddAll": "추가해", "sayClose": "프로젝트 보드 닫아",
-        "sayLetter": "레터 보여줘", "sayLetterOpen": "레터 열어줘", "sayDetailPage": "상세페이지 보여줘"
+        "sayLetter": "레터 보여줘", "sayLetterOpen": "레터 열어줘", "sayDetailPage": "상세페이지 보여줘",
+        "sayWiki": "위키 열어줘", "sayState": "상태 보여줘"
     ]
     private func runTestPhrase(_ name: String, _ phrase: String) {
         if isListening { pauseMicrophone() }
@@ -1245,6 +1248,7 @@ final class JarvisOverlayConversation: ObservableObject {
             let out: [String: Any] = ["name": name, "phrase": phrase, "reply": reply,
                                       "boardVisible": self.projectBoard.visible, "project": self.projectBoard.project?.rawValue ?? "",
                                       "detailOpen": self.projectBoard.detailOpen, "roomDetail": self.browser.roomDetail,
+                                      "hierarchyOpen": self.projectBoard.hierarchyOpen,
                                       "candidates": self.projectBoard.snapshot?.candidates.count ?? -1]
             let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".jarvis-lab/conversation/say-test.json")
             if let data = try? JSONSerialization.data(withJSONObject: out, options: [.prettyPrinted]) { try? data.write(to: url) }
@@ -1351,6 +1355,7 @@ final class JarvisOverlayConversation: ObservableObject {
             return "DECHIVE, 그 주소는 안전하게 열 수 없어서 열지 않았어요."
         }
         roomFocus = nil
+        projectBoard.hierarchyOpen = false
         projectBoard.receded = true
         return "DECHIVE, \(label) 페이지를 열었어요. 스크롤 내려 줘, 링크 목록 보여 줘처럼 말하면 제가 넘겨 볼게요. 다 보면 원래대로라고 해 주세요."
     }
@@ -1358,6 +1363,7 @@ final class JarvisOverlayConversation: ObservableObject {
     /// "상세정보 보여 줘": 하늘 보드 위로 화면 거의 전체의 투명 대시보드를 띄운다 (사이트를 열지 않는다).
     func openProjectDashboard() -> String {
         roomFocus = nil
+        projectBoard.hierarchyOpen = false
         if browser.roomDetail { _ = browser.hide() }
         projectBoard.receded = false
         projectBoard.refreshCandidates()
@@ -1368,6 +1374,25 @@ final class JarvisOverlayConversation: ObservableObject {
     func closeProjectDashboard() -> String {
         projectBoard.detailOpen = false
         return "DECHIVE, 상세를 접었어요."
+    }
+
+    /// 위키 "상태 보여 줘" → 지식 계층. 상세 대시보드·상세페이지 어디서 불러도 그 자리를 대신한다.
+    func openWikiHierarchy() -> String {
+        roomFocus = nil
+        if browser.roomDetail { _ = browser.hide() }
+        projectBoard.detailOpen = false
+        projectBoard.receded = false
+        projectBoard.hierarchyOpen = true
+        let store = JarvisWikiStore.shared
+        let domains = Set(store.articles.map(\.domain)).count
+        return store.articles.isEmpty
+            ? "DECHIVE, 지식 계층을 띄웠어요. 세포 지도를 불러오는 중이에요."
+            : "DECHIVE, 지식 계층이에요. 글 \(store.articles.count)편이 \(domains)개 분야에서 \(store.links.count)개로 이어져 있어요. 점선 세포는 다음에 쓸 주제예요."
+    }
+
+    func closeWikiHierarchy() -> String {
+        projectBoard.hierarchyOpen = false
+        return "DECHIVE, 지식 계층을 접었어요."
     }
 
     /// "추가해": 오늘 찾은 새 주제 후보를 지식 트리 추가 목록에 넣는다 (DECHIVE가 말로 승인한 것만).
@@ -1406,6 +1431,14 @@ final class JarvisOverlayConversation: ObservableObject {
         // 프로젝트 보드의 상세페이지 (2026-12-02): "상세 보여 줘" → 유리 창, "원래대로"·"닫아" → 보드로
         if JarvisRoom.enabled, projectBoard.visible {
             let t = prompt.filter { !$0.isWhitespace }
+            // 2026-12-03 위키 지식 계층: "상태 보여 줘" → 세포 지도, "원래대로"·"닫아" → 보드로 (상세·상세페이지와 순서 무관)
+            if projectBoard.project == .wiki {
+                if projectBoard.hierarchyOpen, JarvisRoomFocusIntent.parse(prompt) == .clear || Self.isGenericPanelClose(prompt)
+                    || ["보드로", "돌아가", "계층닫", "지도닫", "그만볼래"].contains(where: t.contains) {
+                    return closeWikiHierarchy()
+                }
+                if JarvisWikiHierarchyIntent.wants(prompt) { return openWikiHierarchy() }
+            }
             // 2026-12-03 투명 상세 대시보드: "원래대로"·"닫아"·"보드로" → 하늘 보드로
             if projectBoard.detailOpen, JarvisRoomFocusIntent.parse(prompt) == .clear || Self.isGenericPanelClose(prompt)
                 || ["보드로", "돌아가", "대시보드닫", "상세닫아", "그만볼래"].contains(where: t.contains) {

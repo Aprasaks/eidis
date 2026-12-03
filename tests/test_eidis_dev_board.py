@@ -68,7 +68,7 @@ class DetailDashboard(unittest.TestCase):
         dash = CHAT.split("func openProjectDashboard()")[1].split("func closeProjectDashboard()")[0]
         self.assertNotIn("openDetail", dash)
         self.assertIn("projectBoard.detailOpen = true", dash)
-        self.assertIn('if detailOpen, let d = detailPayload() { p["detail"] = d }', BOARD)
+        self.assertIn('if detailOpen, !hierarchyOpen, let d = detailPayload() { p["detail"] = d }', BOARD)   # 위키 지식 계층이 떠 있으면 상세는 접는다
 
     def test_page_draws_dashboard_from_detail(self):
         self.assertIn('<div id="dash" hidden></div>', HTML)

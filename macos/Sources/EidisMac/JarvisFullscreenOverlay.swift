@@ -453,6 +453,14 @@ private struct JarvisSummonedView: View {
                                                     removal: .opacity.combined(with: .scale(scale: 0.97))))
                             .zIndex(6)
                     }
+                    // 위키 "상태 보여 줘": 지식 계층(세포 지도)을 방 위 투명 유리에
+                    if roomGlass && projectBoard.project == .wiki && projectBoard.hierarchyOpen {
+                        JarvisWikiHierarchyLayer { _ = dialogue.closeWikiHierarchy() }
+                            .frame(width: min(area.size.width * 0.86, 1500), height: area.size.height * 0.80)
+                            .position(x: area.size.width / 2, y: area.size.height * 0.46)
+                            .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                            .zIndex(7)
+                    }
                 }
                 if !roomMode && !neuronMode && formPlaying && !commandCenter && !workspaceActive, let form = JarvisCinematics.form {
                     JarvisCinematicClip(url: form) {
