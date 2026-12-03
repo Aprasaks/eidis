@@ -37,6 +37,46 @@ struct JarvisKnowledgeCatalog: Codable {
     }
 }
 
+/// 2026-12-03 밤 집필 순서: ① 커서(continuationCode) 앞에 비어 있는 글 → ② DECHIVE가 "추가해"로 승인한 새 주제 → ③ 커서부터 원래 순서.
+/// topics.json(569)은 그대로 두고, 새 주제는 catalog/additions.json에서 읽는다 (코드는 승인할 때 K03-81처럼 정해 둔다).
+extension JarvisKnowledgeCatalog {
+    static let additionCodePattern = #"^K[0-9]{2}-[0-9]{2}$"#
+
+    /// additions.json의 승인된 주제를 토픽으로. 번호는 끼울 자리(after) 글의 번호를 빌린다 (순서 비교용).
+    func additionTopics(root: URL = JarvisKnowledgeCatalog.root) -> [JarvisKnowledgeTopic] {
+        guard let data = try? Data(contentsOf: root.appendingPathComponent("catalog/additions.json")),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let list = json["additions"] as? [[String: Any]] else { return [] }
+        let codes = Set(topics.map(\.code))
+        let categories = Set(topics.map(\.category))
+        var seen = Set<String>()
+        return list.compactMap { item in
+            guard let code = item["code"] as? String,
+                  code.range(of: Self.additionCodePattern, options: .regularExpression) != nil,
+                  !codes.contains(code), seen.insert(code).inserted,
+                  let title = (item["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty,
+                  let category = item["category"] as? String, categories.contains(category) else { return nil }
+            let anchor = topics.first { $0.code == (item["after"] as? String) && $0.category == category }
+                ?? topics.last { $0.category == category }
+            return JarvisKnowledgeTopic(number: anchor?.number ?? topics.count, code: code, title: title,
+                                        category: category, slug: nil)
+        }
+    }
+
+    /// 새 주제에 줄 코드: 같은 분야 앞글자(K03) + 81부터 아직 안 쓴 번호.
+    static func newAdditionCode(category: String, catalog: JarvisKnowledgeCatalog, taken: [String]) -> String? {
+        guard let prefix = catalog.topics.first(where: { $0.category == category })?.code.prefix(3) else { return nil }
+        let used = Set(catalog.topics.map(\.code) + taken)
+        return (81...99).map { String(prefix) + "-" + String($0) }.first { !used.contains($0) }
+    }
+
+    /// 밤 집필이 보는 순서 전체.
+    func nightOrder(root: URL = JarvisKnowledgeCatalog.root) -> (holes: [JarvisKnowledgeTopic], additions: [JarvisKnowledgeTopic], forward: [JarvisKnowledgeTopic]) {
+        guard let start = topics.firstIndex(where: { $0.code == continuationCode }) else { return ([], [], []) }
+        return (Array(topics[..<start]), additionTopics(root: root), Array(topics[start...]))
+    }
+}
+
 /// Count reservations, not successes: failed model starts also consume quota.
 /// An exclusive file creation makes the limit survive restarts and simultaneous
 /// attempts. These markers contain no credentials and are never auto-deleted.
@@ -196,8 +236,8 @@ final class JarvisKnowledgeCatalogMonitor: ObservableObject {
     // Continue at the explicitly established editorial cursor, never silently
     // mark earlier holes as published, and never use the public count as index.
     func nextCandidate(afterStaged staged: Set<String>) -> JarvisKnowledgeTopic? {
-        guard let catalog, publicArticles != nil,
-              let start = catalog.topics.firstIndex(where: { $0.code == catalog.continuationCode }) else { return nil }
-        return catalog.topics[start...].first { !isPublished($0) && !staged.contains($0.code) }
+        guard let catalog, publicArticles != nil else { return nil }
+        let order = catalog.nightOrder()
+        return (order.holes + order.additions + order.forward).first { !isPublished($0) && !staged.contains($0.code) }
     }
 }

@@ -13,15 +13,23 @@ struct JarvisKnowledgeInventory: Decodable {
     let documents: [Document]
     let categories: [Category]
 
-    func next(in catalog: JarvisKnowledgeCatalog) throws -> JarvisKnowledgeTopic? {
-        let known = Set(catalog.topics.map(\.resolvedSlug))
+    func next(in catalog: JarvisKnowledgeCatalog, root: URL = JarvisKnowledgeCatalog.root) throws -> JarvisKnowledgeTopic? {
+        let order = catalog.nightOrder(root: root)
+        let known = Set((catalog.topics + order.additions).map(\.resolvedSlug))
         // Do not guess whether an unrecognized article is a duplicate.
         guard documents.allSatisfy({ $0.slug.map { known.contains($0) } ?? false }),
-              let start = catalog.topics.firstIndex(where: { $0.code == catalog.continuationCode })
+              !order.forward.isEmpty
         else { throw CocoaError(.fileReadCorruptFile) }
         let occupied = Set(documents.compactMap(\.slug))
-        guard let topic = catalog.topics[start...].first(where: { !occupied.contains($0.resolvedSlug) }) else { return nil }
-        guard categories.filter({ $0.title == topic.category }).count == 1 else {
+        let open: (JarvisKnowledgeTopic) -> Bool = { !occupied.contains($0.resolvedSlug) }
+        let sanityCategories = categories.map(\.title)
+        let hasCategory: (JarvisKnowledgeTopic) -> Bool = { t in sanityCategories.filter { $0 == t.category }.count == 1 }
+        // 2026-12-03 ① 앞에 비어 있는 글 → ② 승인된 새 주제 (Sanity에 분야가 아직 없으면 건너뛴다) → ③ 원래 순서
+        let topic = order.holes.first(where: open)
+            ?? order.additions.first(where: { open($0) && hasCategory($0) })
+            ?? order.forward.first(where: open)
+        guard let topic else { return nil }
+        guard hasCategory(topic) else {
             throw CocoaError(.fileNoSuchFile)
         }
         return topic

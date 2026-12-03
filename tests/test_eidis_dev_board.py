@@ -106,3 +106,27 @@ class VoiceRoutingOnBoard(unittest.TestCase):
     def test_fixed_test_phrases_only(self):
         self.assertIn('static let testPhrases: [String: String]', CHAT)
         self.assertIn("JarvisOverlayConversation.testPhrases[name] != nil", (SRC / "JarvisFullscreenOverlay.swift").read_text())
+
+
+class NightOrderFillsHolesAndAdditions(unittest.TestCase):
+    """2026-12-03 밤 집필: 앞 빈 글 → 승인된 새 주제 → 원래 순서. 손볼 건 승인뿐."""
+    CATALOG = (SRC / "JarvisKnowledgeCatalog.swift").read_text()
+    POLICY = (SRC / "JarvisKnowledgeNightPolicy.swift").read_text()
+
+    def test_night_picks_holes_then_additions_then_forward(self):
+        nxt = self.POLICY.split("func next(in catalog")[1].split("enum JarvisKnowledgeNightPolicy")[0]
+        self.assertIn("catalog.nightOrder(root: root)", nxt)
+        self.assertLess(nxt.index("order.holes.first"), nxt.index("order.additions.first"))
+        self.assertLess(nxt.index("order.additions.first"), nxt.index("order.forward.first"))
+        # 새 주제 slug도 아는 글로 친다 (안 그러면 CMS 미매핑으로 밤 근무가 멈춘다)
+        self.assertIn("(catalog.topics + order.additions).map(\\.resolvedSlug)", nxt)
+
+    def test_additions_get_a_code_on_approval_and_topics_json_untouched(self):
+        self.assertIn("catalog/additions.json", self.CATALOG)
+        self.assertIn("(81...99)", self.CATALOG)
+        approve = STATS.split("nonisolated static func approve(_")[1].split("nonisolated static func decline")[0]
+        self.assertIn('entry["code"] = code', approve)
+        self.assertNotIn("topics.json", self.CATALOG.split("extension JarvisKnowledgeCatalog")[1])
+
+    def test_dashboard_next_matches_night_order(self):
+        self.assertIn("night.holes + night.additions + night.forward", STATS)

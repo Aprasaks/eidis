@@ -89,7 +89,11 @@ struct JarvisKnowledgeStats {
         s.categories = order.map { ($0, tally[$0]!.0, tally[$0]!.1) }
         let front = frontier(done, count: catalog.topics.count)
         s.skipped = catalog.topics.filter { $0.number < front && !done.contains($0.number) }.map { ($0.code, $0.title) }
-        s.upcoming = Array(catalog.topics.filter { $0.number > front && !done.contains($0.number) }.prefix(5).map { ($0.code, $0.title) })
+        // 다음 차례 = 밤 집필이 실제로 쓰는 순서 (앞 빈 글 → 승인된 새 주제 → 원래 순서)
+        let postSlugs = Set(posts.map(\.slug))
+        let night = catalog.nightOrder()
+        s.upcoming = Array((night.holes + night.additions + night.forward)
+            .filter { !postSlugs.contains($0.resolvedSlug) }.prefix(5).map { ($0.code, $0.title) })
         let sorted = posts.sorted { $0.date > $1.date }
         s.recent = Array(sorted.prefix(5))
         s.lastDate = sorted.first?.date
@@ -235,12 +239,19 @@ final class JarvisTopicScout {
             let c = day.candidates[i]
             day.candidates[i].status = "approved"
             guard !list.contains(where: { ($0["title"] as? String) == c.title }) else { continue }
-            list.append(["title": c.title, "category": c.category, "after": c.after, "reason": c.reason,
-                         "source": c.source, "approvedAt": stamp, "approvedBy": "DECHIVE (음성)"])
+            var entry: [String: Any] = ["title": c.title, "category": c.category, "after": c.after, "reason": c.reason,
+                                        "source": c.source, "approvedAt": stamp, "approvedBy": "DECHIVE (음성)"]
+            // 밤 집필이 바로 쓸 수 있게 코드를 지금 정한다 (K03-81부터)
+            if let catalog = try? JarvisKnowledgeCatalog.load(),
+               let code = JarvisKnowledgeCatalog.newAdditionCode(category: c.category, catalog: catalog,
+                                                                 taken: list.compactMap { $0["code"] as? String }) {
+                entry["code"] = code
+            }
+            list.append(entry)
         }
         save(day)
         let root: [String: Any] = ["schemaVersion": 1,
-                                   "note": "569 트리(topics.json) 뒤에 DECHIVE가 승인한 새 주제. 코드는 집필할 때 정한다.",
+                                   "note": "569 트리(topics.json) 밖에 DECHIVE가 승인한 새 주제. 코드는 승인할 때 정하고, 밤 집필이 앞 빈 글 다음 차례로 쓴다.",
                                    "additions": list]
         try? FileManager.default.createDirectory(at: additionsFile.deletingLastPathComponent(), withIntermediateDirectories: true)
         if let data = try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) {
