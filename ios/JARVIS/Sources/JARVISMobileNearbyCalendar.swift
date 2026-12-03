@@ -474,7 +474,7 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
 
     // MARK: 레터 탭 · 초안 승인·보류·프리뷰, 구독자 전체 명단·해지 (Mac: JarvisLetterPhone.swift)
 
-    @Published private(set) var letterDrafts: [JARVISLetterDraft] = []
+    @Published private(set) var letterDrafts: [JARVISLetterDraft] = JARVISLetterDraftStore.load()?.items ?? []
     @Published private(set) var letterDraftNote: String?
     @Published private(set) var letterDraftsLoading = false
     /// 승인·보류·해지를 처리 중인 항목 (slug 또는 구독자 id)
@@ -504,10 +504,45 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
         letterSend(["action": "list"], timeout: 60) { [weak self] reply in
             guard let self else { return }
             self.letterDraftsLoading = false
-            guard let reply else { self.letterDraftNote = "맥 응답 없음 · 맥북이 켜져 있는지 확인해 주세요"; return }
-            self.letterDrafts = reply.items ?? []
+            guard let reply else {
+                // 2026-12-04: 맥이 꺼져 있어도 마지막으로 받은 초안·미리보기로 보고 승인 (승인은 폰에 담았다가 맥이 켜지면 보낸다)
+                if let saved = JARVISLetterDraftStore.load() {
+                    if self.letterDrafts.isEmpty { self.letterDrafts = saved.items }
+                    self.letterDraftNote = "맥이 꺼져 있어요 · \(Self.letterTime(saved.savedAt))에 받은 초안이에요. 승인은 담아 뒀다가 맥이 켜지면 보내요"
+                } else {
+                    self.letterDraftNote = "맥 응답 없음 · 맥북이 켜져 있는지 확인해 주세요"
+                }
+                return
+            }
+            let items = reply.items ?? []
+            self.letterDrafts = items
             self.letterDraftNote = reply.note
+            JARVISLetterDraftStore.save(items)
+            self.prefetchLetterPreviews(items)
         }
+    }
+
+    private static func letterTime(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "ko_KR")
+        f.dateFormat = Calendar.current.isDateInToday(date) ? "a h:mm" : "M/d a h:mm"
+        return f.string(from: date)
+    }
+
+    /// 맥이 켜져 있을 때 결정이 필요한 기사의 미리보기(사진 포함)를 하나씩 받아 폰에 저장해 둔다.
+    private func prefetchLetterPreviews(_ items: [JARVISLetterDraft]) {
+        let open = items.filter { $0.type == "article" && $0.status != "approved" }
+        JARVISLetterDraftStore.prune(keeping: open)
+        var queue = open.filter { JARVISLetterDraftStore.preview(for: $0) == nil }
+        func next() {
+            guard !queue.isEmpty else { return }
+            let draft = queue.removeFirst()
+            letterSend(["action": "preview", "date": draft.date, "slug": draft.slug], timeout: 45) { reply in
+                if let preview = reply?.preview { JARVISLetterDraftStore.savePreview(preview) }
+                next()
+            }
+        }
+        next()
     }
 
     /// 승인·보류. 폰이 본 버전(digest)에만 묶인다.
@@ -535,12 +570,20 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
 
     func loadLetterPreview(_ draft: JARVISLetterDraft) {
         guard letterPreviewLoading == nil else { return }
+        // 저장해 둔 같은 버전이 있으면 맥 없이 바로 연다
+        if let saved = JARVISLetterDraftStore.preview(for: draft) { letterPreview = saved; return }
         letterPreviewLoading = draft.slug
         letterSend(["action": "preview", "date": draft.date, "slug": draft.slug], timeout: 45) { [weak self] reply in
             guard let self else { return }
             self.letterPreviewLoading = nil
-            if let preview = reply?.preview { self.letterPreview = preview } else {
-                self.letterMessage = reply?.message ?? "프리뷰를 받지 못했어요"
+            if let preview = reply?.preview {
+                JARVISLetterDraftStore.savePreview(preview)
+                self.letterPreview = preview
+            } else if let old = JARVISLetterDraftStore.preview(for: draft, anyVersion: true) {
+                self.letterPreview = old
+                self.letterMessage = "맥이 꺼져 있어 저장해 둔 미리보기예요. 그사이 원고가 바뀌었으면 승인이 거절되고 새로 보여 드려요"
+            } else {
+                self.letterMessage = reply?.message ?? "미리보기를 받지 못했어요 · 맥이 켜져 있을 때 한 번 열면 저장돼요"
             }
         }
     }

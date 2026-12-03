@@ -7,6 +7,7 @@ MAC = (ROOT / "macos/Sources/EidisMac/JarvisLetterPhone.swift").read_text()
 NEARBY = (ROOT / "macos/Sources/EidisMac/JarvisMacNearbyCalendar.swift").read_text()
 DAILY = (ROOT / "macos/Sources/EidisMac/JarvisLetterDaily.swift").read_text()
 PHONE = (ROOT / "ios/JARVIS/Sources/JARVISMobileNearbyCalendar.swift").read_text()
+MAC_DIR = ROOT / "macos/Sources/EidisMac"
 TAB = (ROOT / "ios/JARVIS/Sources/JARVISLetterTabView.swift").read_text()
 
 
@@ -31,8 +32,21 @@ class LetterPhone(unittest.TestCase):
         self.assertIn("/api/letter-owner", MAC)
 
     def test_daily_run_only_drafts(self):
-        self.assertIn('title: "LETTER · 오늘 초안"', DAILY)
-        self.assertIn('page: "letter"', DAILY)
+        # 2026-12-04: 잘 끝난 날은 새벽에 따로 울리지 않고 06:00 알람에 레터 초안 수 (실패만 바로)
+        self.assertNotIn('"LETTER · 오늘 초안"', DAILY)
+        self.assertIn('if !ok {', DAILY)
+        self.assertIn('"LETTER 초안 만들기 실패"', DAILY)
+        chain = (MAC_DIR / "EidisNightChain.swift").read_text(encoding="utf-8")
+        self.assertIn("let letter = Self.letterLine()", chain)
+        self.assertIn('"레터 초안 ', chain)
+        self.assertIn("레터 탭에서 승인하면 바로 게시돼요", chain)
+        self.assertIn('letter.pending > 0 ? "letter" : "approval"', chain)
+
+    def test_phone_keeps_drafts_and_previews_for_offline_mac(self):
+        self.assertIn("JARVISLetterDraftStore.save(items)", PHONE)
+        self.assertIn("self.prefetchLetterPreviews(items)", PHONE)
+        self.assertIn("JARVISLetterDraftStore.preview(for: draft)", PHONE)
+        self.assertIn("p.digest == draft.digest", TAB)
 
     def test_phone_confirms_before_publish_and_unsubscribe(self):
         self.assertIn('"이 초안을 사이트에 게시할까요?"', TAB)

@@ -8,7 +8,7 @@ import Foundation
 ///   기사 3~5편(실제 사진 + 모자라면 Codex 보충 이미지)을 초안으로 쓰고 main에 푸시 (공개 안 됨).
 ///   DECHIVE가 아이폰에서 승인한 초안만 JarvisLetterPhone이 게시한다.
 /// - 발행호·이메일 발송은 하지 않는다. DECHIVE가 요청할 때만 따로 한다.
-/// - 끝나면 폰 알림 한 번(결과 첫 줄). 실패해도 그날 다시 돌리지 않는다(앱 재시작으로 끊긴 경우만 한 번 더).
+/// - 잘 끝나면 따로 울리지 않고 06:00 아침 알람에 레터 초안 수가 들어간다. 실패만 바로 알린다. 실패해도 그날 다시 돌리지 않는다(앱 재시작으로 끊긴 경우만 한 번 더).
 /// - 기록: ~/.jarvis-lab/letter/runs/<날짜>.json · 로그: ~/.jarvis-lab/letter/logs/<날짜>.log
 @MainActor
 final class JarvisLetterDaily {
@@ -92,7 +92,7 @@ final class JarvisLetterDaily {
         let fm = FileManager.default
         guard let claude = JarvisCarouselRunner.claudeExecutable() else {
             Self.updateRecord(day, ["state": "failed", "error": "claude CLI not found"])
-            JarvisPushNotifier.shared.send(title: "LETTER 자동 편집 실패", body: "Claude Code CLI를 찾지 못했어요.", page: "core")
+            JarvisPushNotifier.shared.send(title: "LETTER 초안 만들기 실패", body: "Claude Code CLI를 찾지 못했어요.", page: "core")
             return
         }
         try? fm.createDirectory(at: Self.logs, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -174,12 +174,11 @@ final class JarvisLetterDaily {
         }
         Self.updateRecord(day, ["state": ok ? "done" : "failed", "exitCode": Int(code), "summary": first,
                                 "finishedAt": now])
-        if ok {
-            // 2026-12-03: 초안까지만 만든다. 게시는 DECHIVE가 아이폰 레터 탭에서 승인한 것만.
-            JarvisPushNotifier.shared.send(title: "LETTER · 오늘 초안", body: first + " · 레터 탭에서 보고 승인해 주세요", page: "letter")
-        } else {
-            JarvisPushNotifier.shared.send(title: "LETTER 자동 편집 실패",
-                                           body: "오늘 기사를 올리지 못했어요 (코드 \(code)). 로그: ~/.jarvis-lab/letter/logs/\(day).log",
+        // 2026-12-03: 초안까지만 만든다. 게시는 DECHIVE가 아이폰 레터 탭에서 승인한 것만.
+        // 2026-12-04: 잘 끝난 날은 새벽에 따로 울리지 않는다 → 06:00 아침 알람에 "레터 초안 N편" (EidisNightChain.letterLine).
+        if !ok {
+            JarvisPushNotifier.shared.send(title: "LETTER 초안 만들기 실패",
+                                           body: "오늘 레터 초안을 만들지 못했어요 (코드 \(code)). 로그: ~/.jarvis-lab/letter/logs/\(day).log",
                                            page: "core")
         }
         NSLog("EIDIS LETTER daily editor finished (code %d): %@", code, first)

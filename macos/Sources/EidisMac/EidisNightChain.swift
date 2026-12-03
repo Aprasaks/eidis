@@ -168,15 +168,41 @@ final class EidisNightChain {
         let failed = JarvisWikiApprovals.failedCount()
         let memory = JarvisPhoneLearning.shared.lastNightCount
         let waiting = knowledge + wiki + memory
+        let letter = Self.letterLine()
         let steps = Step.allCases.map { ($0.label) + (Self.done($0) ? " ✓" : " –") }.joined(separator: " · ")
         var parts: [String] = []
         if knowledge > 0 { parts.append("Knowledge \(knowledge)편") }
         if wiki > 0 { parts.append("Wiki \(wiki)편") }
+        if let part = letter.part { parts.append(part) }
         if memory > 0 { parts.append("기억 후보 \(memory)개") }
         if failed > 0 { parts.append("제작 실패 \(failed)건") }
-        let title = waiting + failed > 0 ? "밤 근무 끝 · " + parts.joined(separator: " · ") : "밤 근무 끝 · 승인할 것 없음"
-        let body = steps + (waiting + failed > 0 ? "\n맥이 켜져 있을 때(09:00 전) 폰 승인 탭에서 승인하면 오늘 밤 00:00에 나가요." : "")
-        JarvisPushNotifier.shared.send(title: title, body: body, page: "approval")
+        let title = parts.isEmpty ? "밤 근무 끝 · 승인할 것 없음" : "밤 근무 끝 · " + parts.joined(separator: " · ")
+        var lines = [steps]
+        // 위키·Knowledge는 다음 00:00에, 레터는 승인하는 대로 나간다 (2026-12-04)
+        if waiting + failed > 0 { lines.append("Wiki·Knowledge: 승인 탭에서 승인하면 오늘 밤 00:00에 나가요.") }
+        if let line = letter.line { lines.append(line) }
+        let page = waiting + failed == 0 && letter.pending > 0 ? "letter" : "approval"
+        JarvisPushNotifier.shared.send(title: title, body: lines.joined(separator: "\n"), page: page)
+    }
+
+    /// 06:00 알람의 레터 몫: 승인 대기 초안 수, 또는 초안 없음·실패.
+    nonisolated static func letterLine(root: URL = JarvisLetterDaily.work,
+                                       record: [String: Any] = JarvisLetterDaily.record(JarvisWikiNightShift.dayKey()))
+        -> (part: String?, line: String?, pending: Int) {
+        let waiting = JarvisLetterPhone.items(root: root).filter { $0.status == "pending" }
+        let articles = waiting.filter { $0.type == "article" }.count
+        let briefs = waiting.first { $0.type == "briefs" }.map { _ in 1 } ?? 0
+        if articles + briefs > 0 {
+            let what = [articles > 0 ? "기사 \(articles)편" : nil, briefs > 0 ? "짧은 소식" : nil].compactMap { $0 }.joined(separator: " + ")
+            return ("레터 초안 \(articles > 0 ? "\(articles)편" : "짧은 소식")",
+                    "레터: \(what) · 레터 탭에서 승인하면 바로 게시돼요 (맥이 꺼져 있으면 맥이 켜질 때).", articles + briefs)
+        }
+        let summary = (record["summary"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+        switch record["state"] as? String {
+        case "failed": return ("레터 실패", "레터: 초안을 만들지 못했어요. 로그를 확인해 주세요.", 0)
+        case "done" where summary.hasPrefix("초안 없음"): return (nil, "레터: 오늘은 " + summary, 0)
+        default: return (nil, nil, 0)
+        }
     }
 
     // MARK: - 폰 깨우기 (맥이 꺼져 있을 때 폰에 담아 둔 승인 받아 오기)
