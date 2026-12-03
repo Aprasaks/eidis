@@ -17,12 +17,8 @@ struct JARVISCalendarView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 19) {
+            // 2026-12-03 DECHIVE: 달력을 눌러 들어온 화면이라 "일정" 제목은 두지 않고, 아이콘은 금색 대신 투명 유리
             HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("일정")
-                        .font(.system(size: 27, weight: .semibold))
-                        .tracking(-1)
-                }
                 Spacer(minLength: 8)
                 // 맥북과 한 번 등록한 뒤에는 연결 버튼을 숨긴다 (연결 상태는 코어 탭 한 줄로).
                 if !nearby.remembered && !nearby.connected {
@@ -32,7 +28,7 @@ struct JARVISCalendarView: View {
                     } label: {
                         Image(systemName: "link")
                             .font(.system(size: 18))
-                            .foregroundStyle(JARVISPalette.gold)
+                            .foregroundStyle(JARVISPalette.white.opacity(0.85))
                             .frame(width: 36, height: 43)
                     }
                     .accessibilityLabel("Mac 연결 및 동기화")
@@ -41,10 +37,10 @@ struct JARVISCalendarView: View {
                     presentingNew = true
                 } label: {
                     Image(systemName: "plus")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(JARVISPalette.black)
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(JARVISPalette.white)
                         .frame(width: 43, height: 43)
-                        .background(JARVISPalette.gold, in: Circle())
+                        .roomGlass(Circle())
                 }
                 .accessibilityLabel("이디스 새 일정 추가")
             }
@@ -58,7 +54,7 @@ struct JARVISCalendarView: View {
                         .lineLimit(2)
                 }
                 .font(.system(size: 11))
-                .foregroundStyle(JARVISPalette.goldDim)
+                .foregroundStyle(JARVISPalette.white.opacity(0.7))
             }
 
             VStack(spacing: 14) {
@@ -90,7 +86,7 @@ struct JARVISCalendarView: View {
                 Spacer()
                 Text("\(store.events(on: selectedDate).count)건")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(JARVISPalette.gold)
+                    .foregroundStyle(JARVISPalette.white.opacity(0.7))
             }
 
             let selected = store.events(on: selectedDate)
@@ -98,7 +94,7 @@ struct JARVISCalendarView: View {
                 VStack(spacing: 10) {
                     Image(systemName: "calendar.badge.plus")
                         .font(.system(size: 25, weight: .ultraLight))
-                        .foregroundStyle(JARVISPalette.goldDim)
+                        .foregroundStyle(JARVISPalette.white.opacity(0.7))
                     Text("이날 등록된 일정이 없어요.")
                         .font(.system(size: 13, weight: .medium))
                 }
@@ -110,7 +106,7 @@ struct JARVISCalendarView: View {
                     Button { editing = record } label: {
                         HStack(alignment: .top, spacing: 13) {
                             RoundedRectangle(cornerRadius: 3)
-                                .fill(JARVISPalette.gold)
+                                .fill(JARVISPalette.white.opacity(0.75))
                                 .frame(width: 3, height: 42)
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(record.title)
@@ -128,7 +124,7 @@ struct JARVISCalendarView: View {
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 11))
-                                .foregroundStyle(JARVISPalette.goldDim)
+                                .foregroundStyle(JARVISPalette.white.opacity(0.5))
                         }
                         .padding(14)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -147,7 +143,7 @@ struct JARVISCalendarView: View {
             if !statusText.isEmpty {
                 Text(statusText)
                     .font(.system(size: 12))
-                    .foregroundStyle(JARVISPalette.gold)
+                    .foregroundStyle(JARVISPalette.white.opacity(0.85))
             }
             if store.activeEntries.contains(where: { $0.reminderMinutes != nil }) {
                 Text(store.notificationMessage)
@@ -192,7 +188,7 @@ struct JARVISCalendarView: View {
             }
             .font(.system(size: 10))
             .padding(.trailing, 8)
-            .foregroundStyle(JARVISPalette.gold)
+            .foregroundStyle(JARVISPalette.white.opacity(0.85))
             Button { shiftMonth(1) } label: {
                 Image(systemName: "chevron.right")
                     .frame(width: 31, height: 32)
@@ -223,15 +219,15 @@ struct JARVISCalendarView: View {
                 Text("\(calendar.component(.day, from: date))")
                     .font(.system(size: 13, weight: selected || today ? .semibold : .regular))
                 Circle()
-                    .fill(count > 0 ? JARVISPalette.gold : .clear)
+                    .fill(count > 0 ? JARVISPalette.white.opacity(0.85) : .clear)
                     .frame(width: 4, height: 4)
             }
-            .foregroundStyle(selected ? JARVISPalette.black : JARVISPalette.white)
+            .foregroundStyle(JARVISPalette.white)
             .frame(maxWidth: .infinity)
             .frame(height: 34)
-            .background(selected ? JARVISPalette.gold : .clear, in: RoundedRectangle(cornerRadius: 10))
+            .background(selected ? Color.white.opacity(0.22) : .clear, in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10)
-                .stroke(today && !selected ? JARVISPalette.gold.opacity(0.6) : .clear))
+                .stroke(selected ? Color.white.opacity(0.55) : today ? Color.white.opacity(0.35) : .clear, lineWidth: 0.8))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(date.formatted(date: .abbreviated, time: .omitted)), 일정 \(count)건")

@@ -19,10 +19,10 @@ struct JARVISAlarmView: View {
                     adding = true
                 } label: {
                     Image(systemName: "plus")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(JARVISPalette.black)
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(JARVISPalette.white)
                         .frame(width: 43, height: 43)
-                        .background(JARVISPalette.gold, in: Circle())
+                        .roomGlass(Circle())
                 }
                 .accessibilityLabel("새 이디스 알람")
             }
@@ -37,7 +37,7 @@ struct JARVISAlarmView: View {
                 VStack(spacing: 14) {
                     Image(systemName: "alarm")
                         .font(.system(size: 39, weight: .ultraLight))
-                        .foregroundStyle(JARVISPalette.gold)
+                        .foregroundStyle(JARVISPalette.white.opacity(0.8))
                     Text("첫 알람을 설정해 보세요.")
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(JARVISPalette.white)
@@ -78,7 +78,7 @@ struct JARVISAlarmView: View {
                                 }
                             ))
                             .labelsHidden()
-                            .tint(JARVISPalette.gold)
+                            .tint(Color.white.opacity(0.45))
                             .disabled(store.saving)
                             .accessibilityLabel("\(alarm.title) 알람 켜기 또는 끄기")
                         }
@@ -112,7 +112,7 @@ struct JARVISAlarmView: View {
             if !store.status.isEmpty {
                 Text(store.status)
                     .font(.system(size: 11))
-                    .foregroundStyle(JARVISPalette.gold)
+                    .foregroundStyle(JARVISPalette.white.opacity(0.8))
                     .fixedSize(horizontal: false, vertical: true)
             } else if !store.permissionStatus.isEmpty {
                 Text(store.permissionStatus)

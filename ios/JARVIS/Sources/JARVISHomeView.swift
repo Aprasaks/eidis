@@ -188,7 +188,7 @@ struct JARVISHomeView: View {
                 .tracking(4)
                 .shadow(color: Color(red: 1, green: 0.9, blue: 0.75).opacity(0.6), radius: 9)
             Spacer()
-            if selectedPage != .core && selectedPage != .alarm {
+            if selectedPage != .core && selectedPage != .alarm && selectedPage != .calendar {
                 Text(selectedPage.title)
                     .font(JARVISRoom.hand(26))
                     .shadow(color: .black.opacity(0.5), radius: 8)
