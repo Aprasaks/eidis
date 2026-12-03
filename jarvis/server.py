@@ -21,6 +21,7 @@ from . import study, action, research, verification, briefing, calendar, learnin
 from .projects import ProjectCheckError, verify_public_github
 from .tools import ToolRunner, ToolDenied, ToolExecutionError
 from .google_youtube import GoogleYouTubeConnection, YouTubeConnectionError
+from .youtube_collector import YouTubeCollector
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 DB_PATH = Path(os.environ.get("JARVIS_DB", str(Path.home() / ".jarvis-lab" / "memory.sqlite3")))
@@ -72,6 +73,22 @@ class JarvisHandler(BaseHTTPRequestHandler):
                 return self._json(200, {"connected": True, "data": self.youtube.detail()})
             except YouTubeConnectionError as exc:
                 return self._json(200, {"connected": False, "error": str(exc)})
+        if path == "/api/youtube/collector":
+            # EIDIS YouTube 수집기 상태 (로컬 파일만 읽음, 네트워크 없음)
+            return self._json(200, self.server.youtube_collector.status())
+        if path == "/api/youtube/history":
+            days = parse_qs(urlsplit(self.path).query).get("days", ["90"])[0]
+            return self._json(200, {"history": self.server.youtube_collector.history(
+                int(days) if days.isdigit() else 90)})
+        if path == "/api/youtube/videos":
+            snap = self.server.youtube_collector.latest()
+            return self._json(200, {"date": (snap or {}).get("date"),
+                                    "videos": (snap or {}).get("videos", [])})
+        if path == "/api/youtube/early":
+            vid = parse_qs(urlsplit(self.path).query).get("video", [""])[0]
+            if not (0 < len(vid) <= 20 and all(c.isalnum() or c in "-_" for c in vid)):
+                return self._json(400, {"error": "영상 ID가 올바르지 않습니다."})
+            return self._json(200, {"video": vid, "rows": self.server.youtube_collector.early(vid)})
         if path == "/api/youtube/oauth/callback":
             try:
                 self.youtube.finish(parse_qs(urlsplit(self.path).query))
@@ -228,7 +245,7 @@ class JarvisHandler(BaseHTTPRequestHandler):
                          "/api/learning/enable", "/api/learning/candidate",
                          "/api/learning/review", "/api/learning/correct", "/api/learning/forget",
                          "/api/vault", "/api/vault/archive", "/api/vault/restore",
-                         "/api/youtube/connect", "/api/thinking/context",
+                         "/api/youtube/connect", "/api/youtube/collect", "/api/thinking/context",
                          "/api/calendar/create", "/api/calendar/update", "/api/calendar/delete",
                          "/api/calendar/sync",
                          "/api/thoughts", "/api/thoughts/review", "/api/continuity/acknowledge",
@@ -261,6 +278,11 @@ class JarvisHandler(BaseHTTPRequestHandler):
                 return self._json(200, calendar.delete(self.store.db, data))
             if path == "/api/youtube/connect":
                 return self._json(200, self.youtube.begin(self.server.server_port))
+            if path == "/api/youtube/collect":
+                if set(data) - {"kind"}:
+                    raise ValueError("수집 종류(kind)만 지정해 주세요.")
+                started = self.server.youtube_collector.start(data.get("kind", "daily"))
+                return self._json(200, {"started": started})
             if path == "/api/research/verification/submit":
                 if set(data) != {"research_id"}:
                     raise ValueError("조사 번호만 지정해 주세요.")
@@ -467,6 +489,10 @@ class ContinuityServer(HTTPServer):
             self.briefing_runner.tick()
         except Exception:
             logging.warning("DECHIVE briefing queue tick failed")
+        try:
+            self.youtube_collector.tick()
+        except Exception:
+            logging.warning("EIDIS YouTube collector tick failed")
         now = time.monotonic()
         if now - self._last_scan < self.continuity_interval:
             return
@@ -495,6 +521,7 @@ def make_server(host: str = "127.0.0.1", port: int = 8765, db_path: Path | None 
     server.action_runner = action.ActionRunner(store, youtube)
     server.research_runner = research.ResearchRunner(store)
     server.briefing_runner = briefing.BriefingRunner(store)
+    server.youtube_collector = YouTubeCollector(youtube)
     # Complete the initial check before accepting requests. Diagnostics and
     # other read-only requests do not themselves cause database writes.
     server.service_actions()
