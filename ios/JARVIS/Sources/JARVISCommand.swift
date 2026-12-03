@@ -1,7 +1,8 @@
 import Foundation
 
-/// Offline-only intent routing for the first iPhone build.
-/// No remote operation is reported successful until Mac pairing exists.
+/// 맥북과 연결되지 않았을 때만 쓰는 폰 안 답 (연결되면 모든 대화는 맥의 Qwen이 답한다).
+/// 2026-12-03: 첫 빌드 문구가 "처리할 수 없어요"처럼 기능이 없는 것처럼 보여서, 연결이 안 된 것이라고 바로 말하게 바꿈.
+/// 맥 연결 전에는 원격 작업을 성공했다고 말하지 않는다.
 enum JARVISIntent: Equatable {
     case greeting
     case macStatus
@@ -45,7 +46,7 @@ enum JARVISCommand {
     static func response(to input: String) -> String {
         switch intent(for: input) {
         case .greeting:
-            return "네, DECHIVE. 아이폰 이디스예요. 지금은 기기 안에서 음성 인식과 대화 화면을 시험할 수 있어요."
+            return "네, DECHIVE. 다만 지금은 맥북과 연결되지 않아서 Qwen이랑 대화는 못 해요. 맥북을 등록하면 바로 이어서 얘기할 수 있어요."
         case .macStatus:
             return "DECHIVE, 맥 이디스와 아직 연결되지 않았어요. 연결이 완료되기 전에는 맥 상태를 알 수 없어요."
         case .macWake:
@@ -53,9 +54,9 @@ enum JARVISCommand {
         case .stockBoard:
             return "DECHIVE, 주식 현황표는 맥과 연결한 후에 열 수 있도록 준비할게요. 아직 실제 시세를 가져오지 않았어요."
         case .help:
-            return "현재는 금빛 3D 코어, 아이폰 음성 인식, 텍스트 입력과 로컬 응답이 준비되어 있어요. 맥 원격 연결은 다음 단계예요."
+            return "맥북과 연결되면 Qwen이랑 대화하고 날씨·일정·레터·승인 같은 걸 물어볼 수 있어요. 지금은 연결 전이라 일정·알람만 폰에서 돼요."
         case .unavailable:
-            return "DECHIVE, 이 요청은 아직 아이폰 이디스에서 처리할 수 없어요. 맥 연결이나 추가 기능이 필요한지 확인해야 해요."
+            return "DECHIVE, 지금 맥북과 연결되지 않아서 이 말을 Qwen한테 전하지 못했어요. 맥북이 연결되면 다시 보내 주세요."
         }
     }
 

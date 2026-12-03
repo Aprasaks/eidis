@@ -574,8 +574,7 @@ struct JARVISHomeView: View {
             if let answer {
                 reply(answer, for: input)
             } else {
-                reply("맥북이 지금 답하지 않아요. 맥이 자고 있거나 꺼져 있을 수 있어요. " +
-                      JARVISCommand.response(to: input), for: input)
+                reply("맥북이 지금 답하지 않아서 Qwen한테 전하지 못했어요. 맥이 자고 있거나 꺼져 있을 수 있어요. 깨운 뒤 다시 보내 주세요.", for: input)
             }
         }
     }
