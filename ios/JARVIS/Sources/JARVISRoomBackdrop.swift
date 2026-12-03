@@ -200,3 +200,48 @@ extension View {
         modifier(JARVISGlass(shape: shape, tint: tint))
     }
 }
+
+/// 방 안의 빛 (2026-12-04 DECHIVE): 아래 가운데 코어 버튼.
+/// 그림 속 램프·노을과 같은 호박빛. 테두리·고리 없이 빛만, 촛불처럼 천천히 숨 쉰다.
+/// awake: 이디스가 듣거나 생각하는 중이면 조금 더 밝고 빠르게.
+struct JARVISHearthLight: View {
+    let active: Bool
+    var awake = false
+
+    private static let amber = Color(red: 1.0, green: 0.66, blue: 0.30)
+    private static let honey = Color(red: 1.0, green: 0.84, blue: 0.58)
+    private static let cream = Color(red: 1.0, green: 0.96, blue: 0.88)
+
+    var body: some View {
+        TimelineView(.animation(paused: !active)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            // 느린 숨 + 아주 작은 흔들림 (촛불 결)
+            let speed = awake ? 2.2 : 1.0
+            let breath = 0.5 + 0.5 * sin(t * 0.9 * speed)
+            let flicker = 0.04 * sin(t * 7.3) + 0.03 * sin(t * 11.1 + 1.7)
+            let level = active ? min(1, max(0, (awake ? 0.75 : 0.45) + 0.3 * breath + flicker)) : 0.6
+
+            ZStack {
+                // 방에 번지는 빛 (작고 옅게)
+                Circle()
+                    .fill(RadialGradient(colors: [Self.amber.opacity(0.42 * level), Self.amber.opacity(0.12 * level), .clear],
+                                         center: .center, startRadius: 0, endRadius: 34))
+                    .frame(width: 72, height: 72)
+                // 빛의 몸
+                Circle()
+                    .fill(RadialGradient(colors: [Self.cream, Self.honey.opacity(0.9), Self.amber.opacity(0.0)],
+                                         center: .center, startRadius: 0, endRadius: 13 + 3 * level))
+                    .frame(width: 32, height: 32)
+                    .opacity(0.75 + 0.25 * level)
+                // 가운데 심지
+                Circle()
+                    .fill(Self.cream)
+                    .frame(width: 5 + 1.5 * level, height: 5 + 1.5 * level)
+                    .blur(radius: 1.2)
+            }
+            .blendMode(.plusLighter)
+            .animation(.easeInOut(duration: 0.6), value: awake)
+        }
+        .frame(width: 72, height: 72)
+    }
+}

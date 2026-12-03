@@ -364,22 +364,11 @@ struct JARVISHomeView: View {
     /// 아래에는 코어 하나만. 누르면 첫 화면.
     private var coreButton: some View {
         Button(action: goHome) {
-            // 2026-12-03 DECHIVE: 가운데 코어 = 맥 이디스의 금빛 코어 영상 (DECHIVE_Core_Mobile.mp4)
-            ZStack {
-                // 주변 번짐 없이 코어만 (바깥 반짝이·호는 잘라 내고 고리까지만)
-                if let videoURL = Bundle.main.url(forResource: "DECHIVE_Core_Mobile", withExtension: "mp4") {
-                    JarvisLoopingCoreMobile(videoURL: videoURL, active: active)
-                        .frame(width: 72, height: 72)
-                        .clipShape(Circle().inset(by: 10))
-                        .blendMode(.screen)      // 영상의 검은 바탕은 방 그림에 녹아 사라진다
-                        .allowsHitTesting(false)
-                } else {
-                    Circle()
-                        .fill(RadialGradient(colors: [.white, Color(red: 1, green: 0.88, blue: 0.69).opacity(0.95), .clear],
-                                             center: .center, startRadius: 0, endRadius: 30))
-                        .frame(width: 58, height: 58)
-                }
-            }
+            // 2026-12-04 DECHIVE: 기계 고리(HUD) 대신 방 조명과 같은 결의 따뜻한 빛 하나.
+            // 촛불처럼 천천히 숨 쉬고, 이디스가 듣거나 생각할 때만 조금 더 밝아진다.
+            JARVISHearthLight(active: active,
+                              awake: voice.isListening || messages.last?.pending == true)
+                .allowsHitTesting(false)
             .frame(width: 72, height: 72)
             .contentShape(Circle())
         }
