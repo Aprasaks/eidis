@@ -63,6 +63,7 @@ struct JARVISHomeView: View {
                     .padding(.horizontal, 23)
 
                 GeometryReader { screen in
+                ScrollViewReader { scroller in
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 0) {
                         if let place = JARVISRoom.place(for: selectedPage) {
@@ -121,6 +122,13 @@ struct JARVISHomeView: View {
                 .offset(x: swipeX + pageShift)
                 .opacity(1 - min(abs(swipeX + pageShift) / 300, 0.6))
                 .simultaneousGesture(swipeGesture)
+                // 2026-12-03 DECHIVE: 채팅을 치면 알아서 맨 아래(새 말)를 본다.
+                // 내가 보낸 말, "생각 중…", 이디스 답이 올 때마다 · 입력창을 누를 때 · 코어 탭에 들어올 때.
+                .onChange(of: messages.last?.id) { _, _ in scrollChatToBottom(scroller) }
+                .onChange(of: inputFocused) { _, focused in if focused { scrollChatToBottom(scroller, delay: 0.3) } }
+                .onChange(of: selectedPage) { _, page in if page == .core { scrollChatToBottom(scroller, animated: false, delay: 0.05) } }
+                .onAppear { scrollChatToBottom(scroller, animated: false, delay: 0.05) }
+                }
                 }
 
                 // 입력창은 코어 탭에서만, 탭바 바로 위에. 키보드가 올라오면 탭바는 숨긴다.
@@ -346,6 +354,20 @@ struct JARVISHomeView: View {
                 Text("듣고 있어요…")
                     .font(.system(size: 12))
                     .foregroundStyle(JARVISPalette.gold)
+            }
+            Color.clear.frame(height: 1).id(Self.chatBottomID)
+        }
+    }
+
+    private static let chatBottomID = "eidis.chat.bottom"
+
+    private func scrollChatToBottom(_ scroller: ScrollViewProxy, animated: Bool = true, delay: Double = 0) {
+        guard selectedPage == .core else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            if animated {
+                withAnimation(.easeOut(duration: 0.3)) { scroller.scrollTo(Self.chatBottomID, anchor: .bottom) }
+            } else {
+                scroller.scrollTo(Self.chatBottomID, anchor: .bottom)
             }
         }
     }
