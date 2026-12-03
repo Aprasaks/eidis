@@ -705,7 +705,7 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
             let waiting = reply.items.filter { $0.status == "ready" }.count
             let failed = reply.items.filter { $0.status == "makeFailed" }.count
             self.wikiStatus = reply.message ?? (failed > 0 ? "제작 실패 \(failed)건 · 다시 하기를 누르면 이어서 만들어요"
-                : waiting == 0 ? "승인 대기 중인 위키 묶음 없음" : "승인 대기 \(waiting)묶음 · 승인하면 밤 00:00 발행 (맥이 꺼져 있어도 담아 둬요)")
+                : waiting == 0 ? "승인 대기 중인 위키 글 없음" : "승인 대기 \(waiting)편 · 승인하면 다음 00:00 발행 (맥이 꺼져 있어도 담아 둬요)")
         }
     }
 

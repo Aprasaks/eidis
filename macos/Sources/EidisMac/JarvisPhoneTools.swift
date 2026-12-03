@@ -40,7 +40,7 @@ enum JarvisPhoneTools {
             case .tableTennis: "Gunsan table tennis association site visitors"
             case .wiki: "dechive.wiki site status"
             case .sns: "Instagram/Threads/Facebook/YouTube followers, latest carousel"
-            case .approvals: "things waiting for DECHIVE's approval: wiki bundles, carousels, articles"
+            case .approvals: "things waiting for DECHIVE's approval: wiki articles, carousels, articles"
             case .today: "what EIDIS did today / tonight's automated work, overall status"
             }
         }
@@ -268,7 +268,7 @@ enum JarvisPhoneTools {
         let wiki = await JarvisWikiApprovals.shared.handle(["action": "list"], requestID: UUID().uuidString)
         let items = wiki["items"] as? [[String: Any]] ?? []
         let ready = items.filter { ["ready", "failed", "makeFailed"].contains($0["status"] as? String ?? "") }
-        lines.append("위키 묶음 승인 대기 \(ready.count)개" + (ready.isEmpty ? "" : ": " + ready.compactMap { $0["title"] as? String }.prefix(4).joined(separator: ", ")))
+        lines.append("위키 승인 대기 \(ready.count)편" + (ready.isEmpty ? "" : ": " + ready.compactMap { $0["title"] as? String }.prefix(4).joined(separator: ", ")))
         let queue = JarvisCarouselRunner.shared.approvalQueue()
         lines.append("SNS 캐러셀 승인 대기 \(queue.waiting)개")
         if let title = queue.approvedTitle { lines.append("승인돼서 게시 기다리는 글: \(title)") }

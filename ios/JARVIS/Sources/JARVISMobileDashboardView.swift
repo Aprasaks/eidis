@@ -278,7 +278,7 @@ struct JARVISMobileDataPageView: View {
 
 /// 승인 탭 (2026-11-29 DECHIVE 요청으로 개편): 위쪽 탭 SNS · Knowledge · Wiki.
 /// 처음에는 아무것도 펼치지 않고, 탭을 눌러야 그 내용을 보여 준다. 같은 탭을 다시 누르면 접힌다.
-/// - SNS: 이디스가 만든 캐러셀 미리보기 → 승인하면 22:00 인스타 · 09:00 Threads 자동 게시
+/// - SNS: 이디스가 만든 캐러셀 미리보기 → 승인하면 00:00 인스타 · 06:00 Threads 자동 게시
 /// - Knowledge: 밤 작업이 만든 dechive.dev 원고 → 확인 후 발행
 /// - Wiki: 이디스가 준비한 dechive.wiki 글 → 승인하면 이디스 편집실 계정으로 발행
 /// (기억 후보는 기억 탭으로 옮겼다)
@@ -580,9 +580,10 @@ enum JARVISApprovalDates {
     }
 }
 
-/// 승인 탭 · Wiki: 이디스가 준비한 위키 묶음 (2026-11-30~).
-/// 위키 글 + 같은 밤 만든 인스타 캐러셀 + Threads 글을 한 번에 승인한다. 승인은 예약일 뿐:
-/// 21:30 위키 발행 → 22:00 인스타 → 다음 날 09:00 Threads. 21:00 뒤 승인은 하루씩 미뤄진다.
+/// 승인 탭 · Wiki: 이디스가 준비한 위키 글 (2026-11-30~).
+/// 2026-12-04부터 위키는 위키만: 승인 한 번 = 위키 글 하나. 승인은 예약일 뿐, 다음 00:00에 발행된다.
+/// 인스타·Threads는 발행된 글로 밤 사슬 ⑤에서 따로 만들어 SNS 탭에서 승인한다.
+/// (예전 묶음 글은 발행 기록으로만 남아 인스타·Threads 미리보기를 그대로 보여 준다.)
 struct JARVISWikiApprovalView: View {
     @ObservedObject var nearby: JARVISMobileNearbyCalendar
     /// 날짜별 보기: 이 날(yyyy-MM-dd)의 위키 묶음만. nil이면 전체.
@@ -620,13 +621,16 @@ struct JARVISWikiApprovalView: View {
         } message: { topic in
             Text("'\(topic.title)' · 오늘 밤 01:00에 이 주제부터 써요. 발행은 여전히 폰 승인 뒤에만 돼요.")
         }
-        .alert("이 묶음을 승인할까요?", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
+        .alert(confirm?.bundle == nil ? "이 위키 글을 승인할까요?" : "이 묶음을 승인할까요?",
+               isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
                presenting: confirm) { item in
-            Button("묶음 승인") { nearby.refreshWiki(action: "approve", item: item) }
+            Button(item.bundle == nil ? "승인" : "묶음 승인") { nearby.refreshWiki(action: "approve", item: item) }
             Button("취소", role: .cancel) {}
         } message: { item in
-            Text("'\(item.title)' · " + (item.bundle == nil ? "위키 글만 있어요. " : "위키 글 + 인스타 \(item.bundle?.slideCount ?? 0)장 + Threads 글. ")
-                 + "21:00 전 승인이면 오늘 21:30 위키 → 22:00 인스타 → 내일 09:00 Threads. 지금 본 버전으로만 올라가요.")
+            Text("'\(item.title)' · " + (item.bundle == nil
+                    ? "승인하면 다음 00:00에 dechive.wiki에 발행돼요. 인스타·Threads는 발행 뒤 따로 만들어 SNS 탭에서 승인해요. "
+                    : "위키 글 + 인스타 \(item.bundle?.slideCount ?? 0)장 + Threads 글. 다음 00:00 위키 → 인스타 → 06:00 Threads. ")
+                 + "지금 본 버전으로만 올라가요.")
         }
     }
 
@@ -689,7 +693,7 @@ struct JARVISWikiApprovalView: View {
                 .font(.caption).foregroundStyle(JARVISPalette.muted)
             if let bundle = item.bundle { bundleSection(bundle) }
             if let failure = item.failure, item.status == "makeFailed" {
-                Text((item.failedStep == "draft" ? "01:00 초안 실패 · " : "02:00 검증·SNS 실패 · ") + failure)
+                Text((item.failedStep == "draft" ? "01:00 초안 실패 · " : "사실 확인·그림 실패 · ") + failure)
                     .font(.caption).foregroundStyle(.red).lineLimit(4)
             }
             HStack {
@@ -759,7 +763,7 @@ struct JARVISWikiDraftReader: View {
                             Text(bundle.caption).font(.caption).textSelection(.enabled)
                         }
                         if !bundle.threadText.isEmpty {
-                            Text("Threads 글 (다음 날 09:00)").font(.headline)
+                            Text("Threads 글 (06:00)").font(.headline)
                             Text(bundle.threadText).font(.caption).textSelection(.enabled)
                         }
                     }
@@ -812,7 +816,7 @@ struct JARVISWikiDraft: Decodable, Identifiable {
     var statusLabel: String {
         switch status {
         case "ready": "승인 대기"
-        case "approved": "승인됨 · 21:30 발행 예정"
+        case "approved": "승인됨 · 00:00 발행 예정"
         case "publishing": "발행 중"
         case "published": "발행됨"
         case "rejected": "보류"

@@ -79,7 +79,7 @@ struct JarvisDailyTimeline {
             carouselState = (.running, carousel.stage.label + (carousel.meta.map { " · " + $0.title } ?? ""))
         } else if let today {
             switch (today.status, wikiItem?.status) {
-            case ("review", "ready"?): carouselState = (.attention, today.title + " · 폰 묶음 승인 대기")
+            case ("review", "ready"?): carouselState = (.attention, today.title + " · 폰 위키 승인 대기")
             case (_, "approved"?), ("approved", _): carouselState = (.done, today.title + " · 승인됨")
             case (_, "published"?), ("posted", _): carouselState = (.done, today.title + " · 발행됨")
             case ("rejected", _), (_, "rejected"?): carouselState = (.idle, today.title + " · 보류")
@@ -112,7 +112,7 @@ struct JarvisDailyTimeline {
         items.append(Item(id: "threads", time: "06:00", title: "Threads 게시", agent: "이디스",
                           state: threads.0, detail: threads.1))
 
-        // 3-1) 21:30 위키 발행 (이디스 · 21:00까지 폰에서 승인된 묶음만)
+        // 3-1) 00:00 위키 발행 (이디스 · 전날까지 폰에서 승인된 위키 글)
         let wikiItems = JarvisWikiApprovals.slugs().compactMap { JarvisWikiApprovals.load($0) }
         let todayKey = Self.dayKey(now)
         let wikiPublish: (State, String)
@@ -160,7 +160,7 @@ struct JarvisDailyTimeline {
         // 한 줄 요약 (코어 아래)
         var parts: [String] = []
         let wikiWaiting = wikiItems.filter { $0.status == "ready" }.count
-        if wikiWaiting > 0 { parts.append("위키 묶음 승인 대기 \(wikiWaiting)") }
+        if wikiWaiting > 0 { parts.append("위키 승인 대기 \(wikiWaiting)") }
         let soloWaiting = queue.waiting - wikiItems.filter { $0.status == "ready" && $0.bundle?.status == "review" }.count
         if soloWaiting > 0 { parts.append("폰 승인 대기 \(soloWaiting)") }
         if let title = queue.approvedTitle, record == nil { parts.append("00:00 게시 예정 · " + title) }

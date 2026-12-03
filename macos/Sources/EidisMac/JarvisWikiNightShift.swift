@@ -608,7 +608,7 @@ final class JarvisWikiNightShift: ObservableObject {
         guard !UserDefaults.standard.bool(forKey: key) else { return }
         UserDefaults.standard.set(true, forKey: key)
         JarvisPushNotifier.shared.send(title: "⏰ Wiki 발행을 놓쳤어요",
-                                       body: "맥이 잠들어 있었어요. 승인된 위키 묶음은 \(JarvisMissedPostNotice.nextLabel(window))에 발행하고, 인스타·Threads도 그 뒤로 미뤄져요.",
+                                       body: "맥이 잠들어 있었어요. 승인된 위키 글은 \(JarvisMissedPostNotice.nextLabel(window))에 발행해요.",
                                        page: "approval")
     }
 

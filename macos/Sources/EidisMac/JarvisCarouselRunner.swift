@@ -627,7 +627,7 @@ final class JarvisCarouselRunner: ObservableObject {
             } else if meta?.trigger == "retry", let slug = meta?.wikiSlug {
                 // 폰에서 다시 하기로 다시 만든 묶음은 끝나는 대로 알린다.
                 JarvisWikiApprovals.writeDecision(slug, ["retrying": false, "failure": ""])
-                JarvisPushNotifier.shared.send(title: "📚 위키 묶음 준비됨 · 승인해 주세요",
+                JarvisPushNotifier.shared.send(title: "📚 위키 글 준비됨 · 승인해 주세요",
                                                body: (meta?.title ?? slug) + " · 오늘 승인하면 밤 00:00 발행", page: "approval")
             }
             saveMeta()
