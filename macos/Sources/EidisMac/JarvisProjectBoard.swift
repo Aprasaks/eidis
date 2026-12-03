@@ -133,6 +133,7 @@ final class JarvisProjectBoard: ObservableObject {
         var candidates: [JarvisTopicScout.Candidate] = []
         var letter: [String: Any]?           // 레터 상세 대시보드 재료 (구독자 명단·승인 기사·자동화 흐름)
         var wiki: [String: Any]?             // 위키 상세 대시보드 재료 (분야별·자동화 흐름·다음 주제)
+        var youtube: [String: Any]?          // 유튜브 상세 대시보드 재료 (28일 흐름·유입·영상 성적·이탈 그래프)
         var chips: [[String]] = []           // 하늘 보드 숫자 아래 작은 칸 [이름, 값] (위키 분야별 수)
     }
 
@@ -492,7 +493,7 @@ final class JarvisProjectBoard: ObservableObject {
 
     /// 하늘 보드가 떠 있을 때 "상세정보 보여 줘" → 이디스가 직접 그린 투명 대시보드. 재료가 없는 보드는 예전처럼 사이트를 연다.
     @Published var detailOpen = false
-    var hasDashboard: Bool { snapshot?.stats != nil || snapshot?.letter != nil || snapshot?.wiki != nil }
+    var hasDashboard: Bool { snapshot?.stats != nil || snapshot?.letter != nil || snapshot?.wiki != nil || snapshot?.youtube != nil }
 
     func refreshCandidates() {
         guard snapshot != nil else { return }
@@ -505,6 +506,7 @@ final class JarvisProjectBoard: ObservableObject {
     func detailPayload() -> [String: Any]? {
         if project == .letter, var d = snapshot?.letter { d["say"] = snapshot?.say ?? ""; return d }
         if project == .wiki, let d = snapshot?.wiki { return d }
+        if project == .youtube, var d = snapshot?.youtube { d["say"] = snapshot?.say ?? ""; return d }
         guard let project, let snapshot, let k = snapshot.stats else { return nil }
         let f = DateFormatter(); f.timeZone = JarvisKnowledgeStats.seoul; f.locale = Locale(identifier: "ko_KR")
         func md(_ d: Date?) -> String { guard let d else { return "–" }; f.dateFormat = "M월 d일"; return f.string(from: d) }
@@ -536,6 +538,7 @@ final class JarvisProjectBoard: ObservableObject {
     /// 상세 대시보드를 열 때 이디스가 하는 말
     func detailSpoken() -> String {
         if project == .wiki { return wikiDetailSpoken() }
+        if project == .youtube { return youtubeDetailSpoken() }
         if project == .letter, let d = snapshot?.letter {
             let subs = (d["subscribers"] as? [[String]])?.count ?? 0
             let today = d["todayCount"] as? Int ?? 0

@@ -32,6 +32,8 @@ extension JarvisProjectBoard {
         var longViews: Int?
         var videos: [YouTubeVideo] = []   // 최신순
         var errors: [String] = []
+        var raw: [String: Any] = [:]      // 스냅샷 원본 (상세 대시보드 재료)
+        var root: URL? = nil
 
         /// 최근 롱폼 8편의 30초 유지율 평균
         var longAt30: (value: Double, count: Int)? {
@@ -62,6 +64,7 @@ extension JarvisProjectBoard {
         let files = names.filter { $0.hasSuffix(".json") }.sorted()
         guard let last = files.last, let snap = ytJSON(folder.appendingPathComponent(last)) else { return nil }
         var y = YouTubeFacts()
+        y.raw = snap; y.root = root
         let day = DateFormatter()
         day.timeZone = TimeZone(identifier: "Asia/Seoul"); day.dateFormat = "yyyy-MM-dd"
         y.date = snap["date"] as? String ?? String(last.dropLast(5))
@@ -205,8 +208,8 @@ extension JarvisProjectBoard {
         var talk = "DECHIVE, 유튜브예요. 구독자는 \(ytCount(y.subscribers))명"
         talk += y.net28.map { ", 28일 동안 \(ytSigned($0))명이에요." } ?? "이에요."
         if let v = y.views28 { talk += " 28일 조회수는 \(ytCount(v))회예요." }
-        if let r = ratio, r >= 1.5, let latest {
-            talk += " 최근 영상 " + ytShort(latest.title, 30) + "이 평소보다 \(String(format: "%.1f", r))배 잘 나가고 있어요."
+        if let r = ratio, r >= 1.5 {   // 제목 뒤에 조사를 붙이면 "~할까?이"처럼 어색해서 제목은 화면에만 둔다
+            talk += " 최근 영상이 같은 종류 평소보다 \(String(format: "%.1f", r))배 잘 나가고 있어요."
         } else if gap >= 3 {
             talk += " 마지막 업로드가 \(gap)일 전이에요."
         }
@@ -215,6 +218,118 @@ extension JarvisProjectBoard {
         }
         if y.staleDays >= 2 { talk += " 다만 수집 기록이 \(y.staleDays)일 전 것이라 수집기부터 확인할게요." }
         s.spoken = talk
+        s.youtube = youtubeDetail(y)
         return s
+    }
+
+    // MARK: 상세 대시보드 ("상세정보 보여 줘")
+
+    nonisolated static let ytTraffic: [String: String] = [
+        "SHORTS": "쇼츠 피드", "YT_SEARCH": "유튜브 검색", "SUBSCRIBER": "구독자 피드", "ADVERTISING": "광고",
+        "RELATED_VIDEO": "추천 영상", "YT_OTHER_PAGE": "유튜브 기타", "YT_CHANNEL": "채널 페이지",
+        "PLAYLIST": "재생목록", "EXT_URL": "외부 링크", "NO_LINK_OTHER": "직접·기타", "NOTIFICATION": "알림",
+        "END_SCREEN": "최종 화면", "HASHTAGS": "해시태그", "YT_PLAYLIST_PAGE": "재생목록 페이지",
+    ]
+    nonisolated static let ytCountry: [String: String] = [
+        "KR": "한국", "US": "미국", "IN": "인도", "JP": "일본", "FR": "프랑스", "DE": "독일", "BR": "브라질",
+        "GB": "영국", "CA": "캐나다", "VN": "베트남", "ID": "인도네시아", "TW": "대만", "AU": "호주",
+    ]
+
+    nonisolated static func youtubeDetail(_ y: YouTubeFacts) -> [String: Any] {
+        let detail = y.raw["detail"] as? [String: Any] ?? [:]
+        let totals = detail["totals"] as? [String: Any] ?? [:]
+        let minutes = ytNumber(totals["estimatedMinutesWatched"]) ?? 0
+        let t = DateFormatter(); t.timeZone = TimeZone(identifier: "Asia/Seoul"); t.dateFormat = "M/d HH:mm"
+        let at30 = y.longAt30
+
+        // 28일 흐름: [날짜, 조회수, 새 구독]
+        let daily: [[Any]] = (detail["daily"] as? [[String: Any]] ?? []).compactMap { r in
+            guard let d = r["day"] as? String else { return nil }
+            return [d, Int(ytNumber(r["views"]) ?? 0), Int(ytNumber(r["subscribersGained"]) ?? 0)]
+        }
+        // 유입 경로: [이름, 조회수, 비율%]
+        let trafficRows = detail["traffic"] as? [[String: Any]] ?? []
+        let trafficTotal = max(1, trafficRows.reduce(0) { $0 + (ytNumber($1["views"]) ?? 0) })
+        let traffic: [[Any]] = trafficRows.prefix(6).map { r in
+            let key = r["insightTrafficSourceType"] as? String ?? ""
+            let v = ytNumber(r["views"]) ?? 0
+            return [ytTraffic[key] ?? key, Int(v), Int((v / trafficTotal * 100).rounded())]
+        }
+        // 최근 영상 12편: [종류, 제목, 조회수, 지표, tone, 언제]
+        let videos: [[String]] = y.videos.prefix(12).enumerated().map { k, v in
+            let peers = y.videos.dropFirst(k + 1).filter { $0.short == v.short }.prefix(10).map(\.views).sorted()
+            let median = peers.isEmpty ? 0 : peers[peers.count / 2]
+            let age = days(since: v.published) ?? 0
+            var tone = ""
+            if median > 0, peers.count >= 3 {
+                let r = Double(v.views) / Double(median)
+                tone = r >= 1.5 ? "up" : (r <= 0.5 && age >= 2 ? "down" : "")
+            }
+            let metric: String = v.short
+                ? (v.avgPercent.map { "평균 \(Int($0.rounded()))%" } ?? "")
+                : (v.at30.map { "30초 \(Int(($0 * 100).rounded()))%" } ?? (v.avgPercent.map { "평균 \(Int($0.rounded()))%" } ?? ""))
+            return [v.short ? "쇼츠" : "롱폼", ytShort(v.title, 30), ytCount(v.views), metric, tone,
+                    JarvisSitePulse.relative(v.published ?? Date())]
+        }
+        // 이탈 그래프: 이탈 기록이 있는 가장 최근 롱폼
+        var retention: [String: Any] = [:]
+        if let root = y.root {
+            for v in y.videos where !v.short {
+                guard let r = ytJSON(root.appendingPathComponent("retention/\(v.id).json")),
+                      let curve = r["curve"] as? [[Any]], curve.count > 10 else { continue }
+                let points: [[Double]] = curve.compactMap { c in
+                    guard c.count >= 2, let a = ytNumber(c[0]), let b = ytNumber(c[1]) else { return nil }
+                    return [a, b]
+                }
+                let summary = r["summary"] as? [String: Any] ?? [:]
+                retention = ["title": ytShort(v.title, 34), "curve": points,
+                             "duration": ytNumber(r["duration_seconds"]).map { Int($0) } ?? 0,
+                             "drop": ytNumber(summary["steepest_drop_second"]).map { Int($0) } ?? -1,
+                             "at30": ytNumber(summary["at_30s"]) ?? -1,
+                             "middle": ytNumber(summary["middle"]) ?? -1]
+                break
+            }
+        }
+        // 시청자: 국가 상위 4, 연령·성별 상위 3
+        let countries: [[Any]] = (detail["countries"] as? [[String: Any]] ?? []).filter { (ytNumber($0["views"]) ?? 0) > 0 }
+            .prefix(4).map { r in
+                let code = r["country"] as? String ?? ""
+                return [ytCountry[code] ?? code, Int(ytNumber(r["views"]) ?? 0)]
+            }
+        let ageName = ["age13-17": "10대", "age18-24": "18–24세", "age25-34": "25–34세", "age35-44": "35–44세",
+                       "age45-54": "45–54세", "age55-64": "55–64세", "age65-": "65세+"]
+        let audience: [[Any]] = (detail["demographics"] as? [[String: Any]] ?? [])
+            .sorted { (ytNumber($0["viewerPercentage"]) ?? 0) > (ytNumber($1["viewerPercentage"]) ?? 0) }
+            .prefix(3).map { r in
+                let age = ageName[r["ageGroup"] as? String ?? ""] ?? (r["ageGroup"] as? String ?? "")
+                let sex = (r["gender"] as? String) == "male" ? "남성" : ((r["gender"] as? String) == "female" ? "여성" : "")
+                return [age + " " + sex, ytNumber(r["viewerPercentage"]) ?? 0]
+            }
+        return [
+            "kind": "youtube", "title": "DECHIVE YOUTUBE", "when": t.string(from: Date()),
+            "kpis": [["구독자", ytCount(y.subscribers), y.net28.map { "28일 " + ytSigned($0) } ?? "", (y.net28 ?? 0) > 0 ? "up" : ""],
+                     ["28일 조회수", ytCount(y.views28), "쇼츠 \(ytCount(y.shortsViews))", ""],
+                     ["시청 시간", "\(Int((minutes / 60).rounded()))", "시간 · 28일", ""],
+                     ["롱폼 30초", at30.map { "\(Int(($0.value * 100).rounded()))%" } ?? "–", "까지 남음",
+                      (at30?.value ?? 1) < 0.6 ? "down" : "up"]],
+            "daily": daily, "traffic": traffic, "videos": videos, "retention": retention,
+            "countries": countries, "audience": audience, "collected": y.date,
+            "errors": y.errors,
+        ]
+    }
+
+    /// 상세 대시보드를 열 때 이디스가 하는 말
+    func youtubeDetailSpoken() -> String {
+        guard let d = snapshot?.youtube else { return "" }
+        var talk = "DECHIVE, 유튜브 상세예요. 왼쪽은 28일 흐름과 유입 경로, 가운데는 최근 영상 성적, 오른쪽은 롱폼 이탈 그래프예요."
+        if let top = (d["traffic"] as? [[Any]])?.first, let name = top.first as? String, let pct = top.last as? Int {
+            talk += " 유입은 \(name)가 \(pct)%로 가장 많아요."
+        }
+        if let r = d["retention"] as? [String: Any], let drop = r["drop"] as? Int, drop >= 0 {
+            talk += " 가장 최근 롱폼은 \(drop)초 무렵에 가장 많이 나가요."
+        }
+        let up = (d["videos"] as? [[String]] ?? []).filter { $0.count > 4 && $0[4] == "up" }.count
+        if up > 0 { talk += " 최근 12편 중 \(up)편이 평소보다 잘 나갔어요." }
+        return talk
     }
 }

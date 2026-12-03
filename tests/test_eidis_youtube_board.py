@@ -44,3 +44,28 @@ class YouTubeBoard(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class YouTubeDetailDashboard(unittest.TestCase):
+    """2026-12-03 DECHIVE: 유튜브 "상세정보 보여 줘" → 투명 대시보드 (28일 흐름 · 유입 · 최근 영상 · 롱폼 이탈 · 시청자)."""
+    HTML = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
+
+    def test_swift_payload_and_plumbing(self):
+        self.assertIn("var youtube: [String: Any]?", BOARD)
+        self.assertIn("snapshot?.youtube != nil", BOARD)
+        self.assertIn('if project == .youtube, var d = snapshot?.youtube { d["say"] = snapshot?.say ?? ""; return d }', BOARD)
+        self.assertIn("if project == .youtube { return youtubeDetailSpoken() }", BOARD)
+        self.assertIn("s.youtube = youtubeDetail(y)", YT)
+        for key in ('"kind": "youtube"', '"daily"', '"traffic"', '"videos"', '"retention"', '"countries"', '"audience"'):
+            self.assertIn(key, YT)
+
+    def test_html_renders_youtube_kind(self):
+        self.assertIn('if (d.kind === "youtube") { dashEl.classList.remove("letter"); return renderYouTubeDash(d); }', self.HTML)
+        for fn in ("function renderYouTubeDash(d)", "function ytDailySVG(daily)", "function ytRetentionSVG(r)"):
+            self.assertIn(fn, self.HTML)
+        self.assertIn("#dash.youtube .body", self.HTML)
+
+    def test_spoken_never_glues_particle_to_title(self):
+        spoken = YT[YT.index("func youtubeDetailSpoken()"):]
+        self.assertNotIn("\\(title)은", spoken)
+        self.assertNotIn("\\(best[1])이", spoken)

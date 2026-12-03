@@ -201,6 +201,21 @@
   #dash .arts .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #dash .arts .today .c { color: rgb(var(--good)); opacity: 1; }
   #dash .flow svg { display: block; width: 100%; height: 560px; overflow: visible; }
+  /* 유튜브 상세 (2026-12-03 DECHIVE: 28일 흐름 · 유입 · 최근 영상 성적 · 롱폼 이탈 그래프 · 시청자) */
+  #dash.youtube .body { grid-template-columns: 420px 1fr 440px; }
+  #dash.youtube .cats { grid-template-columns: 1fr; }
+  #dash .yt svg { display: block; width: 100%; overflow: visible; }
+  #dash .yt text { fill: #fff; font-family: "EIDIS Hand", sans-serif; }
+  #dash .vids div { display: grid; grid-template-columns: 52px 1fr 70px 100px 58px; gap: 10px; align-items: baseline;
+                    padding: 8px 0; font-size: 21px; border-top: 1px solid rgba(255,255,255,.1); }
+  #dash .vids div:first-child { border-top: 0; }
+  #dash .vids .k { font-size: 16px; text-align: center; border-radius: 9px; padding: 1px 0 2px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); opacity: .8; }
+  #dash .vids .k.s { box-shadow: inset 0 0 0 1px rgba(255, 236, 206, .6); }
+  #dash .vids .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #dash .vids .v, #dash .vids .m, #dash .vids .w { text-align: right; font-variant-numeric: tabular-nums; }
+  #dash .vids .m, #dash .vids .w { font-size: 18px; opacity: .65; }
+  #dash .aud { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 21px; }
+  #dash .aud span b { font-weight: normal; opacity: .6; margin-left: 6px; font-size: 19px; }
   /* 위키 상세 (2026-12-03 DECHIVE: 분야별 · 위키가 도는 순서 · 다음 주제와 최근 발행. SNS 없음) */
   #dash.wiki .body { grid-template-columns: 400px 560px 1fr; }
   #dash.wiki .cats { grid-template-columns: 1fr; }
@@ -637,8 +652,74 @@ void main() {
       + `</div></div></div>`;
     dashEl.innerHTML = h + `</div>`;
   }
+  // 유튜브 상세: 28일 흐름(조회수 막대 + 새 구독 점) · 유입 경로 · 최근 영상 · 롱폼 이탈 그래프 · 시청자
+  function ytDailySVG(daily) {
+    const W = 420, H = 190, n = Math.max(1, daily.length), bw = W / n, max = Math.max(10, ...daily.map(([, v]) => v));
+    let bars = "", subs = "", labels = "";
+    daily.forEach(([day, v, g], i) => {
+      const h = v ? Math.max(3, v / max * (H - 24)) : 0, x = i * bw;
+      bars += `<rect x="${(x + bw * .15).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${Math.max(1.5, bw * .7).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="rgba(255,236,206,.88)"/>`;
+      if (g > 0) subs += `<circle cx="${(x + bw / 2).toFixed(1)}" cy="${(H - h - 10).toFixed(1)}" r="${Math.min(7, 2.5 + g * .5).toFixed(1)}" fill="rgb(var(--good))"/>`
+        + (g >= 5 ? `<text x="${(x + bw / 2).toFixed(1)}" y="${(H - h - 22).toFixed(1)}" font-size="17" text-anchor="middle" style="fill:rgb(var(--good))">+${g}</text>` : "");
+      if (i === 0 || day.endsWith("-01")) labels += `<text x="${x.toFixed(1)}" y="${H + 24}" font-size="18" opacity=".6">${+day.slice(5, 7)}/${+day.slice(8)}</text>`;
+    });
+    const last = daily[daily.length - 1];
+    if (last) labels += `<text x="${W}" y="${H + 24}" font-size="18" text-anchor="end" opacity=".6">${+last[0].slice(5, 7)}/${+last[0].slice(8)}</text>`;
+    return `<svg viewBox="0 0 ${W} ${H + 30}" style="height:220px"><line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="rgba(255,255,255,.3)"/>${bars}${subs}${labels}</svg>`;
+  }
+  function ytRetentionSVG(r) {
+    const W = 440, H = 240, pts = r.curve || [];
+    if (!pts.length) return `<div class="none">이탈 그래프가 아직 없어요</div>`;
+    const top = Math.max(1, ...pts.map(([, w]) => w));
+    const X = (a) => (a * W).toFixed(1), Y = (w) => (H - Math.min(1, w / top) * (H - 10)).toFixed(1);
+    const line = pts.map(([a, w], i) => `${i ? "L" : "M"}${X(a)} ${Y(w)}`).join(" ");
+    const area = line + ` L${W} ${H} L0 ${H} Z`;
+    const dur = r.duration || 0, fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
+    let marks = "";
+    if (dur > 30) {
+      const a = 30 / dur;
+      marks += `<line x1="${X(a)}" y1="0" x2="${X(a)}" y2="${H}" stroke="rgba(255,255,255,.35)" stroke-dasharray="4 4"/>`
+        + `<text x="${(+X(a) + 6).toFixed(1)}" y="18" font-size="18" opacity=".75">30초${r.at30 >= 0 ? " · " + Math.round(r.at30 * 100) + "% 남음" : ""}</text>`;
+    }
+    if (r.drop >= 0 && dur > 0) {
+      const a = r.drop / dur, near = pts.reduce((b, p) => Math.abs(p[0] - a) < Math.abs(b[0] - a) ? p : b, pts[0]);
+      marks += `<circle cx="${X(near[0])}" cy="${Y(near[1])}" r="6" fill="rgb(var(--warn))"/>`
+        + `<text x="${(+X(near[0]) + 10).toFixed(1)}" y="${(+Y(near[1]) + 24).toFixed(1)}" font-size="18" style="fill:rgb(var(--warn))">${r.drop}초 가장 많이 나감</text>`;
+    }
+    return `<svg viewBox="0 0 ${W} ${H + 30}" style="height:270px"><path d="${area}" fill="rgba(255,236,206,.16)"/>`
+      + `<path d="${line}" fill="none" stroke="rgba(255,236,206,.95)" stroke-width="2.5"/>`
+      + `<line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="rgba(255,255,255,.3)"/>${marks}`
+      + `<text x="0" y="${H + 24}" font-size="18" opacity=".6">0:00</text>`
+      + (dur ? `<text x="${W}" y="${H + 24}" font-size="18" text-anchor="end" opacity=".6">${fmt(dur)}</text>` : "") + `</svg>`;
+  }
+  function renderYouTubeDash(d) {
+    let i = 0;
+    const tone = (t) => t ? ` class="${t}"` : "";
+    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)} · 상세 · ${esc(d.when)}</div><div class="say">${esc(d.say || "")}</div></div><div class="kpis">`
+      + (d.kpis || []).map(([l, v, sub, t]) => `<div class="kpi"><b${tone(t)}>${esc(v)}</b><span>${esc(l)}</span><i>${esc(sub)}</i></div>`).join("")
+      + `</div></div><div class="body">`;
+    const traffic = d.traffic || [], topPct = Math.max(1, ...traffic.map((r) => r[2]));
+    h += `<div><div class="sec yt" style="--i:${i++}"><h3>28일 흐름 <small>조회수 · <span class="up">● 새 구독</span></small></h3>${ytDailySVG(d.daily || [])}</div>`
+      + `<div class="sec" style="--i:${i++}"><h3>유입 경로 <small>28일</small></h3><div class="cats">`
+      + (traffic.length ? traffic.map(([nm, v, pct]) => `<div class="cat" style="--i:${i++}"><span class="nm">${esc(nm)}</span><span class="n">${pct}% · ${Number(v).toLocaleString()}</span><span class="bar"><i data-w="${(pct / topPct * 100).toFixed(1)}"></i></span></div>`).join("")
+                        : `<div class="none">유입 기록이 없어요</div>`) + `</div></div></div>`;
+    const vids = d.videos || [];
+    h += `<div class="sec" style="--i:${i++}"><h3>최근 영상 <small><span class="up">평소보다 잘됨</span> · <span class="down">덜 됨</span></small></h3><div class="vids">`
+      + (vids.length ? vids.map(([k, t, v, m, tn, w]) => `<div><span class="k${k === "쇼츠" ? " s" : ""}">${esc(k)}</span><span class="t">${esc(t)}</span><span class="v${tn ? " " + tn : ""}">${esc(v)}</span><span class="m">${esc(m)}</span><span class="w">${esc(w)}</span></div>`).join("")
+                     : `<div class="none">영상 기록이 없어요</div>`) + `</div></div>`;
+    const r = d.retention || {}, aud = d.audience || [], ctry = d.countries || [];
+    h += `<div><div class="sec yt" style="--i:${i++}"><h3>롱폼 이탈 <small>${esc(r.title || "")}</small></h3>${ytRetentionSVG(r)}</div>`
+      + `<div class="sec" style="--i:${i++}"><h3>시청자 <small>28일</small></h3><div class="aud">`
+      + aud.map(([nm, pct]) => `<span>${esc(nm)}<b>${Number(pct).toFixed(0)}%</b></span>`).join("")
+      + `</div><div class="aud" style="margin-top:10px">` + ctry.map(([nm, v]) => `<span>${esc(nm)}<b>${Number(v).toLocaleString()}</b></span>`).join("")
+      + `</div></div>`
+      + `<div class="sec" style="--i:${i++}"><div class="none">수집 ${esc(d.collected || "")}${(d.errors || []).length ? " · 일부 못 읽음: " + esc(d.errors.join(", ")) : ""}</div></div></div>`;
+    dashEl.innerHTML = h + `</div>`;
+  }
   function renderDash(d) {
     dashEl.classList.toggle("wiki", d.kind === "wiki");
+    dashEl.classList.toggle("youtube", d.kind === "youtube");
+    if (d.kind === "youtube") { dashEl.classList.remove("letter"); return renderYouTubeDash(d); }
     if (d.kind === "wiki") { dashEl.classList.remove("letter"); return renderWikiDash(d); }
     if (d.kind === "letter") { dashEl.classList.add("letter"); return renderLetterDash(d); }
     dashEl.classList.remove("letter");
