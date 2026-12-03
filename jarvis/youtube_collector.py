@@ -398,6 +398,22 @@ class YouTubeCollector:
         snaps = sorted(folder.glob("*.json")) if folder.exists() else []
         return _read_json(snaps[-1]) if snaps else None
 
+    def latest_views(self) -> tuple[str | None, dict]:
+        """6시간마다 남긴 조회수 기록의 마지막 줄: (시각, {영상: 조회수})."""
+        last = None
+        try:
+            with open(self.stats_log, encoding="utf-8") as fh:
+                for line in fh:
+                    if line.strip():
+                        last = line
+        except FileNotFoundError:
+            return None, {}
+        try:
+            entry = json.loads(last) if last else {}
+        except ValueError:
+            return None, {}
+        return entry.get("at"), {k: v[0] for k, v in entry.get("videos", {}).items() if isinstance(v, list) and v}
+
     def early(self, video_id: str) -> list[list]:
         """한 영상의 6시간 간격 [시각, 조회수, 좋아요, 댓글] 기록 (업로드 초반 추적)."""
         rows = []

@@ -1,0 +1,137 @@
+import Foundation
+
+/// 2026-12-03 DECHIVE: 유튜브 제목 실험을 이디스 안에서 — "제목 실험 보여 줘" → 실험 화면,
+/// "두 번째 적용해" · "세 번째 되돌려" · "첫 번째 빼" → 로컬 서버(jarvis/youtube_editor.py)가 실행한다.
+/// 안전장치(내 채널 영상만 · 제목만 · 확인한 제목 원문 · 되돌리기 조건)는 서버 쪽에 있고, 여기서는 말과 화면만 잇는다.
+enum JarvisYouTubeExpIntent: Equatable {
+    case show
+    case apply(Int)
+    case revert(Int)
+    case reject(Int)
+
+    /// 0부터 센 번호. "첫 번째", "두번째", "3번" …
+    static func ordinal(_ t: String) -> Int? {
+        let words = ["첫", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉", "열"]
+        for (i, w) in words.enumerated().reversed() where t.contains(w + "번째") || t.contains(w + "째") { return i }
+        if let m = t.range(of: #"(10|[1-9])번"#, options: .regularExpression), let n = Int(t[m].dropLast()) { return n - 1 }
+        return nil
+    }
+
+    /// 0 → "첫 번째", 1 → "두 번째" … (말로 읽히는 그대로)
+    static func word(_ i: Int) -> String {
+        let w = ["첫", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉", "열"]
+        return (w.indices.contains(i) ? w[i] : String(i + 1)) + " 번째"
+    }
+
+    /// expOpen: 실험 화면이 떠 있을 때만 번호 명령을 받는다 (다른 보드의 "첫 번째 빼"와 섞이지 않게).
+    static func parse(_ text: String, expOpen: Bool) -> Self? {
+        let t = text.lowercased().filter { !$0.isWhitespace }
+        if t.contains("실험"), ["보여", "보자", "열어", "어때", "결과", "어떻게돼", "띄워"].contains(where: t.contains) { return .show }
+        guard expOpen, let n = ordinal(t) else { return nil }
+        if ["되돌려", "돌려놔", "돌려줘", "원래제목"].contains(where: t.contains) { return .revert(n) }
+        if ["빼", "취소", "안할래", "버려", "하지마"].contains(where: t.contains) { return .reject(n) }
+        if ["적용", "바꿔", "바꾸자", "올려"].contains(where: t.contains) { return .apply(n) }
+        return nil
+    }
+}
+
+enum JarvisYouTubeExperiments {
+    private static let base = URL(string: "http://127.0.0.1:8765/api/youtube/experiments")!
+
+    private static let session: URLSession = {
+        let c = URLSessionConfiguration.ephemeral
+        c.timeoutIntervalForRequest = 25      // 적용·되돌리기는 YouTube까지 다녀온다
+        c.timeoutIntervalForResource = 30
+        return URLSession(configuration: c)
+    }()
+
+    /// 결과 JSON, 실패하면 서버가 준 한국어 이유.
+    static func request(_ action: String? = nil, _ payload: [String: Any]? = nil) async -> (json: [String: Any]?, error: String?) {
+        var r = URLRequest(url: action.map { base.appendingPathComponent($0) } ?? base)
+        r.cachePolicy = .reloadIgnoringLocalCacheData
+        r.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let payload {
+            r.httpMethod = "POST"
+            r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            r.httpBody = try? JSONSerialization.data(withJSONObject: payload)
+        }
+        guard let (data, response) = try? await session.data(for: r) else { return (nil, "로컬 서버에 닿지 않았어요.") }
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        guard (response as? HTTPURLResponse)?.statusCode == 200, let json else {
+            return (nil, (json?["error"] as? String) ?? "서버가 거절했어요.")
+        }
+        return (json, nil)
+    }
+
+    /// 화면에 보이는 순서 = 말로 부르는 번호. 뺀(rejected) 실험은 보이지 않는다.
+    nonisolated static func visible(_ status: [String: Any]) -> [[String: Any]] {
+        ((status["experiments"] as? [[String: Any]]) ?? []).filter { ($0["status"] as? String) != "rejected" }
+    }
+
+    nonisolated static func number(_ n: Double?) -> String {
+        guard let n else { return "–" }
+        return n >= 10 || n == n.rounded() ? String(Int(n.rounded())) : String(format: "%.1f", n)
+    }
+
+    /// 실험 화면 (방 HTML renderYouTubeExpDash가 그린다) + 이디스가 할 말.
+    nonisolated static func payload(_ status: [String: Any]) -> (detail: [String: Any], spoken: String) {
+        let list = visible(status)
+        var items: [[String: Any]] = []
+        var applied = 0, proposed = 0, compared = 0, better = 0
+        var ratios: [Double] = []
+        for (i, e) in list.enumerated() {
+            let n = i + 1, st = e["status"] as? String ?? ""
+            let before = e["per_day_before"] as? Double ?? (e["per_day_before"] as? Int).map(Double.init)
+            let after = e["per_day_after"] as? Double ?? (e["per_day_after"] as? Int).map(Double.init)
+            let atApply = e["views_at_apply"] as? Int, now = e["views_now"] as? Int
+            var line = "", tone = "", hint = ""
+            switch st {
+            case "applied":
+                applied += 1
+                line = "적용 때 \(atApply.map(String.init) ?? "–")회 → 지금 \(now.map(String.init) ?? "–")회"
+                hint = JarvisYouTubeExpIntent.word(i) + " 되돌려"
+            case "proposed":
+                proposed += 1
+                line = "아직 안 바꿨어요"
+                hint = JarvisYouTubeExpIntent.word(i) + " 적용해 · " + JarvisYouTubeExpIntent.word(i) + " 빼"
+            case "reverted":
+                line = "되돌림 · 적용 때 \(atApply.map(String.init) ?? "–")회 → 되돌릴 때 \((e["views_at_revert"] as? Int).map(String.init) ?? "–")회"
+            default: break
+            }
+            if let before, let after, st != "proposed" {
+                line += " · 하루 \(number(before)) → \(number(after))회"
+                compared += 1
+                if before > 0 { ratios.append(after / before) }
+                if after > before * 1.2 { tone = "up"; better += 1 } else if after < before * 0.8 { tone = "down" }
+            } else if st == "applied" {
+                line += " · 비교는 반나절 뒤부터"
+            }
+            items.append(["n": n, "id": e["id"] as? String ?? "", "status": st,
+                          "label": ["applied": "적용 중", "proposed": "제안", "reverted": "되돌림"][st] ?? st,
+                          "before": e["before"] as? String ?? "", "after": e["after"] as? String ?? "",
+                          "reason": e["reason"] as? String ?? "", "line": line, "tone": tone, "hint": hint])
+        }
+        let avg = ratios.isEmpty ? nil : ratios.reduce(0, +) / Double(ratios.count)
+        let change = avg.map { ($0 >= 1 ? "+" : "") + String(Int((($0 - 1) * 100).rounded())) + "%" } ?? "–"
+        var say: String
+        if list.isEmpty {
+            say = "DECHIVE, 아직 제목 실험이 없어요. 바꿔 볼 제목을 말해 주시면 제안으로 올려 둘게요."
+        } else {
+            say = "DECHIVE, 제목 실험 \(list.count)개예요."
+            say += applied == list.count ? " 모두 적용돼 있어요." : " 적용 중 \(applied)개, 제안 \(proposed)개예요."
+            if compared == 0 { say += applied > 0 ? " 결과는 적용하고 반나절이 지나야 비교할 수 있어요." : "" }
+            else { say += " 비교된 \(compared)개 중 \(better)개가 적용 전보다 하루 조회수가 늘었어요." }
+            if applied > 0 { say += " 되돌리려면 몇 번째 되돌려라고 말해 주세요." }
+            else if proposed > 0 { say += " 바꾸려면 몇 번째 적용해라고 말해 주세요." }
+        }
+        let detail: [String: Any] = [
+            "kind": "ytexp", "title": "DECHIVE YOUTUBE · 제목 실험", "say": say,
+            "kpis": [["적용 중", "\(applied)", "개", ""], ["제안", "\(proposed)", "개", ""],
+                     ["하루 조회수 변화", change, compared > 0 ? "\(compared)개 비교" : "반나절 뒤부터",
+                      (avg ?? 1) > 1.2 ? "up" : ((avg ?? 1) < 0.8 ? "down" : "")],
+                     ["쓰기 권한", (status["can_edit"] as? Bool) == true ? "있음" : "없음", "", (status["can_edit"] as? Bool) == true ? "" : "down"]],
+            "items": items
+        ]
+        return (detail, say)
+    }
+}

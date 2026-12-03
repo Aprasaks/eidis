@@ -492,7 +492,9 @@ final class JarvisProjectBoard: ObservableObject {
     // MARK: 상세 대시보드 (2026-12-03 DECHIVE: "상세정보 보여줘" → 화면 거의 전체에 투명 대시보드)
 
     /// 하늘 보드가 떠 있을 때 "상세정보 보여 줘" → 이디스가 직접 그린 투명 대시보드. 재료가 없는 보드는 예전처럼 사이트를 연다.
-    @Published var detailOpen = false
+    @Published var detailOpen = false { didSet { if !detailOpen { ytExp = nil } } }
+    /// 유튜브 "제목 실험 보여 줘" → 상세 대시보드 자리에 실험 화면 (JarvisYouTubeExperiments.payload)
+    @Published var ytExp: [String: Any]?
     var hasDashboard: Bool { snapshot?.stats != nil || snapshot?.letter != nil || snapshot?.wiki != nil || snapshot?.youtube != nil }
 
     func refreshCandidates() {
@@ -506,6 +508,7 @@ final class JarvisProjectBoard: ObservableObject {
     func detailPayload() -> [String: Any]? {
         if project == .letter, var d = snapshot?.letter { d["say"] = snapshot?.say ?? ""; return d }
         if project == .wiki, let d = snapshot?.wiki { return d }
+        if project == .youtube, let e = ytExp { return e }
         if project == .youtube, var d = snapshot?.youtube { d["say"] = snapshot?.say ?? ""; return d }
         guard let project, let snapshot, let k = snapshot.stats else { return nil }
         let f = DateFormatter(); f.timeZone = JarvisKnowledgeStats.seoul; f.locale = Locale(identifier: "ko_KR")

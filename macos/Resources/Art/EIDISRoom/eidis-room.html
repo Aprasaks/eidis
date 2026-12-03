@@ -204,6 +204,21 @@
   /* 유튜브 상세 (2026-12-03 DECHIVE: 28일 흐름 · 유입 · 최근 영상 성적 · 롱폼 이탈 그래프 · 시청자) */
   #dash.youtube .body { grid-template-columns: 420px 1fr 440px; }
   #dash.youtube .cats { grid-template-columns: 1fr; }
+  /* 2026-12-03 유튜브 제목 실험: 카드 한 줄에 번호 · 상태 · 원래 제목 → 실험 제목 · 성과 · 말할 문장 */
+  #dash.ytexp .body { grid-template-columns: 1fr; max-width: 1180px; }
+  #dash .exps { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 22px; }
+  #dash .exp { padding: 14px 16px 12px; border-radius: 16px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.22);
+    background: rgba(255,255,255,.04); }
+  #dash .exp .top { display: flex; gap: 10px; align-items: center; font-size: 17px; opacity: .85; }
+  #dash .exp .no { font-size: 26px; min-width: 30px; }
+  #dash .exp .st { font-size: 15px; border-radius: 9px; padding: 1px 9px 2px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.4); }
+  #dash .exp .st.applied { box-shadow: inset 0 0 0 1px rgba(255, 236, 206, .75); }
+  #dash .exp .why { margin-left: auto; opacity: .6; font-size: 15px; }
+  #dash .exp .was { margin-top: 8px; opacity: .45; text-decoration: line-through; text-decoration-color: rgba(255,255,255,.35);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #dash .exp .now { font-size: 22px; margin-top: 2px; }
+  #dash .exp .ln { margin-top: 8px; font-size: 16px; opacity: .8; font-variant-numeric: tabular-nums; }
+  #dash .exp .hint { margin-top: 4px; font-size: 15px; opacity: .5; }
   #dash .yt svg { display: block; width: 100%; overflow: visible; }
   #dash .yt text { fill: #fff; font-family: "EIDIS Hand", sans-serif; }
   #dash .vids div { display: grid; grid-template-columns: 52px 1fr 70px 100px 58px; gap: 10px; align-items: baseline;
@@ -716,8 +731,24 @@ void main() {
       + `<div class="sec" style="--i:${i++}"><div class="none">수집 ${esc(d.collected || "")}${(d.errors || []).length ? " · 일부 못 읽음: " + esc(d.errors.join(", ")) : ""}</div></div></div>`;
     dashEl.innerHTML = h + `</div>`;
   }
+  function renderYouTubeExpDash(d) {
+    const tone = (t) => t ? ` class="${t}"` : "";
+    const items = d.items || [];
+    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)}</div><div class="say">${esc(d.say || "")}</div></div><div class="kpis">`
+      + (d.kpis || []).map(([l, v, sub, t]) => `<div class="kpi"><b${tone(t)}>${esc(v)}</b><span>${esc(l)}</span><i>${esc(sub)}</i></div>`).join("")
+      + `</div></div><div class="body"><div class="exps">`;
+    h += items.length ? items.map((e, i) => `<div class="exp" style="--i:${i}"><div class="top"><span class="no">${e.n}</span>`
+        + `<span class="st ${esc(e.status)}">${esc(e.label)}</span><span class="why">${esc(e.reason || "")}</span></div>`
+        + `<div class="was">${esc(e.before)}</div><div class="now">${esc(e.after)}</div>`
+        + `<div class="ln${e.tone ? " " + e.tone : ""}">${esc(e.line)}</div>`
+        + (e.hint ? `<div class="hint">“${esc(e.hint)}”</div>` : "") + `</div>`).join("")
+      : `<div class="none">아직 제목 실험이 없어요</div>`;
+    dashEl.innerHTML = h + `</div></div>`;
+  }
   function renderDash(d) {
     dashEl.classList.toggle("wiki", d.kind === "wiki");
+    dashEl.classList.toggle("ytexp", d.kind === "ytexp");
+    if (d.kind === "ytexp") { dashEl.classList.remove("letter", "youtube"); return renderYouTubeExpDash(d); }
     dashEl.classList.toggle("youtube", d.kind === "youtube");
     if (d.kind === "youtube") { dashEl.classList.remove("letter"); return renderYouTubeDash(d); }
     if (d.kind === "wiki") { dashEl.classList.remove("letter"); return renderWikiDash(d); }

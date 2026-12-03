@@ -69,3 +69,33 @@ class YouTubeDetailDashboard(unittest.TestCase):
         spoken = YT[YT.index("func youtubeDetailSpoken()"):]
         self.assertNotIn("\\(title)은", spoken)
         self.assertNotIn("\\(best[1])이", spoken)
+
+
+class YouTubeTitleExperimentScreen(unittest.TestCase):
+    """2026-12-03 DECHIVE: "제목 실험 보여 줘" → 실험 화면, "두 번째 적용해"·"세 번째 되돌려"·"첫 번째 빼"."""
+    EXP = (SRC / "JarvisYouTubeExperiments.swift").read_text(encoding="utf-8")
+    CONV = (SRC / "JarvisOverlayConversation.swift").read_text(encoding="utf-8")
+    HTML = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
+
+    def test_numbered_commands_only_on_open_experiment_screen(self):
+        self.assertIn("guard expOpen, let n = ordinal(t) else { return nil }", self.EXP)
+        # 되돌리기가 적용보다 먼저: "원래 제목으로 바꿔"는 되돌리기
+        body = self.EXP[self.EXP.index("guard expOpen"):]
+        self.assertLess(body.index("되돌려"), body.index('"적용"'))
+        self.assertIn("projectBoard.project == .youtube,\n               let exp = JarvisYouTubeExpIntent.parse", self.CONV)
+
+    def test_apply_sends_confirm_and_exact_title(self):
+        self.assertIn('payload = ["id": id, "confirm": true, "title": list[n]["after"] as? String ?? ""]', self.CONV)
+        self.assertIn('http://127.0.0.1:8765/api/youtube/experiments', self.EXP)
+        for word in ("googleapis", "youtube/v3"):
+            self.assertNotIn(word, self.EXP)   # YouTube는 서버(youtube_editor.py)만 부른다
+
+    def test_board_and_html_plumbing(self):
+        self.assertIn("if project == .youtube, let e = ytExp { return e }", BOARD)
+        self.assertIn("didSet { if !detailOpen { ytExp = nil } }", BOARD)
+        self.assertIn('if (d.kind === "ytexp") { dashEl.classList.remove("letter", "youtube"); return renderYouTubeExpDash(d); }', self.HTML)
+        self.assertIn('"sayExp": "제목 실험 보여 줘"', self.CONV)
+
+    def test_rejected_hidden_so_numbers_match_screen(self):
+        self.assertIn('!= "rejected"', self.EXP)
+        self.assertIn("let list = JarvisYouTubeExperiments.visible(status)", self.CONV)

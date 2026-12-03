@@ -139,3 +139,22 @@ class EditorSurface(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExperimentReport(unittest.TestCase):
+    def test_per_day_before_and_after(self):
+        from datetime import datetime, timedelta, timezone
+        with tempfile.TemporaryDirectory() as d:
+            exp = ed.YouTubeTitleExperiments(FakeConn(), root=Path(d))
+            now = datetime.now(timezone.utc)
+            exp._save([{"id": "t1", "video": "v1", "status": "applied", "views_at_apply": 20,
+                        "applied_at": (now - timedelta(days=2)).isoformat(), "after": "x", "before": "y"},
+                       {"id": "t2", "video": "v2", "status": "applied", "views_at_apply": 5,
+                        "applied_at": (now - timedelta(hours=2)).isoformat(), "after": "x", "before": "y"}])
+            out = exp.status({"v1": 40, "v2": 6}, {"v1": (now - timedelta(days=12)).isoformat(),
+                                                   "v2": (now - timedelta(days=3)).isoformat()}, now.isoformat())
+            a, b = out["experiments"]
+            self.assertEqual(a["per_day_before"], 2.0)          # 20회 / 10일
+            self.assertEqual(a["per_day_after"], 10.0)          # 20회 / 2일
+            self.assertEqual(a["views_now"], 40)
+            self.assertNotIn("per_day_after", b)                # 반나절이 안 지나면 비교하지 않는다

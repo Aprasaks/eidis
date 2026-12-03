@@ -92,7 +92,10 @@ class JarvisHandler(BaseHTTPRequestHandler):
             return self._json(200, {"video": vid, "rows": self.server.youtube_collector.early(vid)})
         if path == "/api/youtube/experiments":
             # 제목 실험 목록 + 쓰기 권한 여부 (읽기만)
-            return self._json(200, self.server.youtube_experiments.status())
+            at, views = self.server.youtube_collector.latest_views()
+            snap = self.server.youtube_collector.latest() or {}
+            published = {v.get("id"): v.get("published_at") for v in snap.get("videos", []) if isinstance(v, dict)}
+            return self._json(200, self.server.youtube_experiments.status(views, published, at))
         if path == "/api/youtube/oauth/callback":
             try:
                 self.youtube.finish(parse_qs(urlsplit(self.path).query))

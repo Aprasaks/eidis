@@ -1164,7 +1164,8 @@ final class JarvisOverlayConversation: ObservableObject {
         "sayHome": "홈페이지 열어 줘", "sayDetail": "상세정보 보여 줘", "sayBack": "원래대로",
         "saySite": "사이트 열어 줘", "sayAdd": "첫 번째 추가해", "sayAddAll": "추가해", "sayClose": "프로젝트 보드 닫아",
         "sayLetter": "레터 보여줘", "sayLetterOpen": "레터 열어줘", "sayDetailPage": "상세페이지 보여줘",
-        "sayWiki": "위키 열어줘", "sayState": "상태 보여줘"
+        "sayWiki": "위키 열어줘", "sayState": "상태 보여줘",
+        "sayYouTube": "유튜브 보여줘", "sayExp": "제목 실험 보여 줘"
     ]
     private func runTestPhrase(_ name: String, _ phrase: String) {
         if isListening { pauseMicrophone() }
@@ -1304,6 +1305,7 @@ final class JarvisOverlayConversation: ObservableObject {
     /// "상세정보 보여 줘": 하늘 보드 위로 화면 거의 전체의 투명 대시보드를 띄운다 (사이트를 열지 않는다).
     func openProjectDashboard() -> String {
         roomFocus = nil
+        projectBoard.ytExp = nil
         projectBoard.hierarchyOpen = false
         if browser.roomDetail { _ = browser.hide() }
         projectBoard.receded = false
@@ -1361,6 +1363,50 @@ final class JarvisOverlayConversation: ObservableObject {
         }
     }
 
+    /// 2026-12-03 유튜브 제목 실험: 보기 · 적용 · 되돌리기 · 빼기. 실행과 안전장치는 로컬 서버(youtube_editor.py)가 맡는다.
+    func answerYouTubeExperiment(_ intent: JarvisYouTubeExpIntent) async -> String {
+        if case .show = intent { return await showYouTubeExperiments() }
+        let (status, error) = await JarvisYouTubeExperiments.request()
+        guard let status else { return "DECHIVE, 실험 목록을 못 읽었어요. " + (error ?? "") }
+        let list = JarvisYouTubeExperiments.visible(status)
+        let n: Int
+        switch intent { case .apply(let i), .revert(let i), .reject(let i): n = i; case .show: n = 0 }
+        guard list.indices.contains(n), let id = list[n]["id"] as? String else {
+            return "DECHIVE, " + JarvisYouTubeExpIntent.word(n) + " 실험은 없어요. 지금 \(list.count)개예요."
+        }
+        let action: String, payload: [String: Any], done: String
+        switch intent {
+        case .apply:
+            action = "apply"; payload = ["id": id, "confirm": true, "title": list[n]["after"] as? String ?? ""]
+            done = JarvisYouTubeExpIntent.word(n) + " 제목을 바꿨어요. 바꾸기 전 조회수를 적어 뒀으니 며칠 뒤에 비교해 드릴게요."
+        case .revert:
+            action = "revert"; payload = ["id": id]
+            done = JarvisYouTubeExpIntent.word(n) + " 제목을 원래대로 돌려놨어요."
+        default:
+            action = "reject"; payload = ["id": id]
+            done = JarvisYouTubeExpIntent.word(n) + " 제안은 뺐어요. YouTube는 건드리지 않았어요."
+        }
+        let (_, failed) = await JarvisYouTubeExperiments.request(action, payload)
+        if let failed { return "DECHIVE, 바꾸지 않았어요. " + failed }
+        _ = await showYouTubeExperiments()
+        return "DECHIVE, " + done
+    }
+
+    @discardableResult
+    func showYouTubeExperiments() async -> String {
+        let (status, error) = await JarvisYouTubeExperiments.request()
+        guard let status else { return "DECHIVE, 실험 목록을 못 읽었어요. " + (error ?? "") }
+        let (detail, spoken) = JarvisYouTubeExperiments.payload(status)
+        roomFocus = nil
+        projectBoard.hierarchyOpen = false
+        if browser.roomDetail { _ = browser.hide() }
+        projectBoard.receded = false
+        projectBoard.ytExp = detail
+        projectBoard.detailOpen = true
+        openedSomethingThisTurn = true
+        return spoken
+    }
+
     /// 상세페이지 유리 창을 닫고 보드로 돌아간다.
     func closeProjectDetail() -> String {
         _ = browser.hide()
@@ -1381,6 +1427,11 @@ final class JarvisOverlayConversation: ObservableObject {
                     return closeWikiHierarchy()
                 }
                 if JarvisWikiHierarchyIntent.wants(prompt) { return openWikiHierarchy() }
+            }
+            // 2026-12-03 유튜브 제목 실험: "제목 실험 보여 줘", 실험 화면에서 "두 번째 적용해"·"세 번째 되돌려"·"첫 번째 빼"
+            if projectBoard.project == .youtube,
+               let exp = JarvisYouTubeExpIntent.parse(prompt, expOpen: projectBoard.ytExp != nil && projectBoard.detailOpen) {
+                return await answerYouTubeExperiment(exp)
             }
             // 2026-12-03 투명 상세 대시보드: "원래대로"·"닫아"·"보드로" → 하늘 보드로
             if projectBoard.detailOpen, JarvisRoomFocusIntent.parse(prompt) == .clear || Self.isGenericPanelClose(prompt)
@@ -1435,6 +1486,7 @@ final class JarvisOverlayConversation: ObservableObject {
         // 프로젝트 보드가 떠 있을 때의 말("사이트 열어 줘", "상세정보 보여 줘", "추가해", "원래대로")은 라우터가 바꾸지 않는다.
         // 2026-12-03: Qwen 라우터가 "사이트 열어 줘"를 관제실 열기로 바꿔서 사이트가 안 열렸다.
         if projectBoard.visible, JarvisProjectDetailIntent.parse(command) != nil
+            || (projectBoard.project == .youtube && JarvisYouTubeExpIntent.parse(command, expOpen: projectBoard.ytExp != nil) != nil)
             || JarvisTopicApprovalIntent.parse(command, pending: projectBoard.snapshot?.candidates.count ?? 0) != nil
             || JarvisRoomFocusIntent.parse(command) != nil || Self.isGenericPanelClose(command) { return nil }
         if let learned = JarvisSkillExamples.shared.canonical(for: command) { return learned }

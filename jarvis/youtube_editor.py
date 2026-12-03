@@ -195,5 +195,35 @@ class YouTubeTitleExperiments:
             self._save(items)
         return item
 
-    def status(self) -> dict:
-        return {"can_edit": self.yt.can_edit(), "write_scope": WRITE_SCOPE, "experiments": self.list()}
+    def status(self, views_now: dict | None = None, published: dict | None = None,
+               views_at: str | None = None) -> dict:
+        """실험 목록 + 성과: 적용 전 하루 평균(공개~적용) vs 적용 후 하루 평균(적용~지금 조회수 기록)."""
+        views_now, published = views_now or {}, published or {}
+        now = datetime.now(timezone.utc)
+        out = []
+        for item in self.list():
+            e = dict(item)
+            vid, now_views = e.get("video"), views_now.get(e.get("video"))
+            e["views_now"] = now_views
+            applied = _parse(e.get("applied_at"))
+            pub = _parse(published.get(vid))
+            if applied and pub and isinstance(e.get("views_at_apply"), int):
+                before_days = max(1.0, (applied - pub).total_seconds() / 86400)
+                e["per_day_before"] = round(e["views_at_apply"] / before_days, 2)
+                end = _parse(e.get("reverted_at")) or _parse(views_at) or now
+                after_days = (end - applied).total_seconds() / 86400
+                e["days_after"] = round(max(0.0, after_days), 1)
+                end_views = e.get("views_at_revert") if e.get("status") == "reverted" else now_views
+                if after_days >= 0.5 and isinstance(end_views, int):
+                    e["per_day_after"] = round((end_views - e["views_at_apply"]) / after_days, 2)
+            out.append(e)
+        return {"can_edit": self.yt.can_edit(), "write_scope": WRITE_SCOPE, "views_at": views_at, "experiments": out}
+
+
+def _parse(value) -> datetime | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
