@@ -110,7 +110,7 @@ extension JarvisProjectBoard {
             let t = JarvisWikiNightShift.topicPart(of: item.title)
             switch item.status {
             case "ready": talk += " 오늘 글 \(t)이 승인을 기다려요."
-            case "approved": talk += " 오늘 글 \(t)은 승인돼서 21시 반에 발행돼요."
+            case "approved": talk += " 오늘 글 \(t)은 승인돼서 자정에 발행돼요."
             case "makeFailed": talk += " 오늘 \(t) 제작이 실패했어요. 상세정보에서 어디서 멈췄는지 볼 수 있어요."
             case "failed": talk += " \(t) 발행이 실패했어요."
             default: break

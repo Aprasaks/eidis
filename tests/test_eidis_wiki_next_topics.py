@@ -54,5 +54,22 @@ class WikiNextTopicsTests(unittest.TestCase):
         self.assertIn('return subject && ask && !t.contains("상세")', layer)
 
 
+    def test_wiki_bundle_is_wiki_only_and_finds_images(self):
+        """2026-12-03 DECHIVE: 위키는 위키만. 밤 검증은 사실 확인 + 그림 + 다음 주제, 캐러셀·Threads 없음."""
+        src = (MAC / "JarvisCarouselRunner.swift").read_text(encoding="utf-8")
+        self.assertIn("try Self.bundleRules.write(to: dir.appendingPathComponent(\"CLAUDE.md\")", src)
+        self.assertIn("인스타 캐러셀·Threads 글은 만들지 않는다.", src)
+        self.assertIn("## 2단계 · 그림 (위키 글에는 가능하면 그림 한 장)", src)
+        self.assertIn("finishWikiOnly()\n            return\n        }\n        guard await renderAll(dir)", src)
+        self.assertIn('meta?.status = "staged"', src)
+        night = (MAC / "JarvisWikiNightShift.swift").read_text(encoding="utf-8")
+        self.assertIn('let (_, note) = await Self.runChecker(work, extra: ["--fetch-image"])', night)
+        self.assertIn('["article.md", "package.json", "factcheck.md", "image-candidate.json"] + mediaFiles', night)
+        approvals = (MAC / "JarvisWikiApprovals.swift").read_text(encoding="utf-8")
+        self.assertIn("다음 00:00에 dechive.wiki에 발행돼요.", approvals)
+        board = (MAC / "JarvisProjectBoardWiki.swift").read_text(encoding="utf-8")
+        self.assertNotIn("21시 반", board)
+
+
 if __name__ == "__main__":
     unittest.main()

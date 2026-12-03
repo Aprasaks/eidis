@@ -77,7 +77,7 @@ class Schedule(unittest.TestCase):
         self.assertIn("eidis.missedPost.Wiki.", NIGHT)
 
     def test_timeline_rows(self):
-        for time, title in (("00:10", "Knowledge 야간 집필"), ("사슬②", "Wiki 집필"), ("사슬③", "Wiki 검증·SNS"),
+        for time, title in (("00:10", "Knowledge 야간 집필"), ("사슬②", "Wiki 집필"), ("사슬③", "Wiki 검증"),
                             ("06:00", "Threads 게시"), ("00:00", "Wiki 발행"), ("00:00", "인스타")):
             self.assertIn(f'time: "{time}", title: "{title}"', TIMELINE)
 

@@ -50,7 +50,7 @@ class SnsPhoneLinkTests(unittest.TestCase):
 
     def test_decided_runs_are_not_remade(self):
         src = read(MAC / "JarvisCarouselRunner.swift")
-        self.assertIn('finishedStatuses: Set<String> = ["review", "approved", "rejected", "posted"]', src)
+        self.assertIn('finishedStatuses: Set<String> = ["review", "approved", "rejected", "posted", "staged"]', src)
 
     def test_iphone_social_page_and_requests(self):
         nearby = read(IOS / "JARVISMobileNearbyCalendar.swift")

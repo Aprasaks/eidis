@@ -7,7 +7,7 @@ import Foundation
 ///
 /// - 00:00 발행: 전날 폰으로 승인한 위키(JarvisWikiNightShift) → 인스타(JarvisInstagramPublisher, 위키 발행 뒤에만)
 /// - 00:10~ 만들기 사슬. 고정 시각이 아니라 "앞 작업이 끝나면 다음". 한 번에 하나만 돈다.
-///   ① Knowledge 3편(Codex) → ② 위키 초안(Codex) → ③ 위키 검증·SNS(Claude) → ④ 레터(Claude)
+///   ① Knowledge 3편(Codex) → ② 위키 초안(Codex) → ③ 위키 검증·그림·다음 주제(Claude · 2026-12-03부터 SNS 없음) → ④ 레터(Claude)
 ///   → ⑤ 유튜브 수집·판정·제안(3일마다)·라디오 추천(서버, /api/youtube/night/run) → ⑥ 지식 트리 새 주제(Qwen)
 ///   → ⑦ 폰 대화 기억 후보(Qwen)
 /// - 앞 작업이 멈춰 있으면(안 돌고 끝난 기록도 없으면) 그 작업의 마감 시각이 지나면 다음으로 넘어간다.
@@ -32,7 +32,7 @@ final class EidisNightChain {
             switch self {
             case .knowledge: return "Knowledge"
             case .wikiDraft: return "위키 초안"
-            case .wikiVerify: return "위키 검증·SNS"
+            case .wikiVerify: return "위키 검증"
             case .letter: return "레터"
             case .youtube: return "유튜브"
             case .topicScout: return "새 주제"

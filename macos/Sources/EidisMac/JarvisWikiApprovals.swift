@@ -68,7 +68,7 @@ final class JarvisWikiApprovals {
                 _ = JarvisCarouselRunner.shared.recordOwnerDecision(runID: bundle.runID, digest: bundle.digest,
                                                                     approve: false, viaWikiBundle: true)
             }
-            return "'\(item.title)' 묶음을 보류했어요. 위키·인스타·Threads 모두 올리지 않아요."
+            return "'\(item.title)' 글을 보류했어요. 위키에 올리지 않아요."
         }
         // 승인 = 일정에 올리기. 실제 발행은 다음 00:00(위키) → 인스타 → 06:00(Threads). (2026-12-04 밤 사슬)
         if let bundle = item.bundle, bundle.status == "review" {
@@ -79,7 +79,7 @@ final class JarvisWikiApprovals {
         Self.writeDecision(slug, ["approvedDigest": digest, "approvedAt": stamp, "publishFailed": false])
         let day = JarvisWikiNightShift.publishDay(approvedAt: now)
         _ = day
-        return "'\(item.title)' 승인했어요. 오늘 밤 00:00 위키 발행 → 인스타 → 06:00 Threads 순서로 올라가요."
+        return "'\(item.title)' 승인했어요. 다음 00:00에 dechive.wiki에 발행돼요."
     }
 
     /// 제작 실패(01:00 초안 또는 02:00 검증·SNS)를 폰에서 다시 시작한다 (2026-12-01 DECHIVE 요청).
@@ -104,12 +104,12 @@ final class JarvisWikiApprovals {
                 Self.writeDecision(slug, ["failure": "초안을 다시 시작하지 못했어요", "retrying": false])
                 return "초안을 다시 시작하지 못했어요."
             }
-            return "'\(item.title)' 초안부터 다시 써요 (Codex → Claude 검증·SNS). 끝나면 승인 알림이 와요."
+            return "'\(item.title)' 초안부터 다시 써요 (Codex → Claude 검증). 끝나면 승인 알림이 와요."
         }
         let mode = JarvisCarouselRunner.shared.retryWikiBundle(slug: slug, runName: state["failedRun"] as? String)
         return mode == .resumed
             ? "'\(item.title)' 검증 결과는 그대로 두고 이디스 검사부터 다시 해요. 끝나면 승인 알림이 와요."
-            : "'\(item.title)' 사실 확인·SNS를 처음부터 다시 해요 (Claude). 끝나면 승인 알림이 와요."
+            : "'\(item.title)' 사실 확인·그림을 처음부터 다시 해요 (Claude). 끝나면 승인 알림이 와요."
     }
 
     /// 폰에서 다음 밤에 쓸 주제를 고른다 (2026-12-03). 고른 주제가 목록 맨 앞에 고정된다.
@@ -291,9 +291,9 @@ final class JarvisWikiApprovals {
     }
 
     /// 초안 하나 읽기. status:
-    /// draft(편집실 준비 전) · ready(검토 단계까지 올라감·승인 대기) · approved(승인됨·21:30 발행 대기)
-    /// · failed(21:30 발행 실패) · published · rejected · test(시험 실행 · 승인 불가)
-    /// · makeFailed(01:00 초안 또는 02:00 검증·SNS 실패 · 폰에서 다시 하기/건너뛰기) · retrying(다시 만드는 중)
+    /// draft(편집실 준비 전) · ready(검토 단계까지 올라감·승인 대기) · approved(승인됨·00:00 발행 대기)
+    /// · failed(00:00 발행 실패) · published · rejected · test(시험 실행 · 승인 불가)
+    /// · makeFailed(01:00 초안 또는 검증 실패 · 폰에서 다시 하기/건너뛰기) · retrying(다시 만드는 중)
     nonisolated static func load(_ slug: String) -> Item? {
         let dir = drafts.appendingPathComponent(slug)
         let state = state(slug)

@@ -87,9 +87,9 @@ struct JarvisDailyTimeline {
             default: carouselState = (.attention, today.title + " · 검증·제작 실패")
             }
         } else {
-            carouselState = minutes < 6 * 60 ? (.waiting, "위키 초안 다음 · 사실 확인 + SNS") : (.idle, carousel.scheduleStatus)
+            carouselState = minutes < 6 * 60 ? (.waiting, "위키 초안 다음 · 사실 확인 + 그림") : (.idle, carousel.scheduleStatus)
         }
-        items.append(Item(id: "carousel", time: "사슬③", title: "Wiki 검증·SNS", agent: "Claude",
+        items.append(Item(id: "carousel", time: "사슬③", title: "Wiki 검증", agent: "Claude",
                           state: carouselState.0, detail: carouselState.1))
 
         // 2-1) 09:00 Threads 게시 (자비스 · 승인된 threads.txt만)

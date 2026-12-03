@@ -98,7 +98,7 @@ final class JarvisWikiNightShift: ObservableObject {
 
     // MARK: - 주제
 
-    struct Topic { let title: String; let note: String; let from: [String] }
+    struct Topic { let title: String; let note: String; let from: [String]; var domain = "" }
 
     nonisolated static func slug(for title: String) -> String {
         let lowered = title.lowercased().folding(options: .diacriticInsensitive, locale: Locale(identifier: "en_US_POSIX"))
@@ -112,7 +112,8 @@ final class JarvisWikiNightShift: ObservableObject {
               let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return [] }
         return list.compactMap { row in
             guard let title = row["title"] as? String, !title.isEmpty else { return nil }
-            return Topic(title: title, note: row["note"] as? String ?? "", from: row["from"] as? [String] ?? [])
+            return Topic(title: title, note: row["note"] as? String ?? "", from: row["from"] as? [String] ?? [],
+                         domain: row["domain"] as? String ?? "")
         }
     }
 
@@ -346,7 +347,7 @@ final class JarvisWikiNightShift: ObservableObject {
             try JSONSerialization.data(withJSONObject: Self.publishedArticles(), options: [.prettyPrinted])
                 .write(to: reference.appendingPathComponent("articles.json"))
             try JSONSerialization.data(withJSONObject: ["title": topic.title, "slug": slug, "note": topic.note,
-                                                         "linkedFrom": topic.from], options: [.prettyPrinted])
+                                                         "linkedFrom": topic.from, "domain": topic.domain], options: [.prettyPrinted])
                 .write(to: reference.appendingPathComponent("topic.json"))
             let autoRetries = retry ? (JarvisWikiApprovals.state(slug)["autoRetries"] as? Int ?? 0) : 0
             let state: [String: Any] = ["night": day, "dryRun": dryRun, "stage": "drafting", "title": topic.title,
@@ -470,7 +471,7 @@ final class JarvisWikiNightShift: ObservableObject {
 
         Output files in the current folder (not in reference/):
         1. article.md — English, 900–1,300 words. Same structure as the example: "# Title: subtitle", a 2-paragraph intro, "## At a glance" (4–6 bolded question bullets), 3–5 "##" sections, "## Continue exploring" (3–5 bullets linking ONLY to URLs listed in reference/articles.json, with a one-line reason each), "## Sources" (numbered list, each with an HTTPS link). Cite with [n] matching the Sources numbering. Plain Markdown only: no HTML, no tables, no code blocks.
-        2. package.json — keys exactly: title, summary (20–240 chars), domain (one of: earth, history, philosophy, technology), sources [{id "s1".., url, description}], claims [{id "c1".., statement, anchor, sourceIds, pinpoints}], media, reviewNote.
+        2. package.json — keys exactly: title, summary (20–240 chars), domain (one of: science, technology, humanities, philosophy, history, society, economics, health, life, space, earth, arts-culture — the subject's own field; use reference/topic.json "domain" when it is set), sources [{id "s1".., url, description}], claims [{id "c1".., statement, anchor, sourceIds, pinpoints}], media, reviewNote.
            - Every claim "statement" MUST be copied character-for-character from article.md (an exact substring, one sentence or clause). 12–15 claims only (never more than 15): pick the most important factual sentences, preferring those with a date, number, name or causal statement. Cite at most 6 sources.
            - anchor = the section heading (use "Introduction" for the intro). sourceIds = ids of sources that state it. pinpoints = {sourceId: where in that source (section, paragraph or a short quote)}.
            - reviewNote: "Draft by Codex for EIDIS (AI-assisted); pending Claude fact-check and DECHIVE's approval."
@@ -498,15 +499,28 @@ final class JarvisWikiNightShift: ObservableObject {
         }
         // 12/01: Claude가 본문 그림 주소를 슬라이드처럼 draft/image.jpg로 바꿔 검사에서 떨어졌다. 자리표시를 되돌린다.
         _ = await Self.runPython([Self.checker.path, work.path, "--repair"], success: { code, _ in code == 0 })
+        // 2026-12-03: Codex가 그림을 못 찾으면 Claude가 Commons에서 찾아 image-candidate.json을 남긴다. 이디스가 받는다
+        // (upload.wikimedia.org · jpg/png · 2MB 이하만). 못 받으면 --fetch-image가 그림 줄째 빼서 그림 없이 간다.
+        if fm.fileExists(atPath: work.appendingPathComponent("image-candidate.json").path) {
+            let (_, note) = await Self.runChecker(work, extra: ["--fetch-image"])
+            NSLog("EIDIS wiki image (Claude candidate): %@", String(note.prefix(200)))
+        }
         _ = await Self.runPython([Self.checker.path, work.path, "--drop-missing-media"], success: { code, _ in code == 0 })
         let (ok, summary) = await Self.runChecker(work)
         guard ok else { return (false, "검증 후 초안 검사 실패 · " + String(summary.prefix(300))) }
         let dir = Self.drafts.appendingPathComponent(slug)
         do {
-            for name in ["article.md", "package.json", "factcheck.md"] {
+            // 그림 파일도 함께 (Claude가 새로 찾은 그림은 work/에만 있다).
+            let pkg = (try? Data(contentsOf: work.appendingPathComponent("package.json")))
+                .flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
+            let mediaFiles = (pkg?["media"] as? [[String: Any]] ?? []).compactMap { $0["file"] as? String }
+                .filter { !$0.contains("/") && fm.fileExists(atPath: work.appendingPathComponent($0).path) }
+            for name in ["article.md", "package.json", "factcheck.md", "image-candidate.json"] + mediaFiles {
+                let source = work.appendingPathComponent(name)
+                guard fm.fileExists(atPath: source.path) else { continue }
                 let target = dir.appendingPathComponent(name)
                 try? fm.removeItem(at: target)
-                try fm.copyItem(at: work.appendingPathComponent(name), to: target)
+                try fm.copyItem(at: source, to: target)
             }
             // 그림이 빠졌으면 원래 폴더의 그림도 쓰지 않는다 (package.json에 남은 것만 편집실에 올라간다).
         } catch {
@@ -547,7 +561,7 @@ final class JarvisWikiNightShift: ObservableObject {
         }
     }
 
-    // MARK: - 21:30 위키 발행 (승인된 묶음만)
+    // MARK: - 00:00 위키 발행 (승인된 글만)
 
     private var publishing = false
 
