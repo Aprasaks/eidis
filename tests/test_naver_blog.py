@@ -1,0 +1,90 @@
+from datetime import datetime
+from pathlib import Path
+import tempfile
+import unittest
+
+from jarvis import naver_blog as nb
+
+ROOT = Path(__file__).resolve().parent.parent
+
+VIS = """<?xml version="1.0" encoding="UTF-8"?><visitorcnts>
+<visitorcnt id="20261130" cnt="11" /><visitorcnt id="20261201" cnt="24" />
+<visitorcnt id="20261202" cnt="25" /><visitorcnt id="20261203" cnt="20" />
+<visitorcnt id="20261204" cnt="3" /></visitorcnts>"""
+RSS = """<rss><channel><title>DECHIVE</title>
+<item><title>글 하나</title><link>https://blog.naver.com/dechive-ai/224499045373?fromRss=true</link>
+<category>ChatGPT</category><pubDate>Tue, 01 Dec 2026 10:00:00 +0900</pubDate></item>
+</channel></rss>"""
+
+
+def at(y, m, d, h):
+    return datetime(y, m, d, h, tzinfo=nb.KST)
+
+
+class NaverBlogLogTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.said = []
+        self.feeds = {nb.VISITOR_URL: VIS, nb.RSS_URL: RSS}
+        self.log = nb.NaverBlogLog(root=Path(self.tmp.name), fetch=lambda u: self.feeds[u],
+                                   post=lambda area, text, key: self.said.append((area, key, text)))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_parse(self):
+        self.assertEqual(nb.parse_visitors(VIS)["2026-12-01"], 24)
+        self.assertEqual(nb.parse_rss(RSS)[0]["id"], "224499045373")
+
+    def test_accumulates_beyond_five_days_and_stays_quiet_early(self):
+        self.log.visitors_path.parent.mkdir(parents=True, exist_ok=True)
+        nb._write_json(self.log.visitors_path, {"2026-11-20": 9})
+        self.log.run(at(2026, 12, 4, 10))
+        days = self.log.visitors()
+        self.assertEqual(days["2026-11-20"], 9)
+        self.assertEqual(days["2026-12-03"], 20)
+        self.assertEqual(len(days), 6)
+        self.assertEqual(self.said, [])  # 7일이 안 쌓였으면 말하지 않는다
+        self.assertEqual(len(nb._read_json(self.log.posts_path, [])), 1)
+
+    def week(self, base=20):
+        return {f"2026-11-{d:02d}": base for d in range(25, 31)} | {"2026-12-01": base, "2026-12-02": base}
+
+    def test_record_spoken_once(self):
+        nb._write_json(self.log.visitors_path, self.week())
+        self.feeds[nb.VISITOR_URL] = '<visitorcnt id="20261203" cnt="20" /><visitorcnt id="20261204" cnt="31" />'
+        self.log.run(at(2026, 12, 4, 8))
+        self.log.run(at(2026, 12, 4, 8))
+        self.assertEqual([k for _, k, _ in self.said], ["naver-record-2026-12-04"] * 2)  # notices.post가 key로 걸러 준다
+        self.assertTrue(all(a == "naver" for a, _, _ in self.said))
+
+    def test_swing_after_nine(self):
+        nb._write_json(self.log.visitors_path, self.week())
+        self.feeds[nb.VISITOR_URL] = '<visitorcnt id="20261203" cnt="50" /><visitorcnt id="20261204" cnt="2" />'
+        self.log.run(at(2026, 12, 4, 8))
+        self.assertNotIn("naver-swing-2026-12-03", [k for _, k, _ in self.said])
+        self.log.run(at(2026, 12, 4, 9))
+        self.assertIn("naver-swing-2026-12-03", [k for _, k, _ in self.said])
+
+    def test_normal_day_quiet(self):
+        nb._write_json(self.log.visitors_path, self.week())
+        self.feeds[nb.VISITOR_URL] = '<visitorcnt id="20261203" cnt="22" /><visitorcnt id="20261204" cnt="5" />'
+        self.log.run(at(2026, 12, 4, 12))
+        self.assertEqual(self.said, [])
+
+    def test_failure_recorded_without_body(self):
+        def boom(url):
+            raise OSError("secret body")
+        self.log.fetch = boom
+        self.log._run_safely()
+        self.assertEqual(self.log.state()["last_error"], "OSError")
+        self.assertFalse(self.log.due())
+
+    def test_wired_into_server(self):
+        src = (ROOT / "jarvis/server.py").read_text(encoding="utf-8")
+        self.assertIn("self.naver_blog.tick()", src)
+        self.assertIn("server.naver_blog = NaverBlogLog()", src)
+
+
+if __name__ == "__main__":
+    unittest.main()

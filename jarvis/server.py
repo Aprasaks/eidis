@@ -28,6 +28,7 @@ from .youtube_judge import YouTubeTitleJudge
 from .youtube_night import YouTubeNight
 from .radio import RadioDesk
 from .workroom import Workroom
+from .naver_blog import NaverBlogLog
 from . import notices
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -80,6 +81,9 @@ class JarvisHandler(BaseHTTPRequestHandler):
                 return self._json(200, {"connected": True, "data": self.youtube.detail()})
             except YouTubeConnectionError as exc:
                 return self._json(200, {"connected": False, "error": str(exc)})
+        if path == "/api/naver-blog/status":
+            # 네이버 블로그 방문자 기록 (로컬 파일만 읽음)
+            return self._json(200, self.server.naver_blog.status())
         if path == "/api/youtube/collector":
             # EIDIS YouTube 수집기 상태 (로컬 파일만 읽음, 네트워크 없음)
             return self._json(200, self.server.youtube_collector.status())
@@ -596,6 +600,10 @@ class ContinuityServer(HTTPServer):
         except Exception:
             logging.warning("EIDIS YouTube collector tick failed")
         try:
+            self.naver_blog.tick()
+        except Exception:
+            logging.warning("EIDIS naver blog tick failed")
+        try:
             # 작업실: 다음 회차 음성(work_ep0NN/src.mp3)이 들어오면 묻지 않고 영상 작업을 시작한다
             self.workroom.tick(self.radio.next_ep())
         except Exception:
@@ -636,6 +644,7 @@ def make_server(host: str = "127.0.0.1", port: int = 8765, db_path: Path | None 
     server.youtube_judge = YouTubeTitleJudge(server.youtube_experiments, server.youtube_proposer, server.youtube_collector)
     server.youtube_proposer.after_run = server.youtube_judge.start
     server.workroom = Workroom()
+    server.naver_blog = NaverBlogLog()
     server.radio = RadioDesk(server.youtube_proposer, server.youtube_collector)
     server.youtube_night = YouTubeNight(server.youtube_collector, server.youtube_judge,
                                         server.youtube_proposer, server.radio)
