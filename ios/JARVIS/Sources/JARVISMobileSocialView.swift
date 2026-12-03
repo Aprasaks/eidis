@@ -79,12 +79,30 @@ struct JARVISThreadFix: Decodable, Identifiable {
 /// 승인은 Mac에 "게시 대기"로 기록될 뿐이며, 이 화면이 직접 게시하지는 않는다.
 struct JARVISMobileSocialView: View {
     @ObservedObject var nearby: JARVISMobileNearbyCalendar
+    /// 승인 탭 날짜별 보기: 이 날(yyyy-MM-dd)의 캐러셀·Threads 줄임 글만, 채널 수치 없이. nil이면 전체 화면.
+    var onlyDay: String? = nil
     @State private var confirming: Bool?          // true = 승인 확인, false = 반려 확인
     @State private var showFullCaption = false
     @State private var page = 0
     @State private var showingPairing = false
 
     var body: some View {
+        if let onlyDay { dayOnly(onlyDay) } else { full }
+    }
+
+    private func dayOnly(_ day: String) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if day == JARVISApprovalDates.today {
+                ForEach(nearby.socialSnapshot?.threadFixes ?? []) { fix in threadFixCard(fix) }
+            }
+            if let carousel = nearby.socialSnapshot?.carousel, !carousel.isWikiBundle,
+               JARVISApprovalDates.day(carousel.createdAt) == day {
+                carouselCard(carousel)
+            }
+        }
+    }
+
+    private var full: some View {
         VStack(alignment: .leading, spacing: 16) {
             statusRow
             if !nearby.remembered && !nearby.connected {

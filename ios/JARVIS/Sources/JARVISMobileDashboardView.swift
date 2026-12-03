@@ -300,9 +300,35 @@ struct JARVISApprovalInboxView: View {
     }
     @ObservedObject var nearby: JARVISMobileNearbyCalendar
     @State private var section: Section?
+    /// 2026-12-03 DECHIVE: 날짜별로 승인 항목을 따로 본다. nil = 아직 고르지 않음(가장 최근 대기 날짜).
+    @State private var pickedDay: String?
+    /// 공개 CMS에 이미 올라간 Knowledge slug (발행된 원고는 대기에서 뺀다)
+    @State private var publishedSlugs: Set<String>?
+
+    private var entries: [JARVISApprovalEntry] {
+        JARVISApprovalEntry.collect(wiki: nearby.wikiItems, social: nearby.socialSnapshot,
+                                    reviews: nearby.projectSnapshot?.reviews ?? [], published: publishedSlugs)
+    }
+
+    /// 항목이 있는 날짜 (최근 날짜가 왼쪽). 오늘은 항목이 없어도 늘 있다.
+    private var days: [String] {
+        Array(Set(entries.map(\.day) + [JARVISApprovalDates.today])).sorted(by: >)
+    }
+
+    private var selectedDay: String {
+        if let pickedDay { return pickedDay }
+        return entries.filter(\.pending).map(\.day).max() ?? JARVISApprovalDates.today
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            dayStrip
+            dayView(selectedDay)
+
+            Text("종류별 전체 보기")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(JARVISPalette.white.opacity(0.7))
+                .padding(.top, 10)
             HStack(spacing: 8) {
                 ForEach(Section.allCases) { item in
                     Button {
@@ -333,6 +359,114 @@ struct JARVISApprovalInboxView: View {
             }
         }
         .onChange(of: section) { _, now in if now == .social { nearby.refreshSNSPause() } }
+        .onAppear {
+            nearby.refreshWiki()
+            nearby.refreshSocial()
+            nearby.refreshProjects()
+        }
+        .task { publishedSlugs = await JARVISMobileProjectsView.publishedSlugs() ?? publishedSlugs }
+        .onChange(of: nearby.publishRevision) { _, _ in
+            Task { publishedSlugs = await JARVISMobileProjectsView.publishedSlugs() ?? publishedSlugs }
+        }
+    }
+
+    // MARK: 날짜 띠
+
+    private var dayStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(days, id: \.self) { day in
+                    let items = entries.filter { $0.day == day }
+                    let pending = items.filter(\.pending).count
+                    let on = day == selectedDay
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { pickedDay = day }
+                    } label: {
+                        VStack(spacing: 3) {
+                            Text(JARVISApprovalDates.chipTitle(day))
+                                .font(.system(size: 13, weight: on ? .semibold : .regular))
+                            Text(pending > 0 ? "대기 \(pending)" : items.isEmpty ? "없음" : "\(items.count)건")
+                                .font(.system(size: 10, weight: pending > 0 ? .semibold : .regular))
+                                .foregroundStyle(pending > 0 ? JARVISPalette.gold : JARVISPalette.white.opacity(0.55))
+                        }
+                        .foregroundStyle(JARVISPalette.white.opacity(on ? 1 : 0.75))
+                        .frame(minWidth: 62)
+                        .padding(.vertical, 9)
+                        .padding(.horizontal, 6)
+                        .background {
+                            // 밝은 하늘 위에서도 읽히게 짙은 유리를 깔고, 고른 날은 그 위를 밝힌다
+                            RoundedRectangle(cornerRadius: 14)
+                                .fill(JARVISPalette.panel)
+                                .overlay(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(on ? 0.16 : 0)))
+                                .overlay(RoundedRectangle(cornerRadius: 14)
+                                    .stroke(on ? JARVISPalette.gold.opacity(0.8) : Color.white.opacity(0.12), lineWidth: on ? 1 : 0.7))
+                        }
+                        .contentShape(RoundedRectangle(cornerRadius: 14))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(JARVISApprovalDates.longTitle(day)), 승인 대기 \(pending)건")
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .padding(.vertical, 2)
+        }
+    }
+
+    // MARK: 하루치 승인 항목
+
+    @ViewBuilder private func dayView(_ day: String) -> some View {
+        let items = entries.filter { $0.day == day }
+        let pending = items.filter(\.pending).count
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(JARVISApprovalDates.longTitle(day)).font(.system(size: 18, weight: .semibold))
+                Spacer()
+                Text(items.isEmpty ? "" : "대기 \(pending) · 전체 \(items.count)")
+                    .font(.system(size: 11)).foregroundStyle(JARVISPalette.muted)
+            }
+            if items.isEmpty {
+                Text("이날은 승인할 항목이 없어요.")
+                    .font(.system(size: 13)).foregroundStyle(JARVISPalette.white.opacity(0.75))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+                    .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 15))
+            }
+            if items.contains(where: { $0.kind == .wiki }) {
+                kindLabel(.wiki, count: items.filter { $0.kind == .wiki }.count)
+                JARVISWikiApprovalView(nearby: nearby, day: day)
+            }
+            if items.contains(where: { $0.kind == .social }) {
+                kindLabel(.social, count: items.filter { $0.kind == .social }.count)
+                JARVISMobileSocialView(nearby: nearby, onlyDay: day)
+            }
+            let reviews = items.filter { $0.kind == .knowledge }
+            if !reviews.isEmpty {
+                kindLabel(.knowledge, count: reviews.count)
+                ForEach(reviews) { entry in
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(entry.title).font(.subheadline.weight(.semibold))
+                            Text(entry.status).font(.caption).foregroundStyle(entry.pending ? JARVISPalette.gold : JARVISPalette.muted)
+                        }
+                        Spacer()
+                        Button("원고 확인") { withAnimation { section = .knowledge } }
+                            .buttonStyle(.borderedProminent).tint(JARVISPalette.gold).foregroundStyle(JARVISPalette.black)
+                            .font(.caption.weight(.semibold))
+                    }
+                    .padding(14)
+                    .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 13))
+                }
+                Text("Knowledge는 목차 순서대로 발행해요. 원고 확인을 누르면 아래 Knowledge 전체 화면이 열려요.")
+                    .font(.system(size: 10)).foregroundStyle(JARVISPalette.muted)
+            }
+        }
+    }
+
+    private func kindLabel(_ kind: Section, count: Int) -> some View {
+        Label("\(kind.rawValue) · \(count)", systemImage: kind.symbol)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(JARVISPalette.white.opacity(0.8))
+            .padding(.top, 4)
     }
 
     /// P6 A1 긴급 정지: 인스타·Threads 자동 게시를 한 번에 멈춘다 (맥 SNS 방과 같은 스위치)
@@ -352,26 +486,128 @@ struct JARVISApprovalInboxView: View {
     }
 }
 
+/// 승인 탭의 한 항목 (날짜별 보기용 요약). 실제 승인 버튼은 원래 카드(위키·SNS·Knowledge)를 그대로 쓴다.
+struct JARVISApprovalEntry: Identifiable {
+    let id: String
+    let kind: JARVISApprovalInboxView.Section
+    let day: String
+    let title: String
+    let status: String
+    /// DECHIVE가 결정해야 하는 항목
+    let pending: Bool
+
+    static func collect(wiki: [JARVISWikiDraft], social: JARVISSocialSnapshot?,
+                        reviews: [JARVISReviewArticle], published: Set<String>?) -> [JARVISApprovalEntry] {
+        var out: [JARVISApprovalEntry] = []
+        for item in wiki where item.status != "test" {
+            out.append(.init(id: "wiki:" + item.slug, kind: .wiki, day: item.approvalDay, title: item.title,
+                             status: item.statusLabel, pending: ["ready", "failed", "makeFailed"].contains(item.status)))
+        }
+        // 위키 묶음 캐러셀은 위키 카드에서 함께 승인하므로 따로 세지 않는다
+        if let carousel = social?.carousel, !carousel.isWikiBundle {
+            out.append(.init(id: "sns:" + carousel.runID, kind: .social, day: JARVISApprovalDates.day(carousel.createdAt),
+                             title: carousel.title, status: carousel.status, pending: carousel.status == "review"))
+        }
+        // 줄인 Threads 글은 날짜가 없어 오늘 결정할 것으로 둔다
+        for fix in social?.threadFixes ?? [] {
+            out.append(.init(id: "fix:" + fix.runID, kind: .social, day: JARVISApprovalDates.today,
+                             title: fix.title, status: "Threads 글 줄임", pending: true))
+        }
+        // 공개 CMS 확인 전에는 대기라고 단정하지 않는다
+        if let published {
+            for review in reviews where !published.contains(review.slug) {
+                out.append(.init(id: "knowledge:" + review.id, kind: .knowledge, day: JARVISApprovalDates.day(review.checkedAt),
+                                 title: review.numberedTitle, status: "발행 대기", pending: true))
+            }
+        }
+        return out
+    }
+}
+
+/// 승인 날짜는 모두 서울 날짜(yyyy-MM-dd)로 맞춘다.
+enum JARVISApprovalDates {
+    static let seoul = TimeZone(identifier: "Asia/Seoul") ?? .current
+    static var today: String { key(Date()) }
+
+    static func key(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.timeZone = seoul
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date)
+    }
+
+    /// ISO8601(소수 초 있음/없음), yyyy-MM-dd…, yyyyMMdd 를 받아 서울 날짜로. 못 읽으면 오늘.
+    static func day(_ raw: String?) -> String {
+        guard let raw, !raw.isEmpty else { return today }
+        let iso = ISO8601DateFormatter()
+        if let d = iso.date(from: raw) { return key(d) }
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = iso.date(from: raw) { return key(d) }
+        if raw.range(of: #"^\d{4}-\d{2}-\d{2}"#, options: .regularExpression) != nil { return String(raw.prefix(10)) }
+        if raw.range(of: #"^\d{8}$"#, options: .regularExpression) != nil {
+            return "\(raw.prefix(4))-\(raw.dropFirst(4).prefix(2))-\(raw.suffix(2))"
+        }
+        return today
+    }
+
+    private static func date(_ day: String) -> Date? {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.timeZone = seoul
+        f.dateFormat = "yyyy-MM-dd"
+        return f.date(from: day)
+    }
+
+    private static func weekday(_ d: Date) -> String {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = seoul
+        return ["일", "월", "화", "수", "목", "금", "토"][cal.component(.weekday, from: d) - 1]
+    }
+
+    /// 날짜 띠: 오늘 · 어제 · 12/1 월
+    static func chipTitle(_ day: String) -> String {
+        if day == today { return "오늘" }
+        if day == key(Date().addingTimeInterval(-86_400)) { return "어제" }
+        guard let d = date(day) else { return day }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = seoul
+        return "\(cal.component(.month, from: d))/\(cal.component(.day, from: d)) \(weekday(d))"
+    }
+
+    /// 하루 제목: 12월 3일 목요일
+    static func longTitle(_ day: String) -> String {
+        guard let d = date(day) else { return day }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = seoul
+        return "\(cal.component(.month, from: d))월 \(cal.component(.day, from: d))일 \(weekday(d))요일"
+    }
+}
+
 /// 승인 탭 · Wiki: 이디스가 준비한 위키 묶음 (2026-11-30~).
 /// 위키 글 + 같은 밤 만든 인스타 캐러셀 + Threads 글을 한 번에 승인한다. 승인은 예약일 뿐:
 /// 21:30 위키 발행 → 22:00 인스타 → 다음 날 09:00 Threads. 21:00 뒤 승인은 하루씩 미뤄진다.
 struct JARVISWikiApprovalView: View {
     @ObservedObject var nearby: JARVISMobileNearbyCalendar
+    /// 날짜별 보기: 이 날(yyyy-MM-dd)의 위키 묶음만. nil이면 전체.
+    var day: String? = nil
     @State private var reading: JARVISWikiDraft?
     @State private var confirm: JARVISWikiDraft?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(nearby.wikiStatus).font(.caption).foregroundStyle(JARVISPalette.muted)
-                Spacer()
-                Button { nearby.refreshWiki() } label: { Image(systemName: "arrow.clockwise") }
-                    .disabled(nearby.wikiBusy)
-                    .accessibilityLabel("위키 초안 새로고침")
+            if day == nil {
+                HStack {
+                    Text(nearby.wikiStatus).font(.caption).foregroundStyle(JARVISPalette.muted)
+                    Spacer()
+                    Button { nearby.refreshWiki() } label: { Image(systemName: "arrow.clockwise") }
+                        .disabled(nearby.wikiBusy)
+                        .accessibilityLabel("위키 초안 새로고침")
+                }
             }
-            ForEach(nearby.wikiItems) { item in card(item) }
+            ForEach(nearby.wikiItems.filter { day == nil || ($0.status != "test" && $0.approvalDay == day) }) { item in card(item) }
         }
-        .onAppear { nearby.refreshWiki() }
+        .onAppear { if day == nil { nearby.refreshWiki() } }
         .sheet(item: $reading) { JARVISWikiDraftReader(item: $0) }
         // 2026-12-02: confirmationDialog가 스크롤 안 카드에서 안 뜨던 문제 → alert로 바꿈
         .alert("이 묶음을 승인할까요?", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
@@ -519,6 +755,11 @@ struct JARVISWikiDraft: Decodable, Identifiable {
     /// 제작 실패 이유와 단계(draft|verify)
     let failure: String?
     let failedStep: String?
+    /// 맥에서 마지막으로 바뀐 시각 (ISO8601). 이전 맥 빌드에서는 없음.
+    let updatedAt: String?
+
+    /// 날짜별 승인 보기에서 이 묶음이 속한 날 (서울). 마지막으로 만들어지거나 바뀐 날.
+    var approvalDay: String { JARVISApprovalDates.day(updatedAt) }
 
     var statusLabel: String {
         switch status {
@@ -620,6 +861,22 @@ struct JARVISMobileProjectsView: View {
         var id: String { slug }
     }
     struct Reply: Decodable { let result: [Article] }
+
+    /// 공개 CMS에 발행된 Knowledge slug (승인 탭 날짜별 보기에서 이미 발행된 원고를 빼는 데 쓴다)
+    static func publishedSlugs() async -> Set<String>? {
+        var url = URLComponents(string: "https://5e2ms6sb.api.sanity.io/v2026-09-16/data/query/production")!
+        url.queryItems = [
+            URLQueryItem(name: "query", value: #"*[_type=="knowledge" && status=="published" && humanVerified==true && defined(slug.current)]{title,"slug":slug.current}"#),
+            URLQueryItem(name: "perspective", value: "published")
+        ]
+        var request = URLRequest(url: url.url!)
+        request.timeoutInterval = 12
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let result = try? JSONDecoder().decode(Reply.self, from: data).result else { return nil }
+        return Set(result.map(\.slug))
+    }
 
     @ObservedObject var nearby: JARVISMobileNearbyCalendar
     @State private var articles: [Article]?
