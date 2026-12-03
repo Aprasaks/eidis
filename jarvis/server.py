@@ -24,6 +24,7 @@ from .google_youtube import GoogleYouTubeConnection, YouTubeConnectionError
 from .youtube_collector import YouTubeCollector
 from .youtube_editor import YouTubeTitleExperiments
 from .youtube_proposer import YouTubeTitleProposer
+from .youtube_judge import YouTubeTitleJudge
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 DB_PATH = Path(os.environ.get("JARVIS_DB", str(Path.home() / ".jarvis-lab" / "memory.sqlite3")))
@@ -98,9 +99,12 @@ class JarvisHandler(BaseHTTPRequestHandler):
             published = {v.get("id"): v.get("published_at") for v in snap.get("videos", []) if isinstance(v, dict)}
             out = self.server.youtube_experiments.status(views, published, at)
             out["proposer"] = self.server.youtube_proposer.status()
+            out["judge"] = self.server.youtube_judge.status()
             return self._json(200, out)
         if path == "/api/youtube/proposer":
             return self._json(200, self.server.youtube_proposer.status())
+        if path == "/api/youtube/judge":
+            return self._json(200, self.server.youtube_judge.status())
         if path == "/api/youtube/oauth/callback":
             try:
                 self.youtube.finish(parse_qs(urlsplit(self.path).query))
@@ -257,7 +261,7 @@ class JarvisHandler(BaseHTTPRequestHandler):
                          "/api/learning/enable", "/api/learning/candidate",
                          "/api/learning/review", "/api/learning/correct", "/api/learning/forget",
                          "/api/vault", "/api/vault/archive", "/api/vault/restore",
-                         "/api/youtube/connect", "/api/youtube/collect", "/api/youtube/proposer/run", "/api/thinking/context",
+                         "/api/youtube/connect", "/api/youtube/collect", "/api/youtube/proposer/run", "/api/youtube/judge/run", "/api/thinking/context",
                          "/api/youtube/experiments/propose", "/api/youtube/experiments/apply",
                          "/api/youtube/experiments/revert", "/api/youtube/experiments/reject",
                          "/api/calendar/create", "/api/calendar/update", "/api/calendar/delete",
@@ -297,6 +301,11 @@ class JarvisHandler(BaseHTTPRequestHandler):
                     raise ValueError("수집 종류(kind)만 지정해 주세요.")
                 started = self.server.youtube_collector.start(data.get("kind", "daily"))
                 return self._json(200, {"started": started})
+            if path == "/api/youtube/judge/run":
+                # 제목 판정: 제안 적용/빼기/보류 + 7일 지난 실험 유지/되돌리기 (DECHIVE가 운영을 맡김)
+                if data:
+                    raise ValueError("보낼 값이 없습니다.")
+                return self._json(200, {"started": self.server.youtube_judge.start()})
             if path == "/api/youtube/proposer/run":
                 # 제목 제안 찾기: 데이터 + Claude → "제안" 상태로만 올린다 (YouTube는 바꾸지 않는다)
                 if data:
@@ -534,6 +543,10 @@ class ContinuityServer(HTTPServer):
             self.youtube_proposer.tick()
         except Exception:
             logging.warning("EIDIS YouTube proposer tick failed")
+        try:
+            self.youtube_judge.tick()
+        except Exception:
+            logging.warning("EIDIS YouTube judge tick failed")
         now = time.monotonic()
         if now - self._last_scan < self.continuity_interval:
             return
@@ -565,6 +578,8 @@ def make_server(host: str = "127.0.0.1", port: int = 8765, db_path: Path | None 
     server.youtube_collector = YouTubeCollector(youtube)
     server.youtube_experiments = YouTubeTitleExperiments(youtube)
     server.youtube_proposer = YouTubeTitleProposer(youtube, server.youtube_collector, server.youtube_experiments)
+    server.youtube_judge = YouTubeTitleJudge(server.youtube_experiments, server.youtube_proposer, server.youtube_collector)
+    server.youtube_proposer.after_run = server.youtube_judge.start
     # Complete the initial check before accepting requests. Diagnostics and
     # other read-only requests do not themselves cause database writes.
     server.service_actions()

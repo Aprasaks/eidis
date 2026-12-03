@@ -279,6 +279,7 @@ class YouTubeTitleProposer:
         self.lock = threading.Lock()
         self.running = False
         self._next_check = time.monotonic() + 90
+        self.after_run = None        # 제안이 끝나면 판정기를 바로 부른다 (server.py가 연결)
 
     @property
     def state_path(self) -> Path:
@@ -339,6 +340,8 @@ class YouTubeTitleProposer:
         try:
             result = self.run()
             self._save_state(last_run_at=_now().isoformat(), last_result=result, last_error=None, last_failure_at=None)
+            if self.after_run and result.get("proposed"):
+                self.after_run()
         except Exception as exc:  # 실패해도 서버는 계속 돈다. 이유만 남긴다.
             message = str(exc) if isinstance(exc, (YouTubeConnectionError, ValueError, RuntimeError)) else "제안 중 오류가 났습니다."
             self._save_state(last_error=message, last_failure_at=_now().isoformat())

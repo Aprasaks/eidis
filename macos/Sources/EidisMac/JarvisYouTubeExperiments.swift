@@ -43,6 +43,13 @@ enum JarvisYouTubeExpIntent: Equatable {
     }
 }
 
+extension ISO8601DateFormatter {
+    /// 파이썬 isoformat (소수점 초 · +00:00)
+    static let fractional: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
+    }()
+}
+
 enum JarvisYouTubeExperiments {
     private static let base = URL(string: "http://127.0.0.1:8765/api/youtube/experiments")!
 
@@ -102,7 +109,7 @@ enum JarvisYouTubeExperiments {
                 hint = JarvisYouTubeExpIntent.word(i) + " 되돌려"
             case "proposed":
                 proposed += 1
-                line = "아직 안 바꿨어요"
+                line = (e["hold_why"] as? String).map { "보류 · " + $0 } ?? "아직 안 바꿨어요"
                 hint = JarvisYouTubeExpIntent.word(i) + " 적용해 · " + JarvisYouTubeExpIntent.word(i) + " 빼"
             case "reverted":
                 line = "되돌림 · 적용 때 \(atApply.map(String.init) ?? "–")회 → 되돌릴 때 \((e["views_at_revert"] as? Int).map(String.init) ?? "–")회"
@@ -116,8 +123,15 @@ enum JarvisYouTubeExperiments {
             } else if st == "applied" {
                 line += " · 비교는 반나절 뒤부터"
             }
+            // 판정기 기록: 7일 판정 결과 · 누가 바꿨는지
+            if let v = e["verdict"] as? String {
+                line += " · " + (["win": "판정: 유지 (효과 있음)", "flat": "판정: 유지 (차이 없음)", "revert": "판정: 되돌림"][v] ?? v)
+            } else if st == "applied", (e["applied_by"] as? String) == "EIDIS 판정기" {
+                line += " · 이디스가 적용"
+            }
             items.append(["n": n, "id": e["id"] as? String ?? "", "status": st,
-                          "label": ["applied": "적용 중", "proposed": "제안", "reverted": "되돌림"][st] ?? st,
+                          "label": st == "proposed" && e["hold_why"] != nil ? "보류"
+                            : (["applied": e["verdict"] != nil ? "유지" : "적용 중", "proposed": "제안", "reverted": "되돌림"][st] ?? st),
                           "before": e["before"] as? String ?? "", "after": e["after"] as? String ?? "",
                           "reason": e["reason"] as? String ?? "", "line": line, "tone": tone, "hint": hint])
         }
@@ -131,9 +145,25 @@ enum JarvisYouTubeExperiments {
             say += applied == list.count ? " 모두 적용돼 있어요." : " 적용 중 \(applied)개, 제안 \(proposed)개예요."
             if compared > 0 { say += " 비교된 \(compared)개 중 \(better)개가 적용 전보다 하루 조회수가 늘었어요." }
             else if proposed == 0, applied > 0 { say += " 결과는 적용하고 반나절이 지나야 비교할 수 있어요." }
-            if proposed > 0, let first = list.firstIndex(where: { ($0["status"] as? String) == "proposed" }) {
+            let held = list.filter { ($0["status"] as? String) == "proposed" && $0["hold_why"] != nil }.count
+            if held > 0 { say += " 보류 \(held)개는 다른 실험 결과를 보고 이디스가 다시 판정해요." }
+            if proposed > held, let first = list.firstIndex(where: { ($0["status"] as? String) == "proposed" && $0["hold_why"] == nil }) {
                 say += " 새 제안은 \(JarvisYouTubeExpIntent.word(first))부터예요. 바꾸려면 \(JarvisYouTubeExpIntent.word(first)) 적용해처럼 말해 주세요."
             } else if applied > 0 { say += " 되돌리려면 몇 번째 되돌려라고 말해 주세요." }
+        }
+        // 판정기가 오늘 한 일
+        let judge = status["judge"] as? [String: Any] ?? [:]
+        if (judge["running"] as? Bool) == true { say += " 지금 이디스가 제안과 결과를 판정하는 중이에요." }
+        else if let acts = judge["last_actions"] as? [[String: Any]], !acts.isEmpty,
+                let at = judge["last_run_at"] as? String, let when = ISO8601DateFormatter.fractional.date(from: at) ?? ISO8601DateFormatter().date(from: at),
+                Date().timeIntervalSince(when) < 86400 {
+            func n(_ k: String) -> Int { acts.filter { ($0["action"] as? String) == k }.count }
+            var done: [String] = []
+            if n("applied") > 0 { done.append("\(n("applied"))개 적용") }
+            if n("reverted") > 0 { done.append("\(n("reverted"))개 되돌림") }
+            if n("rejected") > 0 { done.append("\(n("rejected"))개 뺌") }
+            if n("kept-win") + n("kept-flat") > 0 { done.append("\(n("kept-win") + n("kept-flat"))개 유지 확정") }
+            if !done.isEmpty { say += " 오늘 이디스가 " + done.joined(separator: ", ") + "했어요." }
         }
         let proposer = status["proposer"] as? [String: Any] ?? [:]
         let searching = (proposer["running"] as? Bool) == true

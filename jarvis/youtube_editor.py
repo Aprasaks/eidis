@@ -137,13 +137,15 @@ class YouTubeTitleExperiments:
             self._save(items)
         return item
 
-    def reject(self, exp_id) -> dict:
+    def reject(self, exp_id, by: str = "DECHIVE", why: str = "") -> dict:
         with self.lock:
             items = self.list()
             item = self._find(items, exp_id)
             if item["status"] != "proposed":
                 raise ValueError("제안 상태인 실험만 뺄 수 있습니다.")
-            item["status"], item["rejected_at"] = "rejected", _now()
+            item["status"], item["rejected_at"], item["rejected_by"] = "rejected", _now(), str(by)[:40]
+            if why:
+                item["rejected_why"] = str(why)[:200]
             self._save(items)
         return item
 
@@ -158,7 +160,7 @@ class YouTubeTitleExperiments:
         if reply.get("snippet", {}).get("title") != title:
             raise YouTubeConnectionError("YouTube가 바뀐 제목을 돌려주지 않았습니다. 직접 확인해 주세요.")
 
-    def apply(self, exp_id, *, confirm=False, title=None) -> dict:
+    def apply(self, exp_id, *, confirm=False, title=None, by: str = "DECHIVE") -> dict:
         if confirm is not True:
             raise ValueError("적용하려면 확인(confirm)이 필요합니다.")
         with self.lock:
@@ -174,12 +176,12 @@ class YouTubeTitleExperiments:
             if current != item["before"]:
                 raise ValueError("제안한 뒤에 제목이 이미 바뀌었습니다. 다시 제안해 주세요.")
             self._set_title(access, video, item["after"])
-            item.update(status="applied", applied_at=_now(),
+            item.update(status="applied", applied_at=_now(), applied_by=str(by)[:40],
                         views_at_apply=_int(video.get("statistics", {}).get("viewCount")))
             self._save(items)
         return item
 
-    def revert(self, exp_id) -> dict:
+    def revert(self, exp_id, by: str = "DECHIVE") -> dict:
         with self.lock:
             items = self.list()
             item = self._find(items, exp_id)
@@ -190,8 +192,18 @@ class YouTubeTitleExperiments:
             if video.get("snippet", {}).get("title", "") != item["after"]:
                 raise ValueError("지금 제목이 실험 제목이 아니라서 되돌리지 않았습니다.")
             self._set_title(access, video, item["before"])
-            item.update(status="reverted", reverted_at=_now(),
+            item.update(status="reverted", reverted_at=_now(), reverted_by=str(by)[:40],
                         views_at_revert=_int(video.get("statistics", {}).get("viewCount")))
+            self._save(items)
+        return item
+
+    def note(self, exp_id, **fields) -> dict:
+        """판정기 기록(verdict · judged_at · hold_why 등)만 남긴다. 제목·상태는 바꾸지 않는다."""
+        allowed = {"verdict", "verdict_ratio", "judged_at", "judge_why", "hold_why", "held_at"}
+        with self.lock:
+            items = self.list()
+            item = self._find(items, exp_id)
+            item.update({k: v for k, v in fields.items() if k in allowed})
             self._save(items)
         return item
 
