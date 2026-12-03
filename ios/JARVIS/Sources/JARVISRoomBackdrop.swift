@@ -24,7 +24,7 @@ enum JARVISRoom {
     /// 열린 화면 위에 손글씨로 쓰는 그 자리의 이름
     static func place(for page: JARVISMobilePage) -> String? {
         switch page {
-        case .calendar, .alarm: "벽에 걸린 하루"
+        case .calendar: "벽에 걸린 하루"
         case .letter: "책 위에 놓인 편지"
         case .approval: "창가의 탭, 내보낼 것들"
         default: nil

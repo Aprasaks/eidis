@@ -11,10 +11,8 @@ struct JARVISAlarmView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 17) {
+            // 2026-12-03 DECHIVE: 시계를 눌러 들어온 화면이라 "알람" 제목은 두지 않는다
             HStack {
-                Text("알람")
-                    .font(.system(size: 29, weight: .semibold))
-                    .tracking(-1)
                 Spacer()
                 Button {
                     testTime = nil
@@ -63,11 +61,6 @@ struct JARVISAlarmView: View {
                                         .tracking(-0.8)
                                         .foregroundStyle(alarm.isEnabled ? JARVISPalette.white :
                                             JARVISPalette.muted)
-                                    Text(alarm.title)
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(alarm.isEnabled ?
-                                            JARVISPalette.white.opacity(0.88) : JARVISPalette.muted)
-                                        .lineLimit(1)
                                     Text(alarm.recurrenceLabel)
                                         .font(.system(size: 11))
                                         .foregroundStyle(JARVISPalette.muted)
@@ -125,13 +118,6 @@ struct JARVISAlarmView: View {
                 Text(store.permissionStatus)
                     .font(.system(size: 11))
                     .foregroundStyle(JARVISPalette.muted)
-            }
-
-            if !store.sorted.isEmpty {
-                Text("알람은 iPhone 시스템이 울립니다. '애기의 아침인사'는 다음 단계에서 연결합니다.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(JARVISPalette.muted)
-                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Spacer(minLength: 0)

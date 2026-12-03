@@ -40,8 +40,6 @@ struct JARVISHomeView: View {
     /// 첫 화면에서 대화를 크게 펼쳤는지 (입력창을 누르거나 마지막 답을 누르면 펼친다)
     @State private var chatOpen = false
     @State private var showingSites = false
-    /// 일정 탭 안의 일정 | 알람 전환
-    @State private var scheduleShowsAlarm = false
 
     private var active: Bool {
         scenePhase == .active && !reduceMotion
@@ -81,8 +79,11 @@ struct JARVISHomeView: View {
                             }
                         } else if selectedPage == .memory {
                             JARVISMemoryTabView(calendar: calendar, nearby: nearby)
-                        } else if selectedPage == .calendar || selectedPage == .alarm {
-                            scheduleTab
+                        } else if selectedPage == .calendar {
+                            // 2026-12-03 DECHIVE: 일정(달력)과 알람(시계)은 따로 연다
+                            JARVISCalendarView(store: calendar, nearby: nearby)
+                        } else if selectedPage == .alarm {
+                            JARVISAlarmView(store: alarms)
                         } else if selectedPage == .letter {
                             JARVISLetterTabView(nearby: nearby)
                         } else if selectedPage == .dashboard {
@@ -162,10 +163,6 @@ struct JARVISHomeView: View {
             alarms.refresh()
         }
         .onChange(of: messages.count) { _, _ in JARVISChatLine.save(messages) }
-        // 알람은 이제 일정 탭 안에 있다 (말로 "알람 맞춰" 해도 일정 탭의 알람 쪽으로)
-        .onChange(of: selectedPage, initial: true) { _, page in
-            if page == .alarm { scheduleShowsAlarm = true; selectedPage = .calendar }
-        }
         .onChange(of: calendar.localRevision) { _, _ in
             nearby.sync()
         }
@@ -191,49 +188,13 @@ struct JARVISHomeView: View {
                 .tracking(4)
                 .shadow(color: Color(red: 1, green: 0.9, blue: 0.75).opacity(0.6), radius: 9)
             Spacer()
-            if selectedPage != .core {
-                Text(selectedPage == .alarm ? "알람" : selectedPage.title)
+            if selectedPage != .core && selectedPage != .alarm {
+                Text(selectedPage.title)
                     .font(JARVISRoom.hand(26))
                     .shadow(color: .black.opacity(0.5), radius: 8)
             }
         }
         .frame(height: 58)
-    }
-
-    /// 일정 · 알람 한 탭. 위의 유리 스위치로 바꾼다.
-    private var scheduleTab: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 0) {
-                ForEach([false, true], id: \.self) { alarm in
-                    Button {
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { scheduleShowsAlarm = alarm }
-                    } label: {
-                        Label(alarm ? "알람" : "일정", systemImage: alarm ? "alarm" : "calendar")
-                            .font(.system(size: 13, weight: scheduleShowsAlarm == alarm ? .semibold : .regular))
-                            .foregroundStyle(JARVISPalette.white.opacity(scheduleShowsAlarm == alarm ? 1 : 0.6))
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 36)
-                            .background {
-                                if scheduleShowsAlarm == alarm {
-                                    Capsule().fill(Color.white.opacity(0.2))
-                                        .overlay(Capsule().stroke(Color.white.opacity(0.4), lineWidth: 0.6))
-                                }
-                            }
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(scheduleShowsAlarm == alarm ? .isSelected : [])
-                }
-            }
-            .padding(3)
-            .roomGlass(Capsule())
-
-            if scheduleShowsAlarm {
-                JARVISAlarmView(store: alarms)
-            } else {
-                JARVISCalendarView(store: calendar, nearby: nearby)
-            }
-        }
     }
 
     private var greeting: some View {
@@ -521,8 +482,7 @@ struct JARVISHomeView: View {
         let compact = input.lowercased().replacingOccurrences(of: " ", with: "")
         if (["알람", "모닝콜", "깨워"].contains { compact.contains($0) }) &&
            (["맞춰", "설정", "추가", "등록", "깨워"].contains { compact.contains($0) }) {
-            scheduleShowsAlarm = true
-            selectedPage = .calendar
+            selectedPage = .alarm
             showingAlarmManualEntry = true
             reply("DECHIVE, 이디스 알람 작성 화면을 열었어요. 시간을 확인하고 저장을 눌러 주세요.", for: input)
             return
