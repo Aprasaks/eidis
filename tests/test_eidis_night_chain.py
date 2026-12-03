@@ -19,7 +19,7 @@ class NightChainSchedule(unittest.TestCase):
         self.assertIn("threadsWindow = (6 * 60)..<(8 * 60)", CHAIN)
 
     def test_order_one_at_a_time_with_give_up(self):
-        self.assertIn("case knowledge, wikiDraft, wikiVerify, letter, youtube, topicScout, phoneMemory", CHAIN)
+        self.assertIn("case knowledge, wikiDraft, wikiVerify, letter, sns, youtube, topicScout, phoneMemory", CHAIN)
         self.assertIn("if running(other) { return false }", CHAIN)
         self.assertIn("if other.rawValue < step.rawValue, !done(other), minute < other.giveUpMinute { return false }", CHAIN)
 
