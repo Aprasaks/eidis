@@ -26,6 +26,20 @@ final class JARVISPushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotifi
         UserDefaults.standard.removeObject(forKey: Self.tokenKey)
     }
 
+    /// 2026-12-04: 맥이 밤에 켜지면 보내는 조용한 푸시({"flushOutbox": true}).
+    /// 맥이 꺼져 있을 때 폰에 담아 둔 승인·보류를 이때 보낸다 (JARVISOutbox). 화면은 띄우지 않는다.
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+                     fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        guard userInfo["flushOutbox"] as? Bool == true else { completionHandler(.noData); return }
+        Task { @MainActor in
+            if let nearby = JARVISMobileNearbyCalendar.current {
+                nearby.flushOutbox { completionHandler(.newData) }
+            } else {
+                JARVISOutbox.flush { sent, _ in completionHandler(sent > 0 ? .newData : .noData) }
+            }
+        }
+    }
+
     // 앱이 열려 있을 때도 배너로 보여준다.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {

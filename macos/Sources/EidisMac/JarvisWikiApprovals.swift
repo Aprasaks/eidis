@@ -40,6 +40,13 @@ final class JarvisWikiApprovals {
         return reply
     }
 
+    nonisolated static func decidedAt(_ request: [String: Any], now: Date = Date()) -> Date? {
+        guard let t = request["decidedAt"] as? Double else { return nil }
+        let at = Date(timeIntervalSince1970: t)
+        guard at <= now.addingTimeInterval(120), now.timeIntervalSince(at) <= 8 * 24 * 3600 else { return nil }
+        return at
+    }
+
     private func decide(_ request: [String: Any], approve: Bool) -> String {
         guard request["ownerApproved"] as? Bool == true,
               let slug = request["slug"] as? String, Self.validSlug(slug),
@@ -50,7 +57,9 @@ final class JarvisWikiApprovals {
         // 제작 실패(makeFailed)는 보류(건너뛰기)만 된다. 다시 하려면 retry.
         let decidable = approve ? ["ready", "failed"] : ["ready", "failed", "makeFailed"]
         guard decidable.contains(item.status) else { return "이미 처리된 초안이에요." }
-        let now = Date()
+        // 2026-12-04: 맥이 꺼져 있을 때 폰에 담아 둔 결정은 나중에 온다. 폰에서 누른 시각(decidedAt)으로 기록해
+        // 발행일(누른 날 다음 00:00)이 하루 밀리지 않게 한다. 8일보다 오래됐거나 미래 시각이면 받은 시각을 쓴다.
+        let now = Self.decidedAt(request) ?? Date()
         let stamp = ISO8601DateFormatter().string(from: now)
         if !approve {
             Self.writeDecision(slug, ["rejected": true, "rejectedAt": stamp])

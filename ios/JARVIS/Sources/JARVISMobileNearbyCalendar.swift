@@ -46,6 +46,31 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
     /// Tailscale 원격 요청의 마지막 성공·실패 시각 (코어 탭 "지금은 뭘로 연결" 한 줄용)
     @Published private(set) var lastRemoteReplyAt: Date?
     @Published private(set) var lastRemoteFailureAt: Date?
+    /// 맥이 꺼져 있어 폰에 모아 둔 결정 수 (JARVISOutbox)
+    @Published private(set) var outboxCount = JARVISOutbox.load().count
+    /// 조용한 푸시가 앱을 깨웠을 때 쓰는 지금 인스턴스
+    static weak var current: JARVISMobileNearbyCalendar?
+
+    /// 맥이 답하지 않은 결정은 폰에 담아 두고, 맥이 켜지면 보낸다.
+    private func queueDecision(_ object: [String: Any], expect: String, label: String) {
+        JARVISOutbox.add(object, expect: expect, label: label)
+        outboxCount = JARVISOutbox.load().count
+    }
+
+    static let queuedNote = "맥이 꺼져 있어요 · 폰에 담아 뒀다가 맥이 켜지면 자동으로 보내요"
+
+    func flushOutbox(completion: (() -> Void)? = nil) {
+        JARVISOutbox.flush { [weak self] sent, left in
+            guard let self else { completion?(); return }
+            self.outboxCount = left
+            if sent > 0, self.foreground {
+                self.refreshWiki()
+                self.refreshLearning()
+                self.refreshSocial()
+            }
+            completion?()
+        }
+    }
 
     /// 나만 쓰는 앱: 맥과 한 번 등록하면 "동기화 완료"는 그대로 두고, 지금 연결 방법만 바꿔 보여준다.
     var macLink: JARVISMacLink {
@@ -161,6 +186,7 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
         savedSecret = JARVISRememberedPeer.load()
         remembered = savedSecret != nil
         guard remembered else { return }
+        flushOutbox()
         retryTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self, self.foreground, self.remembered else { return }
@@ -489,12 +515,16 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
         guard letterActing == nil else { return }
         letterActing = draft.slug
         letterMessage = approve ? "'\(draft.title)' 게시하는 중… (빌드·업로드 30초쯤)" : "보류를 맥으로 보내는 중…"
-        letterSend(["action": approve ? "approve" : "hold", "type": draft.type, "date": draft.date, "slug": draft.slug,
-                    "digest": draft.digest, "ownerApproved": true], timeout: 300) { [weak self] reply in
+        let fields: [String: Any] = ["action": approve ? "approve" : "hold", "type": draft.type, "date": draft.date,
+                                     "slug": draft.slug, "digest": draft.digest, "ownerApproved": true]
+        letterSend(fields, timeout: 300) { [weak self] reply in
             guard let self else { return }
             self.letterActing = nil
             guard let reply else {
-                self.letterMessage = "맥북 답을 못 받았어요. 새로고침해서 처리됐는지 확인해 주세요"
+                var queued = fields
+                queued["kind"] = "letterRequest"
+                self.queueDecision(queued, expect: "letterReply", label: "레터 " + (approve ? "게시" : "보류") + " · " + draft.title)
+                self.letterMessage = Self.queuedNote
                 return
             }
             if let items = reply.items { self.letterDrafts = items }
@@ -561,8 +591,14 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
             guard let self else { return }
             self.learningBusy = false
             guard let data, let reply = try? JSONDecoder().decode(JARVISLearningReply.self, from: data) else {
+                if action != "list", data == nil {
+                    self.queueDecision(object, expect: "learningReply", label: "기억 후보 " + (action == "approve" ? "승인" : "결정"))
+                    self.learningStatus = Self.queuedNote
+                    return
+                }
                 self.learningStatus = "맥북이 연결되면 기억 후보를 받아올게요"; return
             }
+            if action == "list" { JARVISReplyCache.save(data, as: "learning") }
             self.learningPending = reply.pending
             self.routeProposals = reply.routes ?? []
             self.learningStatus = reply.pending.isEmpty
@@ -609,16 +645,24 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
             guard let self else { return }
             if isList { self.wikiBusy = false } else { self.wikiActing = nil }
             guard let data, let reply = try? JSONDecoder().decode(JARVISWikiReply.self, from: data) else {
-                self.wikiStatus = isList ? "맥북이 연결되면 위키 초안을 받아올게요"
+                if !isList, data == nil {
+                    self.queueDecision(object, expect: "wikiReply",
+                                       label: "위키 " + (action == "approve" ? "승인" : action == "reject" ? "보류" : action == "retry" ? "다시 하기" : "주제")
+                                           + (item.map { " · " + $0.title } ?? ""))
+                    self.wikiStatus = Self.queuedNote
+                    return
+                }
+                self.wikiStatus = isList ? "맥이 꺼져 있어요 · 마지막으로 받은 목록이에요"
                     : "맥북 답을 못 받았어요. 새로고침해서 승인됐는지 확인해 주세요"
                 return
             }
+            if isList { JARVISReplyCache.save(data, as: "wiki") }
             self.wikiItems = reply.items
             if let topics = reply.nextTopics { self.wikiNextTopics = topics }
             let waiting = reply.items.filter { $0.status == "ready" }.count
             let failed = reply.items.filter { $0.status == "makeFailed" }.count
             self.wikiStatus = reply.message ?? (failed > 0 ? "제작 실패 \(failed)건 · 다시 하기를 누르면 이어서 만들어요"
-                : waiting == 0 ? "승인 대기 중인 위키 묶음 없음" : "승인 대기 \(waiting)묶음 · 21:00까지 승인하면 오늘 21:30 발행")
+                : waiting == 0 ? "승인 대기 중인 위키 묶음 없음" : "승인 대기 \(waiting)묶음 · 승인하면 밤 00:00 발행 (맥이 꺼져 있어도 담아 둬요)")
         }
     }
 
@@ -740,7 +784,14 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
             case "bundled": self.socialDecisionStatus = "위키 묶음이에요. 승인 탭 Wiki에서 함께 승인해 주세요."
             case "notFound": self.socialDecisionStatus = "Mac에서 캐러셀을 찾지 못했어요."
             case "invalid": self.socialDecisionStatus = "승인 정보가 올바르지 않아요."
-            default: self.socialDecisionStatus = "응답 없음 · 새로고침해 실제 상태를 확인하세요."
+            default:
+                if data == nil {
+                    self.queueDecision(object, expect: "socialApprovalResult",
+                                       label: "캐러셀 " + (approve ? "승인" : "반려") + " · " + carousel.title)
+                    self.socialDecisionStatus = Self.queuedNote
+                    return
+                }
+                self.socialDecisionStatus = "응답 없음 · 새로고침해 실제 상태를 확인하세요."
             }
             self.refreshSocial()
         }
@@ -760,11 +811,17 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
             self.socialDeciding = false
             let reply = data.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
             switch reply?["status"] as? String {
-            case "approved": self.socialDecisionStatus = "줄인 Threads 글 승인 · 다음 09시에 게시돼요"
+            case "approved": self.socialDecisionStatus = "줄인 Threads 글 승인 · 다음 06시에 게시돼요"
             case "rejected": self.socialDecisionStatus = "줄인 Threads 글을 버렸어요 · 이 글은 Threads에 안 올라가요"
             case "changed": self.socialDecisionStatus = "그 사이 글이 바뀌었어요. 새로고침 후 다시 확인하세요."
             case "notReviewable", "notFound": self.socialDecisionStatus = "이미 처리된 글이에요."
-            default: self.socialDecisionStatus = "응답 없음 · 새로고침해 실제 상태를 확인하세요."
+            default:
+                if data == nil {
+                    self.queueDecision(object, expect: "socialApprovalResult", label: "줄인 Threads 글 " + (approve ? "승인" : "버리기"))
+                    self.socialDecisionStatus = Self.queuedNote
+                    return
+                }
+                self.socialDecisionStatus = "응답 없음 · 새로고침해 실제 상태를 확인하세요."
             }
             self.refreshSocial()
         }
@@ -855,6 +912,16 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
     init(calendar: JARVISCalendarStore) {
         self.calendar = calendar
         super.init()
+        Self.current = self
+        // 맥이 꺼져 있어도 마지막으로 받은 승인 목록은 보이게 (2026-12-04)
+        if let data = JARVISReplyCache.load("wiki"), let reply = try? JSONDecoder().decode(JARVISWikiReply.self, from: data) {
+            wikiItems = reply.items
+            if let topics = reply.nextTopics { wikiNextTopics = topics }
+        }
+        if let data = JARVISReplyCache.load("learning"), let reply = try? JSONDecoder().decode(JARVISLearningReply.self, from: data) {
+            learningPending = reply.pending
+            routeProposals = reply.routes ?? []
+        }
         session = MCSession(peer: localPeer, securityIdentity: nil, encryptionPreference: .required)
         session.delegate = self
         browser = MCNearbyServiceBrowser(peer: localPeer, serviceType: "jarvis-cal-v1")
@@ -1163,6 +1230,142 @@ extension JARVISMobileNearbyCalendar: MCSessionDelegate {
 
 // Shared proof format for Mac and iPhone builds (compiled separately).
 // PIN is never transmitted over the invitation context or peer session.
+// MARK: - 보내기 대기함 (2026-12-04 DECHIVE: "맥이 꺼져 있어도 폰에서 승인할 수 있게")
+
+/// 맥은 09시 뒤 꺼져 있을 수 있다. 그때 누른 승인·보류는 폰에 모아 두었다가 맥이 켜져 있을 때 보낸다:
+/// 앱을 열 때, 그리고 맥이 밤 사슬 직전(23:56 · 00:01)과 깨어날 때 보내는 조용한 푸시("flushOutbox")를 받을 때.
+/// 누른 시각(decidedAt)을 같이 보내 맥은 그 시각 기준으로 발행일을 정한다. 7일 지난 것은 버린다.
+/// 폰이 본 버전(digest)에 묶인 그대로 보내므로, 그 사이 맥에서 바뀌었으면 맥이 "바뀌었어요"로 거절한다.
+enum JARVISOutbox {
+    struct Entry: Codable, Identifiable, Equatable {
+        let id: String
+        let key: String
+        let label: String
+        let expect: String
+        let object: Data
+        let createdAt: Double
+    }
+
+    static let maxAge: Double = 7 * 24 * 3600
+    static var file: URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("eidis-outbox.json")
+    }
+
+    static func load() -> [Entry] {
+        let all = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([Entry].self, from: $0) } ?? []
+        return all.filter { Date().timeIntervalSince1970 - $0.createdAt < maxAge }
+    }
+
+    static func save(_ entries: [Entry]) {
+        guard let data = try? JSONEncoder().encode(entries) else { return }
+        try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    /// 같은 대상(같은 묶음·같은 캐러셀)에 대한 결정은 마지막 것만 남긴다.
+    static func key(of object: [String: Any]) -> String {
+        ["kind", "target", "slug", "runID", "id", "type", "date"].map { "\(object[$0] ?? "")" }.joined(separator: "|")
+    }
+
+    static func add(_ object: [String: Any], expect: String, label: String) {
+        var clean = object
+        clean.removeValue(forKey: "requestID")
+        clean.removeValue(forKey: "sentAt")
+        if clean["decidedAt"] == nil { clean["decidedAt"] = Date().timeIntervalSince1970 }
+        guard let data = try? JSONSerialization.data(withJSONObject: clean) else { return }
+        let k = key(of: clean)
+        var entries = load().filter { $0.key != k }
+        entries.append(Entry(id: UUID().uuidString, key: k, label: label, expect: expect, object: data,
+                             createdAt: Date().timeIntervalSince1970))
+        save(entries)
+    }
+
+    static func contains(key k: String) -> Bool { load().contains { $0.key == k } }
+
+    private static var flushing = false
+
+    /// 모아 둔 걸 차례로 보낸다. 하나라도 닿지 않으면 멈춘다(맥이 아직 꺼져 있다). completion(보낸 수, 남은 수).
+    @MainActor
+    static func flush(completion: @escaping (Int, Int) -> Void) {
+        guard !flushing else { completion(0, load().count); return }
+        let pending = load()
+        guard !pending.isEmpty, let secret = JARVISRememberedPeer.load(), let mac = JARVISRemoteWire.mac else {
+            completion(0, pending.count); return
+        }
+        flushing = true
+        var sent = 0
+        func next(_ rest: [Entry]) {
+            guard let entry = rest.first,
+                  var object = (try? JSONSerialization.jsonObject(with: entry.object)) as? [String: Any] else {
+                flushing = false
+                completion(sent, load().count)
+                return
+            }
+            let id = UUID().uuidString
+            object["requestID"] = id
+            object["sentAt"] = Date().timeIntervalSince1970   // 맥은 60초 이내 요청만 받는다
+            send(object, id: id, expect: entry.expect, secret: secret, mac: mac) { ok in
+                guard ok else { flushing = false; completion(sent, load().count); return }
+                sent += 1
+                save(load().filter { $0.id != entry.id })
+                next(Array(rest.dropFirst()))
+            }
+        }
+        next(pending)
+    }
+
+    @MainActor
+    private static func send(_ object: [String: Any], id: String, expect: String, secret: String, mac: String,
+                             done: @escaping (Bool) -> Void) {
+        guard let frame = try? JARVISRemoteWire.encode(object, secret: secret, response: false) else { done(false); return }
+        var finished = false
+        func finish(_ ok: Bool) { guard !finished else { return }; finished = true; done(ok) }
+        let c = NWConnection(host: NWEndpoint.Host(mac), port: JARVISRemoteWire.port, using: .tcp)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(20))
+            if !finished { c.cancel(); finish(false) }
+        }
+        c.stateUpdateHandler = { [weak c] state in
+            guard let c else { return }
+            Task { @MainActor in
+                if case .ready = state {
+                    c.stateUpdateHandler = nil
+                    c.send(content: frame, completion: .contentProcessed { error in
+                        guard error == nil else { c.cancel(); Task { @MainActor in finish(false) }; return }
+                        JARVISRemoteWire.read(c) { data in
+                            c.cancel()
+                            Task { @MainActor in
+                                guard let data, let clear = try? JARVISRemoteWire.decode(data, secret: secret, response: true),
+                                      let reply = (try? JSONSerialization.jsonObject(with: clear)) as? [String: Any],
+                                      reply["kind"] as? String == expect, reply["requestID"] as? String == id else {
+                                    finish(false); return
+                                }
+                                finish(true)
+                            }
+                        }
+                    })
+                } else if case .failed = state {
+                    c.cancel(); finish(false)
+                }
+            }
+        }
+        c.start(queue: .main)
+    }
+}
+
+/// 맥이 꺼져 있어도 마지막으로 받은 승인 목록을 보여 주기 위한 응답 저장 (위키·기억 후보).
+enum JARVISReplyCache {
+    static func url(_ name: String) -> URL {
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        return dir.appendingPathComponent("eidis-reply-\(name).json")
+    }
+    static func save(_ data: Data, as name: String) {
+        try? data.write(to: url(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+    static func load(_ name: String) -> Data? { try? Data(contentsOf: url(name)) }
+}
+
 private enum JARVISPairProof {
     private static func message(_ role: String, _ client: String, _ server: String) -> Data {
         Data("\(role)|\(client)|\(server)".utf8)

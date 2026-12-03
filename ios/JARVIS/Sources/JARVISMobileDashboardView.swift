@@ -616,6 +616,11 @@ struct JARVISWikiApprovalView: View {
                         .disabled(nearby.wikiBusy)
                         .accessibilityLabel("위키 초안 새로고침")
                 }
+                // 2026-12-04: 맥이 꺼져 있을 때 누른 승인·보류는 폰에 담아 두었다가 맥이 켜지면 보낸다
+                if nearby.outboxCount > 0 {
+                    Label("맥으로 보낼 결정 \(nearby.outboxCount)개 · 맥이 켜지면 자동으로 보내요", systemImage: "tray.and.arrow.up")
+                        .font(.caption).foregroundStyle(JARVISPalette.muted)
+                }
             }
             ForEach(nearby.wikiItems.filter { day == nil || ($0.status != "test" && $0.approvalDay == day) }) { item in card(item) }
             if day == nil { nextTopics }

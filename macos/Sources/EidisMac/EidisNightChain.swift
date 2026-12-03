@@ -72,6 +72,7 @@ final class EidisNightChain {
     private func tick() async {
         let m = JarvisWikiNightShift.minutes()
         holdAwake(m >= Self.awakeFrom || m < Self.chainWindow.upperBound)
+        await wakePhoneIfDue(m)
         if Self.mayStart(.youtube) { await startYouTubeNight() }
         if Self.morningWindow.contains(m) { morningAlarmIfDue() }
     }
@@ -177,6 +178,46 @@ final class EidisNightChain {
         let body = steps + (waiting + failed > 0 ? "\n맥이 켜져 있을 때(09:00 전) 폰 승인 탭에서 승인하면 오늘 밤 00:00에 나가요." : "")
         JarvisPushNotifier.shared.send(title: title, body: body, page: "approval")
     }
+
+    // MARK: - 폰 깨우기 (맥이 꺼져 있을 때 폰에 담아 둔 승인 받아 오기)
+
+    /// 23:56 · 00:01 (발행 직전·직후) 한 번씩, 그리고 맥이 깨어났을 때 (20분에 한 번까지).
+    nonisolated static let phoneWakeMinutes = [23 * 60 + 56, 1]
+    private var lastWake = Date.distantPast
+    private var wakeObserver: NSObjectProtocol?
+
+    private func wakePhoneIfDue(_ m: Int) async {
+        if wakeObserver == nil {
+            wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+                Task { @MainActor in await EidisNightChain.shared.wakePhone(reason: "mac-wake") }
+            }
+            await wakePhone(reason: "app-start")
+        }
+        for slot in Self.phoneWakeMinutes where (slot..<(slot + 4)).contains(m) {
+            let key = "eidis.nightChain.phoneWake.\(slot)." + JarvisWikiNightShift.dayKey()
+            guard !UserDefaults.standard.bool(forKey: key) else { continue }
+            UserDefaults.standard.set(true, forKey: key)
+            lastWake = .distantPast
+            await wakePhone(reason: "slot-\(slot)")
+        }
+    }
+
+    func wakePhone(reason: String) async {
+        guard Date().timeIntervalSince(lastWake) > 20 * 60 else { return }
+        lastWake = Date()
+        let result = await JarvisPushNotifier.shared.sendWake()
+        NSLog("EIDIS phone wake (%@): %@", reason, result)
+        // 밤에 실제로 갔는지 아침에 볼 수 있게 남긴다 (최근 20개)
+        var log = (try? JSONSerialization.jsonObject(with: Data(contentsOf: Self.phoneWakeLog))) as? [[String: Any]] ?? []
+        log.append(["at": ISO8601DateFormatter().string(from: Date()), "reason": reason, "result": result])
+        if let data = try? JSONSerialization.data(withJSONObject: Array(log.suffix(20)), options: [.prettyPrinted]) {
+            try? data.write(to: Self.phoneWakeLog, options: .atomic)
+        }
+    }
+
+    nonisolated static let phoneWakeLog = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".jarvis-lab/conversation/phone-wake.json")
 
     // MARK: - 잠자기 막기
 

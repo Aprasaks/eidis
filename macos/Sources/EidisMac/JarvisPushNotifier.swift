@@ -75,6 +75,31 @@ final class JarvisPushNotifier: ObservableObject {
         return lastResult!
     }
 
+    /// 2026-12-04: 조용한 푸시. 소리·배너 없이 폰 앱을 잠깐 깨워, 맥이 꺼져 있을 때 폰에 담아 둔 승인·보류를 받아 온다.
+    @discardableResult
+    func sendWake() async -> String {
+        let targets = devices()
+        guard !targets.isEmpty, let jwt = jwtToken(),
+              let data = try? JSONSerialization.data(withJSONObject: ["aps": ["content-available": 1], "flushOutbox": true])
+        else { return "보낼 수 없음" }
+        var results: [String] = []
+        for device in targets {
+            let host = device.environment == "production" ? "api.push.apple.com" : "api.sandbox.push.apple.com"
+            guard let url = URL(string: "https://\(host)/3/device/\(device.token)") else { continue }
+            var req = URLRequest(url: url)
+            req.httpMethod = "POST"
+            req.httpBody = data
+            req.timeoutInterval = 15
+            req.setValue("bearer " + jwt, forHTTPHeaderField: "authorization")
+            req.setValue(Self.topic, forHTTPHeaderField: "apns-topic")
+            req.setValue("background", forHTTPHeaderField: "apns-push-type")
+            req.setValue("5", forHTTPHeaderField: "apns-priority")
+            let status = (try? await URLSession.shared.data(for: req)).flatMap { ($0.1 as? HTTPURLResponse)?.statusCode } ?? 0
+            results.append(status == 200 ? "전송됨" : "실패(\(status))")
+        }
+        return results.joined(separator: ", ")
+    }
+
     /// ES256 JWT (Apple 권장: 20~60분마다 갱신)
     private func jwtToken() -> String? {
         if let cached = cachedJWT, Date().timeIntervalSince(cached.made) < 40 * 60 { return cached.token }
