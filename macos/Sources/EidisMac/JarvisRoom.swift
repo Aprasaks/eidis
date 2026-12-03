@@ -366,8 +366,34 @@ enum JarvisRoomVoice {
                  "lines": [["종목", r.symbol], ["등락", r.price.changeRate ?? ""], ["거래량", r.tradingVolume ?? ""]]]
             }
         }
-        return ["kind": "stocks", "items": details, "eyebrow": "주식 · " + fmt("HH:mm", Date()), "metrics": metrics,
-                "rows": rows, "empty": s.notice]
+        var p: [String: Any] = ["kind": "stocks", "items": details, "eyebrow": "주식 · " + fmt("HH:mm", Date()), "metrics": metrics,
+                                "rows": rows, "empty": s.notice]
+        // 주식창(한·미 TOP10)을 열면 유리 상세에 내 S&P500 적립 · TOP10 · 기사와 이디스 해설을 함께 띄운다
+        if s.isDualTop10 { p["detail"] = stockDetail(s) }
+        return p
+    }
+
+    static func stockDetail(_ s: JarvisStockBoard) -> [String: Any] {
+        let sav = s.savingsPayload()
+        func top(_ list: [StockRank]) -> [[String]] {
+            list.prefix(10).map { r in
+                let rate = r.price.changeRate.flatMap(Double.init)
+                let price = Double(r.price.lastPrice).map { r.currency == "KRW" ? StockSavingsMath.money($0, "KRW") : String(format: "$%.2f", $0) } ?? r.price.lastPrice
+                return ["\(r.rank)", s.names[r.symbol] ?? r.symbol, price, StockSavingsMath.pct(rate), (rate ?? 0) >= 0 ? "up" : "down"]
+            }
+        }
+        var kpis: [[String]] = []
+        if sav["problem"] == nil || sav["symbol"] != nil {
+            kpis = [["모은 날", "\(sav["days"] ?? 0)일", (sav["streak"] as? Int ?? 0) > 1 ? "\(sav["streak"]!)일 연속" : "결제일 기준", ""],
+                    ["넣은 돈", sav["invested"] as? String ?? "–", "평균 " + (sav["average"] as? String ?? "–"), ""],
+                    ["지금 가치", sav["value"] as? String ?? "–", sav["rate"] as? String ?? "", sav["rateTone"] as? String ?? ""],
+                    ["오늘", sav["daily"] as? String ?? "–", "S&P500", (sav["daily"] as? String ?? "").hasPrefix("-") ? "down" : "up"]]
+        }
+        return ["kind": "stocks", "title": "주식", "when": fmt("M월 d일 HH:mm", Date()),
+                "say": sav["say"] as? String ?? (sav["problem"] as? String ?? ""), "kpis": kpis, "savings": sav,
+                "kr": top(s.topKR), "us": top(s.topUS), "metric": s.topMetric.label,
+                "insights": s.insightsPayload(), "insightsBusy": s.insightsLoading,
+                "foot": "토스증권 Open API · 조회 전용 · 해설은 기사 제목 요약이며 투자 권유가 아니에요"]
     }
 }
 

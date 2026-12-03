@@ -1,4 +1,5 @@
 import SwiftUI
+import Charts
 
 // MARK: 기획서 데이터 (Mac JarvisPlanRemote.swift 의 "planDocs" 응답)
 
@@ -73,6 +74,8 @@ struct JARVISStockSnapshot: Decodable {
     let metric: String?
     let markets: [JARVISStockMarket]?
     let problem: String?
+    let savings: JARVISStockSavings?
+    let insights: [JARVISStockInsight]?
 
     var checkedLabel: String {
         guard let checkedAt, let date = ISO8601DateFormatter().date(from: checkedAt) else { return "" }
@@ -180,6 +183,7 @@ struct JARVISMemoryTabView: View {
                 .disabled(nearby.stockLoading)
                 .accessibilityLabel("주식 새로고침")
             }
+            if let savings = nearby.stockSnapshot?.savings { JARVISStockSavingsCard(savings: savings) }
             ForEach(nearby.stockSnapshot?.markets ?? []) { market in
                 VStack(alignment: .leading, spacing: 0) {
                     Text(market.title)
@@ -214,6 +218,14 @@ struct JARVISMemoryTabView: View {
                 .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 13))
                 .overlay(RoundedRectangle(cornerRadius: 13).stroke(JARVISPalette.panelEdge, lineWidth: 0.75))
             }
+            if let insights = nearby.stockSnapshot?.insights, !insights.isEmpty {
+                JARVISStockInsightsCard(insights: insights)
+            } else if nearby.stockSnapshot?.markets != nil {
+                Text("이디스가 기사를 읽고 해설을 쓰는 중이에요 · 1~2분 뒤 새로고침")
+                    .font(.system(size: 11)).foregroundStyle(JARVISPalette.muted)
+            }
+            Text("토스증권 Open API · 조회 전용 · 해설은 기사 제목 요약이며 투자 권유가 아니에요")
+                .font(.system(size: 10)).foregroundStyle(JARVISPalette.muted)
         }
         .onAppear { if nearby.stockSnapshot == nil { nearby.refreshStocks() } }
     }
@@ -328,5 +340,128 @@ struct JARVISPlanDocView: View {
         } else {
             inline(line).font(.system(size: 14))
         }
+    }
+}
+
+// MARK: 내 S&P500 적립 · 이디스 해설 (Mac JarvisStockSavings.swift · 조회 전용)
+
+struct JARVISStockPoint: Decodable, Identifiable {
+    let day: String, invested: Double, value: Double
+    var id: String { day }
+    var date: Date { ISO8601DateFormatter.jarvisDay.date(from: day) ?? .distantPast }
+    init(from decoder: Decoder) throws {
+        var c = try decoder.unkeyedContainer()
+        day = try c.decode(String.self); invested = try c.decode(Double.self); value = try c.decode(Double.self)
+    }
+}
+
+extension ISO8601DateFormatter {
+    static let jarvisDay: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withFullDate]; f.timeZone = TimeZone(identifier: "Asia/Seoul"); return f
+    }()
+}
+
+struct JARVISStockSavings: Decodable {
+    let name: String?, say: String?, problem: String?
+    let days: Int?, streak: Int?
+    let invested: String?, value: String?, rate: String?, daily: String?, average: String?, lastBuy: String?
+    let series: [JARVISStockPoint]?
+}
+
+struct JARVISStockNews: Decodable, Identifiable {
+    let title: String, source: String, when: String, link: String
+    var id: String { link + title }
+}
+
+struct JARVISStockInsight: Decodable, Identifiable {
+    let symbol: String, name: String, rate: String, tone: String, note: String
+    let news: [JARVISStockNews]
+    var id: String { symbol }
+}
+
+private let jarvisUp = Color(red: 0.95, green: 0.36, blue: 0.33)
+private let jarvisDown = Color(red: 0.36, green: 0.58, blue: 0.98)
+
+struct JARVISStockSavingsCard: View {
+    let savings: JARVISStockSavings
+
+    private func kpi(_ label: String, _ value: String, _ color: Color = .primary) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.system(size: 10)).foregroundStyle(JARVISPalette.muted)
+            Text(value).font(.system(size: 14, weight: .semibold, design: .monospaced)).foregroundStyle(color)
+                .lineLimit(1).minimumScaleFactor(0.7)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("내 S&P500 적립").font(.system(size: 13, weight: .semibold)).foregroundStyle(JARVISPalette.gold)
+            if let say = savings.say { Text(say).font(.system(size: 15, weight: .medium)) }
+            if let problem = savings.problem, savings.days == nil {
+                Text(problem).font(.system(size: 12)).foregroundStyle(JARVISPalette.muted)
+            } else {
+                HStack {
+                    kpi("모은 날", "\(savings.days ?? 0)일")
+                    kpi("넣은 돈", savings.invested ?? "–")
+                    kpi("지금 가치", savings.value ?? "–")
+                    kpi("수익", savings.rate ?? "–", (savings.rate ?? "").hasPrefix("-") ? jarvisDown : jarvisUp)
+                }
+                if let series = savings.series, series.count > 1 {
+                    Chart(series) { p in
+                        AreaMark(x: .value("날짜", p.date), y: .value("가치", p.value))
+                            .foregroundStyle(JARVISPalette.gold.opacity(0.18))
+                        LineMark(x: .value("날짜", p.date), y: .value("가치", p.value), series: .value("선", "가치"))
+                            .foregroundStyle(JARVISPalette.gold)
+                        LineMark(x: .value("날짜", p.date), y: .value("넣은 돈", p.invested), series: .value("선", "넣은 돈"))
+                            .foregroundStyle(JARVISPalette.muted)
+                            .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [4, 4]))
+                    }
+                    .chartYAxis { AxisMarks(position: .trailing) }
+                    .frame(height: 150)
+                    Text("━ 그날 가치  ┅ 넣은 돈 누계 · 평균 단가 \(savings.average ?? "–") · 오늘 \(savings.daily ?? "–")")
+                        .font(.system(size: 10)).foregroundStyle(JARVISPalette.muted)
+                } else {
+                    Text("그래프는 이틀 이상 모이면 그려져요").font(.system(size: 11)).foregroundStyle(JARVISPalette.muted)
+                }
+            }
+        }
+        .padding(14)
+        .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 13))
+        .overlay(RoundedRectangle(cornerRadius: 13).stroke(JARVISPalette.panelEdge, lineWidth: 0.75))
+    }
+}
+
+struct JARVISStockInsightsCard: View {
+    let insights: [JARVISStockInsight]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("이디스 해설 · 기사 근거").font(.system(size: 13, weight: .semibold)).foregroundStyle(JARVISPalette.gold)
+                .padding(.bottom, 6)
+            ForEach(insights) { item in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(item.name).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                        Spacer()
+                        Text(item.rate).font(.system(size: 11, weight: .medium, design: .monospaced))
+                            .foregroundStyle(item.rate.hasPrefix("-") ? jarvisDown : jarvisUp)
+                    }
+                    Text(item.note).font(.system(size: 12))
+                    ForEach(item.news.prefix(2)) { n in
+                        if let url = URL(string: n.link) {
+                            Link(destination: url) {
+                                Text("\(n.title) · \(n.source) \(n.when)")
+                                    .font(.system(size: 11)).foregroundStyle(JARVISPalette.muted)
+                                    .lineLimit(1).multilineTextAlignment(.leading)
+                            }
+                        }
+                    }
+                }
+                .padding(.vertical, 8)
+                Divider().overlay(JARVISPalette.panelEdge)
+            }
+        }
+        .padding(14)
+        .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 13))
+        .overlay(RoundedRectangle(cornerRadius: 13).stroke(JARVISPalette.panelEdge, lineWidth: 0.75))
     }
 }

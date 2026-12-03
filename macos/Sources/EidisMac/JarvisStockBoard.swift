@@ -209,6 +209,12 @@ final class StockNoRedirect: NSObject, URLSessionTaskDelegate, @unchecked Sendab
     @Published private(set) var watchlist:[String] = UserDefaults.standard.stringArray(forKey:"jarvis.stock.watchlist") ?? []
     @Published private(set) var candles:[StockCandle]=[]
     @Published private(set) var calendars:[String:StockMarketCalendar]=[:]
+    // 내 S&P500 적립 · 종목별 기사와 이디스 해설 (JarvisStockSavings.swift, 조회 전용)
+    @Published var savings:StockSavings?
+    @Published var insights:[String:StockInsight]=[:]
+    @Published var insightsAt:Date?
+    var savingsLoading=false
+    var insightsLoading=false
     func updateWatch(_ codes:[String],remove:Bool=false)->Bool {
         guard let valid=Self.cleanSymbols(codes.joined(separator:",")),!busy else{return false}
         var list=watchlist
@@ -240,8 +246,10 @@ final class StockNoRedirect: NSObject, URLSessionTaskDelegate, @unchecked Sendab
         try StockKeychain.save(.init(id:id.trimmingCharacters(in:.whitespacesAndNewlines),secret:secret.trimmingCharacters(in:.whitespacesAndNewlines)))
         token=nil; expires = .distantPast; notice="키 저장 완료 · 실제 조회로 확인하세요."
     }
-    private func request<T:Decodable>(_ path:String,_ query:[URLQueryItem]=[],body:Data?=nil,bearer:String?=nil) async throws -> T {
-        let allowed=["/oauth2/token","/api/v1/prices","/api/v1/stocks","/api/v1/rankings","/api/v1/market-indicators/prices","/api/v1/candles","/api/v1/market-calendar/KR","/api/v1/market-calendar/US"]
+    /// 조회 전용. 주문·정정·취소·조건주문 주소는 허용 목록에 없다 (매수는 DECHIVE가 토스 앱 "주식 모으기"로 한다).
+    func request<T:Decodable>(_ path:String,_ query:[URLQueryItem]=[],body:Data?=nil,bearer:String?=nil,account:Int64?=nil) async throws -> T {
+        let allowed=["/oauth2/token","/api/v1/prices","/api/v1/stocks","/api/v1/rankings","/api/v1/market-indicators/prices","/api/v1/candles","/api/v1/market-calendar/KR","/api/v1/market-calendar/US",
+                     "/api/v1/accounts","/api/v1/holdings","/api/v1/transactions"]
         guard allowed.contains(path), (path == "/oauth2/token") == (body != nil) else{throw StockError.invalid}
         var c=URLComponents();c.scheme="https";c.host="openapi.tossinvest.com";c.path=path
         if !query.isEmpty{c.queryItems=query}
@@ -249,13 +257,15 @@ final class StockNoRedirect: NSObject, URLSessionTaskDelegate, @unchecked Sendab
         var req=URLRequest(url:url)
         if let body{req.httpMethod="POST";req.httpBody=body;req.setValue("application/x-www-form-urlencoded",forHTTPHeaderField:"Content-Type")}
         if let bearer{req.setValue("Bearer "+bearer,forHTTPHeaderField:"Authorization")}
+        if let account{req.setValue(String(account),forHTTPHeaderField:"X-Tossinvest-Account")}
         let (data,response)=try await session.data(for:req)
         guard let http=response as? HTTPURLResponse else{throw StockError.invalid}
         guard http.statusCode==200 else{throw StockError.http(http.statusCode)}
         guard data.count<2_000_000 else{throw StockError.invalid}
         return try JSONDecoder().decode(T.self,from:data)
     }
-    private func auth() async throws -> String {
+    func forgetToken(){token=nil;expires = .distantPast}
+    func auth() async throws -> String {
         if let token,expires>Date().addingTimeInterval(60){return token}
         guard let c=StockKeychain.load() else{throw StockError.setup}
         let allowed=CharacterSet.alphanumerics.union(CharacterSet(charactersIn:"-._~"))
@@ -318,6 +328,7 @@ final class StockNoRedirect: NSObject, URLSessionTaskDelegate, @unchecked Sendab
                 await selectTopChart(first.symbol)
             }
             if issues["KR"] != nil && issues["US"] != nil {autoRefresh=false}
+            refreshExtrasInBackground()
             notice=issues["KR"]==nil && issues["US"]==nil ?
                 "토스증권 공식 순위 · 60초 자동 갱신 가능 · 스트리밍 아님" :
                 "일부 시장 조회 실패 · 각 시장의 상태를 확인하세요"
@@ -758,8 +769,10 @@ extension JarvisStockBoard {
     /// kind "stockSnapshotRequest" → "stockSnapshot": 국내·미국 거래대금 TOP 10 (종목명·가격·등락률)
     func phoneSnapshot(requestID: String) async -> [String: Any] {
         var reply: [String: Any] = ["kind": "stockSnapshot", "requestID": requestID]
+        // 내 S&P500 적립 · 기사·해설: 있는 것만 바로 싣고, 오래됐으면 뒤에서 다시 읽는다 (아이폰은 30초만 기다린다)
         if let cache = Self.phoneCache, Date().timeIntervalSince(cache.at) < 60 {
-            return reply.merging(cache.body) { $1 }
+            refreshExtrasInBackground()
+            return reply.merging(cache.body) { $1 }.merging(phoneExtras()) { $1 }
         }
         guard StockKeychain.load() != nil else {
             reply["problem"] = "맥에 토스증권 키가 아직 없어요"
@@ -797,11 +810,18 @@ extension JarvisStockBoard {
             let body: [String: Any] = ["checkedAt": ISO8601DateFormatter().string(from: Date()),
                                        "metric": StockTopMetric.value.label, "markets": markets]
             Self.phoneCache = (Date(), body)
-            return reply.merging(body) { $1 }
+            if topKR.isEmpty { topKR = allRanks["KR"] ?? []; topUS = allRanks["US"] ?? []; names.merge(stockNames) { $1 } }
+            if savings == nil { await loadSavings() }
+            refreshExtrasInBackground()
+            return reply.merging(body) { $1 }.merging(phoneExtras()) { $1 }
         } catch {
             if case StockError.http(401) = error { token = nil; expires = .distantPast }
             reply["problem"] = (error as? StockError)?.localizedDescription ?? "토스증권 조회 실패"
             return reply
         }
+    }
+
+    private func phoneExtras() -> [String: Any] {
+        ["savings": savingsPayload(), "insights": insightsPayload()]
     }
 }

@@ -1140,7 +1140,7 @@ final class JarvisOverlayConversation: ObservableObject {
     func openBoardForTest(_ name: String) {
         switch name {
         case "weather": showOnly(.weather); Task { _ = await weatherCenter.handle(.show(nil, false)) }
-        case "stocks": showOnly(.stock); Task { _ = await stockBoard.open(.watchlist) }
+        case "stocks": showOnly(.stock); Task { _ = await stockBoard.open(.dualTop10(.value)) }   // 주식창 = 내 적립 · TOP10 · 해설
         case "calendar": showOnly(.calendar); Task { _ = await calendar.show(.show, phrase: "일정 보여줘") }
         case "focus1", "focus2", "focus3", "focus4", "focus5", "focus6":   // 창유리 보드 확대 시험
             _ = applyRoomFocus(.item((Int(name.dropFirst(5)) ?? 1) - 1))
