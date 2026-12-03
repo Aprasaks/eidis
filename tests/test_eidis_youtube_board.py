@@ -99,3 +99,10 @@ class YouTubeTitleExperimentScreen(unittest.TestCase):
     def test_rejected_hidden_so_numbers_match_screen(self):
         self.assertIn('!= "rejected"', self.EXP)
         self.assertIn("let list = JarvisYouTubeExperiments.visible(status)", self.CONV)
+
+    def test_centered_two_columns_and_voice_scroll(self):
+        self.assertIn("#dash .exp:last-child:nth-child(odd) { grid-column: 1 / 3; justify-self: center;", self.HTML)
+        self.assertIn("#dash.ytexp .body { display: block; overflow: hidden;", self.HTML)
+        self.assertIn('body.scrollTo({ top: to, behavior: "smooth" });', self.HTML)
+        self.assertIn("case scroll(Int)", self.EXP)
+        self.assertIn('if case .scroll(let step) = intent, var d = projectBoard.ytExp {', self.CONV)

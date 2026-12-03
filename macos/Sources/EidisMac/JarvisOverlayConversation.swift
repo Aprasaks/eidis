@@ -1165,7 +1165,7 @@ final class JarvisOverlayConversation: ObservableObject {
         "saySite": "사이트 열어 줘", "sayAdd": "첫 번째 추가해", "sayAddAll": "추가해", "sayClose": "프로젝트 보드 닫아",
         "sayLetter": "레터 보여줘", "sayLetterOpen": "레터 열어줘", "sayDetailPage": "상세페이지 보여줘",
         "sayWiki": "위키 열어줘", "sayState": "상태 보여줘",
-        "sayYouTube": "유튜브 보여줘", "sayExp": "제목 실험 보여 줘"
+        "sayYouTube": "유튜브 보여줘", "sayExp": "제목 실험 보여 줘", "sayDown": "스크롤 내려 줘", "sayUp": "위로 올려 줘"
     ]
     private func runTestPhrase(_ name: String, _ phrase: String) {
         if isListening { pauseMicrophone() }
@@ -1366,11 +1366,20 @@ final class JarvisOverlayConversation: ObservableObject {
     /// 2026-12-03 유튜브 제목 실험: 보기 · 적용 · 되돌리기 · 빼기. 실행과 안전장치는 로컬 서버(youtube_editor.py)가 맡는다.
     func answerYouTubeExperiment(_ intent: JarvisYouTubeExpIntent) async -> String {
         if case .show = intent { return await showYouTubeExperiments() }
+        if case .scroll(let step) = intent, var d = projectBoard.ytExp {
+            let rows = (((d["items"] as? [Any])?.count ?? 0) + 1) / 2    // 카드 두 장이 한 줄
+            let last = max(0, rows - 2)                                 // 한 화면에 두 줄 남짓 보인다
+            let now = d["scroll"] as? Int ?? 0, next = min(last, max(0, now + step))
+            if next == now { return step > 0 ? "DECHIVE, 맨 아래예요." : "DECHIVE, 맨 위예요." }
+            d["scroll"] = next
+            projectBoard.ytExp = d
+            return next == last && step > 0 ? "DECHIVE, 맨 아래까지 내렸어요." : (step > 0 ? "DECHIVE, 내렸어요." : "DECHIVE, 올렸어요.")
+        }
         let (status, error) = await JarvisYouTubeExperiments.request()
         guard let status else { return "DECHIVE, 실험 목록을 못 읽었어요. " + (error ?? "") }
         let list = JarvisYouTubeExperiments.visible(status)
         let n: Int
-        switch intent { case .apply(let i), .revert(let i), .reject(let i): n = i; case .show: n = 0 }
+        switch intent { case .apply(let i), .revert(let i), .reject(let i): n = i; default: n = 0 }
         guard list.indices.contains(n), let id = list[n]["id"] as? String else {
             return "DECHIVE, " + JarvisYouTubeExpIntent.word(n) + " 실험은 없어요. 지금 \(list.count)개예요."
         }

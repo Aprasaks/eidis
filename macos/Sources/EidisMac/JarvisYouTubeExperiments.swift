@@ -8,6 +8,7 @@ enum JarvisYouTubeExpIntent: Equatable {
     case apply(Int)
     case revert(Int)
     case reject(Int)
+    case scroll(Int)      // +1 아래로, -1 위로 (실험 화면이 떠 있을 때만)
 
     /// 0부터 센 번호. "첫 번째", "두번째", "3번" …
     static func ordinal(_ t: String) -> Int? {
@@ -27,6 +28,9 @@ enum JarvisYouTubeExpIntent: Equatable {
     static func parse(_ text: String, expOpen: Bool) -> Self? {
         let t = text.lowercased().filter { !$0.isWhitespace }
         if t.contains("실험"), ["보여", "보자", "열어", "어때", "결과", "어떻게돼", "띄워"].contains(where: t.contains) { return .show }
+        if expOpen, ["스크롤", "내려", "올려", "아래로", "위로", "밑에", "더보여", "다음거"].contains(where: t.contains), ordinal(t) == nil {
+            return ["올려", "위로", "처음", "맨위"].contains(where: t.contains) ? .scroll(-1) : .scroll(1)
+        }
         guard expOpen, let n = ordinal(t) else { return nil }
         if ["되돌려", "돌려놔", "돌려줘", "원래제목"].contains(where: t.contains) { return .revert(n) }
         if ["빼", "취소", "안할래", "버려", "하지마"].contains(where: t.contains) { return .reject(n) }
