@@ -11,8 +11,8 @@ enum JARVISRoom {
     /// 탭마다 바라보는 자리 (그림 폭 대비 시선 중심). 탭 순서와 같은 왼쪽→오른쪽.
     static func spot(for page: JARVISMobilePage) -> CGFloat {
         switch page {
-        case .alarm: 0.02      // 책장 쪽
-        case .calendar: 0.16   // 책상
+        case .calendar, .alarm: 0.02   // 책장 쪽 (일정·알람 한 탭)
+        case .letter: 0.17     // 책상 (레터를 쓰는 자리)
         case .core: 0.50       // 큰 창 가운데
         case .approval: 0.70   // 창밖 도시
         case .memory: 0.93     // 소파
@@ -23,8 +23,8 @@ enum JARVISRoom {
     /// 탭 위에 손글씨로 쓰는 그 자리의 이름 (코어는 인사말이 대신한다)
     static func place(for page: JARVISMobilePage) -> String? {
         switch page {
-        case .alarm: "책장 옆, 아침을 맡아 둔 자리"
-        case .calendar: "책상 위에 펼친 오늘"
+        case .calendar, .alarm: "책장 옆, 하루를 맡아 둔 자리"
+        case .letter: "책상 위, 오늘의 레터"
         case .approval: "창밖, 내보낼 것들"
         case .memory: "쉬어 가는 곳, 쌓인 기억"
         default: nil

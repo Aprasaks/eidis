@@ -38,6 +38,7 @@
 		BBAA00000000000000002012 /* room_dusk.jpg in Resources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000003012 /* room_dusk.jpg */; };
 		BBAA00000000000000002013 /* room_night.jpg in Resources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000003013 /* room_night.jpg */; };
 		BBAA00000000000000002014 /* NanumPenScript.ttf in Resources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000003014 /* NanumPenScript.ttf */; };
+		BBAA00000000000000001041 /* JARVISLetterTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000000041 /* JARVISLetterTabView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -99,6 +100,7 @@
 		BBAA00000000000000003012 /* room_dusk.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = room_dusk.jpg; sourceTree = "<group>"; };
 		BBAA00000000000000003013 /* room_night.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = room_night.jpg; sourceTree = "<group>"; };
 		BBAA00000000000000003014 /* NanumPenScript.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = NanumPenScript.ttf; sourceTree = "<group>"; };
+		BBAA00000000000000000041 /* JARVISLetterTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JARVISLetterTabView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -158,6 +160,7 @@
 				BBAA0000000000000000A007 /* JARVISPush.swift */,
 				BBAA0000000000000000A0F1 /* JARVISMemoryTabView.swift */,
 				BBAA00000000000000000040 /* JARVISRoomBackdrop.swift */,
+				BBAA00000000000000000041 /* JARVISLetterTabView.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -267,6 +270,7 @@
 				BBAA0000000000000000B005 /* JARVISPush.swift in Sources */,
 				BBAA0000000000000000B0F1 /* JARVISMemoryTabView.swift in Sources */,
 				BBAA00000000000000001040 /* JARVISRoomBackdrop.swift in Sources */,
+				BBAA00000000000000001041 /* JARVISLetterTabView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

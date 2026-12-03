@@ -3,7 +3,7 @@ import SwiftUI
 /// Touch and voice both navigate to the same real data surfaces.
 /// A view being available never implies that the Mac data is connected.
 enum JARVISMobilePage: String, CaseIterable, Identifiable {
-    case core, dashboard, alarm, calendar, approval, memory, stocks, projects, knowledge, social, news, system
+    case core, dashboard, alarm, calendar, letter, approval, memory, stocks, projects, knowledge, social, news, system
 
     var id: String { rawValue }
 
@@ -29,6 +29,7 @@ enum JARVISMobilePage: String, CaseIterable, Identifiable {
         case .core: "코어"
         case .dashboard: "전체 현황"
         case .calendar: "일정"
+        case .letter: "레터"
         case .alarm: "알람"
         case .approval: "승인"
         case .memory: "기억"
@@ -46,6 +47,7 @@ enum JARVISMobilePage: String, CaseIterable, Identifiable {
         case .core: "circle.hexagongrid"
         case .dashboard: "square.grid.2x2"
         case .calendar: "calendar"
+        case .letter: "envelope.open"
         case .alarm: "alarm"
         case .approval: "checkmark.seal"
         case .memory: "brain.head.profile"
@@ -63,6 +65,7 @@ enum JARVISMobilePage: String, CaseIterable, Identifiable {
         case .core: "금빛 코어와 대화"
         case .dashboard: "전체 정보를 한눈에"
         case .calendar: "EIDIS 자체 일정"
+        case .letter: "DECHIVE LETTER 구독자·자동 편집"
         case .alarm: "이디스 기상 알람"
         case .approval: "승인 기다리는 게시물"
         case .memory: "기획서와 주식"
@@ -80,6 +83,7 @@ enum JARVISMobilePage: String, CaseIterable, Identifiable {
         case .core: "아이폰 이디스에서 직접 실행"
         case .dashboard: "맥 데이터 연결 준비 중"
         case .calendar: "EIDIS 자체 일정 저장소 · 이 아이폰"
+        case .letter: "맥 이디스 레터 보드 · 읽기 전용"
         case .alarm: "EIDIS 자체 알람 · iPhone 시스템"
         case .approval: "SNS 캐러셀 · 지식 글 승인"
         case .memory: "맥 이디스 기획서 · 주식"
@@ -115,6 +119,9 @@ enum JARVISMobilePage: String, CaseIterable, Identifiable {
         if ["캘린더", "일정", "스케줄", "약속"].contains(where: text.contains) {
             return .calendar
         }
+        if ["레터", "뉴스레터", "letter", "구독자"].contains(where: text.contains) {
+            return .letter
+        }
         if ["승인", "검토할", "결재"].contains(where: text.contains) {
             return .approval
         }
@@ -149,6 +156,7 @@ enum JARVISMobilePage: String, CaseIterable, Identifiable {
         case .projects: return "DECHIVE, 프로젝트 화면을 열었어요. 확인 가능한 기록을 불러올게요."
         case .calendar: return "DECHIVE, 이디스 캘린더를 열었어요. 저장된 일정과 새 일정을 확인할 수 있어요."
         case .alarm: return "DECHIVE, 이디스 알람을 열었어요. 원하는 시각을 설정하고 저장해 주세요."
+        case .letter: return "DECHIVE, 레터 화면을 열었어요. 맥 이디스에서 구독자와 오늘 자동 편집 현황을 받아올게요."
         case .approval: return "DECHIVE, 승인 화면을 열었어요. 맥 이디스가 만든 게시물을 확인할게요."
         case .social: return "DECHIVE, SNS 화면을 열었어요. 맥 이디스가 만든 캐러셀을 확인할게요."
         default: return "DECHIVE, \(title) 화면을 열었어요. 맥 이디스가 아직 연결되지 않아 실제 데이터는 표시하지 않았어요."

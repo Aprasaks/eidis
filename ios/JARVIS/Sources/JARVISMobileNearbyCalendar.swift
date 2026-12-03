@@ -412,6 +412,40 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
         }
     }
 
+    // MARK: 레터 탭 (Mac: JarvisLetterRemote.swift · 읽기 전용)
+
+    @Published private(set) var letterSnapshot: JARVISLetterSnapshot? = JARVISLetterCache.load()?.snapshot
+    @Published private(set) var letterReceivedAt: Date? = JARVISLetterCache.load()?.receivedAt
+    @Published private(set) var letterLoading = false
+    @Published private(set) var letterStatus = JARVISLetterCache.load().map {
+        "폰에 저장된 레터 현황 · \($0.receivedAt.formatted(.dateTime.month().day().hour().minute()))"
+    } ?? "레터 현황 확인 전"
+
+    func refreshLetter() {
+        guard !letterLoading else { return }
+        guard connected || remembered else { letterStatus = "맥북을 먼저 한 번 등록해 주세요"; return }
+        let id = UUID().uuidString
+        letterLoading = true
+        letterStatus = "레터 현황 불러오는 중"
+        sendToMac(["kind": "letterSnapshotRequest", "requestID": id], id: id, expect: "letterSnapshot", timeout: 35) { [weak self] data in
+            guard let self else { return }
+            self.letterLoading = false
+            guard let data, let snapshot = try? JSONDecoder().decode(JARVISLetterSnapshot.self, from: data) else {
+                if let at = self.letterReceivedAt {
+                    self.letterStatus = "맥 응답 없음 · 폰에 저장된 현황 (\(at.formatted(.dateTime.month().day().hour().minute())))"
+                } else {
+                    self.letterStatus = "맥북이 연결되면 레터 현황을 받아올게요"
+                }
+                return
+            }
+            let now = Date()
+            self.letterSnapshot = snapshot
+            self.letterReceivedAt = now
+            JARVISLetterCache.save(snapshot, at: now)
+            self.letterStatus = "맥 이디스 레터 보드 · \(now.formatted(.dateTime.hour().minute())) 받음"
+        }
+    }
+
     // MARK: 승인 탭 · 기억 후보 (Mac: JarvisPhoneLearning.swift · P7 M3)
 
     @Published private(set) var learningPending: [JARVISLearningCandidate] = []
@@ -881,7 +915,7 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
         }
         guard connected, trustedPeer == peer else { return }
         // SNS 응답: 기다리던 requestID일 때만 전달한다.
-        if kind == "socialSnapshot" || kind == "socialApprovalResult" || kind == "pushRegistered" || kind == "planDocs" || kind == "chatReply" || kind == "stockSnapshot" || kind == "learningReply" || kind == "snsPauseReply" || kind == "wikiReply" {
+        if kind == "socialSnapshot" || kind == "socialApprovalResult" || kind == "pushRegistered" || kind == "planDocs" || kind == "chatReply" || kind == "stockSnapshot" || kind == "learningReply" || kind == "snsPauseReply" || kind == "wikiReply" || kind == "letterSnapshot" {
             if let id = object["requestID"] as? String { deliverMacReply(id, data) }
             return
         }
