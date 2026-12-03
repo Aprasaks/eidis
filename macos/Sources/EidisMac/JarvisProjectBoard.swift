@@ -290,25 +290,24 @@ final class JarvisProjectBoard: ObservableObject {
         let runState = run?["state"] as? String
         let runOK = runState == "done" && (run?["exitCode"] as? Int ?? 1) == 0
         let subs = await letterSubscribers()
-        s.big = subs.map { "\($0.active)" } ?? "\(articles)"
-        s.sub = subs.map { "명 구독 중" + ($0.week > 0 ? " · 이번 주 +\($0.week)" : "") } ?? "편의 승인 기사"
-        s.metrics = [["승인 기사", "\(articles)"], ["발행호", "\(realIssues)"]] + (subs.map { [["구독자", "\($0.active)"]] } ?? [])
+        // 2026-12-03 DECHIVE: "레터 보여줘" → 창문에 구독자 수가 먼저 뜬다.
+        s.big = subs.map { "\($0.active)" } ?? "–"
+        s.sub = subs.map { "명 구독 중" + ($0.week > 0 ? " · 이번 주 +\($0.week)" : "") } ?? "구독자 수를 못 읽음"
+        s.metrics = (subs.map { [["구독자", "\($0.active)"], ["이번 주", "+\($0.week)"]] } ?? [["구독자", "–"]])
+            + [["게시 기사", "\(articles)"], ["발행호", "\(realIssues)"]]
+        s.rows.append(["구독자", subs.map { "\($0.active)명" } ?? "숫자를 못 읽음",
+                       subs.map { $0.week > 0 ? "이번 주 +\($0.week)" : "" } ?? "통계 비밀 값 확인 필요", subs == nil ? "down" : ""])
         s.rows.append(["오늘 자동 편집", run == nil ? "아직 안 돌았어요" : (runOK ? "성공" : "확인 필요"),
                        (run?["summary"] as? String).map { String($0.prefix(30)) } ?? "", runOK || run == nil ? "" : "down"])
-        s.rows.append(["발행호", realIssues == 0 ? "아직 0호" : "\(realIssues)호", realIssues == 0 ? "시험 발송본만 있음" : "", realIssues == 0 ? "down" : ""])
-        if subs == nil { s.rows.append(["구독자", "숫자를 못 읽음", "통계 비밀 값 확인 필요", "down"]) }
-        // 레터는 목록 페이지가 첫 화면이다 (/reports, /issues 목록 주소는 없다)
+        s.rows.append(["발행호", realIssues == 0 ? "아직 0호" : "\(realIssues)호", "", realIssues == 0 ? "down" : ""])
         s.links["오늘 자동 편집"] = "https://letter.dechive.app/"
-        s.rows.append(["방문자", "아직 측정 안 함", "통계 장치 없음", "down"])
-        if realIssues == 0 {
-            s.insight = "기사가 \(articles)편 쌓였는데 아직 구독자에게 나간 호가 없어요." + (subs.map { " 구독자 \($0.active)명이 기다리고 있어요." } ?? "")
-            s.next = "이번 주 기사로 1호 묶기 (발송은 DECHIVE가 직접)"
-            s.spoken = "DECHIVE, 레터는 승인 기사가 \(articles)편 쌓였는데 아직 1호를 안 보냈어요." + (subs.map { " 구독자는 \($0.active)명이에요." } ?? "") + " 이번 주 기사로 1호를 묶어 볼까요? 발송 버튼은 DECHIVE가 직접 누르면 돼요."
-        } else {
-            s.insight = "지금까지 \(realIssues)호 발행, 승인 기사 \(articles)편."
-            s.next = runOK ? "다음 호에 넣을 기사 고르기" : "오늘 자동 편집 기록 확인하기"
-            s.spoken = "DECHIVE, 레터는 \(realIssues)호까지 나갔고 승인 기사는 \(articles)편이에요." + (runOK ? " 오늘 자동 편집도 잘 끝났어요." : " 오늘 자동 편집은 확인이 필요해요.")
-        }
+        let head = subs.map { "구독자 \($0.active)명" + ($0.week > 0 ? ", 이번 주에 \($0.week)명 늘었어요." : "이에요.") }
+            ?? "구독자 수를 읽지 못했어요."
+        s.insight = head
+        s.say = head
+        let editNote = run == nil ? "" : (runOK ? " 오늘 자동 편집은 잘 끝났어요." : " 오늘 자동 편집은 확인이 필요해요.")
+        s.next = run != nil && !runOK ? "오늘 자동 편집 기록 확인하기" : (realIssues == 0 ? "첫 호 묶기 (발송은 DECHIVE가 직접)" : "다음 호에 넣을 기사 고르기")
+        s.spoken = "DECHIVE, 레터 " + head + " 게시 기사는 \(articles)편, 발행호는 \(realIssues)호예요." + editNote
         return s
     }
 
