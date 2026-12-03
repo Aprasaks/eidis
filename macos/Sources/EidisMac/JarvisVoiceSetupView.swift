@@ -183,11 +183,11 @@ struct JarvisVoiceSetupView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
             Text("DECHIVE · 내 목소리 만들기")
-                .font(.system(size: 23, weight: .semibold))
+                .font(.eidis(size: 23, weight: .semibold))
             Text("네 목소리를 참고해 조금 더 낮고 차분한 DECHIVE 목소리를 로컬에서 생성해 봅니다.")
                 .foregroundStyle(.secondary)
             Text("읽을 문장")
-                .font(.headline)
+                .font(.eidis(.headline))
             Text(JarvisVoiceCloneSetup.recordingScript)
                 .padding(13)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -204,7 +204,7 @@ struct JarvisVoiceSetupView: View {
                     .disabled(voice.referenceURL == nil || voice.isRecording)
             }
             Text("참조 음성에서 실제로 말한 문장 (녹음했다면 자동 입력됨)")
-                .font(.headline)
+                .font(.eidis(.headline))
             TextEditor(text: $voice.referenceText)
                 .frame(height: 72)
                 .border(.gray.opacity(0.25))
@@ -220,10 +220,10 @@ struct JarvisVoiceSetupView: View {
                     .disabled(voice.generatedURL == nil)
             }
             Text(voice.status)
-                .font(.system(size: 12))
+                .font(.eidis(size: 12))
                 .foregroundStyle(voice.isGenerating ? .orange : .secondary)
             Text("음성 파일은 Mac에만 저장됩니다. 사용자가 직접 녹음 버튼을 누르지 않으면 마이크는 실행되지 않습니다. 생성 결과를 듣고 승인하기 전에는 기존 DECHIVE의 음성이 바뀌지 않습니다.")
-                .font(.system(size: 11))
+                .font(.eidis(size: 11))
                 .foregroundStyle(.secondary)
             Spacer(minLength: 0)
         }

@@ -675,9 +675,9 @@ struct ApprovedProjectsPanel: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 5) {
                         Text("DECHIVE의 업무 실행실")
-                            .font(.title3.weight(.medium))
+                            .font(.eidis(.title3).weight(.medium))
                         Text("프로젝트 기록 → 작업 제안 → 사용자 승인 → 읽기 전용 실행 → 근거 보고")
-                            .font(.caption)
+                            .font(.eidis(.caption))
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -722,7 +722,7 @@ struct ApprovedProjectsPanel: View {
                                 localEvidence: work.localEvidence[selected.id])
                             HStack {
                                 Text("지금 이어서 할 일을 한눈에")
-                                    .font(.subheadline.weight(.medium))
+                                    .font(.eidis(.subheadline).weight(.medium))
                                 Spacer()
                                 Button("인수인계 내용 복사") {
                                     NSPasteboard.general.clearContents()
@@ -731,11 +731,11 @@ struct ApprovedProjectsPanel: View {
                                 .help("선택한 프로젝트 기록을 클립보드에 복사합니다. 복사된 내용에는 작업 이름과 목표가 포함됩니다.")
                             }
                             Text(summary.body)
-                                .font(.system(size: 12, design: .monospaced))
+                                .font(.eidis(size: 12, design: .monospaced))
                                 .textSelection(.enabled)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Text("조회 기록은 작성 당시의 스냅샷입니다. 이 요약을 열거나 복사해도 Git·GitHub·AWS 조회나 배포를 실행하지 않습니다.")
-                                .font(.caption)
+                                .font(.eidis(.caption))
                                 .foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -744,7 +744,7 @@ struct ApprovedProjectsPanel: View {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(alignment: .center) {
                                 Text("저장된 작업·마지막 Git 조회를 바탕으로 다음 확인 행동을 설명합니다.")
-                                    .font(.caption)
+                                    .font(.eidis(.caption))
                                 Spacer()
                                 Button("AI로 제안받기") {
                                     suggestLocalNextStep(for: selected)
@@ -752,7 +752,7 @@ struct ApprovedProjectsPanel: View {
                                 .disabled(localPlanBusy || work.busy || selected.nextTasks.isEmpty)
                             }
                             Text(JarvisLocalPlanning.availabilityDescription())
-                                .font(.caption)
+                                .font(.eidis(.caption))
                                 .foregroundStyle(.secondary)
                             if localPlanBusy {
                                 ProgressView("Mac 로컬 모델이 생각하는 중")
@@ -762,14 +762,14 @@ struct ApprovedProjectsPanel: View {
                                localPlan.snapshot.projectId == selected.id,
                                localPlan.snapshot.stillMatches(selected) {
                                 Text("고정된 작업: #\(localPlan.snapshot.taskId) · \(localPlan.snapshot.taskTitle)")
-                                    .font(.subheadline.weight(.medium))
+                                    .font(.eidis(.subheadline).weight(.medium))
                                 Text("모델에 제공한 자료: 사용자 작업 기록, 이전 인수인계, 마지막 수동 Git 스냅샷" +
                                      (localPlan.snapshot.sourceIncludesOpenedNote
                                       ? ", 이 작업에서 직접 연 메모 일부" : ""))
-                                    .font(.caption)
+                                    .font(.eidis(.caption))
                                     .foregroundStyle(.secondary)
                                 Text(localPlan.suggestion)
-                                    .font(.callout)
+                                    .font(.eidis(.callout))
                                     .textSelection(.enabled)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 HStack {
@@ -788,10 +788,10 @@ struct ApprovedProjectsPanel: View {
                                 }
                             }
                             Text(localPlanMessage)
-                                .font(.caption)
+                                .font(.eidis(.caption))
                                 .foregroundStyle(.secondary)
                             Text("읽기 전용 · 사용자가 버튼을 누를 때만 생성 · 외부 AI API/파일 수정/명령 실행/자동 배포 없음. AI 문장은 제안이며 사실 확인이 아닙니다.")
-                                .font(.caption)
+                                .font(.eidis(.caption))
                                 .foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -799,7 +799,7 @@ struct ApprovedProjectsPanel: View {
                     GroupBox("프로젝트 상태 · 로컬에 저장된 기록") {
                         VStack(alignment: .leading, spacing: 9) {
                             Text(selected.goal.isEmpty ? "목표 미입력" : selected.goal)
-                                .font(.callout)
+                                .font(.eidis(.callout))
                             Text("예정 \(selected.taskCounts.todo) · 진행 \(selected.taskCounts.doing) · 막힘 \(selected.taskCounts.blocked) · 완료 \(selected.taskCounts.done)")
                             if let last = selected.lastCheck {
                                 Text("마지막 GitHub 조회: \(last.checkedAt)")
@@ -809,25 +809,25 @@ struct ApprovedProjectsPanel: View {
                             }
                             if !selected.nextTasks.isEmpty {
                                 Text("다음 이어 할 일 · 사용자 기록")
-                                    .font(.subheadline.weight(.medium))
+                                    .font(.eidis(.subheadline).weight(.medium))
                                 ForEach(selected.nextTasks) { task in
                                     Text("• \(task.title) [\(WorkTaskState(rawValue: task.status)?.label ?? "미상")]")
-                                        .font(.caption)
+                                        .font(.eidis(.caption))
                                 }
                                 Text("위 순서는 진행 중 → 예정 순서이며, 자동으로 작업을 실행하거나 완료 판정하지 않습니다.")
-                                    .font(.caption)
+                                    .font(.eidis(.caption))
                                     .foregroundStyle(.secondary)
                             } else {
                                 Text("이어 할 일로 기록된 작업이 없습니다. 아래에서 직접 추가할 수 있어요.")
-                                    .font(.caption)
+                                    .font(.eidis(.caption))
                                     .foregroundStyle(.secondary)
                             }
                             if !selected.blockedTasks.isEmpty {
                                 Text("막힌 작업 · 사용자 기록")
-                                    .font(.subheadline.weight(.medium))
+                                    .font(.eidis(.subheadline).weight(.medium))
                                 ForEach(selected.blockedTasks) { task in
                                     Text("• \(task.title)")
-                                        .font(.caption)
+                                        .font(.eidis(.caption))
                                 }
                             }
                         }
@@ -836,11 +836,11 @@ struct ApprovedProjectsPanel: View {
                     GroupBox("다음 할 일 시작 · 승인 후 로컬 작업 상태 기록") {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("최근 등록된 미완료 작업 중 진행 중인 작업을 먼저 보여줍니다. 순서는 자동 우선순위 판단이 아닙니다.")
-                                .font(.caption)
+                                .font(.eidis(.caption))
                                 .foregroundStyle(.secondary)
                             if selected.nextTasks.isEmpty {
                                 Text("시작할 작업이 없습니다. 아래에 예정 작업을 추가해 주세요.")
-                                    .font(.caption)
+                                    .font(.eidis(.caption))
                                     .foregroundStyle(.secondary)
                             }
                             ForEach(selected.nextTasks) { task in
@@ -856,7 +856,7 @@ struct ApprovedProjectsPanel: View {
                                         .disabled(work.busy)
                                     } else {
                                         Text("진행 중으로 기록됨")
-                                            .font(.caption)
+                                            .font(.eidis(.caption))
                                             .foregroundStyle(.secondary)
                                         Button("작업 공간 열기 제안") {
                                             taskWorkspaceRequest = JarvisWorkspaceCommand(
@@ -894,7 +894,7 @@ struct ApprovedProjectsPanel: View {
                             }
                             if let taskStartProposal {
                                 Text(taskStartProposal.explanation)
-                                    .font(.caption)
+                                    .font(.eidis(.caption))
                                     .textSelection(.enabled)
                                 Button("시작 승인 화면") {
                                     taskStartConfirmationVisible = true
@@ -902,7 +902,7 @@ struct ApprovedProjectsPanel: View {
                                 .disabled(work.busy)
                             }
                             Text("작업 시작을 승인해도 코드 변경·커밋·배포는 자동 실행되지 않습니다.")
-                                .font(.caption)
+                                .font(.eidis(.caption))
                                 .foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -934,17 +934,17 @@ struct ApprovedProjectsPanel: View {
                             }
                             if selected.tasks.isEmpty {
                                 Text("기록된 작업이 없습니다. 먼저 한 가지를 입력해 주세요.")
-                                    .font(.caption)
+                                    .font(.eidis(.caption))
                                     .foregroundStyle(.secondary)
                             }
                             ForEach(selected.tasks) { task in
                                 HStack(alignment: .center, spacing: 10) {
                                     Text(task.title)
-                                        .font(.callout)
+                                        .font(.eidis(.callout))
                                         .lineLimit(2)
                                     Spacer()
                                     Text(WorkTaskState(rawValue: task.status)?.label ?? "미상")
-                                        .font(.caption)
+                                        .font(.eidis(.caption))
                                         .foregroundStyle(.secondary)
                                     Button("메모 보기") {
                                         taskNoteTaskId = task.id
@@ -977,7 +977,7 @@ struct ApprovedProjectsPanel: View {
                                 Divider()
                             }
                             Text("완료·막힘은 내가 기록하는 상태야. GitHub 조회나 AWS 배포 성공 여부와 자동으로 연결하지 않아.")
-                                .font(.caption)
+                                .font(.eidis(.caption))
                                 .foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -985,7 +985,7 @@ struct ApprovedProjectsPanel: View {
                     GroupBox("Mac 코드 상태 · 사용자가 선택한 로컬 Git 저장소") {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("연결된 프로젝트 폴더는 이 Mac의 앱 설정에만 저장합니다. 실제 코드는 확인 버튼을 눌렀을 때만 읽습니다.")
-                                .font(.caption)
+                                .font(.eidis(.caption))
                                 .foregroundStyle(.secondary)
                             HStack(spacing: 8) {
                                 Button(work.localFolder(projectId: selected.id) == nil
@@ -1004,11 +1004,11 @@ struct ApprovedProjectsPanel: View {
                             }
                             if let linked = work.localFolder(projectId: selected.id) {
                                 Text("연결된 폴더: \(linked)")
-                                    .font(.caption)
+                                    .font(.eidis(.caption))
                                     .textSelection(.enabled)
                             } else {
                                 Text("연결된 Mac 폴더 없음")
-                                    .font(.caption)
+                                    .font(.eidis(.caption))
                                     .foregroundStyle(.secondary)
                             }
                             if let evidence = work.localEvidence[selected.id] {
@@ -1017,21 +1017,21 @@ struct ApprovedProjectsPanel: View {
                                     .textSelection(.enabled)
                                 Text("Git 추적 변경 항목: \(evidence.changedTrackedEntries)개 · 미추적 항목: \(evidence.untrackedEntries)개")
                                 Text("확인 시각: \(evidence.checkedAt.formatted(date: .abbreviated, time: .standard))")
-                                    .font(.caption)
+                                    .font(.eidis(.caption))
                                 Text(evidence.isDirty
                                      ? "로컬 작업 폴더에 변경 항목이 있습니다. 자동 커밋하지 않았습니다."
                                      : "Git status 기준 변경 항목이 없습니다. 배포·원격 동기화 완료를 의미하지 않습니다.")
-                                    .font(.caption)
+                                    .font(.eidis(.caption))
                                     .foregroundStyle(.secondary)
                             }
                             if let message = work.localMessages[selected.id] {
                                 Text(message)
-                                    .font(.caption)
+                                    .font(.eidis(.caption))
                                     .foregroundStyle(.secondary)
                                     .textSelection(.enabled)
                             }
                             Text("GitHub 원격 기록과 Mac 로컬 코드는 서로 다를 수 있습니다. 파일 내용·파일명은 표시·업로드하지 않습니다.")
-                                .font(.caption)
+                                .font(.eidis(.caption))
                                 .foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1047,18 +1047,18 @@ struct ApprovedProjectsPanel: View {
                     GroupBox("작업 실행 메모 · 미리보기 후 새 파일 1회 저장") {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("실제로 연결한 Git 폴더 안의 .jarvis/notes에 Markdown 파일을 만듭니다. Git 커밋·푸시·코드 실행은 하지 않습니다. 민감한 정보를 입력하지 마세요.")
-                                .font(.caption)
+                                .font(.eidis(.caption))
                                 .foregroundStyle(.secondary)
                             if work.localFolder(projectId: selected.id) == nil {
                                 Text("먼저 위에서 Git 폴더 연결을 직접 선택해 주세요.")
-                                    .font(.caption)
+                                    .font(.eidis(.caption))
                                     .foregroundStyle(.secondary)
                             }
                             if let noteTask = selected.tasks.first(where: {
                                 $0.id == taskNoteTaskId
                             }) {
                                 Text("선택한 작업: \\(noteTask.title)")
-                                    .font(.subheadline.weight(.medium))
+                                    .font(.eidis(.subheadline).weight(.medium))
                                 Button("이 작업의 저장된 메모 목록 새로 읽기") {
                                     Task {
                                         await work.loadSavedNotes(
@@ -1071,7 +1071,7 @@ struct ApprovedProjectsPanel: View {
                                     ForEach(work.savedNotes) { saved in
                                         HStack {
                                             Text(saved.filename)
-                                                .font(.caption.monospaced())
+                                                .font(.eidis(.caption).monospaced())
                                                 .textSelection(.enabled)
                                             Spacer()
                                             Button("내용 읽기") {
@@ -1092,7 +1092,7 @@ struct ApprovedProjectsPanel: View {
                                     if !work.savedNoteText.isEmpty {
                                         ScrollView {
                                             Text(work.savedNoteText)
-                                                .font(.system(size: 12, design: .monospaced))
+                                                .font(.eidis(size: 12, design: .monospaced))
                                                 .textSelection(.enabled)
                                                 .frame(maxWidth: .infinity, alignment: .leading)
                                         }
@@ -1113,12 +1113,12 @@ struct ApprovedProjectsPanel: View {
                                     revisionSourceTaskId == noteTask.id &&
                                     !revisionSourceFilename.isEmpty {
                                     Text("원본 보존 · 수정본 새 파일 저장")
-                                        .font(.subheadline.weight(.medium))
+                                        .font(.eidis(.subheadline).weight(.medium))
                                     Text("원본: \\(revisionSourceFilename)")
-                                        .font(.caption.monospaced())
+                                        .font(.eidis(.caption).monospaced())
                                         .textSelection(.enabled)
                                     TextEditor(text: $revisionDraft)
-                                        .font(.system(size: 12, design: .monospaced))
+                                        .font(.eidis(size: 12, design: .monospaced))
                                         .frame(height: 200)
                                         .border(.gray.opacity(0.4))
                                         .onChange(of: revisionDraft) { _, _ in
@@ -1138,11 +1138,11 @@ struct ApprovedProjectsPanel: View {
                                               revisionDraft.utf8.count > 16_000)
                                     if let revisionProposal {
                                         Text(revisionProposal.explanation)
-                                            .font(.caption)
+                                            .font(.eidis(.caption))
                                             .textSelection(.enabled)
                                         ScrollView {
                                             Text(revisionProposal.preview)
-                                                .font(.system(size: 12, design: .monospaced))
+                                                .font(.eidis(size: 12, design: .monospaced))
                                                 .textSelection(.enabled)
                                                 .frame(maxWidth: .infinity, alignment: .leading)
                                         }
@@ -1157,17 +1157,17 @@ struct ApprovedProjectsPanel: View {
                                    receipt.projectId == selected.id,
                                    receipt.taskId == noteTask.id {
                                     Text(receipt.summary)
-                                        .font(.caption)
+                                        .font(.eidis(.caption))
                                         .textSelection(.enabled)
                                 }
                                 if !work.savedNoteMessage.isEmpty {
                                     Text(work.savedNoteMessage)
-                                        .font(.caption)
+                                        .font(.eidis(.caption))
                                         .foregroundStyle(.secondary)
                                 }
                                 if noteTask.status == "doing" || noteTask.status == "todo" {
                                     TextEditor(text: $taskNoteDraft)
-                                        .font(.system(size: 12, design: .monospaced))
+                                        .font(.eidis(size: 12, design: .monospaced))
                                         .frame(height: 140)
                                         .border(.gray.opacity(0.4))
                                         .onChange(of: taskNoteDraft) { _, _ in
@@ -1185,21 +1185,21 @@ struct ApprovedProjectsPanel: View {
                                               taskNoteDraft.count > 4000)
                                 } else {
                                     Text("완료·막힘으로 기록된 작업은 이전 메모 읽기만 지원합니다.")
-                                        .font(.caption)
+                                        .font(.eidis(.caption))
                                         .foregroundStyle(.secondary)
                                 }
                             } else {
                                 Text("위의 ‘다음 할 일 시작’에서 원하는 작업의 실행 메모를 눌러 주세요.")
-                                    .font(.caption)
+                                    .font(.eidis(.caption))
                                     .foregroundStyle(.secondary)
                             }
                             if let taskNoteProposal {
                                 Text(taskNoteProposal.explanation)
-                                    .font(.caption)
+                                    .font(.eidis(.caption))
                                     .textSelection(.enabled)
                                 ScrollView {
                                     Text(taskNoteProposal.preview)
-                                        .font(.system(size: 12, design: .monospaced))
+                                        .font(.eidis(size: 12, design: .monospaced))
                                         .textSelection(.enabled)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                 }
@@ -1211,7 +1211,7 @@ struct ApprovedProjectsPanel: View {
                             }
                             if let receipt = work.taskNoteReceipt, receipt.projectId == selected.id {
                                 Text(receipt.summary)
-                                    .font(.caption)
+                                    .font(.eidis(.caption))
                                     .textSelection(.enabled)
                             }
                         }
@@ -1220,9 +1220,9 @@ struct ApprovedProjectsPanel: View {
                     GroupBox("1단계 · 외부 작업 제안") {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("허용 작업: 공개 GitHub HEAD 및 Workflow 읽기")
-                                .font(.subheadline.weight(.medium))
+                                .font(.eidis(.subheadline).weight(.medium))
                             Text("실제 조회는 자동 실행되지 않습니다. 각 요청은 별도 승인 후 한 번만 실행됩니다.")
-                                .font(.caption)
+                                .font(.eidis(.caption))
                                 .foregroundStyle(.secondary)
                             Button("읽기 전용 작업 제안 만들기") {
                                 proposal = WorkCheckProposal.forProject(selected)
@@ -1231,7 +1231,7 @@ struct ApprovedProjectsPanel: View {
                             if let proposal {
                                 Text("대상: \(proposal.projectName)")
                                 Text(proposal.explanation)
-                                    .font(.caption)
+                                    .font(.eidis(.caption))
                                     .textSelection(.enabled)
                                 Button("이 작업 승인 화면 열기") {
                                     confirmationVisible = true
@@ -1248,12 +1248,12 @@ struct ApprovedProjectsPanel: View {
                 if work.busy { ProgressView("조회 중…") }
                 GroupBox("실행 결과 및 영수증") {
                     Text(work.status)
-                        .font(.callout)
+                        .font(.eidis(.callout))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Text("실행 도구는 GitHub 공개 저장소 읽기만 지원합니다. 프로젝트 작업 완료 판단, 코드 수정, AWS 배포나 변경은 하지 않습니다.")
-                    .font(.caption)
+                    .font(.eidis(.caption))
                     .foregroundStyle(.secondary)
             }
             .padding(22)

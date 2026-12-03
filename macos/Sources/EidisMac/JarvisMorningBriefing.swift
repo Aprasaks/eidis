@@ -141,22 +141,22 @@ struct JarvisMorningBriefingView: View {
             HStack {
                 VStack(alignment:.leading,spacing:4) {
                     Text("MORNING BRIEFING")
-                        .font(.system(size:11,weight:.semibold,design:.monospaced))
+                        .font(.eidis(size:11,weight:.semibold,design:.monospaced))
                         .foregroundStyle(.orange)
                     Text("오늘의 뉴스 · 최근 24시간")
-                        .font(.system(size:24,weight:.semibold))
+                        .font(.eidis(size:24,weight:.semibold))
                         .foregroundStyle(.white)
                 }
                 Spacer()
-                Button(action:close) {Image(systemName:"xmark.circle.fill").font(.system(size:20))}
+                Button(action:close) {Image(systemName:"xmark.circle.fill").font(.eidis(size:20))}
                     .buttonStyle(.plain).foregroundStyle(.white.opacity(0.65))
                     .accessibilityLabel("뉴스 브리핑 닫기")
             }
-            Text(notice).font(.system(size:12)).foregroundStyle(.orange)
+            Text(notice).font(.eidis(size:12)).foregroundStyle(.orange)
                 .fixedSize(horizontal:false,vertical:true)
             if let job {
                 Text("수집 \(localTime(job.result.collectedAt)) · 기간 \(localTime(job.result.windowStart)) ~ \(localTime(job.result.windowEnd))")
-                    .font(.system(size:10,design:.monospaced)).foregroundStyle(.white.opacity(0.67))
+                    .font(.eidis(size:10,design:.monospaced)).foregroundStyle(.white.opacity(0.67))
                 if job.pending {ProgressView().controlSize(.small).tint(.orange)}
                 ScrollView {
                     VStack(alignment:.leading,spacing:16) {
@@ -165,29 +165,29 @@ struct JarvisMorningBriefingView: View {
                             let feeds=job.feeds.filter{$0.category==category}
                             VStack(alignment:.leading,spacing:9) {
                                 HStack {
-                                    Text(category).font(.system(size:15,weight:.semibold)).foregroundStyle(.orange)
+                                    Text(category).font(.eidis(size:15,weight:.semibold)).foregroundStyle(.orange)
                                     Spacer()
-                                    Text("\(items.count)건").font(.system(size:11)).foregroundStyle(.white.opacity(0.55))
+                                    Text("\(items.count)건").font(.eidis(size:11)).foregroundStyle(.white.opacity(0.55))
                                 }
                                 if items.isEmpty {
                                     Text(job.pending ? "수집 중" :
                                         feeds.contains(where:{$0.state=="read"}) ? "등록 피드에서 해당 기간 자료 없음" : "출처 조회 미확인 또는 실패")
-                                        .font(.system(size:12)).foregroundStyle(.white.opacity(0.60))
+                                        .font(.eidis(size:12)).foregroundStyle(.white.opacity(0.60))
                                 }
                                 ForEach(items) {item in
                                     VStack(alignment:.leading,spacing:5) {
                                         if let url=URL(string:item.url),url.scheme=="https" {
                                             Link(destination:url) {
-                                                Text(item.title).font(.system(size:14,weight:.medium))
+                                                Text(item.title).font(.eidis(size:14,weight:.medium))
                                                     .foregroundStyle(.white).multilineTextAlignment(.leading)
                                             }
                                         } else {Text(item.title).foregroundStyle(.white)}
                                         if !item.excerpt.isEmpty && item.excerpt != item.title {
-                                            Text(item.excerpt).font(.system(size:11))
+                                            Text(item.excerpt).font(.eidis(size:11))
                                                 .foregroundStyle(.white.opacity(0.68)).lineLimit(3)
                                         }
                                         Text("\(item.publisher) · 발행처 표시 \(localTime(item.publishedAt)) · RSS 확인")
-                                            .font(.system(size:10)).foregroundStyle(.white.opacity(0.52))
+                                            .font(.eidis(size:10)).foregroundStyle(.white.opacity(0.52))
                                     }
                                     .frame(maxWidth:.infinity,alignment:.leading)
                                     .padding(10)
@@ -197,20 +197,20 @@ struct JarvisMorningBriefingView: View {
                         }
                         Divider()
                         Text("수집 출처 / 실제 상태")
-                            .font(.system(size:12,weight:.semibold)).foregroundStyle(.orange)
+                            .font(.eidis(size:12,weight:.semibold)).foregroundStyle(.orange)
                         ForEach(job.feeds) {feed in
                             HStack {
                                 Text("\(feed.name) · \(feed.category)").foregroundStyle(.white.opacity(0.8))
                                 Spacer()
                                 Text(feed.state=="read" ? "RSS 확인 · \(feed.eligible)건" : "조회 실패")
                                     .foregroundStyle(feed.state=="read" ? .green : .orange)
-                            }.font(.system(size:11))
+                            }.font(.eidis(size:11))
                         }
                     }.frame(maxWidth:.infinity,alignment:.leading)
                 }.scrollIndicators(.visible)
             } else { Spacer() }
             Text("발행처 RSS의 최신 제목·소개문입니다. 기사 전체 열람 또는 사실 검증 완료가 아니며, 보도 중요도를 평가한 순위가 아닙니다.")
-                .font(.system(size:10)).foregroundStyle(.white.opacity(0.55))
+                .font(.eidis(size:10)).foregroundStyle(.white.opacity(0.55))
                 .fixedSize(horizontal:false,vertical:true)
         }
         .padding(18)

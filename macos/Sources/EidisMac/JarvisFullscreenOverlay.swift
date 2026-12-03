@@ -441,7 +441,7 @@ private struct JarvisSummonedView: View {
                 .accessibilityIdentifier("jarvis-overlay-microphone")
                 TextField("이디스에게 이야기하기", text: $typedText)
                     .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 12))
+                    .font(.eidis(size: 12))
                     .focused($isInputFocused)
                     .onChange(of: isInputFocused) { _, focused in
                         dialogue.textInputFocused = focused
@@ -478,7 +478,7 @@ private struct JarvisSummonedView: View {
     private var diagnosticsPanel: some View {
         VStack(alignment: .leading, spacing: 9) {
             Label("SYSTEM / VOICE", systemImage: "terminal")
-                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .font(.eidis(size: 12, weight: .semibold, design: .monospaced))
             Text(dialogue.status)
             if !dialogue.activeMicrophone.isEmpty {
                 Text(dialogue.activeMicrophone)
@@ -490,7 +490,7 @@ private struct JarvisSummonedView: View {
             }
             voicePauseMenu
         }
-        .font(.system(size: 11, design: .monospaced))
+        .font(.eidis(size: 11, design: .monospaced))
         .padding(16)
         .frame(width: 340, alignment: .leading)
     }
@@ -521,7 +521,7 @@ private struct JarvisSummonedView: View {
             Text(dialogue.autoTurnEnabled ?
                 "자동 \(dialogue.silenceWaitSeconds.formatted(.number.precision(.fractionLength(1))))초" :
                 "수동")
-                .font(.system(size: 9, weight: .medium))
+                .font(.eidis(size: 9, weight: .medium))
                 .foregroundStyle(.orange.opacity(0.87))
         }
         .menuStyle(.borderlessButton)
@@ -540,10 +540,10 @@ private struct JarvisSummonedView: View {
                                          center: .center, startRadius: 0, endRadius: 7))
                     .frame(width: 14, height: 14)
                 Text(browser.title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.eidis(size: 14, weight: .semibold))
                     .foregroundStyle(ink.opacity(0.85))
                 Text(browser.pageTitle.isEmpty ? (browser.currentURL?.host ?? "") : browser.pageTitle)
-                    .font(.system(size: 13))
+                    .font(.eidis(size: 13))
                     .foregroundStyle(ink.opacity(0.55))
                     .lineLimit(1)
                 Spacer(minLength: 8)
@@ -558,7 +558,7 @@ private struct JarvisSummonedView: View {
             .padding(.horizontal, 18)
             .frame(height: 46)
             if let error = browser.errorText {
-                Text(error).font(.system(size: 13)).foregroundStyle(ink).padding(10)
+                Text(error).font(.eidis(size: 13)).foregroundStyle(ink).padding(10)
             }
             JarvisEmbeddedBrowser(browser: browser, url: url)
                 .background(Color.white)

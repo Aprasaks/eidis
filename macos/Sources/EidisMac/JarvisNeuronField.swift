@@ -114,14 +114,14 @@ enum JarvisNeuronShapes {
         frame.stroke()
         let headSize = min(H * 0.24, W * 0.16)
         let head = NSAttributedString(string: t.headline, attributes: [
-            .font: NSFont.systemFont(ofSize: headSize, weight: .heavy), .foregroundColor: NSColor.white])
+            .font: EidisFont.ns(size: headSize), .foregroundColor: NSColor.white])
         head.draw(at: NSPoint(x: W * 0.08, y: H * 0.12))
         let lineSize = max(9, headSize * 0.30)
         for (i, line) in t.lines.prefix(4).enumerated() {
             let y = H * 0.12 + headSize * 1.35 + CGFloat(i) * lineSize * 1.9
             guard y < H - lineSize * 2 else { break }
             NSAttributedString(string: line, attributes: [
-                .font: NSFont.systemFont(ofSize: lineSize, weight: .bold), .foregroundColor: NSColor.white])
+                .font: EidisFont.ns(size: lineSize), .foregroundColor: NSColor.white])
                 .draw(at: NSPoint(x: W * 0.08, y: y))
         }
         NSGraphicsContext.restoreGraphicsState()

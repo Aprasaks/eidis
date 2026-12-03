@@ -42,7 +42,7 @@ struct JarvisCoreAura: View {
                         .stroke(activity.color.opacity(0.18 + 0.22 * pulse), lineWidth: 1)
                         .frame(width: size * (0.98 + 0.03 * pulse), height: size * (0.98 + 0.03 * pulse))
                     Text(activity.label)
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .font(.eidis(size: 11, weight: .semibold, design: .monospaced))
                         .tracking(1.1)
                         .foregroundStyle(activity.color)
                         .padding(.horizontal, 10).padding(.vertical, 4)

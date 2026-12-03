@@ -488,13 +488,13 @@ struct JarvisStockBoardView:View {
     }
     private func row(_ name:String,_ symbol:String,_ price:String,_ currency:String,_ time:String,_ rate:String?=nil,_ volume:String?=nil)->some View {
         HStack(spacing:10){
-            VStack(alignment:.leading){Text(name).font(.system(size:15,weight:.medium));Text(symbol).font(.caption).foregroundStyle(.white.opacity(0.55))}
+            VStack(alignment:.leading){Text(name).font(.eidis(size:15,weight:.medium));Text(symbol).font(.eidis(.caption)).foregroundStyle(.white.opacity(0.55))}
             Spacer()
             VStack(alignment:.trailing){
-                Text(price+" "+currency).font(.system(size:18,weight:.semibold,design:.monospaced))
-                Text(time).font(.system(size:10)).foregroundStyle(.white.opacity(0.65))
+                Text(price+" "+currency).font(.eidis(size:18,weight:.semibold,design:.monospaced))
+                Text(time).font(.eidis(size:10)).foregroundStyle(.white.opacity(0.65))
                 if let rate,let n=Double(rate),n.isFinite{Text(String(format:"%+.2f%%",n*100)).foregroundStyle(n>=0 ? .red:.cyan)}
-                if let volume{Text("거래량 "+volume).font(.caption)}
+                if let volume{Text("거래량 "+volume).font(.eidis(.caption))}
             }
         }.padding(10).background(.white.opacity(0.04),in:RoundedRectangle(cornerRadius:8))
     }
@@ -524,31 +524,31 @@ struct JarvisStockBoardView:View {
             Task { await model.selectTopChart(item.symbol) }
         } label: {
             HStack(spacing:8) {
-                Text(String(item.rank)).font(.system(size:12,weight:.semibold,design:.monospaced))
+                Text(String(item.rank)).font(.eidis(size:12,weight:.semibold,design:.monospaced))
                     .foregroundStyle(.orange).frame(width:18,alignment:.leading)
                 VStack(alignment:.leading,spacing:2) {
                     Text(model.names[item.symbol] ?? item.symbol)
-                        .font(.system(size:12,weight:.medium)).lineLimit(1)
-                    Text(item.symbol).font(.system(size:10,design:.monospaced))
+                        .font(.eidis(size:12,weight:.medium)).lineLimit(1)
+                    Text(item.symbol).font(.eidis(size:10,design:.monospaced))
                         .foregroundStyle(.white.opacity(0.52))
                     if model.topMetric == .value || model.topMetric == .volume {
                         Text(model.topMetric == .value ?
                              "대금 " + topAmountLabel(item.tradingAmount,currency:item.currency) :
                              "거래량 " + (item.tradingVolume ?? "미확인"))
-                            .font(.system(size:9,design:.monospaced))
+                            .font(.eidis(size:9,design:.monospaced))
                             .foregroundStyle(.white.opacity(0.47)).lineLimit(1)
                     }
                 }
                 Spacer(minLength:3)
                 VStack(alignment:.trailing,spacing:2) {
                     Text(topPriceLabel(item.price.lastPrice,currency:item.currency))
-                        .font(.system(size:12,weight:.semibold,design:.monospaced))
+                        .font(.eidis(size:12,weight:.semibold,design:.monospaced))
                         .lineLimit(1).minimumScaleFactor(0.75)
                     if let rate=item.price.changeRate, let value=Double(rate),value.isFinite {
                         Text(String(format:"%+.2f%%",value*100))
-                            .font(.system(size:11,weight:.medium,design:.monospaced))
+                            .font(.eidis(size:11,weight:.medium,design:.monospaced))
                             .foregroundStyle(value >= 0 ? .red : .cyan)
-                    } else {Text("등락률 미확인").font(.system(size:10)).foregroundStyle(.gray)}
+                    } else {Text("등락률 미확인").font(.eidis(size:10)).foregroundStyle(.gray)}
                 }
             }
             .padding(.horizontal,10).padding(.vertical,7)
@@ -564,18 +564,18 @@ struct JarvisStockBoardView:View {
         VStack(alignment:.leading,spacing:6) {
             HStack {
                 Text(country == "KR" ? "대한민국 TOP 10" : "미국 TOP 10")
-                    .font(.system(size:16,weight:.semibold))
+                    .font(.eidis(size:16,weight:.semibold))
                 Spacer()
                 Text("\(rows.count) / 10")
-                    .font(.system(size:10,design:.monospaced)).foregroundStyle(.orange)
+                    .font(.eidis(size:10,design:.monospaced)).foregroundStyle(.orange)
             }
             Text(model.topTimes[country].map{"집계 "+format($0)} ?? "집계 시각 확인 필요")
-                .font(.system(size:10)).foregroundStyle(.white.opacity(0.55))
+                .font(.eidis(size:10)).foregroundStyle(.white.opacity(0.55))
             if let problem=model.topProblems[country] {
-                Text(problem).font(.caption).foregroundStyle(.orange).padding(.vertical,12)
+                Text(problem).font(.eidis(.caption)).foregroundStyle(.orange).padding(.vertical,12)
             } else if rows.isEmpty {
                 Text(model.busy ? "공식 순위를 불러오는 중…" : "조회된 순위 없음")
-                    .font(.caption).foregroundStyle(.white.opacity(0.65)).padding(.vertical,12)
+                    .font(.eidis(.caption)).foregroundStyle(.white.opacity(0.65)).padding(.vertical,12)
             }
             ForEach(rows,id:\.symbol) { item in topTenRow(item) }
             Spacer(minLength:0)
@@ -595,7 +595,7 @@ struct JarvisStockBoardView:View {
                 }
                 Spacer(minLength:0)
                 Text(model.topMetric.timeLabel)
-                    .font(.system(size:10,design:.monospaced))
+                    .font(.eidis(size:10,design:.monospaced))
                     .foregroundStyle(.white.opacity(0.6))
             }
             HStack(alignment:.top,spacing:12) {
@@ -606,13 +606,13 @@ struct JarvisStockBoardView:View {
                 VStack(alignment:.leading,spacing:5) {
                     HStack {
                         Text((model.names[symbol] ?? symbol) + " · 최근 60개 일봉")
-                            .font(.system(size:14,weight:.semibold))
+                            .font(.eidis(size:14,weight:.semibold))
                         Spacer()
                         if model.topChartBusy {ProgressView().controlSize(.small)}
-                        Text("실제 API 차트").font(.caption2).foregroundStyle(.white.opacity(0.6))
+                        Text("실제 API 차트").font(.eidis(.caption2)).foregroundStyle(.white.opacity(0.6))
                     }
                     if let problem=model.selectedTopProblem {
-                        Text(problem).font(.caption).foregroundStyle(.orange)
+                        Text(problem).font(.eidis(.caption)).foregroundStyle(.orange)
                     } else if !model.selectedTopCandles.isEmpty {
                         Chart(model.selectedTopCandles) { candle in
                             if let date=candle.date,let price=candle.close {
@@ -624,17 +624,17 @@ struct JarvisStockBoardView:View {
                         .frame(height:170)
                         if let last=model.selectedTopCandles.last {
                             Text("마지막 차트 봉: " + format(last.timestamp))
-                                .font(.caption2).foregroundStyle(.white.opacity(0.6))
+                                .font(.eidis(.caption2)).foregroundStyle(.white.opacity(0.6))
                         }
                     } else if !model.topChartBusy {
-                        Text("선택한 종목의 확인된 차트가 없습니다.").font(.caption)
+                        Text("선택한 종목의 확인된 차트가 없습니다.").font(.eidis(.caption))
                     }
                 }
                 .padding(12)
                 .background(Color.white.opacity(0.04),in:RoundedRectangle(cornerRadius:12))
             }
             Text("토스증권 Open API · 조회 전용 · 조회수 순위 미제공 · 60초 폴링, 체결 스트리밍 아님")
-                .font(.system(size:10)).foregroundStyle(.white.opacity(0.55))
+                .font(.eidis(size:10)).foregroundStyle(.white.opacity(0.55))
         }
     }
     @ViewBuilder private var watchControls:some View {
@@ -644,9 +644,9 @@ struct JarvisStockBoardView:View {
                 Button("일봉"){if let s=JarvisStockBoard.cleanSymbols(codes),s.count==1{run(.chart(s[0],"1d"))}else{validation="종목 코드 한 개를 입력하세요."}}
                 Button("1분봉"){if let s=JarvisStockBoard.cleanSymbols(codes),s.count==1{run(.chart(s[0],"1m"))}else{validation="종목 코드 한 개를 입력하세요."}}
                 Spacer()
-                Text("관심 \(model.watchlist.count) / 30").font(.caption)
+                Text("관심 \(model.watchlist.count) / 30").font(.eidis(.caption))
             }.disabled(model.busy)
-            if !model.watchlist.isEmpty {Text(model.watchlist.joined(separator:", ")).font(.caption2).lineLimit(2)}
+            if !model.watchlist.isEmpty {Text(model.watchlist.joined(separator:", ")).font(.eidis(.caption2)).lineLimit(2)}
     }
     private var marketCalendarView:some View {
             TimelineView(.periodic(from:.now,by:30)){context in
@@ -660,12 +660,12 @@ struct JarvisStockBoardView:View {
                             Text("\(market) · \(state) · 다음 영업일 \(next)")
                         }
                     }
-                }.font(.caption2)
+                }.font(.eidis(.caption2))
             }
     }
     @ViewBuilder private var stockChartView:some View {
                     if case .chart(let symbol,let interval)=model.mode {
-                        Text((model.names[symbol] ?? symbol)+" · "+(interval=="1m" ? "1분봉":"일봉")+" 종가선 · 최근 최대 60개").font(.caption)
+                        Text((model.names[symbol] ?? symbol)+" · "+(interval=="1m" ? "1분봉":"일봉")+" 종가선 · 최근 최대 60개").font(.eidis(.caption))
                         if !model.candles.isEmpty {
                             Chart(model.candles){c in
                                 if let date=c.date,let close=c.close {
@@ -673,19 +673,19 @@ struct JarvisStockBoardView:View {
                                     PointMark(x:.value("시각",date),y:.value("종가",close)).foregroundStyle(.orange).symbolSize(8)
                                 }
                             }.chartYScale(domain:.automatic(includesZero:false)).frame(height:180)
-                            if let last=model.candles.last {Text("마지막 봉 "+format(last.timestamp)+" · 거래량 "+last.volume+" · "+last.currency).font(.caption2)}
-                        }else{Text("확인된 차트 없음").font(.caption)}
+                            if let last=model.candles.last {Text("마지막 봉 "+format(last.timestamp)+" · 거래량 "+last.volume+" · "+last.currency).font(.eidis(.caption2))}
+                        }else{Text("확인된 차트 없음").font(.eidis(.caption))}
                     }
     }
     var body:some View {
         VStack(alignment:.leading,spacing:12){
             HStack{
-                VStack(alignment:.leading){Text("STOCK BOARD / TOSS").font(.system(size:11,weight:.semibold,design:.monospaced)).foregroundStyle(.orange);Text("주식 시장 관제").font(.system(size:25,weight:.semibold))}
+                VStack(alignment:.leading){Text("STOCK BOARD / TOSS").font(.eidis(size:11,weight:.semibold,design:.monospaced)).foregroundStyle(.orange);Text("주식 시장 관제").font(.eidis(size:25,weight:.semibold))}
                 Spacer()
                 Button("API 설정"){id="";secret="";validation="";settings=true}
-                Button{model.hide()}label:{Image(systemName:"xmark.circle.fill").font(.title2)}.buttonStyle(.plain)
+                Button{model.hide()}label:{Image(systemName:"xmark.circle.fill").font(.eidis(.title2))}.buttonStyle(.plain)
             }
-            Text(model.notice).font(.caption).foregroundStyle(.orange)
+            Text(model.notice).font(.eidis(.caption)).foregroundStyle(.orange)
             HStack{
                 Button("한·미 TOP10"){run(.dualTop10(.value))}
                 Button("국내"){run(.show("KR"))};Button("미국"){run(.show("US"))}
@@ -700,17 +700,17 @@ struct JarvisStockBoardView:View {
                 Button("종목 조회"){if let s=JarvisStockBoard.cleanSymbols(codes){validation="";run(.symbols(s))}else{validation="종목 코드 1~30개를 입력하세요."}}.disabled(model.busy)
             }
             watchControls
-            if !validation.isEmpty{Text(validation).font(.caption).foregroundStyle(.orange)}
+            if !validation.isEmpty{Text(validation).font(.eidis(.caption)).foregroundStyle(.orange)}
             if !model.indices.isEmpty {
-                HStack{ForEach(model.indices){i in VStack(alignment:.leading){Text(i.symbol).font(.caption).foregroundStyle(.orange);Text(i.lastPrice).font(.title2.monospacedDigit());Text(format(i.timestamp)).font(.caption2)}.frame(maxWidth:.infinity,alignment:.leading).padding(10).background(.white.opacity(0.05),in:RoundedRectangle(cornerRadius:8))}}
+                HStack{ForEach(model.indices){i in VStack(alignment:.leading){Text(i.symbol).font(.eidis(.caption)).foregroundStyle(.orange);Text(i.lastPrice).font(.eidis(.title2).monospacedDigit());Text(format(i.timestamp)).font(.eidis(.caption2))}.frame(maxWidth:.infinity,alignment:.leading).padding(10).background(.white.opacity(0.05),in:RoundedRectangle(cornerRadius:8))}}
             }
             if model.isDualTop10 {
                 ScrollView { dualTopBoard }
             } else {
                 marketCalendarView
                 Text("실제 거래소 운영 여부와 시세 지연은 별도 확인")
-                    .font(.caption2).foregroundStyle(.white.opacity(0.65))
-                if case .ranking(_,let type,_)=model.mode{Text("시장 순위 · 1일 · "+type).font(.caption)}
+                    .font(.eidis(.caption2)).foregroundStyle(.white.opacity(0.65))
+                if case .ranking(_,let type,_)=model.mode{Text("시장 순위 · 1일 · "+type).font(.eidis(.caption))}
                 ScrollView{
                     LazyVStack(spacing:6){
                         stockChartView
@@ -720,7 +720,7 @@ struct JarvisStockBoardView:View {
                     }
                 }
             }
-            Text("출처: 토스증권 Open API · 조회 전용 · 주문 기능 없음").font(.caption2).foregroundStyle(.white.opacity(0.60))
+            Text("출처: 토스증권 Open API · 조회 전용 · 주문 기능 없음").font(.eidis(.caption2)).foregroundStyle(.white.opacity(0.60))
         }.padding(20).foregroundStyle(.white).background(.black.opacity(0.78),in:RoundedRectangle(cornerRadius:20))
         .overlay(RoundedRectangle(cornerRadius:20).strokeBorder(.orange.opacity(0.35)))
         .task(id:model.autoRefresh){
@@ -733,8 +733,8 @@ struct JarvisStockBoardView:View {
         }
         .sheet(isPresented:$settings){
             VStack(alignment:.leading,spacing:14){
-                Text("토스증권 API 연결").font(.title2)
-                Text("이디스 전용 키를 사용하세요. 새 토큰은 같은 클라이언트의 기존 토큰을 무효화합니다. 토스증권 허용 IP 등록이 필요합니다.").font(.callout)
+                Text("토스증권 API 연결").font(.eidis(.title2))
+                Text("이디스 전용 키를 사용하세요. 새 토큰은 같은 클라이언트의 기존 토큰을 무효화합니다. 토스증권 허용 IP 등록이 필요합니다.").font(.eidis(.callout))
                 TextField("Client ID",text:$id);SecureField("Client Secret",text:$secret)
                 Link("토스증권 공식 API 안내",destination:URL(string:"https://developers.tossinvest.com/docs")!)
                 Text(validation).foregroundStyle(.orange)

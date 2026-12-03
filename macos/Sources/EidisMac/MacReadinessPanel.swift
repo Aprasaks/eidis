@@ -183,9 +183,9 @@ struct MacReadinessPanel: View {
             HStack {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Mac 실기기 점검")
-                        .font(.title3.weight(.medium))
+                        .font(.eidis(.title3).weight(.medium))
                     Text("진단은 권한 상태만 읽습니다. 텍스트 왕복 점검 버튼은 로컬 서버에 읽기 전용 명령 1회를 보냅니다.")
-                        .font(.caption)
+                        .font(.eidis(.caption))
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -215,13 +215,13 @@ struct MacReadinessPanel: View {
                         .foregroundStyle(proof.passed ? Color.green : Color.orange)
                     VStack(alignment: .leading, spacing: 5) {
                         Text("실제 로컬 텍스트 명령 왕복 점검")
-                            .font(.subheadline.weight(.medium))
+                            .font(.eidis(.subheadline).weight(.medium))
                         Text(proof.detail)
-                            .font(.caption)
+                            .font(.eidis(.caption))
                             .foregroundStyle(.secondary)
                             .textSelection(.enabled)
                         Text("검사 시각: \(proof.testedAt.formatted(date: .abbreviated, time: .standard))")
-                            .font(.caption)
+                            .font(.eidis(.caption))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -245,8 +245,8 @@ struct MacReadinessPanel: View {
                                                  : item.kind == "manual" ? Color.secondary
                                                  : Color.orange)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(item.title).font(.subheadline.weight(.medium))
-                                Text(item.detail).font(.caption).foregroundStyle(.secondary)
+                                Text(item.title).font(.eidis(.subheadline).weight(.medium))
+                                Text(item.detail).font(.eidis(.caption)).foregroundStyle(.secondary)
                                     .textSelection(.enabled)
                             }
                             Spacer()
@@ -258,7 +258,7 @@ struct MacReadinessPanel: View {
                 }
             }
             Text("권한 상태 확인은 마이크·화면을 켜지 않습니다. '권한 허용'은 실제 음성 인식 성공이 아닙니다. GitHub 조회도 여기서는 실행하지 않습니다.")
-                .font(.caption)
+                .font(.eidis(.caption))
                 .foregroundStyle(.secondary)
         }
         .padding(22)

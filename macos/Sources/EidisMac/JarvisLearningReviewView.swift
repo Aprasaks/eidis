@@ -13,7 +13,7 @@ struct JarvisLearningReviewView: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack {
                 Label("대화 학습", systemImage: "brain.head.profile")
-                    .font(.system(size: 10, weight: .medium))
+                    .font(.eidis(size: 10, weight: .medium))
                     .foregroundStyle(amber)
                 Spacer(minLength: 3)
                 Button(learning.enabled ? "중지" : "켜기") {
@@ -21,25 +21,25 @@ struct JarvisLearningReviewView: View {
                         lastAction = await learning.respond(to: .enable(!learning.enabled))
                     }
                 }
-                .font(.system(size: 10))
+                .font(.eidis(size: 10))
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("jarvis-learning-toggle")
             }
             Text("추출은 선택 사항 · 승인된 기억만 Qwen에 반영")
-                .font(.system(size: 9))
+                .font(.eidis(size: 9))
                 .foregroundStyle(muted)
                 .fixedSize(horizontal: false, vertical: true)
             Text("후보 \(learning.pendingCount)건 · 확정 \(learning.approvedCount)건")
-                .font(.system(size: 10, weight: .medium))
+                .font(.eidis(size: 10, weight: .medium))
                 .foregroundStyle(.white.opacity(0.83))
             if learning.pendingCount > 0 {
                 ForEach(Array(learning.pending.prefix(3))) { candidate in
                     VStack(alignment: .leading, spacing: 4) {
                         Text("기억 후보 #\(candidate.id) · 검증 전")
-                            .font(.system(size: 9, weight: .medium))
+                            .font(.eidis(size: 9, weight: .medium))
                             .foregroundStyle(amber)
                         Text(candidate.content)
-                            .font(.system(size: 10))
+                            .font(.eidis(size: 10))
                             .foregroundStyle(.white.opacity(0.84))
                             .fixedSize(horizontal: false, vertical: true)
                         HStack(spacing: 6) {
@@ -52,7 +52,7 @@ struct JarvisLearningReviewView: View {
                             }
                             .accessibilityIdentifier("jarvis-learning-reject-\(candidate.id)")
                         }
-                        .font(.system(size: 9))
+                        .font(.eidis(size: 9))
                         .buttonStyle(.bordered)
                     }
                     .padding(7)
@@ -60,7 +60,7 @@ struct JarvisLearningReviewView: View {
                 }
                 if learning.pendingCount > 3 {
                     Text("그 외 후보는 '기억 후보 보여줘'로 조회")
-                        .font(.system(size: 9))
+                        .font(.eidis(size: 9))
                         .foregroundStyle(muted)
                 }
             }
@@ -74,20 +74,20 @@ struct JarvisLearningReviewView: View {
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 1)
                     }
-                    .font(.system(size: 9))
+                    .font(.eidis(size: 9))
                 }
                 Text("수정·삭제: '기억 3번 수정: …' / '기억 3번 삭제'")
-                    .font(.system(size: 9))
+                    .font(.eidis(size: 9))
                     .foregroundStyle(muted)
             }
             if !lastAction.isEmpty {
                 Text(lastAction)
-                    .font(.system(size: 9))
+                    .font(.eidis(size: 9))
                     .foregroundStyle(muted)
                     .lineLimit(3)
             }
             Button("기억 새로고침") { Task { await learning.refresh() } }
-                .font(.system(size: 9))
+                .font(.eidis(size: 9))
                 .buttonStyle(.plain)
                 .foregroundStyle(amber.opacity(0.85))
                 .accessibilityIdentifier("jarvis-learning-refresh")

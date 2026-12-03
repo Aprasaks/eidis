@@ -255,59 +255,59 @@ struct JarvisWeatherCenterView:View {
     private func value(_ n:Double?,_ unit:String)->String{n.map{String(format:"%.1f",$0)+unit} ?? "—"}
     private func probability(_ n:Int?)->String{n.map{String($0)+"%"} ?? "—"}
     private func metric(_ title:String,_ text:String)->some View{
-        VStack(alignment:.leading,spacing:5){Text(title).font(.caption).foregroundStyle(.white.opacity(0.6));Text(text).font(.system(size:18,weight:.medium,design:.monospaced))}.frame(maxWidth:.infinity,alignment:.leading).padding(10).background(.white.opacity(0.05),in:RoundedRectangle(cornerRadius:9))
+        VStack(alignment:.leading,spacing:5){Text(title).font(.eidis(.caption)).foregroundStyle(.white.opacity(0.6));Text(text).font(.eidis(size:18,weight:.medium,design:.monospaced))}.frame(maxWidth:.infinity,alignment:.leading).padding(10).background(.white.opacity(0.05),in:RoundedRectangle(cornerRadius:9))
     }
     private func current(_ d:WeatherPayload)->some View {
         VStack(alignment:.leading,spacing:12){
             HStack(spacing:18){
-                Image(systemName:WeatherPayload.icon(d.current.weather_code,night:d.current.is_day==0)).font(.system(size:45)).foregroundStyle(.orange)
-                VStack(alignment:.leading){Text(value(d.current.temperature_2m,"°C")).font(.system(size:42,weight:.light,design:.monospaced));Text(WeatherPayload.description(d.current.weather_code)).font(.title3)}
+                Image(systemName:WeatherPayload.icon(d.current.weather_code,night:d.current.is_day==0)).font(.eidis(size:45)).foregroundStyle(.orange)
+                VStack(alignment:.leading){Text(value(d.current.temperature_2m,"°C")).font(.eidis(size:42,weight:.light,design:.monospaced));Text(WeatherPayload.description(d.current.weather_code)).font(.eidis(.title3))}
                 Spacer()
             }
-            Text("기준 "+d.current.time.replacingOccurrences(of:"T",with:" ")+" KST · 모델 추정값").font(.caption)
+            Text("기준 "+d.current.time.replacingOccurrences(of:"T",with:" ")+" KST · 모델 추정값").font(.eidis(.caption))
             HStack{metric("체감",value(d.current.apparent_temperature,"°C"));metric("습도",value(d.current.relative_humidity_2m,"%"));metric("바람",value(d.current.wind_speed_10m," km/h"))}
         }.padding(14).background(.white.opacity(0.04),in:RoundedRectangle(cornerRadius:12))
     }
     private func hourly(_ d:WeatherPayload)->some View {
         VStack(alignment:.leading,spacing:8){
-            Text("앞으로 24시간").font(.headline)
+            Text("앞으로 24시간").font(.eidis(.headline))
             ScrollView(.horizontal){
                 HStack(spacing:8){ForEach(d.nextHours,id:\.self){i in
                     VStack(spacing:6){
-                        Text(String(d.hourly.time[i].suffix(5))).font(.caption)
-                        Text(String(d.hourly.time[i].prefix(10).suffix(5))).font(.caption2).foregroundStyle(.white.opacity(0.55))
+                        Text(String(d.hourly.time[i].suffix(5))).font(.eidis(.caption))
+                        Text(String(d.hourly.time[i].prefix(10).suffix(5))).font(.eidis(.caption2)).foregroundStyle(.white.opacity(0.55))
                         Image(systemName:WeatherPayload.icon(d.hourly.weather_code[i])).foregroundStyle(.orange)
-                        Text(value(d.hourly.temperature_2m[i],"°")).font(.callout.monospacedDigit())
-                        Text(probability(d.hourly.precipitation_probability[i])).font(.caption2).foregroundStyle(.cyan)
+                        Text(value(d.hourly.temperature_2m[i],"°")).font(.eidis(.callout).monospacedDigit())
+                        Text(probability(d.hourly.precipitation_probability[i])).font(.eidis(.caption2)).foregroundStyle(.cyan)
                     }.frame(width:68).padding(.vertical,8).background(.white.opacity(0.05),in:RoundedRectangle(cornerRadius:8))
                 }}
             }
-            Text("파란색: 해당 시간 강수확률").font(.caption2).foregroundStyle(.white.opacity(0.6))
+            Text("파란색: 해당 시간 강수확률").font(.eidis(.caption2)).foregroundStyle(.white.opacity(0.6))
         }
     }
     private func daily(_ d:WeatherPayload)->some View {
         VStack(alignment:.leading,spacing:6){
-            Text("7일 예보").font(.headline)
+            Text("7일 예보").font(.eidis(.headline))
             ForEach(d.daily.time.indices,id:\.self){i in
                 HStack{
-                    Text(d.daily.time[i]).font(.caption.monospacedDigit()).frame(width:98,alignment:.leading)
+                    Text(d.daily.time[i]).font(.eidis(.caption).monospacedDigit()).frame(width:98,alignment:.leading)
                     Image(systemName:WeatherPayload.icon(d.daily.weather_code[i])).foregroundStyle(.orange).frame(width:24)
-                    Text(WeatherPayload.description(d.daily.weather_code[i])).font(.caption)
+                    Text(WeatherPayload.description(d.daily.weather_code[i])).font(.eidis(.caption))
                     Spacer()
-                    Text(value(d.daily.temperature_2m_min[i],"°")+" / "+value(d.daily.temperature_2m_max[i],"°")).font(.caption.monospacedDigit())
-                    Text(probability(d.daily.precipitation_probability_max[i])).font(.caption.monospacedDigit()).foregroundStyle(.cyan).frame(width:45,alignment:.trailing)
+                    Text(value(d.daily.temperature_2m_min[i],"°")+" / "+value(d.daily.temperature_2m_max[i],"°")).font(.eidis(.caption).monospacedDigit())
+                    Text(probability(d.daily.precipitation_probability_max[i])).font(.eidis(.caption).monospacedDigit()).foregroundStyle(.cyan).frame(width:45,alignment:.trailing)
                 }.padding(8).background(model.tomorrow && i==1 ? .orange.opacity(0.15):.white.opacity(0.04),in:RoundedRectangle(cornerRadius:6))
             }
-            Text("일별 최저/최고 기온 · 최대 강수확률").font(.caption2).foregroundStyle(.white.opacity(0.6))
+            Text("일별 최저/최고 기온 · 최대 강수확률").font(.eidis(.caption2)).foregroundStyle(.white.opacity(0.6))
         }
     }
     var body:some View{
         VStack(alignment:.leading,spacing:12){
             HStack{
-                VStack(alignment:.leading){Text("WEATHER CENTER / OPEN-METEO").font(.system(size:11,weight:.semibold,design:.monospaced)).foregroundStyle(.orange);Text(model.selected.name+" 날씨").font(.system(size:25,weight:.semibold))}
+                VStack(alignment:.leading){Text("WEATHER CENTER / OPEN-METEO").font(.eidis(size:11,weight:.semibold,design:.monospaced)).foregroundStyle(.orange);Text(model.selected.name+" 날씨").font(.eidis(size:25,weight:.semibold))}
                 Spacer()
                 Button("새로고침"){run(.refresh)}.disabled(model.busy)
-                Button{model.hide()}label:{Image(systemName:"xmark.circle.fill").font(.title2)}.buttonStyle(.plain)
+                Button{model.hide()}label:{Image(systemName:"xmark.circle.fill").font(.eidis(.title2))}.buttonStyle(.plain)
             }
             HStack{
                 Picker("지역",selection:Binding(get:{model.selected.name},set:{name in if let town=WeatherTown.towns.first(where:{$0.name==name}){run(.show(town,false))}})){
@@ -316,16 +316,16 @@ struct JarvisWeatherCenterView:View {
                 Button("기본 지역으로 저장"){model.setDefault(model.selected)}
                 if model.busy{ProgressView().controlSize(.small)}
             }
-            Text(model.notice).font(.caption).foregroundStyle(.orange)
+            Text(model.notice).font(.eidis(.caption)).foregroundStyle(.orange)
             ScrollView{
                 VStack(alignment:.leading,spacing:14){
                     if let s=model.snapshot{
                         current(s.data);hourly(s.data);daily(s.data)
-                        Text("조회: "+s.fetched.formatted(date:.abbreviated,time:.shortened)).font(.caption2)
+                        Text("조회: "+s.fetched.formatted(date:.abbreviated,time:.shortened)).font(.eidis(.caption2))
                     }else{Text("확인된 날씨 자료 없음").foregroundStyle(.white.opacity(0.6)).padding(28)}
                 }
             }
-            Link("출처: Open-Meteo · CC BY 4.0 · 모델 예보 / 특보 아님",destination:URL(string:"https://open-meteo.com/")!).font(.caption2)
+            Link("출처: Open-Meteo · CC BY 4.0 · 모델 예보 / 특보 아님",destination:URL(string:"https://open-meteo.com/")!).font(.eidis(.caption2))
         }.padding(20).foregroundStyle(.white).background(.black.opacity(0.78),in:RoundedRectangle(cornerRadius:20)).overlay(RoundedRectangle(cornerRadius:20).strokeBorder(.orange.opacity(0.35)))
         .accessibilityIdentifier("jarvis-weather-center")
     }

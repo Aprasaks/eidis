@@ -60,15 +60,15 @@ struct JarvisMacCalendarView: View {
         VStack(alignment: .leading, spacing: 13) {
             HStack(alignment: .center, spacing: 12) {
                 Image(systemName: "calendar.badge.clock")
-                    .font(.system(size: 25, weight: .light))
+                    .font(.eidis(size: 25, weight: .light))
                     .foregroundStyle(.orange)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("EIDIS / CALENDAR")
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .font(.eidis(size: 11, weight: .semibold, design: .monospaced))
                         .tracking(1.6)
                         .foregroundStyle(.orange)
                     Text("일정 관리")
-                        .font(.system(size: 22, weight: .semibold))
+                        .font(.eidis(size: 22, weight: .semibold))
                         .foregroundStyle(.white)
                 }
                 Spacer()
@@ -94,7 +94,7 @@ struct JarvisMacCalendarView: View {
                     }
                 }
             }
-            .font(.system(size: 12))
+            .font(.eidis(size: 12))
 
             if nearby.isAdvertising || nearby.connected || nearby.remembered {
                 HStack(spacing: 10) {
@@ -102,19 +102,19 @@ struct JarvisMacCalendarView: View {
                         .foregroundStyle(.orange)
                     if nearby.connected {
                         Text("iPhone 연결됨")
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.eidis(size: 12, weight: .medium))
                     } else if nearby.remembered {
                         Text("등록된 iPhone 대기")
                     } else {
                         Text("연결 코드")
-                            .font(.system(size: 12))
+                            .font(.eidis(size: 12))
                         Text(nearby.code)
-                            .font(.system(size: 19, weight: .bold, design: .monospaced))
+                            .font(.eidis(size: 19, weight: .bold, design: .monospaced))
                             .tracking(3)
                     }
                     Spacer()
                     Text(nearby.status)
-                        .font(.system(size: 11))
+                        .font(.eidis(size: 11))
                         .foregroundStyle(.white.opacity(0.6))
                 }
                 .padding(.horizontal, 13)
@@ -130,21 +130,21 @@ struct JarvisMacCalendarView: View {
                     HStack {
                         Text(selectedDate.formatted(.dateTime.year().month().day().weekday(.wide)
                             .locale(Locale(identifier: "ko_KR"))))
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.eidis(size: 14, weight: .semibold))
                             .foregroundStyle(.white)
                         Spacer()
                         Text("\(shown.count)건")
                             .foregroundStyle(.orange)
                     }
-                    .font(.system(size: 12))
+                    .font(.eidis(size: 12))
 
                     if shown.isEmpty {
                         VStack(spacing: 9) {
                             Image(systemName: "calendar")
-                                .font(.system(size: 24, weight: .ultraLight))
+                                .font(.eidis(size: 24, weight: .ultraLight))
                                 .foregroundStyle(.orange.opacity(0.65))
                             Text("이 날짜에 기록된 일정이 없습니다.")
-                                .font(.system(size: 12))
+                                .font(.eidis(size: 12))
                                 .foregroundStyle(.white.opacity(0.7))
                             Button("이날 일정 만들기") { beginNew() }
                                 .buttonStyle(.bordered)
@@ -164,20 +164,20 @@ struct JarvisMacCalendarView: View {
                                         VStack(alignment: .leading, spacing: 5) {
                                             HStack {
                                                 Text(event.title)
-                                                    .font(.system(size: 13, weight: .semibold))
+                                                    .font(.eidis(size: 13, weight: .semibold))
                                                     .foregroundStyle(.white)
                                                 Spacer()
                                                 Image(systemName: "chevron.right")
-                                                    .font(.system(size: 10))
+                                                    .font(.eidis(size: 10))
                                                     .foregroundStyle(.orange)
                                             }
                                             Text((event.startDate?.formatted(date: .omitted, time: .shortened) ?? "시작 시각 확인 필요")
                                                 + " – " + (event.endDate?.formatted(date: .omitted, time: .shortened) ?? "종료 미정"))
-                                                .font(.system(size: 11))
+                                                .font(.eidis(size: 11))
                                                 .foregroundStyle(.white.opacity(0.58))
                                             if !event.location.isEmpty {
                                                 Label(event.location, systemImage: "mappin")
-                                                    .font(.system(size: 11))
+                                                    .font(.eidis(size: 11))
                                                     .foregroundStyle(.white.opacity(0.7))
                                             }
                                         }
@@ -203,10 +203,10 @@ struct JarvisMacCalendarView: View {
                     } else {
                         VStack(alignment: .leading, spacing: 15) {
                             Text("일정 상세")
-                                .font(.system(size: 18, weight: .medium))
+                                .font(.eidis(size: 18, weight: .medium))
                             Text("왼쪽에서 날짜나 일정을 선택하거나, 새 일정을 등록할 수 있습니다.")
                                 .foregroundStyle(.white.opacity(0.65))
-                                .font(.system(size: 13))
+                                .font(.eidis(size: 13))
                             Button("일정 작성하기") { beginNew() }
                                 .buttonStyle(.borderedProminent)
                                 .tint(.orange)
@@ -225,13 +225,13 @@ struct JarvisMacCalendarView: View {
                     ProgressView().controlSize(.small).tint(.orange)
                 }
                 Text(model.status)
-                    .font(.system(size: 11))
+                    .font(.eidis(size: 11))
                     .foregroundStyle(model.lastLoadedAt == nil ? .orange : .white.opacity(0.7))
                     .lineLimit(2)
                 Spacer(minLength: 0)
                 if let date = model.lastLoadedAt {
                     Text(date.formatted(date: .omitted, time: .shortened))
-                        .font(.system(size: 10, design: .monospaced))
+                        .font(.eidis(size: 10, design: .monospaced))
                         .foregroundStyle(.white.opacity(0.47))
                 }
             }
@@ -275,14 +275,14 @@ struct JarvisMacCalendarView: View {
                 Spacer()
                 Text(displayedMonth.formatted(.dateTime.year().month(.wide)
                     .locale(Locale(identifier: "ko_KR"))))
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.eidis(size: 15, weight: .semibold))
                     .foregroundStyle(.white)
                 Spacer()
                 Button("오늘") {
                     selectedDate = Date()
                     displayedMonth = selectedDate
                 }
-                .font(.system(size: 11))
+                .font(.eidis(size: 11))
                 Button { shiftMonth(1) } label: { Image(systemName: "chevron.right") }
                     .accessibilityLabel("다음 달")
             }
@@ -293,7 +293,7 @@ struct JarvisMacCalendarView: View {
             LazyVGrid(columns: columns, spacing: 7) {
                 ForEach(mondayFirst, id: \.self) { label in
                     Text(label)
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.eidis(size: 10, weight: .medium))
                         .foregroundStyle(.white.opacity(0.52))
                         .frame(maxWidth: .infinity)
                 }
@@ -313,7 +313,7 @@ struct JarvisMacCalendarView: View {
                         } label: {
                             VStack(spacing: 2) {
                                 Text("\(calendar.component(.day, from: day))")
-                                    .font(.system(size: 12, weight: chosen || today ? .semibold : .regular))
+                                    .font(.eidis(size: 12, weight: chosen || today ? .semibold : .regular))
                                 Circle()
                                     .fill(scheduled ? (chosen ? Color.black : Color.orange) : .clear)
                                     .frame(width: 4, height: 4)
@@ -364,7 +364,7 @@ struct JarvisMacCalendarView: View {
             VStack(alignment: .leading, spacing: 13) {
                 HStack {
                     Text(editing == nil ? "새 일정 등록" : "일정 수정")
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.eidis(size: 17, weight: .semibold))
                     Spacer()
                     Button("취소") { editorOpen = false }
                         .buttonStyle(.plain)
@@ -383,7 +383,7 @@ struct JarvisMacCalendarView: View {
 
                 Toggle("종료시간 미정", isOn: $endUnknown)
                     .tint(.orange)
-                    .font(.system(size: 12))
+                    .font(.eidis(size: 12))
                     .accessibilityIdentifier("jarvis-calendar-end-unknown")
                 if !endUnknown {
                     fieldLabel("종료시간")
@@ -404,7 +404,7 @@ struct JarvisMacCalendarView: View {
                 fieldLabel("상세내용")
                 TextEditor(text: $eventDescription)
                     .frame(minHeight: 90)
-                    .font(.system(size: 12))
+                    .font(.eidis(size: 12))
                     .scrollContentBackground(.hidden)
                     .padding(6)
                     .background(.white.opacity(0.09),
@@ -414,12 +414,12 @@ struct JarvisMacCalendarView: View {
                 if !conflictEvents.isEmpty {
                     Label("겹치는 일정이 \(conflictEvents.count)건 있습니다. 저장 전 확인해 주세요.",
                           systemImage: "exclamationmark.triangle")
-                        .font(.system(size: 11))
+                        .font(.eidis(size: 11))
                         .foregroundStyle(.orange)
                 }
                 if !formWarning.isEmpty {
                     Text(formWarning)
-                        .font(.system(size: 11))
+                        .font(.eidis(size: 11))
                         .foregroundStyle(.orange)
                 }
 
@@ -454,7 +454,7 @@ struct JarvisMacCalendarView: View {
 
     private func fieldLabel(_ label: String) -> some View {
         Text(label)
-            .font(.system(size: 12, weight: .medium))
+            .font(.eidis(size: 12, weight: .medium))
             .foregroundStyle(.white.opacity(0.72))
     }
 

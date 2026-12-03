@@ -430,7 +430,7 @@ struct JarvisWikiGraphView: View {
     private func graphButton(_ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 12, weight: .medium))
+                .font(.eidis(size: 12, weight: .medium))
                 .frame(width: 28, height: 26)
                 .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(JarvisWikiPalette.gold.opacity(0.3)))

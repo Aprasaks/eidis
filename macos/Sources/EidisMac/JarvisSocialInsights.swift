@@ -359,7 +359,7 @@ struct JarvisSocialInsightsPanel: View {
         VStack(alignment: .leading, spacing: 9 * scale) {
             HStack(spacing: 7) {
                 Image(systemName: "chart.xyaxis.line").foregroundStyle(amber)
-                Text("INSIGHTS / 최근 28일").font(.system(size: 11 * scale, weight: .semibold, design: .monospaced))
+                Text("INSIGHTS / 최근 28일").font(.eidis(size: 11 * scale, weight: .semibold, design: .monospaced))
                     .foregroundStyle(amber)
                 Spacer()
                 Button { Task { await store.refresh(force: true) } } label: {
@@ -379,7 +379,7 @@ struct JarvisSocialInsightsPanel: View {
                 content(data)
             } else {
                 HStack { ProgressView().controlSize(.small); Text("인사이트 읽는 중…").foregroundStyle(muted) }
-                    .font(.system(size: 10 * scale))
+                    .font(.eidis(size: 10 * scale))
                 Spacer(minLength: 0)
             }
         }
@@ -397,9 +397,9 @@ struct JarvisSocialInsightsPanel: View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: 6 * scale) {
             ForEach(data.metrics) { metric in
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(metric.label).font(.system(size: 9 * scale)).foregroundStyle(muted).lineLimit(1)
+                    Text(metric.label).font(.eidis(size: 9 * scale)).foregroundStyle(muted).lineLimit(1)
                     Text(metric.value.map { $0.formatted() } ?? "—")
-                        .font(.system(size: 14 * scale, weight: .semibold, design: .monospaced))
+                        .font(.eidis(size: 14 * scale, weight: .semibold, design: .monospaced))
                         .foregroundStyle(metric.value == nil ? muted : .white)
                 }
             }
@@ -407,24 +407,24 @@ struct JarvisSocialInsightsPanel: View {
         if data.daily.count >= 2 {
             VStack(alignment: .leading, spacing: 3) {
                 Text(data.dailyLabel + " · 최고 \((data.daily.max() ?? 0).formatted())")
-                    .font(.system(size: 9 * scale, design: .monospaced)).foregroundStyle(muted)
+                    .font(.eidis(size: 9 * scale, design: .monospaced)).foregroundStyle(muted)
                 bars(data.daily).frame(height: 34 * scale)
             }
         }
         if !data.notes.isEmpty {
             Text(data.notes.joined(separator: " · "))
-                .font(.system(size: 9 * scale)).foregroundStyle(.orange).lineLimit(3)
+                .font(.eidis(size: 9 * scale)).foregroundStyle(.orange).lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
         }
         Rectangle().fill(amber.opacity(0.17)).frame(height: 1)
-        Text("게시물별 성과 · 높은 순").font(.system(size: 10 * scale, weight: .medium)).foregroundStyle(amber)
+        Text("게시물별 성과 · 높은 순").font(.eidis(size: 10 * scale, weight: .medium)).foregroundStyle(amber)
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 8 * scale) {
                 ForEach(data.posts.sorted { $0.score > $1.score }) { post in
                     postRow(post)
                 }
                 if data.posts.isEmpty {
-                    Text("게시물 자료 없음").font(.system(size: 10 * scale)).foregroundStyle(muted)
+                    Text("게시물 자료 없음").font(.eidis(size: 10 * scale)).foregroundStyle(muted)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -432,7 +432,7 @@ struct JarvisSocialInsightsPanel: View {
         .scrollIndicators(.visible)
         if let at = data.checkedAt {
             Text("공식 API · " + at.formatted(date: .omitted, time: .shortened) + " 확인")
-                .font(.system(size: 9 * scale)).foregroundStyle(mint)
+                .font(.eidis(size: 9 * scale)).foregroundStyle(mint)
         }
     }
 
@@ -456,7 +456,7 @@ struct JarvisSocialInsightsPanel: View {
         } label: {
             VStack(alignment: .leading, spacing: 3) {
                 Text(post.text.isEmpty ? "(본문 없음)" : post.text.replacingOccurrences(of: "\n", with: " "))
-                    .font(.system(size: 10 * scale)).foregroundStyle(.white.opacity(0.9)).lineLimit(2)
+                    .font(.eidis(size: 10 * scale)).foregroundStyle(.white.opacity(0.9)).lineLimit(2)
                     .multilineTextAlignment(.leading)
                 HStack(spacing: 8) {
                     if let date = post.date {
@@ -467,7 +467,7 @@ struct JarvisSocialInsightsPanel: View {
                         .foregroundStyle(tint.opacity(0.9))
                         .lineLimit(1)
                 }
-                .font(.system(size: 9 * scale, design: .monospaced))
+                .font(.eidis(size: 9 * scale, design: .monospaced))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())

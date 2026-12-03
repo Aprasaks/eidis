@@ -152,7 +152,7 @@ struct JarvisCoreView: View {
                 .stroke(.white.opacity(0.21), lineWidth: 0.7)
                 .frame(width: diameter * 0.26, height: diameter * 0.26)
             Image(systemName: "waveform.path")
-                .font(.system(size: diameter * 0.135, weight: .ultraLight))
+                .font(.eidis(size: diameter * 0.135, weight: .ultraLight))
                 .foregroundStyle(.white.opacity(online ? 0.88 : 0.52))
         }
     }

@@ -19,7 +19,7 @@
   #stage { position: fixed; left: 0; top: 0; width: 1672px; height: 941px; transform-origin: 0 0; pointer-events: none;
            --ink: 255, 255, 255; --halo: 4, 8, 20; --warn: 255, 196, 120; --good: 150, 226, 170; --glass: .2; --edge: .6; --bb: 1.3; }
   #board { position: absolute; left: 772px; top: 146px; width: 636px; box-sizing: border-box; padding: 26px 30px 24px;
-           border-radius: 26px; color: rgb(var(--ink)); font-family: "Avenir Next", "Apple SD Gothic Neo", -apple-system, sans-serif;
+           border-radius: 26px; color: rgb(var(--ink)); font-family: "OnglippDaelong", "Apple SD Gothic Neo", -apple-system, sans-serif;
            background: linear-gradient(160deg, rgba(255,255,255,calc(var(--glass) + .10)), rgba(255,255,255,var(--glass)) 55%, rgba(255,255,255,calc(var(--glass) * .7)));
            -webkit-backdrop-filter: blur(20px) saturate(1.4) brightness(var(--bb)); backdrop-filter: blur(20px) saturate(1.4) brightness(var(--bb));
            box-shadow: inset 0 0 0 1px rgba(255,255,255,var(--edge)), inset 0 1px 0 rgba(255,255,255,.85), inset 0 0 40px rgba(255,250,240,.12), 0 0 50px rgba(255,236,210,.16);
@@ -62,10 +62,10 @@
   #board .insight .next { font-weight: 600; }
   #board .insight .next::before { content: "다음 → "; opacity: .7; font-weight: 500; }
   /* 2026-12-02 손글씨: 나눔손글씨 펜 (SIL OFL 1.1 · NanumPenScript-OFL.txt) */
-  @font-face { font-family: "EIDIS Hand"; src: local("Nanum Pen Script"), local("NanumPen"), url("NanumPenScript.ttf") format("truetype"); font-display: block; }
+  @font-face { font-family: "OnglippDaelong"; src: url("OwnglyphDaelong-Rg.ttf") format("truetype"); font-weight: normal; font-display: block; }
   /* 2026-12-02 하늘 보드: 카드 없이, 궤도와 EIDIS 글자가 사라진 그 자리에 글이 쓰인다 */
   #board.sky { left: 694px; top: 166px; width: 780px; padding: 0; text-align: center; word-break: keep-all;
-               font-family: "EIDIS Hand", "Apple SD Gothic Neo", sans-serif; font-weight: normal; background: none; border-radius: 0;
+               font-family: "OnglippDaelong", "Apple SD Gothic Neo", sans-serif; font-weight: normal; background: none; border-radius: 0;
                -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; clip-path: none; transform: none;
                text-shadow: 0 1px 2px rgba(var(--halo), .55), 0 0 22px rgba(var(--halo), .45); }
   #board.sky::before { content: ""; position: absolute; inset: -70px -90px; z-index: -1; opacity: 0; transition: opacity 1.2s ease;
@@ -109,7 +109,7 @@
   #board.open.recede { opacity: .5; filter: blur(3px); transform: scale(.965) translateY(-8px); transition-duration: .6s; transition-delay: 0s; }
   #board .row.sel, #board .strip div.sel { background: rgba(255,255,255,.18); border-radius: 12px; }
   #focus { position: absolute; left: 506px; top: 236px; width: 660px; box-sizing: border-box; padding: 30px 36px 30px; border-radius: 30px;
-           color: rgb(var(--ink)); font-family: "Avenir Next", "Apple SD Gothic Neo", -apple-system, sans-serif; transform-origin: 0 0;
+           color: rgb(var(--ink)); font-family: "OnglippDaelong", "Apple SD Gothic Neo", -apple-system, sans-serif; transform-origin: 0 0;
            background: linear-gradient(160deg, rgba(255,255,255,calc(var(--glass) + .18)), rgba(255,255,255,calc(var(--glass) + .06)));
            -webkit-backdrop-filter: blur(24px) saturate(1.45) brightness(var(--bb)); backdrop-filter: blur(24px) saturate(1.45) brightness(var(--bb));
            box-shadow: inset 0 0 0 1px rgba(255,255,255,calc(var(--edge) + .1)), inset 0 1px 0 rgba(255,255,255,.9), 0 30px 90px rgba(255,236,210,.22); }
@@ -123,7 +123,7 @@
      물결은 목소리 크기에 맞춰 일렁이고(듣기), 빛이 한 줄을 따라 흐르고(생각), 부드럽게 숨 쉰다(말하기). */
   #voice { position: fixed; left: 50%; bottom: 4.2vh; transform: translateX(-50%); width: min(72vw, 1240px);
            display: flex; flex-direction: column; align-items: center; pointer-events: none;
-           opacity: 0; transition: opacity .7s ease; font-family: "Apple SD Gothic Neo", "Avenir Next", -apple-system, sans-serif; }
+           opacity: 0; transition: opacity .7s ease; font-family: "OnglippDaelong", "Apple SD Gothic Neo", -apple-system, sans-serif; }
   #voice.on { opacity: 1; }
   /* 틀이 아니라 그늘: 밝은 바닥 위에서도 빛 글자가 읽히게 아래만 살짝 어둡게 */
   #voice::before { content: ""; position: absolute; left: 8%; right: 8%; top: -34px; bottom: -26px; z-index: -1; pointer-events: none;
@@ -139,7 +139,7 @@
                 text-shadow: 0 0 2px rgba(45, 28, 12, .55), 0 1px 10px rgba(45, 28, 12, .5); }
   /* 상세 대시보드 (2026-12-03 DECHIVE: "상세정보 보여줘" → 화면 거의 전체에 투명 대시보드). 방이 비쳐 보이는 어두운 유리 한 장 */
   #dash { position: fixed; left: 50%; top: 3.2vh; width: 1600px; height: 770px; box-sizing: border-box; padding: 30px 40px 28px;
-          transform-origin: 50% 0; pointer-events: none; color: #fff; font-family: "EIDIS Hand", "Apple SD Gothic Neo", sans-serif;
+          transform-origin: 50% 0; pointer-events: none; color: #fff; font-family: "OnglippDaelong", "Apple SD Gothic Neo", sans-serif;
           border-radius: 34px; background: linear-gradient(170deg, rgba(14, 18, 30, .46), rgba(10, 12, 22, .30));
           -webkit-backdrop-filter: blur(22px) saturate(1.25); backdrop-filter: blur(22px) saturate(1.25);
           box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), inset 0 1px 0 rgba(255,255,255,.35), 0 40px 120px rgba(0,0,0,.25);
@@ -170,7 +170,7 @@
   #dash .cat.zero { opacity: .5; }
   #dash .tl { position: relative; }
   #dash .tl svg { display: block; width: 100%; height: 190px; overflow: visible; }
-  #dash .tl text { fill: #fff; font-family: "EIDIS Hand", sans-serif; }
+  #dash .tl text { fill: #fff; font-family: "OnglippDaelong", sans-serif; }
   #dash .sec { margin-bottom: 22px; }
   #dash .list div { display: grid; grid-template-columns: 82px 1fr; padding: 5px 0; font-size: 21px; border-top: 1px solid rgba(255,255,255,.1); }
   #dash .list div:first-child { border-top: 0; }
@@ -223,7 +223,7 @@
   #dash .exp .res { font-size: 16px; opacity: .85; font-variant-numeric: tabular-nums; text-align: right; line-height: 1.4; }
   #dash .exp .res i { display: block; font-style: normal; font-size: 15px; opacity: .55; }
   #dash .yt svg { display: block; width: 100%; overflow: visible; }
-  #dash .yt text { fill: #fff; font-family: "EIDIS Hand", sans-serif; }
+  #dash .yt text { fill: #fff; font-family: "OnglippDaelong", sans-serif; }
   #dash .vids div { display: grid; grid-template-columns: 52px 1fr 70px 100px 58px; gap: 10px; align-items: baseline;
                     padding: 8px 0; font-size: 21px; border-top: 1px solid rgba(255,255,255,.1); }
   #dash .vids div:first-child { border-top: 0; }
@@ -238,7 +238,7 @@
   #dash.wiki .body { grid-template-columns: 400px 560px 1fr; }
   #dash.wiki .cats { grid-template-columns: 1fr; }
   #dash .topics .cand .rs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #dash .flow text { fill: #fff; font-family: "EIDIS Hand", sans-serif; }
+  #dash .flow text { fill: #fff; font-family: "OnglippDaelong", sans-serif; }
   #dash .flow .ring { fill: rgba(255,255,255,.08); stroke: rgba(255,255,255,.35); stroke-width: 1.5; }
   #dash .flow .done .ring { fill: rgba(150,226,170,.16); stroke: rgb(150,226,170); }
   #dash .flow .run .ring { fill: rgba(255,236,206,.2); stroke: rgb(255,236,206); animation: flowPulse 1.4s ease-in-out infinite; }
@@ -255,7 +255,7 @@
   @keyframes flowPulse { 0%,100% { stroke-opacity: 1; stroke-width: 1.5; } 50% { stroke-opacity: .4; stroke-width: 5; } }
   @keyframes flowSpin { to { transform: rotate(360deg); } }
   #board.under { opacity: 0 !important; filter: blur(8px) !important; transition: opacity .5s ease, filter .5s ease; }
-  #dbg { position: fixed; left: 12px; bottom: 10px; color: #fff; font: 12px -apple-system, sans-serif;
+  #dbg { position: fixed; left: 12px; bottom: 10px; color: #fff; font: 12px "OnglippDaelong", -apple-system, sans-serif;
          text-shadow: 0 1px 3px #000; opacity: .8; pointer-events: none; }
 </style>
 <canvas id="c"></canvas>

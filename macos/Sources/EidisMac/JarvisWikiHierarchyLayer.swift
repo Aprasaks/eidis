@@ -44,14 +44,14 @@ struct JarvisWikiHierarchyLayer: View {
         let domains = Set(store.articles.map(\.domain)).count
         return HStack(alignment: .firstTextBaseline, spacing: 14) {
             Text("DECHIVE.WIKI · 지식 계층")
-                .font(.system(size: 15, weight: .semibold, design: .monospaced)).foregroundStyle(gold)
+                .font(.eidis(size: 15, weight: .semibold, design: .monospaced)).foregroundStyle(gold)
             Text("글 \(store.articles.count)편 · 연결 \(store.links.count)개 · 분야 \(domains)/\(JarvisWikiPalette.domainNames.count) · 다음 주제 \(store.nextTopics.count)")
-                .font(.system(size: 13, design: .monospaced)).foregroundStyle(.white.opacity(0.82))
+                .font(.eidis(size: 13, design: .monospaced)).foregroundStyle(.white.opacity(0.82))
             Spacer()
             Text("상세정보 · 상세페이지 · 원래대로")
-                .font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
+                .font(.eidis(size: 12)).foregroundStyle(.white.opacity(0.5))
             Button(action: close) {
-                Image(systemName: "xmark").font(.system(size: 12, weight: .semibold))
+                Image(systemName: "xmark").font(.eidis(size: 12, weight: .semibold))
                     .frame(width: 26, height: 26)
                     .background(Color.white.opacity(0.1), in: Circle())
             }
@@ -75,7 +75,7 @@ struct JarvisWikiHierarchyLayer: View {
                 Text("다음 주제")
             }
         }
-        .font(.system(size: 12)).foregroundStyle(.white.opacity(0.78))
+        .font(.eidis(size: 12)).foregroundStyle(.white.opacity(0.78))
         .allowsHitTesting(false)
     }
 
@@ -83,15 +83,15 @@ struct JarvisWikiHierarchyLayer: View {
         if let id = selected, let a = store.articles.first(where: { $0.id == id }) {
             let linked = store.links.filter { $0.0 == id || $0.1 == id }.count
             VStack(alignment: .leading, spacing: 4) {
-                Text(a.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                Text(a.title).font(.eidis(size: 14, weight: .semibold)).foregroundStyle(.white)
                 Text((JarvisWikiPalette.domainNames[a.domain] ?? a.domain) + " · 출처 확인 \(a.evidenceCount)건 · 연결 \(linked)개")
-                    .font(.system(size: 12)).foregroundStyle(.white.opacity(0.7))
+                    .font(.eidis(size: 12)).foregroundStyle(.white.opacity(0.7))
             }
             .padding(12)
             .background(Color.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
         } else {
             Text("세포를 누르면 연결된 글이 밝아져요 · 끌어서 옮기고, 두 손가락으로 확대")
-                .font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
+                .font(.eidis(size: 12)).foregroundStyle(.white.opacity(0.5))
         }
     }
 }

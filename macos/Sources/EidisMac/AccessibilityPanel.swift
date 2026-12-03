@@ -296,9 +296,9 @@ struct AccessibilityPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Label("DECHIVE의 눈 · UI 구조 확인", systemImage: "rectangle.on.rectangle")
-                .font(.headline)
+                .font(.eidis(.headline))
             Text("앱을 직접 선택해 버튼을 누르면 종류와 일부 버튼·메뉴 제목만 읽습니다. 문서 제목·본문·텍스트 입력값·화면 사진은 읽거나 저장하지 않습니다.")
-                .font(.callout)
+                .font(.eidis(.callout))
                 .foregroundStyle(.secondary)
 
             HStack(spacing: 12) {
@@ -322,7 +322,7 @@ struct AccessibilityPanel: View {
                     .disabled(!inspector.inspected)
             }
             Text(inspector.status)
-                .font(.caption)
+                .font(.eidis(.caption))
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
 
@@ -337,12 +337,12 @@ struct AccessibilityPanel: View {
                             ForEach(inspector.rows) { node in
                                 HStack(spacing: 10) {
                                     Text(node.role)
-                                        .font(.system(.caption, design: .monospaced))
+                                        .font(.eidis(.caption))
                                         .foregroundStyle(.cyan)
                                         .frame(width: 140, alignment: .leading)
                                     Text(node.label.isEmpty ? "(제목 없음)" : node.label)
                                         .lineLimit(2)
-                                        .font(.callout)
+                                        .font(.eidis(.callout))
                                         .textSelection(.enabled)
                                     Spacer()
                                 }
@@ -357,16 +357,16 @@ struct AccessibilityPanel: View {
             GroupBox("승인 기반 1회 조작 · 새로고침만") {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(JarvisSafePressPolicy.explanation)
-                        .font(.caption)
+                        .font(.eidis(.caption))
                         .foregroundStyle(.secondary)
                     if inspector.safeRefreshNodes.isEmpty {
                         Text("현재 조회한 UI에서 실행 가능한 새로고침 버튼을 단 하나로 확인하지 못했어요. 다른 조작은 제공하지 않습니다.")
-                            .font(.caption)
+                            .font(.eidis(.caption))
                     }
                     ForEach(inspector.safeRefreshNodes) { node in
                         HStack {
                             Text("선택 앱: \(inspector.lastAppName) · 버튼: \(node.label)")
-                                .font(.callout)
+                                .font(.eidis(.callout))
                             Spacer()
                             Button("1회 실행 승인 화면") {
                                 pendingRefreshID = node.id
@@ -378,7 +378,7 @@ struct AccessibilityPanel: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             Text("자동 클릭·입력·제출·삭제는 수행하지 않습니다. 새로고침도 미저장 데이터를 잃을 수 있으므로 승인 전 확인하세요.")
-                .font(.caption)
+                .font(.eidis(.caption))
                 .foregroundStyle(.secondary)
         }
         .padding(24)

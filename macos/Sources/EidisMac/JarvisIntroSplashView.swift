@@ -22,11 +22,11 @@ struct JarvisIntroSplashView: View {
                 VStack(spacing: 0) {
                     Spacer(minLength: 24)
                     Text("J A R V I S")
-                        .font(.system(size: 34, weight: .ultraLight, design: .rounded))
+                        .font(.eidis(size: 34, weight: .ultraLight, design: .rounded))
                         .foregroundStyle(.white.opacity(0.94))
                         .tracking(8)
                     Text("PERSONAL AI SYSTEM")
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .font(.eidis(size: 10, weight: .medium, design: .monospaced))
                         .tracking(3.4)
                         .foregroundStyle(Color.cyan.opacity(0.62))
                         .padding(.top, 11)
@@ -60,7 +60,7 @@ struct JarvisIntroSplashView: View {
                                 .foregroundStyle(.white.opacity(0.87))
                         }
                     }
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .font(.eidis(size: 11, weight: .medium, design: .monospaced))
                     .frame(maxWidth: 380)
                     .padding(.horizontal, 24)
                     .padding(.vertical, 16)
@@ -75,7 +75,7 @@ struct JarvisIntroSplashView: View {
                     .padding(.top, 9)
 
                     Text("기록과 서버 상태가 확인되는 대로 표시됩니다.")
-                        .font(.system(size: 11))
+                        .font(.eidis(size: 11))
                         .foregroundStyle(.white.opacity(0.39))
                         .padding(.top, 17)
                     Spacer(minLength: 24)

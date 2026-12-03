@@ -110,7 +110,7 @@ enum JarvisWikiNeuralRenderer {
         for i in sim.nodes.indices {
             let n = sim.nodes[i], r = radius(i)
             let label = Text(n.label)
-                .font(.system(size: (compact ? 11 : 12) * min(1.3, max(0.85, sim.zoom)), weight: i == sel ? .semibold : .regular))
+                .font(.eidis(size: (compact ? 11 : 12) * min(1.3, max(0.85, sim.zoom)), weight: i == sel ? .semibold : .regular))
                 .foregroundColor(n.next ? JarvisWikiPalette.gold.opacity(dim(i) ? 0.2 : 0.85) : Color.white.opacity(dim(i) ? 0.18 : 0.88))
             ctx.draw(label, at: CGPoint(x: pts[i].x, y: pts[i].y + r * 1.9 + 10))
         }

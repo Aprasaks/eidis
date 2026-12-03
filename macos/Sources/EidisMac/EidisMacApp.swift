@@ -268,21 +268,21 @@ struct JarvisWindow: View {
                     Image(systemName: "circle.hexagongrid")
                         .foregroundStyle(Color(red: 0.25, green: 0.82, blue: 0.90))
                     Text("DECHIVE")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.eidis(size: 13, weight: .medium))
                         .tracking(2.5)
                     Text("PERSONAL SYSTEM")
-                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .font(.eidis(size: 9, weight: .medium, design: .monospaced))
                         .tracking(1.3)
                         .foregroundStyle(.secondary)
                     Spacer()
                     if localServer.ready {
                         Circle().fill(.cyan).frame(width: 6, height: 6)
                         Text("LOCAL ONLINE")
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .font(.eidis(size: 10, weight: .medium, design: .monospaced))
                             .foregroundStyle(.white.opacity(0.73))
                     } else {
                         Text(localServer.checking ? "CONNECTING" : "OFFLINE")
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .font(.eidis(size: 10, weight: .medium, design: .monospaced))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -314,9 +314,9 @@ struct JarvisWindow: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 5) {
                             Text("DECHIVE의 눈 · 수동 캡처 테스트")
-                                .font(.headline)
+                                .font(.eidis(.headline))
                             Text("버튼을 누른 경우에만 화면을 한 번 캡처하고 글자를 Mac에서 읽습니다.")
-                                .font(.caption)
+                                .font(.eidis(.caption))
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
@@ -334,11 +334,11 @@ struct JarvisWindow: View {
                         } else {
                             VStack(spacing: 10) {
                                 Image(systemName: "display")
-                                    .font(.system(size: 44, weight: .ultraLight))
+                                    .font(.eidis(size: 44, weight: .ultraLight))
                                 Text("캡처된 화면 없음")
-                                    .font(.title3)
+                                    .font(.eidis(.title3))
                                 Text("스크린샷은 자동으로 저장하거나 AI에 전송하지 않습니다.")
-                                    .font(.caption)
+                                    .font(.eidis(.caption))
                             }
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, maxHeight: 240)
@@ -350,11 +350,11 @@ struct JarvisWindow: View {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text("로컬 글자 인식 (한국어·영어)")
-                                .font(.subheadline.weight(.medium))
+                                .font(.eidis(.subheadline).weight(.medium))
                             Spacer()
                             if !vision.recognizedText.isEmpty {
                                 Text("\(vision.recognizedLineCount)줄")
-                                    .font(.caption)
+                                    .font(.eidis(.caption))
                                     .foregroundStyle(.secondary)
                             }
                             Button("글자 복사") {
@@ -367,7 +367,7 @@ struct JarvisWindow: View {
                             Text(vision.recognizedText.isEmpty
                                  ? "화면 캡처 후 인식한 글자가 여기에 표시됩니다. 이 기능은 그림이나 화면 전체의 의미를 이해하지 않습니다."
                                  : vision.recognizedText)
-                                .font(.system(size: 12, design: .monospaced))
+                                .font(.eidis(size: 12, design: .monospaced))
                                 .foregroundStyle(vision.recognizedText.isEmpty ? .secondary : .primary)
                                 .textSelection(.enabled)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -378,7 +378,7 @@ struct JarvisWindow: View {
                     }
                     VStack(alignment: .leading, spacing: 9) {
                         Text("선택한 앱의 버튼·탭 구조 읽기 (별도 권한)")
-                            .font(.subheadline.weight(.medium))
+                            .font(.eidis(.subheadline).weight(.medium))
                         HStack(spacing: 8) {
                             Picker("앱", selection: $uiInspector.selectedPID) {
                                 if uiInspector.targets.isEmpty {
@@ -408,23 +408,23 @@ struct JarvisWindow: View {
                             .disabled(!uiInspector.inspected)
                             if uiInspector.inspected {
                                 Text("UI 요소 \(uiInspector.rows.count)개")
-                                    .font(.caption)
+                                    .font(.eidis(.caption))
                                     .foregroundStyle(.secondary)
                             }
                         }
                         Text(uiInspector.status)
-                            .font(.caption)
+                            .font(.eidis(.caption))
                             .foregroundStyle(.secondary)
                             .textSelection(.enabled)
                         Text("UI 구조는 직접 선택한 앱만 읽습니다. 화면 OCR은 전체 디스플레이이며, 같은 창이라는 보장은 없습니다.")
-                            .font(.caption)
+                            .font(.eidis(.caption))
                             .foregroundStyle(.secondary)
                     }
                     .onChange(of: uiInspector.selectedPID) { _, _ in vision.clearAnswer() }
                     .onChange(of: uiInspector.inspected) { _, _ in vision.clearAnswer() }
                     VStack(alignment: .leading, spacing: 9) {
                         Text("화면 글자에 질문하기 · 로컬 분석")
-                            .font(.subheadline.weight(.medium))
+                            .font(.eidis(.subheadline).weight(.medium))
                         HStack(spacing: 8) {
                             TextField("예: 이 화면에서 오류가 뭐야?", text: $screenQuestion)
                                 .textFieldStyle(.roundedBorder)
@@ -439,7 +439,7 @@ struct JarvisWindow: View {
                             Text(vision.questionReply.isEmpty
                                  ? "인식한 글자를 바탕으로 오류 후보나 관련 문구를 찾아줘요. 화면의 이미지 의미나 원인 진단은 아직 할 수 없어요."
                                  : vision.questionReply)
-                                .font(.system(size: 12))
+                                .font(.eidis(size: 12))
                                 .foregroundStyle(vision.questionReply.isEmpty ? .secondary : .primary)
                                 .textSelection(.enabled)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -449,7 +449,7 @@ struct JarvisWindow: View {
                         .background(.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 9))
                     }
                     Text(vision.status)
-                        .font(.caption)
+                        .font(.eidis(.caption))
                         .foregroundStyle(.secondary)
                         .textSelection(.enabled)
                     }

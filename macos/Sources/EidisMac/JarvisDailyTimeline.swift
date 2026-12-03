@@ -215,11 +215,11 @@ struct JarvisDailyTimelinePanel: View {
             HStack {
                 Image(systemName: "calendar.day.timeline.left").foregroundStyle(amber)
                 Text("TODAY / 자동 작업 시간표")
-                    .font(.system(size: 13 * scale, weight: .semibold, design: .monospaced))
+                    .font(.eidis(size: 13 * scale, weight: .semibold, design: .monospaced))
                     .foregroundStyle(amber)
                 Spacer()
                 Text(timeline.next.isEmpty ? "KST" : timeline.next + " · KST")
-                    .font(.system(size: 11 * scale, design: .monospaced)).foregroundStyle(muted)
+                    .font(.eidis(size: 11 * scale, design: .monospaced)).foregroundStyle(muted)
             }
             Rectangle().fill(amber.opacity(0.25)).frame(height: 1)
             // 행을 세로로 고르게 배치해 패널 아래가 비지 않게 한다.
@@ -227,7 +227,7 @@ struct JarvisDailyTimelinePanel: View {
                 Spacer(minLength: 2)
                 HStack(alignment: .top, spacing: 10) {
                     Text(item.time)
-                        .font(.system(size: 13 * scale, weight: .semibold, design: .monospaced))
+                        .font(.eidis(size: 13 * scale, weight: .semibold, design: .monospaced))
                         .foregroundStyle(color(item.state))
                         .frame(width: 46 * scale, alignment: .leading)
                     ZStack {
@@ -239,11 +239,11 @@ struct JarvisDailyTimelinePanel: View {
                     .frame(width: 14, height: 16)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            Text(item.title).font(.system(size: 14 * scale, weight: .semibold)).foregroundStyle(.white.opacity(0.92))
-                            Text(item.agent).font(.system(size: 10 * scale, design: .monospaced)).foregroundStyle(muted)
+                            Text(item.title).font(.eidis(size: 14 * scale, weight: .semibold)).foregroundStyle(.white.opacity(0.92))
+                            Text(item.agent).font(.eidis(size: 10 * scale, design: .monospaced)).foregroundStyle(muted)
                         }
                         Text(item.detail)
-                            .font(.system(size: 12 * scale))
+                            .font(.eidis(size: 12 * scale))
                             .foregroundStyle(item.state == .attention ? Color.orange : muted)
                             .lineLimit(1)
                     }

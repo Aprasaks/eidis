@@ -150,12 +150,11 @@ class EidisSkyBoardHandwriting(unittest.TestCase):
     """2026-12-02: 프로젝트 보드는 카드 없이 궤도·EIDIS가 사라진 자리에 손글씨로 쓰인다."""
     def test_sky_board_and_handwriting_font(self):
         html = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text()
-        self.assertIn('font-family: "EIDIS Hand"', html)
-        self.assertIn('url("NanumPenScript.ttf")', html)
+        self.assertIn('font-family: "OnglippDaelong"', html)
+        self.assertIn('url("OwnglyphDaelong-Rg.ttf")', html)
         self.assertIn("function renderSky(p)", html)
         self.assertIn("ringCol *= 1. - uOrbitDim;", html)
-        self.assertTrue((ROOT / "macos/Resources/Art/EIDISRoom/NanumPenScript.ttf").exists())
-        self.assertTrue((ROOT / "macos/Resources/Art/EIDISRoom/NanumPenScript-OFL.txt").exists())
+        self.assertTrue((ROOT / "macos/Resources/Art/EIDISRoom/OwnglyphDaelong-Rg.ttf").exists())
         swift = (ROOT / "macos/Sources/EidisMac/JarvisRoom.swift").read_text()
         self.assertIn('case "ttf": mime = "font/ttf"', swift)
 
@@ -179,3 +178,24 @@ class EidisQuietOpenAndReveal(unittest.TestCase):
             self.assertIn(opener, self.chat)
         self.assertIn("let silentOpen = openedSomethingThisTurn", self.chat)
         self.assertIn("isSpeaking = !silentOpen", self.chat)
+
+
+class EidisDaelongFont(unittest.TestCase):
+    """2026-12-03: EIDIS 글꼴은 전부 온글잎 대롱체."""
+    def test_swift_uses_daelong_everywhere(self):
+        font = (SRC / "EidisFont.swift").read_text()
+        self.assertIn('"Ownglyph_daelong-Rg"', font)
+        self.assertIn("CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)", font)
+        import re
+        for p in SRC.glob("*.swift"):
+            if p.name == "EidisFont.swift":
+                continue
+            s = p.read_text()
+            self.assertNotRegex(s, r"\.system\(size:", p.name)
+            self.assertNotRegex(s, r"\.font\(\.(caption|body|headline|callout|subheadline|title)", p.name)
+            self.assertNotIn("NSFont.systemFont", s, p.name)
+
+    def test_room_html_uses_daelong_everywhere(self):
+        html = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text()
+        self.assertNotIn("Avenir Next", html)
+        self.assertNotIn("EIDIS Hand", html)

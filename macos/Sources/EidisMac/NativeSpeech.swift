@@ -417,13 +417,13 @@ struct NativeSpeechPanel: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
             Label("DECHIVE의 귀 · 한국어 음성 명령", systemImage: "mic")
-                .font(.headline)
+                .font(.eidis(.headline))
             Text("사용자가 누르는 동안만 마이크를 엽니다. 지원되는 Mac에서는 한국어 온디바이스 음성 인식만 사용합니다. 항상 듣기·화면 분석·외부 AI 연결은 아직 없습니다.")
-                .font(.callout)
+                .font(.eidis(.callout))
                 .foregroundStyle(.secondary)
             GroupBox("Ollama · 이디스 로컬 AI") {
                 Text("Qwen 3.5 9B · Mac 24GB 기본 모델. Qwen 3.8 27B는 메모리 압박으로 제거했습니다.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.eidis(.caption)).foregroundStyle(.secondary)
                     .padding(.vertical, 4)
             }
             GroupBox("Mac 기본 목소리 · ElevenLabs와 별개") {
@@ -431,7 +431,7 @@ struct NativeSpeechPanel: View {
                     HStack(spacing: 12) {
                         if voice.availableVoices.isEmpty {
                             Text("이 Mac에 설치된 한국어 목소리가 없습니다.")
-                                .font(.caption)
+                                .font(.eidis(.caption))
                         } else {
                             Picker("목소리", selection: $voice.voiceID) {
                                 ForEach(voice.availableVoices, id: \.identifier) { option in
@@ -446,19 +446,19 @@ struct NativeSpeechPanel: View {
                             .disabled(voice.availableVoices.isEmpty)
                     }
                     HStack(spacing: 10) {
-                        Text("말하는 속도").font(.caption).frame(width: 74, alignment: .leading)
+                        Text("말하는 속도").font(.eidis(.caption)).frame(width: 74, alignment: .leading)
                         Slider(value: $voice.speed, in: 0.38...0.58, step: 0.01)
                         Text(String(format: "%.2f", voice.speed))
-                            .font(.caption.monospacedDigit()).frame(width: 36)
+                            .font(.eidis(.caption).monospacedDigit()).frame(width: 36)
                     }
                     HStack(spacing: 10) {
-                        Text("음높이").font(.caption).frame(width: 74, alignment: .leading)
+                        Text("음높이").font(.eidis(.caption)).frame(width: 74, alignment: .leading)
                         Slider(value: $voice.pitch, in: 0.75...1.25, step: 0.05)
                         Text(String(format: "%.2f", voice.pitch))
-                            .font(.caption.monospacedDigit()).frame(width: 36)
+                            .font(.eidis(.caption).monospacedDigit()).frame(width: 36)
                     }
                     Text("설치는 필요 없고 macOS에 있는 음성을 사용합니다. 선택한 설정은 다음 실행에도 유지됩니다.")
-                        .font(.caption)
+                        .font(.eidis(.caption))
                         .foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 4)
@@ -466,14 +466,14 @@ struct NativeSpeechPanel: View {
             GroupBox("ElevenLabs · 선택한 목소리") {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 10) {
-                        Text("Voice ID").font(.caption).frame(width: 70, alignment: .leading)
+                        Text("Voice ID").font(.eidis(.caption)).frame(width: 70, alignment: .leading)
                         TextField("ElevenLabs Voice ID", text: $elevenLabs.voiceID)
                             .textFieldStyle(.roundedBorder)
-                            .font(.caption.monospaced())
+                            .font(.eidis(.caption).monospaced())
                             .accessibilityIdentifier("elevenlabs-voice-id")
                     }
                     HStack {
-                        Text("모델").font(.caption).frame(width: 70, alignment: .leading)
+                        Text("모델").font(.eidis(.caption)).frame(width: 70, alignment: .leading)
                         Picker("모델", selection: $elevenLabs.modelID) {
                             Text("Flash v2.5 · 빠르고 저렴").tag("eleven_flash_v2_5")
                             Text("Multilingual v2 · 높은 음질").tag("eleven_multilingual_v2")
@@ -496,7 +496,7 @@ struct NativeSpeechPanel: View {
                     Toggle("이후 이디스 답변을 ElevenLabs로 음성 생성 (텍스트 외부 전송·크레딧 사용)",
                            isOn: $elevenLabs.enabled)
                         .disabled(!elevenLabs.keyPresent)
-                        .font(.caption)
+                        .font(.eidis(.caption))
                     HStack(spacing: 12) {
                         Button("연결 확인 · 음성 생성 없음") {
                             Task { await elevenLabs.checkVoiceConnection() }
@@ -507,19 +507,19 @@ struct NativeSpeechPanel: View {
                         }
                         .disabled(!elevenLabs.keyPresent || elevenLabs.isBusy || elevenLabs.isCheckingConnection)
                         Text("이번 앱 실행: \(elevenLabs.attempts)회 요청 · 한도는 ElevenLabs 계정 설정에 따름")
-                            .font(.caption.monospacedDigit())
+                            .font(.eidis(.caption).monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
                     Text(elevenLabs.keyPresent ? "API 키: Mac 키체인에 저장됨" : "API 키: 미등록")
-                        .font(.caption)
+                        .font(.eidis(.caption))
                         .foregroundStyle(.secondary)
                     Text("ElevenLabs 실제 상태: " + elevenLabs.status)
-                        .font(.callout.weight(.medium))
+                        .font(.eidis(.callout).weight(.medium))
                         .foregroundStyle(.primary)
                         .textSelection(.enabled)
                         .accessibilityIdentifier("elevenlabs-status")
                     Text("위쪽 Mac 목소리 미리 듣기는 항상 로컬 음성입니다. ElevenLabs 연결 확인은 음성 생성 요청이 아니며, 실제 음질 확인은 크레딧 사용 미리 듣기를 눌러야 합니다. 600자를 넘는 답변이나 오류는 Mac 목소리로 대체합니다. 음성으로 만들 답변 텍스트는 ElevenLabs로 전송됩니다.")
-                        .font(.caption)
+                        .font(.eidis(.caption))
                         .foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 4)
@@ -545,24 +545,24 @@ struct NativeSpeechPanel: View {
                 Spacer()
                 Text(listener.isListening ? "● LISTENING" :
                      listener.captureBusy ? "PROCESSING" : "MIC OFF")
-                    .font(.caption.monospaced())
+                    .font(.eidis(.caption).monospaced())
                     .foregroundStyle(listener.isListening ? .cyan : .secondary)
             }
             Text(listener.status)
-                .font(.caption)
+                .font(.eidis(.caption))
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
             if !listener.lastCaptureEvidence.isEmpty {
                 Text(listener.lastCaptureEvidence)
-                    .font(.caption)
+                    .font(.eidis(.caption))
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
             }
             Text("마이크로 실제 명령 점검: 'DECHIVE, 다음 할 일 뭐야?'라고 말하세요. 음성 인식 문장과 아래 로컬 서버 응답을 각각 확인합니다. 음성이 실제로 들렸는지는 직접 확인해야 합니다.")
-                .font(.caption)
+                .font(.eidis(.caption))
                 .foregroundStyle(.secondary)
             Text("프로젝트 이어하기 예: DECHIVE.WIKI 작업 이어서 열어줘 · 아래 메뉴에서 다른 등록 프로젝트도 선택할 수 있어요.")
-                .font(.caption)
+                .font(.eidis(.caption))
                 .foregroundStyle(.secondary)
             GroupBox("인식한 문장") {
                 ScrollView {
@@ -593,7 +593,7 @@ struct NativeSpeechPanel: View {
                 .disabled(projectWork.busy || routingBusy || client.busy)
                 Spacer()
                 Text("선택하면 입력만 됩니다. 실행과 열기 승인은 별개입니다.")
-                    .font(.caption)
+                    .font(.eidis(.caption))
                     .foregroundStyle(.secondary)
             }
             HStack {
@@ -611,7 +611,7 @@ struct NativeSpeechPanel: View {
                     .padding(8)
             }
             Text("일반 명령은 로컬 DECHIVE 서버로 전달합니다. 정확한 프로젝트 이름과 '작업 이어서 열어줘'를 포함한 문장은 이 Mac의 작업 탭에 제안을 만들 뿐, 승인 없이 Finder·GitHub를 열지 않습니다.")
-                .font(.caption)
+                .font(.eidis(.caption))
                 .foregroundStyle(.secondary)
             }
             .padding(24)

@@ -24,11 +24,11 @@ struct JarvisStatusBadge: View {
                 .fill(indicator)
                 .frame(width: 6, height: 6)
             Text(label.uppercased())
-                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                .font(.eidis(size: 9, weight: .semibold, design: .monospaced))
                 .tracking(1.0)
                 .foregroundStyle(.white.opacity(0.56))
             Text(value)
-                .font(.system(size: 11, weight: .medium))
+                .font(.eidis(size: 11, weight: .medium))
                 .foregroundStyle(.white.opacity(0.89))
                 .lineLimit(1)
         }

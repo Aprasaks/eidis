@@ -27,11 +27,11 @@ struct JarvisLiveDialoguePanel: View {
                     Text(dialogue.isListening ? "LISTENING" :
                          dialogue.isThinking ? "THINKING" :
                          dialogue.isSpeaking ? "SPEAKING" : "READY")
-                        .font(.system(size: 9, design: .monospaced))
+                        .font(.eidis(size: 9, design: .monospaced))
                         .foregroundStyle(muted)
                 }
             }
-            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+            .font(.eidis(size: 11, weight: .semibold, design: .monospaced))
             .foregroundStyle(amber)
 
             Rectangle().fill(amber.opacity(0.23)).frame(height: 1)
@@ -41,7 +41,7 @@ struct JarvisLiveDialoguePanel: View {
                     Text(dialogue.continuityNotice)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .font(.system(size: 10, weight: .medium))
+                .font(.eidis(size: 10, weight: .medium))
                 .foregroundStyle(amber)
                 .accessibilityIdentifier("dechive-continuity-notice")
             }
@@ -52,7 +52,7 @@ struct JarvisLiveDialoguePanel: View {
                     Text(dialogue.learning.notice)
                         .lineLimit(2)
                 }
-                .font(.system(size: 10, weight: .medium))
+                .font(.eidis(size: 10, weight: .medium))
                 .foregroundStyle(amber)
                 .accessibilityIdentifier("jarvis-learning-candidate-notice")
             }
@@ -62,7 +62,7 @@ struct JarvisLiveDialoguePanel: View {
                     Image(systemName: "doc.text.magnifyingglass")
                     Text(dialogue.studyNotice)
                 }
-                .font(.system(size: 10, weight: .medium))
+                .font(.eidis(size: 10, weight: .medium))
                 .foregroundStyle(amber)
                 .accessibilityIdentifier("dechive-study-notice")
             }
@@ -72,7 +72,7 @@ struct JarvisLiveDialoguePanel: View {
                     Image(systemName: "list.bullet.rectangle")
                     Text(dialogue.actionNotice)
                 }
-                .font(.system(size: 10, weight: .medium))
+                .font(.eidis(size: 10, weight: .medium))
                 .foregroundStyle(amber)
                 .accessibilityIdentifier("dechive-action-notice")
             }
@@ -89,7 +89,7 @@ struct JarvisLiveDialoguePanel: View {
                                 .lineLimit(1)
                         }
                     }
-                    .font(.system(size: 9, design: .monospaced))
+                    .font(.eidis(size: 9, design: .monospaced))
                     .foregroundStyle(amber)
                     ScrollView(.vertical) {
                         VStack(alignment: .leading, spacing: 5) {
@@ -103,17 +103,17 @@ struct JarvisLiveDialoguePanel: View {
                                         if let url = URL(string: source.url),
                                            url.scheme == "https" {
                                             Link(source.title, destination: url)
-                                                .font(.system(size: 10, weight: .medium))
+                                                .font(.eidis(size: 10, weight: .medium))
                                                 .lineLimit(2)
                                         } else {
-                                            Text(source.title).font(.system(size: 10)).lineLimit(2)
+                                            Text(source.title).font(.eidis(size: 10)).lineLimit(2)
                                         }
                                         Text(source.domain + " · " + source.stateLabel)
-                                            .font(.system(size: 9, design: .monospaced))
+                                            .font(.eidis(size: 9, design: .monospaced))
                                             .foregroundStyle(muted)
                                         if !source.claimedPublishedAt.isEmpty {
                                             Text("출처 표시 날짜(미검증): " + source.claimedPublishedAt)
-                                                .font(.system(size: 8))
+                                                .font(.eidis(size: 8))
                                                 .foregroundStyle(muted)
                                         }
                                     }
@@ -139,7 +139,7 @@ struct JarvisLiveDialoguePanel: View {
                                 .lineLimit(1)
                         }
                     }
-                    .font(.system(size: 9, design: .monospaced))
+                    .font(.eidis(size: 9, design: .monospaced))
                     .foregroundStyle(amber)
                     if !dialogue.verificationClaims.isEmpty {
                         ScrollView(.vertical) {
@@ -147,13 +147,13 @@ struct JarvisLiveDialoguePanel: View {
                                 ForEach(dialogue.verificationClaims) { claim in
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(claim.statement)
-                                            .font(.system(size: 10, weight: .medium))
+                                            .font(.eidis(size: 10, weight: .medium))
                                             .foregroundStyle(.white.opacity(0.88))
                                             .lineLimit(2)
                                         Text("원문 대조: " +
                                              claim.evidence.map { "#\($0.rank)" }.joined(separator: ", ") +
                                              " · 사실성 미검증")
-                                            .font(.system(size: 9))
+                                            .font(.eidis(size: 9))
                                             .foregroundStyle(muted)
                                     }
                                 }
@@ -168,7 +168,7 @@ struct JarvisLiveDialoguePanel: View {
 
             if let source = dialogue.sourceURL {
                 Link(dialogue.sourceTitle.isEmpty ? (source.host ?? "원문") : dialogue.sourceTitle, destination: source)
-                    .font(.system(size: 10))
+                    .font(.eidis(size: 10))
                     .foregroundStyle(amber)
                     .lineLimit(2)
                     .accessibilityLabel("웹페이지 출처: "+source.absoluteString)
@@ -181,10 +181,10 @@ struct JarvisLiveDialoguePanel: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text((turn.role == "YOU" ? "DECHIVE" : "EIDIS") +
                                      (turn.interrupted ? " / INTERRUPTED" : ""))
-                                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                    .font(.eidis(size: 9, weight: .semibold, design: .monospaced))
                                     .foregroundStyle(turn.role == "YOU" ? amber : .green.opacity(0.9))
                                 Text(turn.content)
-                                    .font(.system(size: 12))
+                                    .font(.eidis(size: 12))
                                     .foregroundStyle(.white.opacity(turn.interrupted ? 0.65 : 0.91))
                                     .fixedSize(horizontal: false, vertical: true)
                                     .textSelection(.enabled)
@@ -194,10 +194,10 @@ struct JarvisLiveDialoguePanel: View {
                         if dialogue.isThinking && !dialogue.streamingAnswer.isEmpty {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(quiet ? "이디스 · 초안" : "EIDIS / 답변 작성 중 · 최종 답변 아님")
-                                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                    .font(.eidis(size: 9, weight: .semibold, design: .monospaced))
                                     .foregroundStyle(amber)
                                 Text(dialogue.streamingAnswer)
-                                    .font(.system(size: 12))
+                                    .font(.eidis(size: 12))
                                     .foregroundStyle(.white.opacity(0.88))
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -207,12 +207,12 @@ struct JarvisLiveDialoguePanel: View {
                         // below, not duplicated in the scrollback area.
                         if !quiet && dialogue.dialogueTurns.isEmpty && !dialogue.isListening {
                             Text("대화를 시작하면 실제 인식 내용과 응답이 이곳에 표시됩니다.")
-                                .font(.system(size: 12))
+                                .font(.eidis(size: 12))
                                 .foregroundStyle(muted)
                         }
                         if quiet && dialogue.status.hasPrefix("로컬 Qwen에 연결할 수 없습니다") {
                             Text("지금은 대답하기 어려워요. 잠시 후 다시 말씀해 주세요.")
-                                .font(.system(size: 12))
+                                .font(.eidis(size: 12))
                                 .foregroundStyle(muted)
                         }
                         Color.clear.frame(height: 1).id("end")
@@ -272,11 +272,11 @@ struct JarvisLiveDialoguePanel: View {
                      dialogue.isSpeaking ? "EIDIS · 답변 중" :
                      dialogue.isThinking ? "EIDIS · 처리 중" :
                      dialogue.dashboardDictationEnabled ? dialogue.status : "마이크 꺼짐 · 직접 입력 가능")
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .font(.eidis(size: 10, weight: .medium, design: .monospaced))
                     .foregroundStyle(dialogue.isListening ? .green : muted)
                 Spacer(minLength: 0)
                 Text("받아쓰기 중 · 멈추면 질문 자동 전송")
-                    .font(.system(size: 9))
+                    .font(.eidis(size: 9))
                     .foregroundStyle(muted)
                     .lineLimit(1)
             }
@@ -285,7 +285,7 @@ struct JarvisLiveDialoguePanel: View {
                     dialogue.setDashboardDictation(!dialogue.dashboardDictationEnabled)
                 } label: {
                     Image(systemName: dialogue.dashboardDictationEnabled ? "mic.fill" : "mic.slash")
-                        .font(.system(size: 14))
+                        .font(.eidis(size: 14))
                         .frame(width: 23, height: 24)
                 }
                 .buttonStyle(.plain)
@@ -296,7 +296,7 @@ struct JarvisLiveDialoguePanel: View {
                 HStack(spacing: 3) {
                     TextField("말씀하거나 입력해 주세요…", text: $draftText)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 12))
+                        .font(.eidis(size: 12))
                         .foregroundStyle(.white)
                         .focused($draftFocused)
                         .onChange(of: draftFocused) { _, focused in
@@ -337,7 +337,7 @@ struct JarvisLiveDialoguePanel: View {
                     }
                 } label: {
                     Image(systemName: "arrow.up.circle.fill")
-                        .font(.system(size: 20))
+                        .font(.eidis(size: 20))
                         .foregroundStyle(amber)
                 }
                 .buttonStyle(.plain)

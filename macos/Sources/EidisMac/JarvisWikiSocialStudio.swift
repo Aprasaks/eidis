@@ -264,23 +264,23 @@ struct JarvisWikiSocialStudioView: View {
     var body: some View {
         VStack(alignment:.leading, spacing:12) {
             HStack {
-                Text("DECHIVE.WIKI / META CONTENT STUDIO").font(.title3).bold()
+                Text("DECHIVE.WIKI / META CONTENT STUDIO").font(.eidis(.title3)).bold()
                 Spacer()
                 Button("오늘의 Wiki 원문으로 초안 만들기") {
                     Task { await studio.proposeFromWiki() }
                 }.disabled(studio.busy)
             }
             Text("홈페이지에 노출된 DECHIVE.WIKI 원문을 읽어 로컬 Qwen으로 3채널 글과 광고 아이디어를 작성합니다. 실시간 발행·광고비 집행은 하지 않습니다.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.eidis(.caption)).foregroundStyle(.secondary)
             if studio.busy { ProgressView("원문 분석 / 로컬 AI 글쓰기") }
-            if !studio.notice.isEmpty { Text(studio.notice).font(.caption).foregroundStyle(.orange) }
+            if !studio.notice.isEmpty { Text(studio.notice).font(.eidis(.caption)).foregroundStyle(.orange) }
             if let draft = studio.draft {
                 HStack {
                     Text(draft.sourceTitle).bold()
                     Spacer()
-                    Text(draft.reviewed ? "검토 완료" : "검토 필요").font(.caption)
+                    Text(draft.reviewed ? "검토 완료" : "검토 필요").font(.eidis(.caption))
                 }
-                Text(draft.sourceURL).font(.caption).textSelection(.enabled)
+                Text(draft.sourceURL).font(.eidis(.caption)).textSelection(.enabled)
                 ScrollView {
                     VStack(alignment:.leading,spacing:16) {
                         ForEach(sections.indices, id: \.self) { index in
@@ -288,7 +288,7 @@ struct JarvisWikiSocialStudioView: View {
                             let key = sections[index].1
                             VStack(alignment:.leading,spacing:6) {
                                 HStack {
-                                    Text(title).font(.caption).bold()
+                                    Text(title).font(.eidis(.caption)).bold()
                                     Spacer()
                                     Button("복사") {
                                         let text = textFor(key)
@@ -300,12 +300,12 @@ struct JarvisWikiSocialStudioView: View {
                                     get: { textFor(key) },
                                     set: { studio.edit(key,value:$0) }
                                 ))
-                                .font(.system(size:12))
+                                .font(.eidis(size:12))
                                 .frame(height:key == "adProposal" ? 110 : 150)
                                 .overlay(RoundedRectangle(cornerRadius:7).stroke(.gray.opacity(0.4)))
                                 if key == "threads" && textFor(key).count > 500 {
                                     Text("Threads 500자 기준 초과 · 별도 연결 게시글로 분리 검토 필요")
-                                        .font(.caption).foregroundStyle(.orange)
+                                        .font(.eidis(.caption)).foregroundStyle(.orange)
                                 }
                             }
                         }
@@ -316,7 +316,7 @@ struct JarvisWikiSocialStudioView: View {
                         .disabled(draft.reviewed)
                     Spacer()
                     Text("발행·예약·광고 실행은 비활성화 / 승인 절차 구축 전")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.eidis(.caption)).foregroundStyle(.secondary)
                 }
             } else {
                 ContentUnavailableView("작성된 초안 없음",systemImage:"text.document",

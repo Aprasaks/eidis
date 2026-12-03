@@ -14,12 +14,12 @@ struct JarvisDetachedCasualChatView: View {
                 Image(systemName: "bubble.left.and.bubble.right.fill")
                     .foregroundStyle(.orange)
                 Text("EIDIS / 일상 채팅")
-                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                    .font(.eidis(size: 13, weight: .semibold, design: .monospaced))
                     .foregroundStyle(.white)
                 Spacer()
                 Button("채팅 닫기") { dialogue.setCasualChatMode(false) }
                     .buttonStyle(.bordered)
-                    .font(.system(size: 11))
+                    .font(.eidis(size: 11))
                     .accessibilityIdentifier("jarvis-casual-chat-close")
             }
             .padding(.horizontal, 17)
@@ -48,7 +48,7 @@ struct JarvisDetachedCasualChatView: View {
                         .frame(width: 350)
                 }
             }
-            .font(.system(size: 10))
+            .font(.eidis(size: 10))
             .foregroundStyle(.white.opacity(0.70))
             .padding(.horizontal, 17)
             .padding(.vertical, 12)
@@ -60,10 +60,10 @@ struct JarvisDetachedCasualChatView: View {
                         ForEach(dialogue.dialogueTurns) { turn in
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(turn.role == "YOU" ? "DECHIVE" : "EIDIS")
-                                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                    .font(.eidis(size: 10, weight: .semibold, design: .monospaced))
                                     .foregroundStyle(turn.role == "YOU" ? .orange : .green)
                                 Text(turn.content)
-                                    .font(.system(size: 13))
+                                    .font(.eidis(size: 13))
                                     .foregroundStyle(.white.opacity(turn.interrupted ? 0.6 : 0.93))
                                     .fixedSize(horizontal: false, vertical: true)
                                     .textSelection(.enabled)
@@ -74,24 +74,24 @@ struct JarvisDetachedCasualChatView: View {
                         if dialogue.isThinking {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text("EIDIS / 생각 중")
-                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                    .font(.eidis(size: 10, weight: .medium, design: .monospaced))
                                     .foregroundStyle(.orange)
                                 Text(dialogue.streamingAnswer.isEmpty
                                      ? "답변을 준비하고 있어요…"
                                      : dialogue.streamingAnswer)
-                                    .font(.system(size: 13))
+                                    .font(.eidis(size: 13))
                                     .foregroundStyle(.white.opacity(0.84))
                                     .textSelection(.enabled)
                             }
                         }
                         if !dialogue.liveTranscript.isEmpty {
                             Text(dialogue.liveTranscript)
-                                .font(.system(size: 13))
+                                .font(.eidis(size: 13))
                                 .foregroundStyle(.white.opacity(0.65))
                         }
                         if dialogue.dialogueTurns.isEmpty && !dialogue.isThinking {
                             Text("오늘 있었던 일이나 떠오른 생각을 편하게 이야기해 주세요.")
-                                .font(.system(size: 13))
+                                .font(.eidis(size: 13))
                                 .foregroundStyle(.white.opacity(0.58))
                         }
                         Color.clear.frame(height: 1).id("chat-end")
@@ -115,7 +115,7 @@ struct JarvisDetachedCasualChatView: View {
             if let source = dialogue.sourceURL {
                 Link(dialogue.sourceTitle.isEmpty ? (source.host ?? "원문") : dialogue.sourceTitle,
                      destination: source)
-                    .font(.system(size: 11))
+                    .font(.eidis(size: 11))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
             }
@@ -135,7 +135,7 @@ struct JarvisDetachedCasualChatView: View {
 
                 TextField("편하게 이야기해 주세요…", text: $typedText)
                     .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 13))
+                    .font(.eidis(size: 13))
                     .focused($inputFocused)
                     .onChange(of: inputFocused) { _, focused in
                         dialogue.textInputFocused = focused
@@ -146,7 +146,7 @@ struct JarvisDetachedCasualChatView: View {
 
                 Button(action: sendTyped) {
                     Image(systemName: "arrow.up.circle.fill")
-                        .font(.system(size: 20))
+                        .font(.eidis(size: 20))
                 }
                 .buttonStyle(.plain)
                 .disabled(typedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
@@ -157,7 +157,7 @@ struct JarvisDetachedCasualChatView: View {
             .padding(.vertical, 12)
 
             Text("독립 채팅창 · 코어는 계속 실행됩니다")
-                .font(.system(size: 10))
+                .font(.eidis(size: 10))
                 .foregroundStyle(.white.opacity(0.42))
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
