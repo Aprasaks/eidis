@@ -405,6 +405,15 @@ final class JarvisLetterPhone {
 
     // MARK: 셸
 
+    /// nvm으로 깐 node의 bin 폴더들 (새 버전이 앞).
+    nonisolated static func nodeBins() -> [String] {
+        let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".nvm/versions/node")
+        let versions = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
+        return versions.sorted { $0.compare($1, options: .numeric) == .orderedDescending }
+            .map { root.appendingPathComponent($0).appendingPathComponent("bin").path }
+            .filter { FileManager.default.isExecutableFile(atPath: $0 + "/node") }
+    }
+
     nonisolated static func shell(_ command: String, in dir: URL, timeout: TimeInterval = 60) async -> (code: Int32, output: String) {
         await withCheckedContinuation { continuation in
             let p = Process()
@@ -415,7 +424,8 @@ final class JarvisLetterPhone {
             for key in Array(env.keys) where ["API_KEY", "SECRET", "TOKEN", "VERCEL", "SANITY"].contains(where: { key.uppercased().contains($0) }) {
                 env.removeValue(forKey: key)
             }
-            env["PATH"] = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"].joined(separator: ":")
+            // 12/04: node는 nvm에만 있다 (/opt/homebrew/bin에 없음) → 폰 승인이 "node: command not found"로 실패했다.
+            env["PATH"] = (nodeBins() + ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]).joined(separator: ":")
             env["TZ"] = "Asia/Seoul"
             env["NO_COLOR"] = "1"
             p.environment = env

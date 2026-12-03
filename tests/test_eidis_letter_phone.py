@@ -12,6 +12,11 @@ TAB = (ROOT / "ios/JARVIS/Sources/JARVISLetterTabView.swift").read_text()
 
 
 class LetterPhone(unittest.TestCase):
+    def test_shell_finds_nvm_node(self):
+        # 12/04: 폰 승인이 "node: command not found"로 실패 — node는 nvm에만 있다
+        self.assertIn('.nvm/versions/node', MAC)
+        self.assertIn('env["PATH"] = (nodeBins() + [', MAC)
+
     def test_routed_on_both_paths(self):
         self.assertIn('static let requestKind = "letterRequest"', MAC)
         self.assertEqual(NEARBY.count("JarvisLetterPhone.shared.handle("), 2)
