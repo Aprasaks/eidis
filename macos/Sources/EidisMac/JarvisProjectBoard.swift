@@ -5,7 +5,7 @@ import Foundation
 /// 무엇이 막혔는지(진단)와 다음에 할 일 하나를 먼저 말한다. 읽기만 한다 — 사이트·저장소·DB를 바꾸지 않는다.
 /// 근거 문서: docs/EIDIS_PROJECT_BOARDS_20261202.md
 enum JarvisProject: String, CaseIterable {
-    case dev, letter, gunsan, tableTennis, wiki
+    case dev, letter, gunsan, tableTennis, wiki, youtube
 
     var title: String {
         switch self {
@@ -14,6 +14,7 @@ enum JarvisProject: String, CaseIterable {
         case .gunsan: "군산.COM"
         case .tableTennis: "군산시탁구협회"
         case .wiki: "DECHIVE.WIKI"
+        case .youtube: "DECHIVE YOUTUBE"
         }
     }
     /// 소리 내어 말할 이름
@@ -24,6 +25,7 @@ enum JarvisProject: String, CaseIterable {
         case .gunsan: "군산 닷컴"
         case .tableTennis: "탁구협회"
         case .wiki: "데카이브 위키"
+        case .youtube: "유튜브"
         }
     }
     var url: String {
@@ -33,6 +35,7 @@ enum JarvisProject: String, CaseIterable {
         case .gunsan: "https://xn--6e0b287a.com"
         case .tableTennis: "https://gunsan-table-tennis-association.vercel.app"
         case .wiki: "https://dechive.wiki"
+        case .youtube: "https://www.youtube.com/@dechive"
         }
     }
     var repo: String {
@@ -42,6 +45,7 @@ enum JarvisProject: String, CaseIterable {
         case .gunsan: "gunsan-com"
         case .tableTennis: "gunsan-table-tennis-association"
         case .wiki: "dechive-wiki-site"
+        case .youtube: ""     // 저장소 없음 (커밋 줄을 올리지 않는다)
         }
     }
 }
@@ -81,6 +85,7 @@ enum JarvisProjectIntent: Equatable {
 
     static func project(in text: String) -> JarvisProject? {
         let t = text.lowercased().filter { !$0.isWhitespace }
+        if ["유튜브", "유투브", "youtube"].contains(where: t.contains) { return .youtube }
         if ["탁구협회", "탁구"].contains(where: t.contains) { return .tableTennis }
         if ["군산닷컴", "군산.com", "군산컴", "군산닷", "gunsan"].contains(where: t.contains) { return .gunsan }
         if ["레터", "뉴스레터", "letter"].contains(where: t.contains) { return .letter }
@@ -171,13 +176,14 @@ final class JarvisProjectBoard: ObservableObject {
         case .gunsan: s = await gunsan(commit: await commit)
         case .tableTennis: s = tableTennis()
         case .wiki: s = wiki()
+        case .youtube: s = youtube()
         }
         let (ok, label) = await site
         let c = await commit
         s.rows.insert(["사이트", ok ? "정상" : "문제", label, ok ? "" : "down"], at: 0)
         s.links["사이트"] = p.url
         // 탁구협회는 하루 방문자만 본다 (DECHIVE 결정) — 커밋 같은 개발 정보는 올리지 않는다
-        if let c, p != .tableTennis { s.rows.append(["마지막 커밋", c.title, JarvisSitePulse.relative(c.date), ""]) }
+        if let c, p != .tableTennis, p != .youtube { s.rows.append(["마지막 커밋", c.title, JarvisSitePulse.relative(c.date), ""]) }
         s.items = s.rows.map { r in
             ["title": r[0], "big": r[1], "lines": [["상세", r.count > 2 ? r[2] : ""]]]
         }
@@ -198,7 +204,7 @@ final class JarvisProjectBoard: ObservableObject {
     struct Commit { let title: String; let date: Date }
 
     nonisolated static func lastCommit(_ repo: String) async -> Commit? {
-        guard let url = URL(string: "https://api.github.com/repos/Aprasaks/\(repo)/commits?per_page=1") else { return nil }
+        guard !repo.isEmpty, let url = URL(string: "https://api.github.com/repos/Aprasaks/\(repo)/commits?per_page=1") else { return nil }
         let (status, data, _) = await JarvisSitePulse.get(url, accept: "application/vnd.github+json")
         guard status == 200, let data,
               let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]],

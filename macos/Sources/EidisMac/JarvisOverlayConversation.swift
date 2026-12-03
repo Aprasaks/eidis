@@ -1142,7 +1142,7 @@ final class JarvisOverlayConversation: ObservableObject {
         case "dash": _ = openProjectDashboard()                    // 투명 상세 대시보드 시험
         case "dashClose": _ = closeProjectDashboard()
         case "scoutTest": Task { _ = await JarvisTopicScout.shared.run(force: true); projectBoard.refreshCandidates() }   // 새 주제 찾기 시험 (후보만 쓴다)
-        case "dev", "letter", "gunsan", "tableTennis", "wiki":   // 프로젝트 보드 시험
+        case "dev", "letter", "gunsan", "tableTennis", "wiki", "youtube":   // 프로젝트 보드 시험
             guard let p = JarvisProject(rawValue: name) else { return }
             showOnly(.project); Task { _ = await projectBoard.open(p) }
         case "close":

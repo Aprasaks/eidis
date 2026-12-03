@@ -1,0 +1,220 @@
+import Foundation
+
+/// "유튜브 보여 줘" 창유리 보드 (2026-12-03 DECHIVE: 유튜브도 이디스 안에서 보고, 같이 키운다).
+/// 숫자는 EIDIS 서버의 YouTube 수집기(jarvis/youtube_collector.py)가 매일 남기는 로컬 스냅샷
+/// ~/.jarvis-lab/youtube/snapshots/날짜.json 에서만 읽는다. 네트워크도, 쓰기도 없다.
+/// 창문: 구독자 수 + 28일 조회수 · 롱폼 30초 유지율 · 최근 영상. 이디스가 막힌 것 하나와 다음 할 일 하나를 말한다.
+/// 상세 대시보드는 다음 단계 (DECHIVE 결정) — 지금 "상세 보여 줘"는 최근 영상 페이지를 연다.
+extension JarvisProjectBoard {
+    nonisolated static let youtubeRoot = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".jarvis-lab/youtube")
+
+    struct YouTubeVideo {
+        let id: String
+        let title: String
+        let published: Date?
+        let short: Bool
+        let views: Int
+        let at30: Double?          // 30초 지점에 남아 있는 비율 (롱폼 이탈 그래프)
+        let avgPercent: Double?    // 평균 시청률 (%)
+
+        var url: String { short ? "https://www.youtube.com/shorts/" + id : "https://www.youtube.com/watch?v=" + id }
+    }
+
+    struct YouTubeFacts {
+        var date = ""              // 스냅샷 날짜 yyyy-MM-dd
+        var staleDays = 0          // 오늘과 스냅샷 날짜 차이
+        var subscribers: Int?
+        var weekGain: Int?         // 7일 전 스냅샷 대비 (기록이 쌓여야 생긴다)
+        var views28: Int?
+        var net28: Int?            // 28일 구독 순증 (증가 - 감소)
+        var shortsViews: Int?
+        var longViews: Int?
+        var videos: [YouTubeVideo] = []   // 최신순
+        var errors: [String] = []
+
+        /// 최근 롱폼 8편의 30초 유지율 평균
+        var longAt30: (value: Double, count: Int)? {
+            let list = videos.filter { !$0.short }.compactMap(\.at30).prefix(8)
+            return list.isEmpty ? nil : (list.reduce(0, +) / Double(list.count), list.count)
+        }
+        var latest: YouTubeVideo? { videos.first }
+
+        /// 최신 영상이 같은 종류(쇼츠/롱폼) 직전 10편 조회수 중앙값의 몇 배인지
+        var latestRatio: Double? {
+            guard let latest else { return nil }
+            let peers = videos.dropFirst().filter { $0.short == latest.short }.prefix(10).map(\.views).sorted()
+            guard peers.count >= 3 else { return nil }
+            let median = peers[peers.count / 2]
+            return median > 0 ? Double(latest.views) / Double(median) : nil
+        }
+    }
+
+    nonisolated private static func ytJSON(_ url: URL) -> [String: Any]? {
+        (try? Data(contentsOf: url)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    }
+
+    nonisolated private static func ytNumber(_ any: Any?) -> Double? { (any as? NSNumber)?.doubleValue }
+
+    nonisolated static func youtubeFacts(root: URL = youtubeRoot, now: Date = Date()) -> YouTubeFacts? {
+        let folder = root.appendingPathComponent("snapshots")
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return nil }
+        let files = names.filter { $0.hasSuffix(".json") }.sorted()
+        guard let last = files.last, let snap = ytJSON(folder.appendingPathComponent(last)) else { return nil }
+        var y = YouTubeFacts()
+        let day = DateFormatter()
+        day.timeZone = TimeZone(identifier: "Asia/Seoul"); day.dateFormat = "yyyy-MM-dd"
+        y.date = snap["date"] as? String ?? String(last.dropLast(5))
+        if let d = day.date(from: y.date), let today = day.date(from: day.string(from: now)) {
+            y.staleDays = max(0, Int((today.timeIntervalSince(d) / 86_400).rounded()))
+        }
+        let channel = snap["channel"] as? [String: Any] ?? [:]
+        y.subscribers = ytNumber(channel["subscribers"]).map { Int($0) }
+        if let d = day.date(from: y.date) {
+            let weekAgo = day.string(from: d.addingTimeInterval(-7 * 86_400))
+            if let old = ytJSON(folder.appendingPathComponent(weekAgo + ".json")),
+               let before = ytNumber((old["channel"] as? [String: Any])?["subscribers"]), let subs = y.subscribers {
+                y.weekGain = subs - Int(before)
+            }
+        }
+        let detail = snap["detail"] as? [String: Any] ?? [:]
+        if let totals = detail["totals"] as? [String: Any] {
+            y.views28 = ytNumber(totals["views"]).map { Int($0) }
+            if let gained = ytNumber(totals["subscribersGained"]), let lost = ytNumber(totals["subscribersLost"]) {
+                y.net28 = Int(gained - lost)
+            }
+        }
+        for row in detail["content_types"] as? [[String: Any]] ?? [] {
+            let views = ytNumber(row["views"]).map { Int($0) }
+            switch row["creatorContentType"] as? String {
+            case "shorts": y.shortsViews = views
+            case "videoOnDemand": y.longViews = views
+            default: break
+            }
+        }
+        let iso = ISO8601DateFormatter()
+        y.videos = (snap["videos"] as? [[String: Any]] ?? []).compactMap { v in
+            guard let id = v["id"] as? String, (v["privacy"] as? String ?? "public") == "public" else { return nil }
+            return YouTubeVideo(id: id, title: v["title"] as? String ?? "",
+                                published: (v["published_at"] as? String).flatMap(iso.date(from:)),
+                                short: v["short"] as? Bool ?? false,
+                                views: ytNumber(v["views"]).map { Int($0) } ?? 0,
+                                at30: ytNumber((v["retention"] as? [String: Any])?["at_30s"]),
+                                avgPercent: ytNumber((v["analytics"] as? [String: Any])?["averageViewPercentage"]))
+        }.sorted { ($0.published ?? .distantPast) > ($1.published ?? .distantPast) }
+        y.errors = ((snap["errors"] as? [String: Any]) ?? [:]).keys.sorted()
+        return y
+    }
+
+    nonisolated static func ytCount(_ n: Int?) -> String {
+        guard let n else { return "–" }
+        let f = NumberFormatter(); f.numberStyle = .decimal
+        return f.string(from: NSNumber(value: n)) ?? "\(n)"
+    }
+
+    nonisolated private static func ytSigned(_ n: Int) -> String { n > 0 ? "+\(n)" : "\(n)" }
+
+    nonisolated private static func ytShort(_ title: String, _ limit: Int) -> String {
+        // "| DECHIVE AI RADIO EP.038" 같은 꼬리와 해시태그는 창문에서 뺀다
+        let head = title.components(separatedBy: " | ").first ?? title
+        let clean = head.replacingOccurrences(of: #"\s*#\S+"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+        return clean.count > limit ? String(clean.prefix(limit)) + "…" : clean
+    }
+
+    // MARK: 창문 보드
+
+    nonisolated static func youtube() -> Snapshot {
+        var s = Snapshot()
+        guard let y = youtubeFacts() else {
+            s.big = "–"; s.sub = "아직 수집 기록이 없어요"
+            s.insight = "유튜브 수집 기록이 아직 없어요. 수집기가 매일 아침 6시 넘어 돌면 숫자가 생겨요."
+            s.say = s.insight
+            s.next = "수집기 첫 실행 기다리기 (매일 06시)"
+            s.spoken = "DECHIVE, 유튜브는 아직 수집 기록이 없어요. 내일 아침부터 숫자를 모을게요."
+            return s
+        }
+        let latest = y.latest
+        let ratio = y.latestRatio
+        let gap = days(since: latest?.published) ?? 0
+        let at30 = y.longAt30
+        let leave30 = at30.map { 100 - Int(($0.value * 100).rounded()) }
+
+        s.big = ytCount(y.subscribers)
+        s.sub = "구독자" + (y.net28.map { " · 28일 순증 \(ytSigned($0))" } ?? "")
+        s.metrics = [["구독자", ytCount(y.subscribers)], ["28일 조회수", ytCount(y.views28)]]
+            + (at30.map { [["롱폼 30초", "\(Int(($0.value * 100).rounded()))%"]] } ?? [])
+
+        // 하늘 보드 숫자 셋
+        s.facts = [["28일 조회수", ytCount(y.views28), ""]]
+        if let at30 { s.facts.append(["롱폼 30초까지 남음", "\(Int((at30.value * 100).rounded()))%", at30.value < 0.6 ? "down" : "up"]) }
+        if let latest {
+            let tone = (ratio ?? 1) >= 1.5 ? "up" : ((ratio ?? 1) < 0.5 && gap >= 2 ? "down" : "")
+            s.facts.append(["최근 영상 · " + JarvisSitePulse.relative(latest.published ?? Date()), "\(ytCount(latest.views))회", tone])
+        }
+        s.chips = [["쇼츠 28일", ytCount(y.shortsViews)], ["롱폼 28일", ytCount(y.longViews)]]
+        if let w = y.weekGain { s.chips.append(["이번 주 구독", ytSigned(w)]) }
+
+        // 이디스 판단: 막힌 것 · 잘된 것 중 가장 중요한 두 가지
+        var parts: [String] = []
+        if y.staleDays >= 2 { parts.append("수집 기록이 \(y.staleDays)일 전 것이에요") }
+        if let r = ratio, r >= 1.5 {
+            parts.append("최근 영상이 같은 종류 평소보다 \(String(format: "%.1f", r))배 잘 나가요")
+        } else if gap >= 3 {
+            parts.append("마지막 업로드가 \(gap)일 전이에요")
+        }
+        if let leave30, let at30, at30.value < 0.6 { parts.append("롱폼은 30초 안에 \(leave30)%가 나가요") }
+        if parts.isEmpty, let net = y.net28 { parts.append("28일 동안 구독자가 \(ytSigned(net))명 늘었어요") }
+        s.say = parts.prefix(2).joined(separator: ". ") + (parts.isEmpty ? "" : ".")
+        if s.say.isEmpty { s.say = "구독자 \(ytCount(y.subscribers))명이에요." }
+        s.insight = s.say
+
+        // 다음 할 일 하나
+        if y.staleDays >= 2 {
+            s.next = "수집기 상태 확인하기"
+        } else if let r = ratio, r >= 1.5, let latest {
+            s.next = "‘" + ytShort(latest.title, 18) + "’ 같은 주제 하나 더"
+        } else if let at30, at30.value < 0.6 {
+            s.next = "다음 롱폼은 첫 15초에 결론부터"
+        } else if gap >= 3 {
+            s.next = "이번 주 영상 올리기"
+        } else {
+            s.next = "제목 바꿔 볼 영상 고르기"
+        }
+
+        // 상세에서 볼 줄들
+        if let latest {
+            s.rows.append(["최근 영상", ytShort(latest.title, 26),
+                           "\(ytCount(latest.views))회 · " + JarvisSitePulse.relative(latest.published ?? Date()),
+                           (ratio ?? 1) >= 1.5 ? "up" : ""])
+            s.links["최근 영상"] = latest.url
+        }
+        let monthAgo = Date().addingTimeInterval(-30 * 86_400)
+        if let best = y.videos.filter({ ($0.published ?? .distantPast) > monthAgo }).max(by: { $0.views < $1.views }) {
+            s.rows.append(["이번 달 1등", ytShort(best.title, 26), "\(ytCount(best.views))회", "up"])
+            s.links["이번 달 1등"] = best.url
+        }
+        if let at30 {
+            s.rows.append(["롱폼 30초", "\(Int((at30.value * 100).rounded()))% 남음", "최근 롱폼 \(at30.count)편 평균",
+                           at30.value < 0.6 ? "down" : ""])
+        }
+        s.rows.append(["수집", y.date, y.errors.isEmpty ? "정상" : "일부 못 읽음: " + y.errors.joined(separator: ", "),
+                       y.staleDays >= 2 ? "down" : ""])
+
+        // 이디스가 하는 말
+        var talk = "DECHIVE, 유튜브예요. 구독자는 \(ytCount(y.subscribers))명"
+        talk += y.net28.map { ", 28일 동안 \(ytSigned($0))명이에요." } ?? "이에요."
+        if let v = y.views28 { talk += " 28일 조회수는 \(ytCount(v))회예요." }
+        if let r = ratio, r >= 1.5, let latest {
+            talk += " 최근 영상 " + ytShort(latest.title, 30) + "이 평소보다 \(String(format: "%.1f", r))배 잘 나가고 있어요."
+        } else if gap >= 3 {
+            talk += " 마지막 업로드가 \(gap)일 전이에요."
+        }
+        if let leave30, let at30, at30.value < 0.6 {
+            talk += " 롱폼은 30초 안에 \(leave30)%가 나가서, 다음 영상은 첫 15초에 결론부터 말하는 게 좋겠어요."
+        }
+        if y.staleDays >= 2 { talk += " 다만 수집 기록이 \(y.staleDays)일 전 것이라 수집기부터 확인할게요." }
+        s.spoken = talk
+        return s
+    }
+}
