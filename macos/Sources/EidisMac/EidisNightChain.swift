@@ -8,7 +8,7 @@ import Foundation
 /// - 00:00 발행: 전날 폰으로 승인한 위키(JarvisWikiNightShift) → 인스타(JarvisInstagramPublisher, 위키 발행 뒤에만)
 /// - 00:10~ 만들기 사슬. 고정 시각이 아니라 "앞 작업이 끝나면 다음". 한 번에 하나만 돈다.
 ///   ① Knowledge 3편(Codex) → ② 위키 초안(Codex) → ③ 위키 검증·그림·다음 주제(Claude · 2026-12-03부터 SNS 없음) → ④ 레터(Claude)
-///   → ⑤ 유튜브 수집·판정·제안(3일마다)·라디오 추천(서버, /api/youtube/night/run) → ⑥ 지식 트리 새 주제(Qwen)
+///   → ⑤ SNS(Claude · 발행된 위키 글로 캐러셀·Threads, 검토 대기까지) → 유튜브 수집·판정·제안(3일마다)·라디오 추천(서버, /api/youtube/night/run) → ⑥ 지식 트리 새 주제(Qwen)
 ///   → ⑦ 폰 대화 기억 후보(Qwen)
 /// - 앞 작업이 멈춰 있으면(안 돌고 끝난 기록도 없으면) 그 작업의 마감 시각이 지나면 다음으로 넘어간다.
 /// - 06:00 이후엔 새 작업을 시작하지 않는다. 06:00 Threads + 폰 알람 하나("밤새 한 일 + 승인 대기").
@@ -26,7 +26,7 @@ final class EidisNightChain {
     nonisolated static let awakeFrom = 23 * 60 + 55                  // 23:55~06:00 잠자기 막기
 
     enum Step: Int, CaseIterable {
-        case knowledge, wikiDraft, wikiVerify, letter, youtube, topicScout, phoneMemory
+        case knowledge, wikiDraft, wikiVerify, letter, sns, youtube, topicScout, phoneMemory
 
         var label: String {
             switch self {
@@ -34,6 +34,7 @@ final class EidisNightChain {
             case .wikiDraft: return "위키 초안"
             case .wikiVerify: return "위키 검증"
             case .letter: return "레터"
+            case .sns: return "SNS"
             case .youtube: return "유튜브"
             case .topicScout: return "새 주제"
             case .phoneMemory: return "기억 후보"
@@ -47,6 +48,7 @@ final class EidisNightChain {
             case .wikiDraft: return 130         // 02:10
             case .wikiVerify: return 210        // 03:30
             case .letter: return 300            // 05:00
+            case .sns: return 320               // 05:20
             case .youtube: return 330           // 05:30
             case .topicScout: return 345        // 05:45
             case .phoneMemory: return 360       // 06:00
@@ -93,7 +95,8 @@ final class EidisNightChain {
         switch step {
         case .knowledge: return JarvisAgentTerminalBay.shared.nightShiftRunning
         case .wikiDraft: return JarvisWikiNightShift.shared.drafting
-        case .wikiVerify: return JarvisCarouselRunner.shared.isRunning
+        case .wikiVerify: return JarvisCarouselRunner.shared.isRunning && !JarvisCarouselRunner.shared.snsRunning
+        case .sns: return JarvisCarouselRunner.shared.snsRunning
         case .letter: return JarvisLetterDaily.shared.running
         case .youtube: return youtubeNight().running
         case .topicScout: return JarvisTopicScout.shared.running
@@ -116,6 +119,8 @@ final class EidisNightChain {
                 || JarvisWikiNightShift.shared.draftReadyForVerification(day: day) == nil)
         case .letter:
             return JarvisLetterDaily.record(day)["state"] != nil && !running(.letter)
+        case .sns:
+            return JarvisCarouselRunner.shared.snsDone(now)
         case .youtube:
             let y = youtubeNight()
             return y.day == iso && !y.running
@@ -167,12 +172,14 @@ final class EidisNightChain {
         let wiki = JarvisWikiApprovals.waitingCount()
         let failed = JarvisWikiApprovals.failedCount()
         let memory = JarvisPhoneLearning.shared.lastNightCount
-        let waiting = knowledge + wiki + memory
+        let sns = JarvisCarouselRunner.shared.approvalQueue().waiting
+        let waiting = knowledge + wiki + memory + sns
         let letter = Self.letterLine()
         let steps = Step.allCases.map { ($0.label) + (Self.done($0) ? " ✓" : " –") }.joined(separator: " · ")
         var parts: [String] = []
         if knowledge > 0 { parts.append("Knowledge \(knowledge)편") }
         if wiki > 0 { parts.append("Wiki \(wiki)편") }
+        if sns > 0 { parts.append("SNS \(sns)편") }
         if let part = letter.part { parts.append(part) }
         if memory > 0 { parts.append("기억 후보 \(memory)개") }
         if failed > 0 { parts.append("제작 실패 \(failed)건") }

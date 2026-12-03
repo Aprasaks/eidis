@@ -88,6 +88,7 @@ final class JarvisCarouselRunner: ObservableObject {
             while !Task.isCancelled {
                 await self?.recoverInterruptedRuns()
                 await self?.runIfDue()
+                await self?.runSNSIfDue()
                 do { try await Task.sleep(for: .seconds(60)) } catch { return }
             }
         }
@@ -156,6 +157,66 @@ final class JarvisCarouselRunner: ObservableObject {
         }
         scheduleStatus = "위키 검증·SNS 제작 시작"
         startWikiBundle(slug: slug, trigger: "schedule")
+    }
+
+    // MARK: SNS (밤 사슬 ⑤ · 2026-12-04: 위키 검증에서 떨어져 나와 따로)
+
+    /// 이미 발행된 위키 글 하나로 캐러셀·Threads 글·주제 태그를 만든다 (예전 단독 경로 start(articleURL:) 그대로).
+    /// 하루 한 편. 결과는 검토 대기까지만 — 게시는 폰 승인 뒤 인스타 00:00, Threads 06:00.
+    var snsRunning: Bool { isRunning && meta?.trigger == "sns" }
+
+    private static let snsAttemptKey = "eidis.sns.attempts."
+    private static let snsNothingKey = "eidis.sns.nothingToMake."
+
+    /// 오늘 밤 SNS 단계가 끝났나: 만든 실행이 있거나, 만들 글이 없거나, 두 번 시도했다.
+    func snsDone(_ now: Date = Date()) -> Bool {
+        guard !snsRunning else { return false }
+        let day = todayKey(now)
+        let d = UserDefaults.standard
+        if d.bool(forKey: Self.snsNothingKey + day) || d.integer(forKey: Self.snsAttemptKey + day) >= 2 { return true }
+        return allMetas().contains { todayKey($0.startedAt) == day && $0.trigger == "sns" && $0.status != "interrupted" }
+    }
+
+    private func runSNSIfDue() async {
+        guard EidisNightChain.mayStart(.sns), !isRunning, !snsDone() else { return }
+        let day = todayKey()
+        guard let url = Self.nextSNSArticle() else {
+            UserDefaults.standard.set(true, forKey: Self.snsNothingKey + day)
+            scheduleStatus = "오늘 밤 SNS로 만들 새 위키 글 없음"
+            return
+        }
+        let attempts = UserDefaults.standard.integer(forKey: Self.snsAttemptKey + day)
+        UserDefaults.standard.set(attempts + 1, forKey: Self.snsAttemptKey + day)
+        scheduleStatus = "SNS 제작 시작"
+        start(articleURL: url.absoluteString, trigger: "sns")
+    }
+
+    /// 아직 캐러셀이 없는 발행된 위키 글. 가장 최근에 발행된 글(위키 승인 기록의 publishedDay)부터.
+    nonisolated static func nextSNSArticle() -> URL? {
+        func norm(_ s: String) -> String { s.lowercased().trimmingCharacters(in: .whitespacesAndNewlines) }
+        var made = Set<String>()
+        let fm = FileManager.default
+        for dir in (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? [] {
+            // 슬라이드 글까지 만든 실행만 "만든 글" (2026-12-03 뒤 위키 검증 실행에는 캐러셀이 없다). 반려도 다시 만들지 않는다.
+            guard fm.fileExists(atPath: dir.appendingPathComponent("caption.txt").path),
+                  let data = try? Data(contentsOf: dir.appendingPathComponent("meta.json")),
+                  let m = try? JSONDecoder().decode(Meta.self, from: data),
+                  !["failed", "interrupted", "running"].contains(m.status) else { continue }
+            made.insert(norm(m.title))
+            made.insert(m.articleURL)
+        }
+        var publishedDay: [String: String] = [:]
+        for slug in JarvisWikiApprovals.slugs() {
+            guard let item = JarvisWikiApprovals.load(slug),
+                  let day = JarvisWikiApprovals.state(slug)["publishedDay"] as? String else { continue }
+            publishedDay[norm(item.title)] = max(publishedDay[norm(item.title)] ?? "", day)
+        }
+        let fresh = JarvisWikiNightShift.publishedArticles().filter { a in
+            guard let title = a["title"], let url = a["url"] else { return false }
+            return !made.contains(norm(title)) && !made.contains(url)
+        }
+        let pick = fresh.max { (publishedDay[norm($0["title"] ?? "")] ?? "") < (publishedDay[norm($1["title"] ?? "")] ?? "") }
+        return pick?["url"].flatMap(URL.init(string:))
     }
 
     // MARK: Wiki bundle (사실 확인 + 그림 + 다음 주제, Claude 한 번 · 2026-12-03부터 SNS 없음)
@@ -561,7 +622,7 @@ final class JarvisCarouselRunner: ObservableObject {
             stage = .review
             meta?.status = "review"
             // 아이폰 잠금화면 알림: 검토할 캐러셀이 생겼다. 위키 묶음은 새벽에 울리지 않고 06:00 알림 하나로 모은다.
-            if meta?.wikiSlug == nil {
+            if meta?.wikiSlug == nil, meta?.trigger != "sns" {   // 밤 사슬 SNS는 06:00 알람 하나로 모은다
                 JarvisPushNotifier.shared.send(title: "🎨 새 캐러셀 완성", body: (meta?.title ?? "위키 글") + " · 확인하고 승인해 주세요")
             } else if meta?.trigger == "retry", let slug = meta?.wikiSlug {
                 // 폰에서 다시 하기로 다시 만든 묶음은 끝나는 대로 알린다.
