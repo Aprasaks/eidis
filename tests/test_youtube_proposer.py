@@ -23,6 +23,10 @@ class Picking(unittest.TestCase):
         exps = [{"video": "v6", "status": "applied"}]
         ids = [r["id"] for r in yp.pick_candidates(snap, exps, NOW)]
         self.assertEqual(ids, ["v2"])        # v4 너무 새것, v5 비공개, v6 실험 중, v1·v3 중간값 이상
+        # 뺀 제안은 다음 후보에서 막지 않는다
+        ids = [r["id"] for r in yp.pick_candidates(snap, [{"video": "v6", "status": "rejected",
+                                                             "rejected_at": NOW.isoformat()}], NOW)]
+        self.assertIn("v6", ids)
 
     def test_parse_first_json_object(self):
         text = '설명 {"proposals":[{"video":"v2","title":"새 제목","reason":"검색어"}]} 끝'
@@ -30,7 +34,10 @@ class Picking(unittest.TestCase):
         self.assertEqual(yp.parse_proposals("답 없음"), [])
 
     def test_prompt_forbids_invented_content(self):
-        p = yp.build_prompt([], {}, [], [], [], "")
+        p = yp.build_prompt([{"id": "v1", "title": "t", "short": False}],
+                            {"v1": {"description": "d", "audio_language": "en-US"}}, [], [], [], "")
+        self.assertIn('"audio_language": "en-US"', p)
+        self.assertIn("영어 제목만 제안한다", p)
         self.assertIn("지어내지 않는다", p)
         self.assertIn("vidiq_notes", p)
 

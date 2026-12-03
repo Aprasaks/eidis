@@ -72,10 +72,11 @@ def claude_executable() -> str | None:
 def pick_candidates(snapshot: dict, experiments: list[dict], now: datetime | None = None, limit: int = 12) -> list[dict]:
     """공개 7일 넘은 영상 중, 같은 종류(쇼츠/롱폼) 중간값보다 하루 조회수가 낮은 것. 30일 안에 실험한 영상은 뺀다."""
     now = now or _now()
+    # 진행 중인 실험, 30일 안에 되돌린 실험의 영상은 뺀다. 뺀(rejected) 제안은 막지 않는다 —
+    # 지난 제안은 past_experiments로 Claude가 보고 같은 제목을 되풀이하지 않는다.
     recent = {e.get("video") for e in experiments
               if e.get("status") in ("proposed", "applied")
-              or (_parse(e.get("reverted_at") or e.get("rejected_at") or e.get("applied_at") or e.get("proposed_at"))
-                  or now) > now - timedelta(days=30)}
+              or (e.get("status") == "reverted" and (_parse(e.get("reverted_at")) or now) > now - timedelta(days=30))}
     rows = []
     for v in snapshot.get("videos", []):
         if not isinstance(v, dict):
@@ -134,11 +135,20 @@ def recent_comments(comments, n: int = 15) -> list[str]:
     return out
 
 
+def _info(descriptions: dict, vid: str) -> dict:
+    """_descriptions 결과 (예전 형식: 설명 문자열만)도 받는다."""
+    v = descriptions.get(vid)
+    if isinstance(v, dict):
+        return {"description": str(v.get("description") or ""), "audio_language": str(v.get("audio_language") or "모름")}
+    return {"description": str(v or ""), "audio_language": "모름"}
+
+
 def build_prompt(candidates: list[dict], descriptions: dict, best: list[dict], history: list[dict],
                  comments: list[str], vidiq: str) -> str:
     brief = {
         "channel": "DECHIVE (@dechive) — AI를 쉽게 풀어 주는 한국어 채널. 쇼츠가 조회수의 대부분, 롱폼은 'DECHIVE AI RADIO EP.N' 시리즈.",
-        "candidates": [dict(c, description=descriptions.get(c["id"], "")[:600]) for c in candidates],
+        "candidates": [dict(c, description=_info(descriptions, c["id"])["description"][:600],
+                            audio_language=_info(descriptions, c["id"])["audio_language"]) for c in candidates],
         "best_titles_now": best,
         "past_experiments": [{k: e.get(k) for k in ("before", "after", "status", "per_day_before", "per_day_after", "days_after")}
                              for e in history],
@@ -149,6 +159,9 @@ def build_prompt(candidates: list[dict], descriptions: dict, best: list[dict], h
         "너는 DECHIVE 유튜브 채널의 제목 실험을 고르는 분석가다. 아래 JSON 자료만 근거로 쓴다.\n"
         f"candidates 중에서 제목을 바꾸면 하루 조회수가 늘 가능성이 가장 큰 영상을 최대 {MAX_PROPOSALS}개 골라 새 제목을 제안해라.\n"
         "규칙:\n"
+        "- 제목 언어는 audio_language(영상 음성 언어)를 따른다. en으로 시작하면 영어 제목만 제안한다"
+        " (영어 영상에 한국어 제목을 달면 들어온 시청자가 바로 나간다). 모름이면 기존 제목 언어를 따른다.\n"
+        "- past_experiments에서 rejected는 DECHIVE/운영자가 뺀 제안이다. 같은 제목·같은 방향을 다시 내지 않는다.\n"
         "- 영상 내용은 기존 제목과 description에 있는 것만 쓴다. 영상에 없는 약속·숫자·인물·결과를 지어내지 않는다.\n"
         "- 낚시성 과장 금지. 한국어 검색에서 실제로 칠 만한 말(예: ChatGPT, 제미나이, 클로드 같은 구체 이름)을 앞쪽에.\n"
         "- 롱폼 RADIO 시리즈는 끝에 ' · EP.숫자'를 남긴다. 쇼츠는 짧게(40자 안팎).\n"
@@ -338,7 +351,10 @@ class YouTubeTitleProposer:
             return {}
         access = self.yt._access()
         reply = _request_json(VIDEOS + "?" + urlencode({"part": "snippet", "id": ",".join(ids[:50])}), token=access)
-        return {i.get("id"): i.get("snippet", {}).get("description", "") for i in reply.get("items", [])}
+        return {i.get("id"): {"description": i.get("snippet", {}).get("description", ""),
+                              "audio_language": i.get("snippet", {}).get("defaultAudioLanguage")
+                              or i.get("snippet", {}).get("defaultLanguage") or "모름"}
+                for i in reply.get("items", [])}
 
     def _ask_claude(self, prompt: str, chrome: bool = False) -> str:
         claude = claude_executable()
