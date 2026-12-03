@@ -379,20 +379,12 @@ struct JARVISHomeView: View {
         Button(action: goHome) {
             // 2026-12-03 DECHIVE: 가운데 코어 = 맥 이디스의 금빛 코어 영상 (DECHIVE_Core_Mobile.mp4)
             ZStack {
-                Circle()
-                    .fill(RadialGradient(colors: [Color(red: 1, green: 0.72, blue: 0.35).opacity(selectedPage == .core && !chatOpen ? 0.42 : 0.26), .clear],
-                                         center: .center, startRadius: 6, endRadius: 44))
-                    .frame(width: 88, height: 88)
-                    .blur(radius: 6)
+                // 주변 번짐 없이 코어만 (바깥 반짝이·호는 잘라 내고 고리까지만)
                 if let videoURL = Bundle.main.url(forResource: "DECHIVE_Core_Mobile", withExtension: "mp4") {
                     JarvisLoopingCoreMobile(videoURL: videoURL, active: active)
-                        .frame(width: 80, height: 80)
+                        .frame(width: 72, height: 72)
+                        .clipShape(Circle().inset(by: 10))
                         .blendMode(.screen)      // 영상의 검은 바탕은 방 그림에 녹아 사라진다
-                        .mask {
-                            RadialGradient(stops: [.init(color: .white, location: 0), .init(color: .white, location: 0.8),
-                                                   .init(color: .clear, location: 1)],
-                                           center: .center, startRadius: 0, endRadius: 40)
-                        }
                         .allowsHitTesting(false)
                 } else {
                     Circle()
@@ -401,7 +393,7 @@ struct JARVISHomeView: View {
                         .frame(width: 58, height: 58)
                 }
             }
-            .frame(width: 88, height: 82)
+            .frame(width: 72, height: 72)
             .contentShape(Circle())
         }
         .buttonStyle(JARVISPressStyle())
