@@ -191,6 +191,9 @@ final class JarvisCarouselRunner: ObservableObject {
                 images.append("draft/" + file + "  (credit: " + ((m["credit"] as? String) ?? "") + ")")
             }
             try images.joined(separator: "\n").write(to: dir.appendingPathComponent("images.txt"), atomically: true, encoding: .utf8)
+            // 3단계(다음 주제 후보)용: 이미 있는 글·초안 주제. 이 이름들은 후보로 내지 않는다.
+            try JarvisWikiNightShift.existingTopicNames().joined(separator: "\n")
+                .write(to: dir.appendingPathComponent("existing-topics.txt"), atomically: true, encoding: .utf8)
             try (Self.bundleRules + "\n\n" + Self.rules).write(to: dir.appendingPathComponent("CLAUDE.md"), atomically: true, encoding: .utf8)
             if fm.fileExists(atPath: Self.styleReference.path) {
                 try fm.copyItem(at: Self.styleReference, to: dir.appendingPathComponent("reference/example-slides.html"))
@@ -363,7 +366,8 @@ final class JarvisCarouselRunner: ObservableObject {
             append("Claude Code 시작 · 폴더 읽기/쓰기 + 출처 확인용 웹 읽기만 허용 (명령 실행·게시 차단)")
             task = "CLAUDE.md의 '위키 묶음' 절차를 순서대로 하세요. 1) draft/article.md와 draft/package.json의 모든 주장을 " +
                 "인용된 출처를 직접 열어 대조하고, 근거 없는 문장은 고치거나 지우고, draft/factcheck.md를 쓰세요(마지막 줄 FACTCHECK: PASS/FIXED/FAIL). " +
-                "2) 그 검증된 draft/article.md로 slides.html, caption.txt, threads.txt, report.md 네 파일을 작성하세요. 글은 한 번만 읽으세요."
+                "2) 그 검증된 draft/article.md로 slides.html, caption.txt, threads.txt, report.md 네 파일을 작성하세요. " +
+                "3) 같은 글에서 이어질 다음 위키 주제 3개를 next-topics.json에 쓰세요(웹을 더 열지 말 것). 글은 한 번만 읽으세요."
         case .draft:
             stage = .writing
             append("Claude Code 시작 · 격리 폴더 읽기/쓰기만 허용 (명령 실행·웹·게시 차단)")
@@ -924,6 +928,14 @@ final class JarvisCarouselRunner: ObservableObject {
     ## 2단계 · 인스타 캐러셀 + Threads
     - 1단계를 마친 draft/article.md만 근거로 아래 일반 규칙대로 slides.html, caption.txt, threads.txt, report.md를 쓴다.
     - 이 글은 아직 발행 전이다(폰 승인 뒤 21:30 발행, 인스타 22:00, Threads 다음 날 09:00). 캡션의 링크 문구는 그대로 "Full article: link in bio, dechive.wiki".
+
+    ## 3단계 · 다음 주제 후보 (next-topics.json)
+    - 1단계를 마친 draft/article.md에서 독자가 "이건 뭐지?" 하고 다음에 읽고 싶어질 주제 3개를 고른다(위키 래빗홀). 웹은 더 열지 않는다.
+    - 글 안에 이름이 나오거나 글이 직접 가리키는 사람·장소·사건·개념·작품만. 3개 중 하나 이상은 이 글과 다른 분야(domain)로 넘어간다.
+    - existing-topics.txt에 있는 주제(이미 쓴 글·초안)와 같은 것은 내지 않는다.
+    - title은 영어 위키백과 문서 제목처럼 짧은 이름(예: "Herculaneum papyri", "Callimachus"). 콜론·부제 없이 80자 이하.
+    - 형식(이 폴더 바로 아래 next-topics.json, JSON 배열 3개):
+      [{"title": "…", "domain": "history|science|technology|philosophy|arts-culture|humanities|society|economics|health|life|earth|space", "note": "왜 이 글 다음에 읽을 만한지 영어 한 문장(160자 이하)"}]
     """
 
     /// Rules Claude reads inside the isolated run folder.

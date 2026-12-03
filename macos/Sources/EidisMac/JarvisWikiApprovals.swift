@@ -22,7 +22,7 @@ final class JarvisWikiApprovals {
     nonisolated static let drafts = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".jarvis-lab/wiki/drafts")
     nonisolated static let client = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".jarvis-lab/wiki/bin/eidis_studio.py")
 
-    // MARK: 폰 요청 {action: list|approve|reject, slug, digest, ownerApproved} → "wikiReply"
+    // MARK: 폰 요청 {action: list|approve|reject|retry|pickTopic, slug, digest, topic, ownerApproved} → "wikiReply"
 
     func handle(_ request: [String: Any], requestID: String) async -> [String: Any] {
         let action = request["action"] as? String ?? "list"
@@ -31,8 +31,11 @@ final class JarvisWikiApprovals {
             message = decide(request, approve: action == "approve")
         } else if action == "retry" {
             message = retry(request)
+        } else if action == "pickTopic" {
+            message = pickTopic(request)
         }
-        var reply: [String: Any] = ["kind": "wikiReply", "requestID": requestID, "items": items()]
+        var reply: [String: Any] = ["kind": "wikiReply", "requestID": requestID, "items": items(),
+                                    "nextTopics": Self.nextTopicsPayload()]
         if let message { reply["message"] = message }
         return reply
     }
@@ -51,6 +54,7 @@ final class JarvisWikiApprovals {
         let stamp = ISO8601DateFormatter().string(from: now)
         if !approve {
             Self.writeDecision(slug, ["rejected": true, "rejectedAt": stamp])
+            JarvisWikiNightShift.dropCandidates(fromSlug: slug)   // 보류한 글에서 이어지는 후보도 뺀다
             if let bundle = item.bundle {
                 _ = JarvisCarouselRunner.shared.recordOwnerDecision(runID: bundle.runID, digest: bundle.digest,
                                                                     approve: false, viaWikiBundle: true)
@@ -97,6 +101,31 @@ final class JarvisWikiApprovals {
         return mode == .resumed
             ? "'\(item.title)' 검증 결과는 그대로 두고 이디스 검사부터 다시 해요. 끝나면 승인 알림이 와요."
             : "'\(item.title)' 사실 확인·SNS를 처음부터 다시 해요 (Claude). 끝나면 승인 알림이 와요."
+    }
+
+    /// 폰에서 다음 밤에 쓸 주제를 고른다 (2026-12-03). 고른 주제가 목록 맨 앞에 고정된다.
+    private func pickTopic(_ request: [String: Any]) -> String {
+        guard request["ownerApproved"] as? Bool == true,
+              let title = request["topic"] as? String, !title.isEmpty, title.count <= 120 else { return "요청을 확인할 수 없어요." }
+        guard JarvisWikiNightShift.pinTopic(title: title) else { return "그 주제가 목록에 없어요. 새로고침해 주세요." }
+        return "다음 위키 주제를 '\(title)'(으)로 정했어요. 01:00에 이 주제부터 써요."
+    }
+
+    /// 폰 Wiki 탭 '다음 주제' 목록: 아직 초안이 없는 주제만, 01:00에 쓸 순서대로.
+    nonisolated static func nextTopicsPayload() -> [[String: Any]] {
+        let titles = Dictionary(slugs().compactMap { s -> (String, String)? in
+            guard let item = load(s) else { return nil }
+            return (s, JarvisWikiNightShift.topicPart(of: item.title))
+        }, uniquingKeysWith: { a, _ in a })
+        return JarvisWikiNightShift.rawTopics().compactMap { row in
+            guard let title = row["title"] as? String, !title.isEmpty else { return nil }
+            let s = JarvisWikiNightShift.slug(for: title)
+            guard !s.isEmpty, !FileManager.default.fileExists(atPath: drafts.appendingPathComponent(s).path) else { return nil }
+            var out: [String: Any] = ["title": title, "note": row["note"] as? String ?? "",
+                                      "domain": row["domain"] as? String ?? "", "pinned": row["pinned"] as? Bool == true]
+            if let from = row["fromSlug"] as? String { out["fromTitle"] = titles[from] ?? from }
+            return out
+        }
     }
 
     nonisolated static func failedCount() -> Int {

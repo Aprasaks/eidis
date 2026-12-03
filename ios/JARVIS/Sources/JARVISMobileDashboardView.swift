@@ -593,6 +593,7 @@ struct JARVISWikiApprovalView: View {
     var day: String? = nil
     @State private var reading: JARVISWikiDraft?
     @State private var confirm: JARVISWikiDraft?
+    @State private var pick: JARVISWikiNextTopic?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -606,10 +607,18 @@ struct JARVISWikiApprovalView: View {
                 }
             }
             ForEach(nearby.wikiItems.filter { day == nil || ($0.status != "test" && $0.approvalDay == day) }) { item in card(item) }
+            if day == nil { nextTopics }
         }
         .onAppear { if day == nil { nearby.refreshWiki() } }
         .sheet(item: $reading) { JARVISWikiDraftReader(item: $0) }
         // 2026-12-02: confirmationDialog가 스크롤 안 카드에서 안 뜨던 문제 → alert로 바꿈
+        .alert("다음 위키 주제로 정할까요?", isPresented: Binding(get: { pick != nil }, set: { if !$0 { pick = nil } }),
+               presenting: pick) { topic in
+            Button("이 주제로") { nearby.pickWikiTopic(topic.title) }
+            Button("취소", role: .cancel) {}
+        } message: { topic in
+            Text("'\(topic.title)' · 오늘 밤 01:00에 이 주제부터 써요. 발행은 여전히 폰 승인 뒤에만 돼요.")
+        }
         .alert("이 묶음을 승인할까요?", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
                presenting: confirm) { item in
             Button("묶음 승인") { nearby.refreshWiki(action: "approve", item: item) }
@@ -617,6 +626,44 @@ struct JARVISWikiApprovalView: View {
         } message: { item in
             Text("'\(item.title)' · " + (item.bundle == nil ? "위키 글만 있어요. " : "위키 글 + 인스타 \(item.bundle?.slideCount ?? 0)장 + Threads 글. ")
                  + "21:00 전 승인이면 오늘 21:30 위키 → 22:00 인스타 → 내일 09:00 Threads. 지금 본 버전으로만 올라가요.")
+        }
+    }
+
+    /// 다음 주제: 맨 위가 01:00에 쓸 주제. 누르면 그 주제를 맨 앞으로 고정한다.
+    @ViewBuilder private var nextTopics: some View {
+        if !nearby.wikiNextTopics.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("다음 주제 · 맨 위부터 01:00에 써요").font(.subheadline.weight(.semibold))
+                ForEach(Array(nearby.wikiNextTopics.enumerated()), id: \.element.id) { index, topic in
+                    Button { if index > 0 || !topic.pinned { pick = topic } } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 6) {
+                                if index == 0 {
+                                    Text(topic.pinned ? "고른 주제" : "다음").font(.caption2.weight(.bold))
+                                        .padding(.horizontal, 6).padding(.vertical, 2)
+                                        .background(Color.cyan.opacity(0.2), in: Capsule()).foregroundStyle(.cyan)
+                                }
+                                Text(topic.title).font(.callout.weight(.semibold)).foregroundStyle(.primary)
+                                Spacer()
+                                if !topic.domain.isEmpty {
+                                    Text(topic.domain.capitalized).font(.caption2).foregroundStyle(JARVISPalette.muted)
+                                }
+                            }
+                            if !topic.note.isEmpty {
+                                Text(topic.note).font(.caption).foregroundStyle(JARVISPalette.muted).multilineTextAlignment(.leading)
+                            }
+                            if let from = topic.fromTitle {
+                                Text("← " + from).font(.caption2).foregroundStyle(JARVISPalette.muted)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                        .background(Color.white.opacity(index == 0 ? 0.08 : 0.04), in: RoundedRectangle(cornerRadius: 9))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(nearby.wikiActing != nil)
+                }
+            }
         }
     }
 
@@ -789,6 +836,18 @@ struct JARVISWikiDraft: Decodable, Identifiable {
 struct JARVISWikiReply: Decodable {
     let items: [JARVISWikiDraft]
     let message: String?
+    /// 01:00에 쓸 순서의 다음 주제 (Mac build 278+). 이전 맥 빌드에서는 없음.
+    let nextTopics: [JARVISWikiNextTopic]?
+}
+
+/// 다음 위키 주제 후보 (Mac JarvisWikiApprovals.nextTopicsPayload). 02:00 Claude가 그날 글에서 3개씩 제안한다.
+struct JARVISWikiNextTopic: Decodable, Identifiable {
+    var id: String { title }
+    let title: String
+    let note: String
+    let domain: String
+    let pinned: Bool
+    let fromTitle: String?
 }
 
 struct JARVISLearningCandidate: Decodable, Identifiable {

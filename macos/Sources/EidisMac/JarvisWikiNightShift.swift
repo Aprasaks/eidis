@@ -131,6 +131,88 @@ final class JarvisWikiNightShift: ObservableObject {
         try? out.write(to: topicsFile, options: .atomic)
     }
 
+    // MARK: - 다음 주제 후보 (2026-12-03 DECHIVE 요청)
+    //
+    // 02:00 Claude가 오늘 글에서 이어지는 주제 3개를 runDir/next-topics.json에 쓴다(래빗홀, 다른 분야 하나 이상).
+    // 이디스가 검증을 통과시킬 때 그 후보를 목록 맨 앞(폰에서 고른 주제 바로 뒤)에 넣는다 → 다음 밤엔 오늘 글에서 이어진다.
+    // 폰 Wiki 탭에서 하나를 고르면 맨 앞으로 고정(pinned). 글을 보류하면 그 글에서 나온 후보는 뺀다. 목록은 최대 15개.
+
+    nonisolated static let maxTopics = 15
+
+    nonisolated static func rawTopics() -> [[String: Any]] {
+        (try? Data(contentsOf: topicsFile)).flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [[String: Any]] } ?? []
+    }
+
+    nonisolated static func writeTopics(_ list: [[String: Any]]) {
+        guard let out = try? JSONSerialization.data(withJSONObject: Array(list.prefix(maxTopics)),
+                                                    options: [.prettyPrinted, .sortedKeys]) else { return }
+        try? out.write(to: topicsFile, options: .atomic)
+    }
+
+    /// 이미 있는 글(사이트 스냅샷)과 초안 폴더의 주제 이름 — Claude에게 주고, 후보 중복을 거른다.
+    nonisolated static func existingTopicNames() -> [String] {
+        var names: [String] = []
+        if let data = try? Data(contentsOf: siteSnapshot),
+           let snap = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+           let entries = snap["entries"] as? [[String: Any]] {
+            names += entries.compactMap { ($0["title"] as? String).map { topicPart(of: $0) } }
+        }
+        for folder in JarvisWikiApprovals.slugs() where !JarvisWikiApprovals.isDryRun(folder) {
+            let pkg = (try? Data(contentsOf: drafts.appendingPathComponent(folder).appendingPathComponent("package.json")))
+                .flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
+            names.append((pkg?["title"] as? String).map { topicPart(of: $0) } ?? folder)
+        }
+        var seen = Set<String>()
+        return names.filter { seen.insert(slug(for: $0)).inserted }
+    }
+
+    /// Claude 후보(runDir/next-topics.json)를 목록에 넣는다. 넣은 제목들을 돌려준다. 같은 실행을 다시 넣어도 겹치지 않는다.
+    @discardableResult
+    nonisolated static func mergeCandidates(runDir: URL, fromSlug: String, entityId: String?) -> [String] {
+        guard let data = try? Data(contentsOf: runDir.appendingPathComponent("next-topics.json")),
+              let raw = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return [] }
+        var list = rawTopics()
+        var taken = Set(existingTopicNames().map { slug(for: $0) } + JarvisWikiApprovals.slugs() + [fromSlug])
+        taken.formUnion(list.map { slug(for: $0["title"] as? String ?? "") })
+        let stamp = ISO8601DateFormatter().string(from: Date())
+        var added: [[String: Any]] = []
+        for row in raw.prefix(3) {
+            let title = topicPart(of: (row["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
+            let s = slug(for: title)
+            guard !s.isEmpty, title.count <= 80, taken.insert(s).inserted else { continue }
+            var item: [String: Any] = ["title": title, "from": entityId.map { [$0] } ?? [String](),
+                                       "note": String((row["note"] as? String ?? "").prefix(160)),
+                                       "fromSlug": fromSlug, "suggestedAt": stamp]
+            if let domain = row["domain"] as? String, !domain.isEmpty { item["domain"] = String(domain.prefix(30)) }
+            added.append(item)
+        }
+        guard !added.isEmpty else { return [] }
+        let pinned = list.prefix { $0["pinned"] as? Bool == true }.count
+        list.insert(contentsOf: added, at: pinned)
+        writeTopics(list)
+        return added.compactMap { $0["title"] as? String }
+    }
+
+    /// 보류한 글에서 나온 후보를 뺀다 (폰에서 고른 주제는 둔다).
+    nonisolated static func dropCandidates(fromSlug: String) {
+        let list = rawTopics()
+        let kept = list.filter { $0["fromSlug"] as? String != fromSlug || $0["pinned"] as? Bool == true }
+        if kept.count != list.count { writeTopics(kept) }
+    }
+
+    /// 폰에서 고른 주제를 맨 앞으로 고정한다. 다른 고정은 푼다.
+    nonisolated static func pinTopic(title: String) -> Bool {
+        let target = slug(for: title)
+        var list = rawTopics()
+        guard let index = list.firstIndex(where: { slug(for: $0["title"] as? String ?? "") == target }) else { return false }
+        var item = list.remove(at: index)
+        for i in list.indices { list[i]["pinned"] = nil }
+        item["pinned"] = true
+        list.insert(item, at: 0)
+        writeTopics(list)
+        return true
+    }
+
     nonisolated static func nextTopic() -> Topic? {
         topics().first { topic in
             let slug = slug(for: topic.title)
@@ -439,7 +521,12 @@ final class JarvisWikiNightShift: ObservableObject {
         }
         JarvisWikiApprovals.writeDecision(slug, ["stage": "staged", "carouselRun": runDir.lastPathComponent, "failure": ""])
         Self.updateRecord(day, ["verify": "staged", "runID": runDir.lastPathComponent, "factcheck": verdict])
-        return (true, dryRun ? "시험 초안 · 편집실 검토 단계까지 (승인·발행 불가)" : "편집실 검토 단계까지 완료 · 폰 승인 대기")
+        if !dryRun {
+            let added = Self.mergeCandidates(runDir: runDir, fromSlug: slug,
+                                             entityId: JarvisWikiApprovals.state(slug)["entityId"] as? String)
+            Self.updateRecord(day, ["nextTopics": added])
+        }
+        return (true, dryRun ?"시험 초안 · 편집실 검토 단계까지 (승인·발행 불가)" : "편집실 검토 단계까지 완료 · 폰 승인 대기")
     }
 
     nonisolated static func runPython(_ arguments: [String], success: @escaping @Sendable (Int32, String) -> Bool) async -> (Bool, String) {

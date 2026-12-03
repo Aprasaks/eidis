@@ -574,6 +574,9 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
     // MARK: 승인 탭 · Wiki (Mac: JarvisWikiApprovals.swift)
 
     @Published private(set) var wikiItems: [JARVISWikiDraft] = []
+    /// 다음 위키 주제 (맨 앞이 01:00에 쓸 주제)
+    @Published private(set) var wikiNextTopics: [JARVISWikiNextTopic] = []
+    private var wikiPickTopic: String?
     @Published private(set) var wikiStatus = "위키 초안 확인 전"
     /// 목록 새로고침 중(미리보기 ~430KB라 느릴 수 있다). 승인·보류 버튼은 이걸로 잠그지 않는다.
     @Published private(set) var wikiBusy = false
@@ -593,9 +596,14 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
             object["digest"] = item.digest
             object["ownerApproved"] = true
         }
+        if action == "pickTopic", let topic = wikiPickTopic {
+            object["topic"] = topic
+            object["ownerApproved"] = true
+        }
         if isList { wikiBusy = true } else {
-            wikiActing = item?.slug
-            wikiStatus = action == "approve" ? "승인을 맥으로 보내는 중…" : action == "retry" ? "다시 하기를 보내는 중…" : "보류를 보내는 중…"
+            wikiActing = item?.slug ?? (action == "pickTopic" ? "topic" : nil)
+            wikiStatus = action == "approve" ? "승인을 맥으로 보내는 중…" : action == "retry" ? "다시 하기를 보내는 중…"
+                : action == "pickTopic" ? "다음 주제를 맥으로 보내는 중…" : "보류를 보내는 중…"
         }
         sendToMac(object, id: requestID, expect: "wikiReply", timeout: isList ? 30 : 45) { [weak self] data in
             guard let self else { return }
@@ -606,11 +614,18 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
                 return
             }
             self.wikiItems = reply.items
+            if let topics = reply.nextTopics { self.wikiNextTopics = topics }
             let waiting = reply.items.filter { $0.status == "ready" }.count
             let failed = reply.items.filter { $0.status == "makeFailed" }.count
             self.wikiStatus = reply.message ?? (failed > 0 ? "제작 실패 \(failed)건 · 다시 하기를 누르면 이어서 만들어요"
                 : waiting == 0 ? "승인 대기 중인 위키 묶음 없음" : "승인 대기 \(waiting)묶음 · 21:00까지 승인하면 오늘 21:30 발행")
         }
+    }
+
+    /// 폰에서 다음 위키 주제를 고른다 (Mac이 목록 맨 앞에 고정).
+    func pickWikiTopic(_ title: String) {
+        wikiPickTopic = title
+        refreshWiki(action: "pickTopic")
     }
 
     // MARK: 승인 탭 · SNS 긴급 정지 (Mac: JarvisSNSPause · P6 A1)
