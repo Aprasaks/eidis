@@ -86,6 +86,8 @@ struct JARVISHomeView: View {
                             JARVISAlarmView(store: alarms)
                         } else if selectedPage == .youtube {
                             JARVISYouTubeView(nearby: nearby)
+                        } else if selectedPage == .tableTennis {
+                            JARVISTableTennisView()
                         } else if selectedPage == .letter {
                             JARVISLetterTabView(nearby: nearby)
                         } else if selectedPage == .dashboard {
@@ -190,7 +192,7 @@ struct JARVISHomeView: View {
                 .tracking(4)
                 .shadow(color: Color(red: 1, green: 0.9, blue: 0.75).opacity(0.6), radius: 9)
             Spacer()
-            if ![.core, .alarm, .calendar, .youtube].contains(selectedPage) {
+            if ![.core, .alarm, .calendar, .youtube, .tableTennis].contains(selectedPage) {
                 Text(selectedPage.title)
                     .font(JARVISRoom.hand(26))
                     .shadow(color: .black.opacity(0.5), radius: 8)
@@ -270,9 +272,7 @@ struct JARVISHomeView: View {
         switch spot {
         case .calendar: page = .calendar
         case .clock: page = .alarm
-        case .tableTennis:
-            if let url = URL(string: "https://gunsan-table-tennis-association.vercel.app") { openURL(url) }
-            return
+        case .tableTennis: page = .tableTennis   // 방문자 수를 먼저 보고, 거기서 사이트로
         case .letter: page = .letter
         case .approval: page = .approval
         case .stocks: page = .stocks
