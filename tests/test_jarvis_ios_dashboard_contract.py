@@ -13,7 +13,7 @@ class MobileDashboardContractTests(unittest.TestCase):
         self.assertIn('JARVISMobileDataPageView(page: selectedPage, calendar: calendar, nearby: nearby)', home)
         self.assertIn('JARVISMobilePage.requestedPage(for: input)', home)
         self.assertIn('ForEach(Self.tabOrder)', home)
-        self.assertIn('JarvisLoopingCoreMobile(videoURL: videoURL, active: active)', home)
+        self.assertIn('JARVISRoomOrbit(listening: voice.isListening, active: active)', home)
         self.assertIn('reply(page.spokenStatus, for: input)', home)
 
     def test_mac_data_panels_are_labeled_disconnected(self):

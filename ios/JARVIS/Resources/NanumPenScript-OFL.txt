@@ -1,0 +1,4 @@
+Nanum Pen Script — Copyright (c) 2010, NAVER Corporation (http://www.nhncorp.com).
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+The full license text is available at https://openfontlicense.org/open-font-license-official-text/
+The font file NanumPenScript.ttf is extracted unmodified from macOS's NanumScript.ttc (collection index 1).

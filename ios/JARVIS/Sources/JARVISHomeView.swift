@@ -37,6 +37,13 @@ struct JARVISHomeView: View {
     @State private var showingCalendarManualEntry = false
     @State private var showingAlarmManualEntry = false
     @FocusState private var inputFocused: Bool
+    /// 좌우로 밀어 탭 넘기기: 미는 중인 거리, 새 화면이 들어오는 거리, 처음 움직인 방향(가로/세로)
+    @State private var swipeX: CGFloat = 0
+    @State private var pageShift: CGFloat = 0
+    @State private var swipeHorizontal: Bool?
+    /// 미는 동안(과 끝난 직후 잠깐)은 손가락 아래 카드·버튼이 눌리지 않게 한다.
+    /// 화면이 손가락을 따라 움직여서, 밀기가 끝나도 처음 잡은 카드 위에서 손을 떼기 때문.
+    @State private var swiping = false
 
     private var active: Bool {
         scenePhase == .active && !reduceMotion
@@ -44,30 +51,32 @@ struct JARVISHomeView: View {
 
     var body: some View {
         ZStack {
-            JARVISPalette.black.ignoresSafeArea()
-
-            RadialGradient(
-                colors: [JARVISPalette.gold.opacity(0.085), .clear],
-                center: UnitPoint(x: 0.5, y: 0.43),
-                startRadius: 26,
-                endRadius: 360
-            )
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
+            // 2026-12-03: 화면 전체가 EIDIS의 방. 탭마다 방 안의 다른 자리를 본다.
+            JARVISRoomBackdrop(page: selectedPage, drag: swipeX, active: active)
 
             VStack(spacing: 0) {
                 header
                     .padding(.top, 12)
                     .padding(.horizontal, 23)
 
+                GeometryReader { screen in
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 0) {
+                        if let place = JARVISRoom.place(for: selectedPage) {
+                            Text(place)
+                                .font(JARVISRoom.hand(30))
+                                .shadow(color: .black.opacity(0.55), radius: 10)
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 6)
+                                .padding(.bottom, 14)
+                        }
                         if selectedPage == .core {
                             greeting
+                            // 인사는 창밖 하늘에, 카드와 대화는 아래쪽 방 안에
+                            Spacer(minLength: 48)
                             sitesSection
-                                .padding(.top, 22)
                             chatSection
-                                .padding(.top, 22)
+                                .padding(.top, 16)
                         } else if selectedPage == .memory {
                             JARVISMemoryTabView(calendar: calendar, nearby: nearby)
                         } else if selectedPage == .alarm {
@@ -96,21 +105,18 @@ struct JARVISHomeView: View {
                         }
                     }
                     .padding(.horizontal, 22)
-                    .padding(.bottom, 32)
+                    .padding(.bottom, selectedPage == .core ? 12 : 32)
                     .frame(maxWidth: 560)
                     .frame(maxWidth: .infinity)
+                    .frame(minHeight: screen.size.height, alignment: .top)
+                    .disabled(swiping)
                 }
                 .id(selectedPage)
                 .scrollDismissesKeyboard(.interactively)
-                .simultaneousGesture(
-                    // 왼쪽 가장자리(32pt 이내)에서 오른쪽으로 밀면 뒤로가기 (iOS 기본 동작과 같은 방향).
-                    DragGesture(minimumDistance: 24)
-                        .onEnded { value in
-                            guard !Self.tabPages.contains(selectedPage), value.startLocation.x < 32,
-                                  value.translation.width > 80, abs(value.translation.height) < 70 else { return }
-                            selectedPage = .core
-                        }
-                )
+                .offset(x: swipeX + pageShift)
+                .opacity(1 - min(abs(swipeX + pageShift) / 300, 0.6))
+                .simultaneousGesture(swipeGesture)
+                }
 
                 // 입력창은 코어 탭에서만, 탭바 바로 위에. 키보드가 올라오면 탭바는 숨긴다.
                 if selectedPage == .core { composer }
@@ -170,47 +176,21 @@ struct JARVISHomeView: View {
             Text("EIDIS")
                 .font(.system(size: 22, weight: .semibold, design: .monospaced))
                 .tracking(4)
+                .shadow(color: Color(red: 1, green: 0.9, blue: 0.75).opacity(0.6), radius: 9)
             Spacer()
-            // 돌아가는 금빛 코어는 코어 탭에서만, 오른쪽 위에 작게.
-            if selectedPage == .core { coreArea }
+            // 맥 방의 궤도와 별이 오른쪽 위에서 돈다 (금빛 코어 영상 대신)
+            JARVISRoomOrbit(listening: voice.isListening, active: active)
         }
         .frame(height: 58)
     }
 
-    private var coreArea: some View {
-        ZStack {
-            Circle()
-                .fill(RadialGradient(
-                    colors: [JARVISPalette.gold.opacity(voice.isListening ? 0.30 : 0.16), .clear],
-                    center: .center, startRadius: 4, endRadius: 40))
-                .frame(width: 78, height: 78)
-                .blur(radius: 8)
-            // 맥 이디스 원본 금빛 코어 영상 (작게)
-            if let videoURL = Bundle.main.url(forResource: "DECHIVE_Core_Mobile", withExtension: "mp4") {
-                JarvisLoopingCoreMobile(videoURL: videoURL, active: active)
-                    .frame(width: 58, height: 58)
-                    .mask {
-                        RadialGradient(stops: [
-                            .init(color: .white, location: 0),
-                            .init(color: .white, location: 0.78),
-                            .init(color: .clear, location: 1)
-                        ], center: .center, startRadius: 0, endRadius: 32)
-                    }
-                    .accessibilityLabel(voice.isListening ? "이디스 코어 · 듣는 중" : "이디스 코어")
-                    .accessibilityAddTraits(.isImage)
-            } else {
-                Image(systemName: "circle.hexagongrid").foregroundStyle(JARVISPalette.gold)
-            }
-        }
-        .frame(width: 58, height: 58)
-    }
-
     private var greeting: some View {
         VStack(spacing: 10) {
-            Text("안녕하세요 DECHIVE!")
-                .font(.system(size: 23, weight: .medium))
-                .tracking(-0.7)
+            Text("안녕하세요 DECHIVE")
+                .font(JARVISRoom.hand(46))
                 .multilineTextAlignment(.center)
+                .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
+                .shadow(color: .black.opacity(0.35), radius: 14)
             macLinkLine
             if lastWakeConfirmedAt > 0,
                Calendar.current.isDateInToday(Date(timeIntervalSince1970: lastWakeConfirmedAt)) {
@@ -224,7 +204,7 @@ struct JARVISHomeView: View {
                     .foregroundStyle(JARVISPalette.gold)
             }
         }
-        .padding(.top, 2)
+        .padding(.top, 54)
     }
 
     /// 맥북과는 한 번만 등록한다. 등록 뒤에는 "동기화 완료"를 두고 지금 연결 방법만 바꿔 보여준다.
@@ -258,36 +238,30 @@ struct JARVISHomeView: View {
     }
 
     private var sitesSection: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Text("내 프로젝트")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(JARVISPalette.muted)
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 9), GridItem(.flexible(), spacing: 9)], spacing: 9) {
             ForEach(Self.sites, id: \.url) { site in
                 if let url = URL(string: site.url) {
                     Link(destination: url) {
-                        HStack(spacing: 12) {
+                        HStack(spacing: 9) {
                             Image(systemName: site.symbol)
-                                .font(.system(size: 16, weight: .light))
-                                .foregroundStyle(JARVISPalette.gold)
-                                .frame(width: 22)
+                                .font(.system(size: 14, weight: .light))
+                                .frame(width: 18)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(site.title)
-                                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                                    .foregroundStyle(JARVISPalette.white)
+                                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.75)
                                 Text(site.domain)
                                     .font(.system(size: 10))
-                                    .foregroundStyle(JARVISPalette.muted)
+                                    .opacity(0.7)
                                     .lineLimit(1)
                             }
                             Spacer(minLength: 0)
-                            Image(systemName: "arrow.up.right")
-                                .font(.system(size: 10))
-                                .foregroundStyle(JARVISPalette.muted)
                         }
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 52)
-                        .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 13))
-                        .overlay(RoundedRectangle(cornerRadius: 13).stroke(JARVISPalette.panelEdge, lineWidth: 0.75))
+                        .foregroundStyle(JARVISPalette.white)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 54)
+                        .roomGlass(RoundedRectangle(cornerRadius: 16))
                     }
                     .accessibilityHint("Safari에서 사이트를 엽니다")
                 }
@@ -297,16 +271,13 @@ struct JARVISHomeView: View {
 
     private var chatSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("대화")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(JARVISPalette.muted)
             if messages.isEmpty {
                 Text("이디스에게 말을 걸어 보세요. 알람·일정을 말로 잡거나 화면을 열 수 있어요.")
                     .font(.system(size: 13))
-                    .foregroundStyle(JARVISPalette.muted)
+                    .foregroundStyle(JARVISPalette.white.opacity(0.75))
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(JARVISPalette.panel.opacity(0.6), in: RoundedRectangle(cornerRadius: 13))
+                    .roomGlass(RoundedRectangle(cornerRadius: 16))
             }
             ForEach(messages) { line in
                 HStack {
@@ -314,14 +285,14 @@ struct JARVISHomeView: View {
                     VStack(alignment: line.fromOwner ? .trailing : .leading, spacing: 3) {
                         Text(line.fromOwner ? "DECHIVE" : "EIDIS")
                             .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(line.fromOwner ? JARVISPalette.muted : JARVISPalette.gold)
+                            .foregroundStyle(JARVISPalette.white.opacity(0.7))
                         Text(line.text)
                             .font(.system(size: 14))
                             .foregroundStyle(line.pending ? JARVISPalette.muted : JARVISPalette.white)
                             .padding(.horizontal, 13)
                             .padding(.vertical, 9)
-                            .background(line.fromOwner ? JARVISPalette.gold.opacity(0.16) : JARVISPalette.panel,
-                                        in: RoundedRectangle(cornerRadius: 14))
+                            .roomGlass(RoundedRectangle(cornerRadius: 16),
+                                       tint: line.fromOwner ? Color(red: 1, green: 0.84, blue: 0.59) : .white)
                     }
                     if !line.fromOwner { Spacer(minLength: 40) }
                 }
@@ -338,7 +309,7 @@ struct JARVISHomeView: View {
         HStack(spacing: 0) {
             ForEach(Self.tabOrder) { page in
                 Button {
-                    selectedPage = page
+                    goTo(page)
                     inputFocused = false
                 } label: {
                     VStack(spacing: 5) {
@@ -347,21 +318,21 @@ struct JARVISHomeView: View {
                         Text(page.title)
                             .font(.system(size: 10, weight: selectedPage == page ? .semibold : .regular))
                     }
-                    .foregroundStyle(selectedPage == page ? JARVISPalette.gold : JARVISPalette.muted)
+                    .foregroundStyle(JARVISPalette.white.opacity(selectedPage == page ? 1 : 0.58))
+                    .shadow(color: Color(red: 1, green: 0.88, blue: 0.7).opacity(selectedPage == page ? 0.9 : 0), radius: 8)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 51)
+                    .frame(height: 58)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selectedPage == page ? .isSelected : [])
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 7)
-        .background(JARVISPalette.black)
-        .overlay(alignment: .top) {
-            JARVISPalette.panelEdge.frame(height: 0.5)
-        }
+        .padding(.horizontal, 6)
+        .roomGlass(RoundedRectangle(cornerRadius: 26))
+        .padding(.horizontal, 12)
+        .padding(.top, 4)
+        .padding(.bottom, 2)
     }
 
     private var composer: some View {
@@ -371,17 +342,17 @@ struct JARVISHomeView: View {
                 .submitLabel(.send)
                 .focused($inputFocused)
                 .onSubmit(submitPrompt)
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 16)
                 .frame(height: 48)
-                .background(JARVISPalette.panel, in: Capsule())
-                .overlay(Capsule().stroke(JARVISPalette.panelEdge))
+                .roomGlass(Capsule())
                 .accessibilityLabel("이디스 텍스트 명령")
 
             if !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Button(action: submitPrompt) {
                     Image(systemName: "arrow.up.circle.fill")
                         .font(.system(size: 39))
-                        .foregroundStyle(JARVISPalette.gold)
+                        .foregroundStyle(Color(red: 1, green: 0.86, blue: 0.64))
+                        .shadow(color: Color(red: 1, green: 0.84, blue: 0.59).opacity(0.6), radius: 10)
                 }
                 .accessibilityLabel("메시지 전송")
             } else {
@@ -390,23 +361,71 @@ struct JARVISHomeView: View {
                 } label: {
                     Image(systemName: voice.isListening ? "stop.fill" : "mic.fill")
                         .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(JARVISPalette.black)
+                        .foregroundStyle(Color(red: 0.16, green: 0.1, blue: 0.02))
                         .frame(width: 48, height: 48)
-                        .background(JARVISPalette.gold, in: Circle())
+                        .background(RadialGradient(colors: [.white, Color(red: 1, green: 0.88, blue: 0.69), Color(red: 0.91, green: 0.71, blue: 0.42)],
+                                                   center: UnitPoint(x: 0.5, y: 0.4), startRadius: 0, endRadius: 30), in: Circle())
+                        .shadow(color: Color(red: 1, green: 0.84, blue: 0.59).opacity(0.55), radius: 12)
                 }
                 .disabled(voice.busy)
                 .accessibilityLabel(voice.isListening ? "음성 인식 완료" : "음성 인식 시작")
             }
         }
-        .padding(.horizontal, 19)
-        .padding(.top, 12)
+        .padding(.horizontal, 18)
+        .padding(.top, 8)
         .padding(.bottom, 8)
-        .background(JARVISPalette.black.opacity(0.96))
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(JARVISPalette.gold.opacity(0.13))
-                .frame(height: 0.5)
+    }
+
+    /// 좌우로 밀어서 탭 넘기기. 처음 움직인 방향으로 가로 밀기/세로 스크롤을 가른다.
+    /// 탭 화면: 왼쪽으로 밀면 오른쪽 탭, 오른쪽으로 밀면 왼쪽 탭 (60pt 또는 빠르게 튕기면 넘어간다).
+    /// 탭에 없는 화면(SNS·프로젝트 등): 왼쪽 가장자리에서 오른쪽으로 밀면 코어로 돌아간다.
+    private var swipeGesture: some Gesture {
+        DragGesture(minimumDistance: 14)
+            .onChanged { value in
+                let dx = value.translation.width, dy = value.translation.height
+                if swipeHorizontal == nil { swipeHorizontal = abs(dx) > abs(dy) * 1.2 }
+                guard swipeHorizontal == true, !inputFocused,
+                      let index = Self.tabOrder.firstIndex(of: selectedPage) else { return }
+                let atEdge = (dx > 0 && index == 0) || (dx < 0 && index == Self.tabOrder.count - 1)
+                swiping = true
+                swipeX = atEdge ? dx * 0.3 : dx
+            }
+            .onEnded { value in
+                let horizontal = swipeHorizontal == true
+                swipeHorizontal = nil
+                if swiping { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { swiping = false } }
+                guard horizontal else { return }
+                let dx = value.translation.width
+                let flick = value.predictedEndTranslation.width
+                guard let index = Self.tabOrder.firstIndex(of: selectedPage) else {
+                    if value.startLocation.x < 32, dx > 80 { goTo(.core, direction: -1) }
+                    return
+                }
+                if (dx < -60 || flick < -160), index < Self.tabOrder.count - 1 {
+                    goTo(Self.tabOrder[index + 1], direction: 1)
+                } else if (dx > 60 || flick > 160), index > 0 {
+                    goTo(Self.tabOrder[index - 1], direction: -1)
+                } else {
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { swipeX = 0 }
+                }
+            }
+    }
+
+    /// 다른 탭으로: 새 화면은 넘긴 쪽에서 들어오고, 방은 그 자리로 천천히 시선을 옮긴다.
+    private func goTo(_ page: JARVISMobilePage, direction: CGFloat? = nil) {
+        guard page != selectedPage else {
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { swipeX = 0 }
+            return
         }
+        let from = Self.tabOrder.firstIndex(of: selectedPage) ?? 2
+        let to = Self.tabOrder.firstIndex(of: page) ?? 2
+        let dir = direction ?? (to > from ? 1 : -1)
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { pageShift = dir * 120 + swipeX * 0.3 }
+        selectedPage = page
+        swipeX = 0
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.88)) { pageShift = 0 }
     }
 
     private func toggleMicrophone() {

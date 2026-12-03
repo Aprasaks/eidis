@@ -50,8 +50,8 @@ class NearbyCalendarSecurityContracts(unittest.TestCase):
         screen = (ROOT/'ios/JARVIS/Sources/JARVISHomeView.swift').read_text()
         self.assertNotIn('PERSONAL AI COMPANION', screen)
         self.assertNotIn('QUICK ACTIONS', screen)
-        self.assertIn('안녕하세요 DECHIVE!', screen)
-        self.assertIn('DECHIVE_Core_Mobile', screen)
+        self.assertIn('Text("안녕하세요 DECHIVE")', screen)
+        self.assertIn('JARVISRoomBackdrop(page: selectedPage', screen)
 
 if __name__ == '__main__':
     unittest.main()
