@@ -202,10 +202,11 @@ class EidisDaelongFont(unittest.TestCase):
 
 
 class EidisBoardsCentered(unittest.TestCase):
-    """2026-12-03: 여는 창(보드·확대·상세 대시보드)은 전부 화면 가로·세로 한가운데."""
+    """2026-12-03: 확대창·상세 대시보드는 화면 가로·세로 한가운데, 창문 보드는 창문 자리 그대로."""
     def test_all_panels_centered(self):
         html = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text()
-        self.assertIn("centerOnScreen(boardEl, (cw / 2 - tx) / sc, (ch / 2 - ty) / sc);", html)
+        self.assertNotIn("centerOnScreen(boardEl", html)  # 창문 보드는 창문 자리에 그대로
+        self.assertIn("#board { position: absolute; left: 772px; top: 146px;", html)
         self.assertIn("if (!focusEl.hidden) centerOnScreen(focusEl,", html)
         self.assertIn("#dash { position: fixed; left: 50%; top: 50%;", html)
         self.assertIn("translate(-50%, -50%) scale(", html)

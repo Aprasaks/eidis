@@ -945,8 +945,7 @@ void main() {
         const ox = (cw - 1672 * k) / 2, oy = (ch - 941 * k) / 2;
         const tx = 1060 * (1 - z) * k + ox, ty = 330 * (1 - z) * k + oy, sc = z * k;
         stage.style.transform = `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${sc.toFixed(4)})`;
-        // 2026-12-03 DECHIVE: 열리는 창은 전부 화면 한가운데(가로·세로). 화면 중심을 무대 좌표로 옮겨 그 자리에 놓는다
-        centerOnScreen(boardEl, (cw / 2 - tx) / sc, (ch / 2 - ty) / sc);
+        // 2026-12-03 DECHIVE: 여는 창은 화면 한가운데(가로·세로). 단 창문 보드(유리·하늘)는 창문 자리에 그대로
         if (!focusEl.hidden) centerOnScreen(focusEl, (cw / 2 - tx) / sc, (ch / 2 - ty) / sc);
         // 밝은 하늘엔 진한 글자와 더 하얀 유리, 어두운 하늘엔 하얀 글자와 맑은 유리
         const bright = Math.min(1, W[0] + W[1] * .55), key = bright.toFixed(2);
