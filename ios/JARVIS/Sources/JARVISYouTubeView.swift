@@ -40,59 +40,83 @@ struct JARVISYouTubeView: View {
         return JARVISYouTubeStats.load()
     }
 
+    /// 구독자 카드: 방의 유리와 같은 결. 큰 숫자 하나, 나머지는 작고 조용하게.
     private var subscribers: some View {
-        VStack(spacing: 10) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(Color(red: 0.93, green: 0.13, blue: 0.11))
-                    .frame(width: 44, height: 31)
-                Image(systemName: "play.fill")
-                    .font(.system(size: 13))
-                    .foregroundStyle(.white)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(Color(red: 1, green: 0.2, blue: 0.17))
+                        .frame(width: 20, height: 14)
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 6.5))
+                        .foregroundStyle(.white)
+                }
+                Text("YouTube")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(JARVISPalette.white.opacity(0.9))
+                Spacer()
+                if let delta = stats?.delta, delta != 0 {
+                    Text(delta > 0 ? "+\(delta) 어제보다" : "\(delta) 어제보다")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(delta > 0 ? Color(red: 0.62, green: 0.93, blue: 0.7) : Color(red: 1, green: 0.68, blue: 0.62))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Color.white.opacity(0.1)))
+                }
             }
+
             if let stats {
                 Text(stats.subscribers.formatted())
-                    .font(.system(size: 64, weight: .light, design: .rounded))
+                    .font(.system(size: 58, weight: .thin, design: .rounded))
                     .monospacedDigit()
+                    .tracking(-1)
                     .contentTransition(.numericText())
+                    .padding(.top, 14)
                 Text("구독자")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(JARVISPalette.white.opacity(0.7))
-                if let delta = stats.delta, delta != 0 {
-                    Text(delta > 0 ? "어제보다 +\(delta)" : "어제보다 \(delta)")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(delta > 0 ? Color(red: 0.55, green: 0.9, blue: 0.62) : Color(red: 1, green: 0.6, blue: 0.55))
-                }
-                HStack(spacing: 18) {
-                    if let views = stats.views { stat("조회수", views) }
+                    .font(.system(size: 12))
+                    .foregroundStyle(JARVISPalette.white.opacity(0.55))
+
+                Rectangle()
+                    .fill(Color.white.opacity(0.14))
+                    .frame(height: 0.6)
+                    .padding(.vertical, 16)
+
+                HStack(alignment: .firstTextBaseline) {
+                    if let views = stats.views { stat("총 조회수", views) }
+                    Spacer()
                     if let videos = stats.videos { stat("영상", videos) }
-                }
-                .padding(.top, 4)
-                if nearby.socialSnapshot?.summary?.youtubeSubscribers == nil {
-                    Text("\(stats.at.formatted(.dateTime.month().day().hour().minute())) 기준")
-                        .font(.system(size: 10))
-                        .foregroundStyle(JARVISPalette.muted)
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 3) {
+                        Text(stats.at.formatted(.dateTime.hour().minute()))
+                            .font(.system(size: 15, weight: .regular, design: .rounded))
+                            .monospacedDigit()
+                        Text(nearby.socialSnapshot?.summary?.youtubeSubscribers == nil ? "마지막 확인" : "방금 확인")
+                            .font(.system(size: 10))
+                            .foregroundStyle(JARVISPalette.white.opacity(0.5))
+                    }
                 }
             } else {
                 Text(nearby.socialLoading ? "맥에서 받아오는 중…" : "맥북이 연결되면 구독자 수를 받아올게요.")
                     .font(.system(size: 13))
-                    .foregroundStyle(JARVISPalette.white.opacity(0.75))
-                    .padding(.vertical, 18)
+                    .foregroundStyle(JARVISPalette.white.opacity(0.7))
+                    .padding(.top, 22)
+                    .padding(.bottom, 6)
             }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 22)
-        .roomGlass(RoundedRectangle(cornerRadius: 22))
+        .padding(22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .roomGlass(RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 
     private func stat(_ label: String, _ value: Int) -> some View {
-        VStack(spacing: 2) {
+        VStack(alignment: .leading, spacing: 3) {
             Text(value.formatted())
-                .font(.system(size: 15, weight: .medium, design: .rounded))
+                .font(.system(size: 15, weight: .regular, design: .rounded))
                 .monospacedDigit()
             Text(label)
                 .font(.system(size: 10))
-                .foregroundStyle(JARVISPalette.white.opacity(0.6))
+                .foregroundStyle(JARVISPalette.white.opacity(0.5))
         }
     }
 }
@@ -116,68 +140,92 @@ struct JARVISYouTubeStats: Codable {
     }
 }
 
-/// 칠판 메모장: 초록 칠판 + 나무 틀 + 분필 글씨. 적는 즉시 이 아이폰에 저장된다.
+/// 칠판 메모장 (2026-12-03 DECHIVE: 나무 틀 대신 방에 어울리는 짙은 슬레이트 칠판).
+/// 분필 글씨로 적고, 적는 즉시 이 아이폰에 저장된다.
 struct JARVISChalkboard: View {
     @AppStorage("jarvis.youtube.memo") private var memo = ""
     @FocusState private var focused: Bool
 
-    private static let chalk = Color(red: 0.95, green: 0.95, blue: 0.9)
+    private static let chalk = Color(red: 0.94, green: 0.95, blue: 0.91)
+    private let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            if memo.isEmpty {
-                Text("영상 아이디어, 제목, 할 일…")
-                    .font(JARVISRoom.hand(24))
-                    .foregroundStyle(Self.chalk.opacity(0.35))
-                    .padding(.horizontal, 22)
-                    .padding(.top, 20)
-                    .allowsHitTesting(false)
-            }
-            TextEditor(text: $memo)
-                .font(JARVISRoom.hand(24))
-                .foregroundStyle(Self.chalk.opacity(0.92))
-                .tint(Self.chalk)
-                .scrollContentBackground(.hidden)
-                .focused($focused)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .accessibilityLabel("유튜브 칠판 메모")
-        }
-        .frame(minHeight: 300)
-        .background {
-            // 칠판 면: 짙은 초록에 분필 가루가 남은 듯한 얼룩
-            ZStack {
-                LinearGradient(colors: [Color(red: 0.16, green: 0.27, blue: 0.22), Color(red: 0.11, green: 0.2, blue: 0.16)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-                RadialGradient(colors: [Color.white.opacity(0.07), .clear], center: UnitPoint(x: 0.3, y: 0.35),
-                               startRadius: 0, endRadius: 220)
-                RadialGradient(colors: [Color.white.opacity(0.05), .clear], center: UnitPoint(x: 0.8, y: 0.75),
-                               startRadius: 0, endRadius: 160)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-        }
-        .padding(10)
-        .background(
-            // 나무 틀
-            RoundedRectangle(cornerRadius: 10)
-                .fill(LinearGradient(colors: [Color(red: 0.55, green: 0.38, blue: 0.22), Color(red: 0.38, green: 0.25, blue: 0.14)],
-                                     startPoint: .top, endPoint: .bottom))
-        )
-        .overlay(alignment: .bottom) {
-            // 분필 받침과 분필 두 개
-            HStack(spacing: 8) {
-                Capsule().fill(Self.chalk).frame(width: 26, height: 5)
-                Capsule().fill(Color(red: 1, green: 0.85, blue: 0.75)).frame(width: 18, height: 5)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("MEMO")
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .tracking(3)
+                    .foregroundStyle(Self.chalk.opacity(0.45))
                 Spacer()
                 if focused {
-                    Button("다 적었어") { focused = false }
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Self.chalk)
+                    Button { focused = false } label: {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Self.chalk.opacity(0.85))
+                            .frame(width: 30, height: 30)
+                            .background(Circle().fill(Color.white.opacity(0.1)))
+                    }
+                    .accessibilityLabel("다 적었어")
+                } else if !memo.isEmpty {
+                    Button { focused = true } label: {
+                        Image(systemName: "pencil")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Self.chalk.opacity(0.6))
+                            .frame(width: 30, height: 30)
+                    }
+                    .accessibilityLabel("메모 적기")
                 }
             }
-            .padding(.horizontal, 24)
-            .offset(y: -2)
+            .frame(height: 30)
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
+
+            ZStack(alignment: .topLeading) {
+                if memo.isEmpty {
+                    Text("영상 아이디어, 제목, 할 일…")
+                        .font(JARVISRoom.hand(25))
+                        .foregroundStyle(Self.chalk.opacity(0.28))
+                        .padding(.horizontal, 21)
+                        .padding(.top, 8)
+                        .allowsHitTesting(false)
+                }
+                TextEditor(text: $memo)
+                    .font(JARVISRoom.hand(25))
+                    .foregroundStyle(Self.chalk.opacity(0.9))
+                    .shadow(color: Self.chalk.opacity(0.25), radius: 1.2)   // 분필 번짐
+                    .tint(Self.chalk)
+                    .scrollContentBackground(.hidden)
+                    .focused($focused)
+                    .frame(maxWidth: .infinity, minHeight: 226, alignment: .topLeading)   // 칠판 어디를 눌러도 적힌다
+                    .padding(.horizontal, 16)
+                    .accessibilityLabel("유튜브 칠판 메모")
+            }
+            // 안 쓰고 있을 때는 칠판 어디를 눌러도 바로 분필을 든다 (쓰는 중에는 글자 사이를 누를 수 있게 비킨다)
+            .overlay {
+                if !focused {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { focused = true }
+                }
+            }
+            .padding(.bottom, 14)
         }
-        .shadow(color: .black.opacity(0.45), radius: 12, y: 6)
+        .background {
+            ZStack {
+                // 짙은 슬레이트: 아주 어두운 초록빛 먹색, 살짝 비친다
+                LinearGradient(colors: [Color(red: 0.11, green: 0.16, blue: 0.145), Color(red: 0.06, green: 0.09, blue: 0.085)],
+                               startPoint: .top, endPoint: .bottom)
+                    .opacity(0.9)
+                // 지운 자국처럼 옅은 분필 먼지
+                RadialGradient(colors: [Color.white.opacity(0.06), .clear], center: UnitPoint(x: 0.28, y: 0.3),
+                               startRadius: 0, endRadius: 200)
+                RadialGradient(colors: [Color.white.opacity(0.035), .clear], center: UnitPoint(x: 0.82, y: 0.78),
+                               startRadius: 0, endRadius: 150)
+            }
+            .clipShape(shape)
+        }
+        .overlay(shape.stroke(LinearGradient(colors: [Color.white.opacity(0.22), Color.white.opacity(0.06)],
+                                             startPoint: .top, endPoint: .bottom), lineWidth: 0.7))
+        .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
     }
 }
