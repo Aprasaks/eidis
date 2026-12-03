@@ -498,13 +498,14 @@ final class JarvisWikiNightShift: ObservableObject {
             return (false, "사실 확인 결과가 PASS/FIXED가 아님 (" + String(verdict.prefix(40)) + ")")
         }
         // 12/01: Claude가 본문 그림 주소를 슬라이드처럼 draft/image.jpg로 바꿔 검사에서 떨어졌다. 자리표시를 되돌린다.
-        _ = await Self.runPython([Self.checker.path, work.path, "--repair"], success: { code, _ in code == 0 })
         // 2026-12-03: Codex가 그림을 못 찾으면 Claude가 Commons에서 찾아 image-candidate.json을 남긴다. 이디스가 받는다
         // (upload.wikimedia.org · jpg/png · 2MB 이하만). 못 받으면 --fetch-image가 그림 줄째 빼서 그림 없이 간다.
         if fm.fileExists(atPath: work.appendingPathComponent("image-candidate.json").path) {
             let (_, note) = await Self.runChecker(work, extra: ["--fetch-image"])
             NSLog("EIDIS wiki image (Claude candidate): %@", String(note.prefix(200)))
         }
+        // 그림을 먼저 받고 나서 고친다: 12/04 --repair가 먼저 돌아 아직 안 받은 그림 줄을 지웠다 (Arthur Samuel).
+        _ = await Self.runPython([Self.checker.path, work.path, "--repair"], success: { code, _ in code == 0 })
         _ = await Self.runPython([Self.checker.path, work.path, "--drop-missing-media"], success: { code, _ in code == 0 })
         let (ok, summary) = await Self.runChecker(work)
         guard ok else { return (false, "검증 후 초안 검사 실패 · " + String(summary.prefix(300))) }

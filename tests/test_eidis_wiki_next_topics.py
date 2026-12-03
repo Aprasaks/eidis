@@ -65,6 +65,9 @@ class WikiNextTopicsTests(unittest.TestCase):
         night = (MAC / "JarvisWikiNightShift.swift").read_text(encoding="utf-8")
         self.assertIn('let (_, note) = await Self.runChecker(work, extra: ["--fetch-image"])', night)
         self.assertIn('["article.md", "package.json", "factcheck.md", "image-candidate.json"] + mediaFiles', night)
+        # 12/04: 그림을 받기 전에 --repair가 돌면 그림 줄이 지워진다 → 받고 나서 고친다
+        accept = night[night.index("func acceptVerifiedDraft"):]
+        self.assertLess(accept.index('extra: ["--fetch-image"]'), accept.index('work.path, "--repair"'))
         approvals = (MAC / "JarvisWikiApprovals.swift").read_text(encoding="utf-8")
         self.assertIn("다음 00:00에 dechive.wiki에 발행돼요.", approvals)
         board = (MAC / "JarvisProjectBoardWiki.swift").read_text(encoding="utf-8")
