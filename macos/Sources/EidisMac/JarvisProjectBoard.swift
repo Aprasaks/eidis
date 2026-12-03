@@ -5,7 +5,7 @@ import Foundation
 /// 무엇이 막혔는지(진단)와 다음에 할 일 하나를 먼저 말한다. 읽기만 한다 — 사이트·저장소·DB를 바꾸지 않는다.
 /// 근거 문서: docs/EIDIS_PROJECT_BOARDS_20261202.md
 enum JarvisProject: String, CaseIterable {
-    case dev, letter, gunsan, tableTennis, wiki, youtube
+    case dev, letter, gunsan, tableTennis, wiki, youtube, radio
 
     var title: String {
         switch self {
@@ -15,6 +15,7 @@ enum JarvisProject: String, CaseIterable {
         case .tableTennis: "군산시탁구협회"
         case .wiki: "DECHIVE.WIKI"
         case .youtube: "DECHIVE YOUTUBE"
+        case .radio: "DECHIVE AI RADIO"
         }
     }
     /// 소리 내어 말할 이름
@@ -26,6 +27,7 @@ enum JarvisProject: String, CaseIterable {
         case .tableTennis: "탁구협회"
         case .wiki: "데카이브 위키"
         case .youtube: "유튜브"
+        case .radio: "라디오"
         }
     }
     var url: String {
@@ -36,6 +38,7 @@ enum JarvisProject: String, CaseIterable {
         case .tableTennis: "https://gunsan-table-tennis-association.vercel.app"
         case .wiki: "https://dechive.wiki"
         case .youtube: "https://www.youtube.com/@dechive"
+        case .radio: "https://www.youtube.com/@dechive/videos"
         }
     }
     var repo: String {
@@ -46,6 +49,7 @@ enum JarvisProject: String, CaseIterable {
         case .tableTennis: "gunsan-table-tennis-association"
         case .wiki: "dechive-wiki-site"
         case .youtube: ""     // 저장소 없음 (커밋 줄을 올리지 않는다)
+        case .radio: ""
         }
     }
 }
@@ -85,6 +89,8 @@ enum JarvisProjectIntent: Equatable {
 
     static func project(in text: String) -> JarvisProject? {
         let t = text.lowercased().filter { !$0.isWhitespace }
+        // 2026-12-03 라디오 보드: "라디오 보여 줘" (유튜브보다 먼저 — "유튜브 라디오"도 라디오 보드)
+        if ["라디오", "radio"].contains(where: t.contains) { return .radio }
         if ["유튜브", "유투브", "youtube"].contains(where: t.contains) { return .youtube }
         if ["탁구협회", "탁구"].contains(where: t.contains) { return .tableTennis }
         if ["군산닷컴", "군산.com", "군산컴", "군산닷", "gunsan"].contains(where: t.contains) { return .gunsan }
@@ -134,6 +140,7 @@ final class JarvisProjectBoard: ObservableObject {
         var letter: [String: Any]?           // 레터 상세 대시보드 재료 (구독자 명단·승인 기사·자동화 흐름)
         var wiki: [String: Any]?             // 위키 상세 대시보드 재료 (분야별·자동화 흐름·다음 주제)
         var youtube: [String: Any]?          // 유튜브 상세 대시보드 재료 (28일 흐름·유입·영상 성적·이탈 그래프)
+        var radio: [String: Any]?            // 라디오 상세 대시보드 재료 (오늘 후보 3개 · 메모 창고 · 대본 초안)
         var chips: [[String]] = []           // 하늘 보드 숫자 아래 작은 칸 [이름, 값] (위키 분야별 수)
     }
 
@@ -178,13 +185,14 @@ final class JarvisProjectBoard: ObservableObject {
         case .tableTennis: s = tableTennis()
         case .wiki: s = wiki()
         case .youtube: s = youtube()
+        case .radio: s = await radio()
         }
         let (ok, label) = await site
         let c = await commit
         s.rows.insert(["사이트", ok ? "정상" : "문제", label, ok ? "" : "down"], at: 0)
         s.links["사이트"] = p.url
         // 탁구협회는 하루 방문자만 본다 (DECHIVE 결정) — 커밋 같은 개발 정보는 올리지 않는다
-        if let c, p != .tableTennis, p != .youtube { s.rows.append(["마지막 커밋", c.title, JarvisSitePulse.relative(c.date), ""]) }
+        if let c, p != .tableTennis, p != .youtube, p != .radio { s.rows.append(["마지막 커밋", c.title, JarvisSitePulse.relative(c.date), ""]) }
         s.items = s.rows.map { r in
             ["title": r[0], "big": r[1], "lines": [["상세", r.count > 2 ? r[2] : ""]]]
         }
@@ -495,7 +503,7 @@ final class JarvisProjectBoard: ObservableObject {
     @Published var detailOpen = false { didSet { if !detailOpen { ytExp = nil } } }
     /// 유튜브 "제목 실험 보여 줘" → 상세 대시보드 자리에 실험 화면 (JarvisYouTubeExperiments.payload)
     @Published var ytExp: [String: Any]?
-    var hasDashboard: Bool { snapshot?.stats != nil || snapshot?.letter != nil || snapshot?.wiki != nil || snapshot?.youtube != nil }
+    var hasDashboard: Bool { snapshot?.stats != nil || snapshot?.letter != nil || snapshot?.wiki != nil || snapshot?.youtube != nil || snapshot?.radio != nil }
 
     func refreshCandidates() {
         guard snapshot != nil else { return }
@@ -508,6 +516,7 @@ final class JarvisProjectBoard: ObservableObject {
     func detailPayload() -> [String: Any]? {
         if project == .letter, var d = snapshot?.letter { d["say"] = snapshot?.say ?? ""; return d }
         if project == .wiki, let d = snapshot?.wiki { return d }
+        if project == .radio, let d = snapshot?.radio { return d }
         if project == .youtube, let e = ytExp { return e }
         if project == .youtube, var d = snapshot?.youtube { d["say"] = snapshot?.say ?? ""; return d }
         guard let project, let snapshot, let k = snapshot.stats else { return nil }
@@ -542,6 +551,7 @@ final class JarvisProjectBoard: ObservableObject {
     func detailSpoken() -> String {
         if project == .wiki { return wikiDetailSpoken() }
         if project == .youtube { return youtubeDetailSpoken() }
+        if project == .radio { return radioDetailSpoken() }
         if project == .letter, let d = snapshot?.letter {
             let subs = (d["subscribers"] as? [[String]])?.count ?? 0
             let today = d["todayCount"] as? Int ?? 0

@@ -63,6 +63,7 @@ enum JarvisPhoneTools {
             case .tableTennis: out.append(.tableTennis)
             case .wiki: out.append(.wiki)
             case .youtube: break   // 폰 쪽은 아래 SNS 묶음이 유튜브 숫자를 답한다 (폰 연결은 다음 단계)
+            case .radio: break     // 폰의 "라디오 메모, …"는 JarvisPhoneChat.reply가 먼저 받는다
             }
         } else if has(["구독자"]) && !has(["유튜브", "youtube", "인스타", "스레드"]) {
             out.append(.letter)

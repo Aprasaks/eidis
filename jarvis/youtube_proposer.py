@@ -359,7 +359,7 @@ class YouTubeTitleProposer:
                               or i.get("snippet", {}).get("defaultLanguage") or "모름"}
                 for i in reply.get("items", [])}
 
-    def _ask_claude(self, prompt: str, chrome: bool = False) -> str:
+    def _ask_claude(self, prompt: str, chrome: bool = False, timeout: int | None = None) -> str:
         claude = claude_executable()
         if not claude:
             raise RuntimeError("Claude Code CLI를 찾지 못했습니다.")
@@ -381,7 +381,7 @@ class YouTubeTitleProposer:
                    "--no-session-persistence"]
         try:
             done = subprocess.run(cmd, cwd=work, env=env, stdin=subprocess.DEVNULL, capture_output=True,
-                                  text=True, timeout=CLAUDE_TIMEOUT * (2 if chrome else 1))
+                                  text=True, timeout=timeout or CLAUDE_TIMEOUT * (2 if chrome else 1))
         except subprocess.TimeoutExpired:
             raise RuntimeError("Claude가 제한 시간 안에 답하지 않았습니다.") from None
         if done.returncode != 0:

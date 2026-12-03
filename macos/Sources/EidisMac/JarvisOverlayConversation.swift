@@ -1165,7 +1165,8 @@ final class JarvisOverlayConversation: ObservableObject {
         "saySite": "사이트 열어 줘", "sayAdd": "첫 번째 추가해", "sayAddAll": "추가해", "sayClose": "프로젝트 보드 닫아",
         "sayLetter": "레터 보여줘", "sayLetterOpen": "레터 열어줘", "sayDetailPage": "상세페이지 보여줘",
         "sayWiki": "위키 열어줘", "sayState": "상태 보여줘",
-        "sayYouTube": "유튜브 보여줘", "sayExp": "제목 실험 보여 줘", "sayDown": "스크롤 내려 줘", "sayUp": "위로 올려 줘", "sayPropose": "제목 제안해 줘"
+        "sayYouTube": "유튜브 보여줘", "sayExp": "제목 실험 보여 줘", "sayDown": "스크롤 내려 줘", "sayUp": "위로 올려 줘", "sayPropose": "제목 제안해 줘",
+        "sayRadio": "라디오 보여 줘", "sayRadioAgain": "추천 다시 해 줘"
     ]
     private func runTestPhrase(_ name: String, _ phrase: String) {
         if isListening { pauseMicrophone() }
@@ -1448,6 +1449,10 @@ final class JarvisOverlayConversation: ObservableObject {
                let exp = JarvisYouTubeExpIntent.parse(prompt, expOpen: projectBoard.ytExp != nil && projectBoard.detailOpen) {
                 return await answerYouTubeExperiment(exp)
             }
+            // 2026-12-03 라디오 보드: "두 번째로 하자" → 대본 초안, "추천 다시 해 줘", "대본 열어 줘"
+            if projectBoard.project == .radio, let radio = JarvisRadioIntent.parse(prompt, radioOpen: true) {
+                return await answerRadio(radio)
+            }
             // 2026-12-03 투명 상세 대시보드: "원래대로"·"닫아"·"보드로" → 하늘 보드로
             if projectBoard.detailOpen, JarvisRoomFocusIntent.parse(prompt) == .clear || Self.isGenericPanelClose(prompt)
                 || ["보드로", "돌아가", "대시보드닫", "상세닫아", "그만볼래"].contains(where: t.contains) {
@@ -1502,6 +1507,7 @@ final class JarvisOverlayConversation: ObservableObject {
         // 2026-12-03: Qwen 라우터가 "사이트 열어 줘"를 관제실 열기로 바꿔서 사이트가 안 열렸다.
         if projectBoard.visible, JarvisProjectDetailIntent.parse(command) != nil
             || (projectBoard.project == .youtube && JarvisYouTubeExpIntent.parse(command, expOpen: projectBoard.ytExp != nil) != nil)
+            || (projectBoard.project == .radio && JarvisRadioIntent.parse(command, radioOpen: true) != nil)
             || JarvisTopicApprovalIntent.parse(command, pending: projectBoard.snapshot?.candidates.count ?? 0) != nil
             || JarvisRoomFocusIntent.parse(command) != nil || Self.isGenericPanelClose(command) { return nil }
         if let learned = JarvisSkillExamples.shared.canonical(for: command) { return learned }
@@ -1601,6 +1607,8 @@ final class JarvisOverlayConversation: ObservableObject {
 
     private func planAndRespond(_ prompt: String, token: UUID) async throws -> String {
         if let reply = handoffReply(prompt) { return reply }
+        // 2026-12-03 "라디오 메모, …"는 어디서든 라디오 창고로 (다른 말 판별보다 먼저 — "유튜브"가 들어 있어도)
+        if let memo = JarvisRadioIntent.memo(in: prompt) { return await answerRadio(.memo(memo)) }
         // 2026-11-30 왼쪽 카드 덱: 관제실이 떠 있을 때 "유튜브 열어줘"·"위키 열어줘"·"군산 열어줘" 등은
         // 덱이 돌아 그 카드를 정위치(맨 위)에 놓은 뒤 그 작업실을 연다. 관제실이 없을 때는 기존 경로 그대로.
         if let card = deckCardRequest(prompt) {

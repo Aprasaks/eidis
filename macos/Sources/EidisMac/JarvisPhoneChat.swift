@@ -84,6 +84,13 @@ enum JarvisPhoneChat {
             history.append(["role": role, "content": tidy(String(content.prefix(textLimit)))])
         }
 
+        // 2026-12-03 "라디오 메모, …": 다니다 든 생각을 라디오 창고에 넣는다 (폰에서 하는 쓰기는 이것 하나 — 로컬 메모장)
+        if let memo = JarvisRadioIntent.memo(in: text) {
+            guard memo.count >= 2 else { return answer("라디오 메모 뒤에 남길 생각을 이어서 적어 주세요.", ok: true) }
+            let (saved, error) = await JarvisRadioDesk.addIdea(memo, source: "phone")
+            return answer(saved ? "라디오 창고에 넣어 뒀어요." : "메모를 못 넣었어요. " + (error ?? ""), ok: saved)
+        }
+
         // 실제 자료가 필요한 질문이면 맥에서 먼저 읽는다 (일상 대화는 그냥 대화)
         let topics = await JarvisPhoneTools.topics(for: text)
         let facts = topics.isEmpty ? "" : await JarvisPhoneTools.gather(topics, text: text)

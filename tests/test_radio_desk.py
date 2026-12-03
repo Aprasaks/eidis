@@ -1,0 +1,134 @@
+import json
+from pathlib import Path
+import tempfile
+import time
+import unittest
+
+from jarvis import radio
+
+
+SNAP = {"videos": [
+    {"id": "a", "title": "ChatGPT 내 정보 | DECHIVE AI RADIO EP.020", "privacy": "public", "short": False,
+     "published_at": "2026-11-01T00:00:00Z", "views": 1000},
+    {"id": "b", "title": "토큰이란 | AI 라디오 EP.038", "privacy": "public", "short": False,
+     "published_at": "2026-12-01T00:00:00Z", "views": 20},
+    {"id": "c", "title": "쇼츠 EP.038 | AI 라디오", "privacy": "public", "short": True, "published_at": "2026-12-01T00:00:00Z"},
+    {"id": "d", "title": "버핏 추모", "privacy": "public", "short": False, "published_at": "2026-12-01T00:00:00Z"},
+]}
+
+
+class FakeCollector:
+    def latest(self):
+        return SNAP
+
+
+class FakeClaude:
+    def __init__(self, answers):
+        self.answers, self.prompts = list(answers), []
+
+    def _ask_claude(self, prompt, chrome=False, timeout=None):
+        self.prompts.append(prompt)
+        return self.answers.pop(0)
+
+
+def wait(desk, flag):
+    for _ in range(200):
+        if not getattr(desk, flag):
+            return
+        time.sleep(0.01)
+
+
+class RadioDeskTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.studio = self.tmp / "studio"
+        (self.studio / "work_ep038").mkdir(parents=True)
+        (self.studio / "work_ep038" / "script.txt").write_text("지난 대본\n" * 300, encoding="utf-8")
+
+    def desk(self, answers):
+        return radio.RadioDesk(FakeClaude(answers), FakeCollector(), root=self.tmp / "radio", studio=self.studio)
+
+    def test_episodes_only_public_longform_radio(self):
+        eps = radio.radio_episodes(SNAP)
+        self.assertEqual([e["ep"] for e in eps], [20, 38])
+        self.assertEqual(radio.next_episode(eps, self.studio), 39)
+
+    def test_idea_bank(self):
+        d = self.desk([])
+        item = d.add_idea("  편의점에서   키오스크가  말을 걸었다 ", "phone")
+        self.assertEqual(item["text"], "편의점에서 키오스크가 말을 걸었다")
+        self.assertEqual(item["source"], "phone")
+        self.assertEqual(d.status()["idea_count"], 1)
+        with self.assertRaises(ValueError):
+            d.add_idea(" ")
+
+    def test_recommend_memo_first_and_drops_unknown_memo_ids(self):
+        d = self.desk([])
+        memo = d.add_idea("키오스크가 말을 걸었다")
+        answer = json.dumps({"picks": [
+            {"title": "키오스크 AI", "hook": "키오스크가 먼저 말을 걸면?", "source": "memo", "memo_id": memo["id"]},
+            {"title": "ChatGPT 기록", "hook": "?", "source": "letter", "memo_id": "zzz"},
+            {"title": "", "hook": "빈 제목은 버림"},
+        ]})
+        d.proposer.answers = [answer]
+        day = d.recommend()
+        self.assertEqual([p["title"] for p in day["picks"]], ["키오스크 AI", "ChatGPT 기록"])
+        self.assertIsNone(day["picks"][1]["memo_id"])
+        self.assertEqual(day["ep"], 39)
+        self.assertIn("키오스크가 말을 걸었다", d.proposer.prompts[0])
+        self.assertEqual(d.status()["picks"]["picks"][0]["title"], "키오스크 AI")
+
+    def test_choose_writes_draft_and_marks_memo_used(self):
+        d = self.desk([])
+        memo = d.add_idea("키오스크가 말을 걸었다")
+        d.proposer.answers = [json.dumps({"picks": [{"title": "키오스크 AI", "memo_id": memo["id"]}]}),
+                              "첫 문장\n" * 400]
+        d.recommend()
+        with self.assertRaises(ValueError):
+            d.choose(5)
+        self.assertTrue(d.choose(0))
+        wait(d, "drafting")
+        day = d.status()["picks"]
+        path = Path(day["draft"]["path"])
+        self.assertTrue(path.exists())
+        self.assertTrue(path.name.startswith("EP039-"))
+        self.assertEqual(day["chosen"], 0)
+        self.assertEqual(d.status()["idea_count"], 0)
+        self.assertIn("실제로 겪은 일", d.proposer.prompts[1])
+
+    def test_draft_without_memo_forbids_invented_anecdote(self):
+        prompt = radio.build_draft_prompt({"title": "토큰"}, None, ["가" * 2900], 39)
+        self.assertIn("지어내지 말고", prompt)
+        self.assertIn("[확인 필요]", prompt)
+        self.assertIn("2,610~3,190자", prompt)
+
+    def test_short_draft_is_an_error_not_a_file(self):
+        d = self.desk([json.dumps({"picks": [{"title": "x"}]}), "짧음"])
+        d.recommend()
+        d.choose(0)
+        wait(d, "drafting")
+        self.assertIsNone(d.status()["picks"]["draft"])
+        self.assertIn("짧게", d.status()["state"]["drafting_error"])
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class RadioBoardWiringTest(unittest.TestCase):
+    def test_server_routes_and_voice_paths(self):
+        server = (ROOT / "jarvis/server.py").read_text(encoding="utf-8")
+        for route in ("/api/radio/idea", "/api/radio/recommend", "/api/radio/choose", '"/api/radio"'):
+            self.assertIn(route, server)
+        self.assertIn("self.radio.tick()", server)
+        conv = (ROOT / "macos/Sources/EidisMac/JarvisOverlayConversation.swift").read_text(encoding="utf-8")
+        self.assertIn("JarvisRadioIntent.memo(in: prompt)", conv)        # 어디서든 라디오 메모
+        self.assertIn("projectBoard.project == .radio && JarvisRadioIntent.parse", conv)   # 라우터가 바꾸지 않게
+        phone = (ROOT / "macos/Sources/EidisMac/JarvisPhoneChat.swift").read_text(encoding="utf-8")
+        self.assertIn('addIdea(memo, source: "phone")', phone)
+        html = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
+        self.assertIn('d.kind === "radio"', html)
+        self.assertIn("function renderRadioDash", html)
+
+
+if __name__ == "__main__":
+    unittest.main()

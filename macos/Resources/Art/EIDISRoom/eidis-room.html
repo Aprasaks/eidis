@@ -224,6 +224,25 @@
   #dash .exp .now small { display: block; font-size: 14px; opacity: .5; margin-top: 3px; }
   #dash .exp .res { font-size: 16px; opacity: .85; font-variant-numeric: tabular-nums; text-align: right; line-height: 1.4; }
   #dash .exp .res i { display: block; font-style: normal; font-size: 15px; opacity: .55; }
+  /* 2026-12-03 라디오 상세: 왼쪽 오늘 후보 3개 (번호 · 제목 · 첫 문장 · 풀 각도) | 오른쪽 대본 초안 앞부분 + 메모 창고 */
+  #dash.radio { display: flex; flex-direction: column; }
+  #dash.radio .body { grid-template-columns: 1fr 520px; flex: 1; height: auto; min-height: 0; }
+  #dash .picks { display: flex; flex-direction: column; gap: 14px; }
+  #dash .pick { display: grid; grid-template-columns: 46px 1fr; gap: 4px 16px; padding: 16px 18px; border-radius: 18px;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
+  #dash .pick.chosen { box-shadow: inset 0 0 0 1.5px rgba(255, 236, 206, .8); }
+  #dash .pick .no { grid-row: span 4; font-size: 34px; text-align: center; }
+  #dash .pick .tt { font-size: 25px; line-height: 1.3; }
+  #dash .pick .hk { font-size: 19px; opacity: .85; }
+  #dash .pick .an { font-size: 16px; opacity: .6; line-height: 1.45; }
+  #dash .pick .mt { font-size: 14px; opacity: .5; }
+  #dash .draft pre { margin: 0; white-space: pre-wrap; font: inherit; font-size: 17px; line-height: 1.55; opacity: .85;
+    max-height: 330px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 75%, transparent); mask-image: linear-gradient(#000 75%, transparent); }
+  #dash .memos div { display: grid; grid-template-columns: 58px 1fr 30px; gap: 10px; padding: 6px 0; font-size: 18px; border-top: 1px solid rgba(255,255,255,.1); }
+  #dash .memos div:first-child { border-top: 0; }
+  #dash .memos .none { display: block; border-top: 0; }
+  #dash .memos .c { opacity: .55; font-size: 16px; font-variant-numeric: tabular-nums; }
+  #dash .memos .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #dash .yt svg { display: block; width: 100%; overflow: visible; }
   #dash .yt text { fill: #fff; font-family: "OnglippDaelong", sans-serif; }
   #dash .vids div { display: grid; grid-template-columns: 52px 1fr 70px 100px 58px; gap: 10px; align-items: baseline;
@@ -766,10 +785,31 @@ void main() {
     ytExpScrollTop = to;
     body.classList.toggle("end", to >= max - 2);
   }
+  function renderRadioDash(d) {
+    const tone = (t) => t ? ` class="${t}"` : "";
+    const picks = d.picks || [], dr = d.draft || {}, ideas = d.ideas || [];
+    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)} · ${esc(d.when)}${d.busy ? " · " + esc(d.busy) : ""}</div><div class="say">${esc(d.say || "")}</div></div><div class="kpis">`
+      + (d.kpis || []).map(([l, v, sub, t]) => `<div class="kpi"><b${tone(t)}>${esc(v)}</b><span>${esc(l)}</span><i>${esc(sub)}</i></div>`).join("")
+      + `</div></div><div class="body"><div><h3>오늘 후보 <small>"몇 번째로 하자"라고 하면 대본 초안을 써요</small></h3><div class="picks">`;
+    h += picks.length ? picks.map((p) => `<div class="pick${p.chosen ? " chosen" : ""}"><span class="no">${p.n}</span>`
+        + `<div class="tt">${esc(p.title)}</div><div class="hk">“${esc(p.hook)}”</div>`
+        + (p.angle ? `<div class="an">${esc(p.angle)}</div>` : "")
+        + `<div class="mt">${esc(p.source)}${p.why ? " · " + esc(p.why) : ""}</div></div>`).join("")
+      : `<div class="none">아직 오늘 후보가 없어요 · "추천 다시 해 줘"</div>`;
+    h += `</div></div><div>`;
+    if (dr.name) h += `<div class="sec draft"><h3>대본 초안 <small>${esc(dr.name)} · ${Number(dr.chars || 0).toLocaleString()}자`
+      + (dr.checks ? ` · <span class="down">확인 필요 ${dr.checks}곳</span>` : "") + `</small></h3><pre>${esc(dr.preview || "")}</pre></div>`;
+    h += `<div class="sec"><h3>메모 창고 <small>"라디오 메모, …"로 넣어요</small></h3><div class="memos">`
+      + (ideas.length ? ideas.slice(0, dr.name ? 4 : 10).map(([c, t, src]) => `<div><span class="c">${esc(c)}</span><span class="t">${esc(t)}</span><span class="c">${esc(src)}</span></div>`).join("")
+        : `<div class="none">비어 있어요</div>`) + `</div></div></div></div>`;
+    dashEl.innerHTML = h;
+  }
   let ytExpScrollTop = 0;
   function renderDash(d) {
     dashEl.classList.toggle("wiki", d.kind === "wiki");
     dashEl.classList.toggle("ytexp", d.kind === "ytexp");
+    dashEl.classList.toggle("radio", d.kind === "radio");
+    if (d.kind === "radio") { dashEl.classList.remove("letter", "youtube"); return renderRadioDash(d); }
     if (d.kind === "ytexp") { dashEl.classList.remove("letter", "youtube"); return renderYouTubeExpDash(d); }
     dashEl.classList.toggle("youtube", d.kind === "youtube");
     if (d.kind === "youtube") { dashEl.classList.remove("letter"); return renderYouTubeDash(d); }
