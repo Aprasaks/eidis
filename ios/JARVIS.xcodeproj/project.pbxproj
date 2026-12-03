@@ -6,6 +6,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		BBAA00000000000000002015 /* room_portrait.jpg in Resources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000003015 /* room_portrait.jpg */; };
 		BBAA0000000000000000B005 /* JARVISPush.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBAA0000000000000000A007 /* JARVISPush.swift */; };
 		BBAA0000000000000000B0F1 /* JARVISMemoryTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBAA0000000000000000A0F1 /* JARVISMemoryTabView.swift */; };
 		BBAA0000000000000000B001 /* JARVISWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBAA0000000000000000A001 /* JARVISWidget.swift */; };
@@ -33,10 +34,6 @@
 		BBAA00000000000000001022 /* JARVISAlarmView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000000022 /* JARVISAlarmView.swift */; };
 		BBAA00000000000000001023 /* JARVISWakeConfirmationIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000000023 /* JARVISWakeConfirmationIntent.swift */; };
 		BBAA00000000000000001040 /* JARVISRoomBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000000040 /* JARVISRoomBackdrop.swift */; };
-		BBAA00000000000000002010 /* room_day.jpg in Resources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000003010 /* room_day.jpg */; };
-		BBAA00000000000000002011 /* room_golden.jpg in Resources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000003011 /* room_golden.jpg */; };
-		BBAA00000000000000002012 /* room_dusk.jpg in Resources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000003012 /* room_dusk.jpg */; };
-		BBAA00000000000000002013 /* room_night.jpg in Resources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000003013 /* room_night.jpg */; };
 		BBAA00000000000000002014 /* NanumPenScript.ttf in Resources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000003014 /* NanumPenScript.ttf */; };
 		BBAA00000000000000001041 /* JARVISLetterTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000000041 /* JARVISLetterTabView.swift */; };
 /* End PBXBuildFile section */
@@ -64,6 +61,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		BBAA00000000000000003015 /* room_portrait.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = room_portrait.jpg; sourceTree = "<group>"; };
 		BBAA0000000000000000A007 /* JARVISPush.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JARVISPush.swift; sourceTree = "<group>"; };
 		BBAA0000000000000000A0F1 /* JARVISMemoryTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JARVISMemoryTabView.swift; sourceTree = "<group>"; };
 		BBAA0000000000000000A001 /* JARVISWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JARVISWidget.swift; sourceTree = "<group>"; };
@@ -95,10 +93,6 @@
 		BBAA00000000000000000023 /* JARVISWakeConfirmationIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JARVISWakeConfirmationIntent.swift; sourceTree = "<group>"; };
 		BBAA00000000000000003005 /* JARVISRemote.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = JARVISRemote.xcconfig; sourceTree = "<group>"; };
 		BBAA00000000000000000040 /* JARVISRoomBackdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JARVISRoomBackdrop.swift; sourceTree = "<group>"; };
-		BBAA00000000000000003010 /* room_day.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = room_day.jpg; sourceTree = "<group>"; };
-		BBAA00000000000000003011 /* room_golden.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = room_golden.jpg; sourceTree = "<group>"; };
-		BBAA00000000000000003012 /* room_dusk.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = room_dusk.jpg; sourceTree = "<group>"; };
-		BBAA00000000000000003013 /* room_night.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = room_night.jpg; sourceTree = "<group>"; };
 		BBAA00000000000000003014 /* NanumPenScript.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = NanumPenScript.ttf; sourceTree = "<group>"; };
 		BBAA00000000000000000041 /* JARVISLetterTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JARVISLetterTabView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -167,7 +161,7 @@
 		};
 		BBAA00000000000000004005 /* Resources */ = {
 			isa = PBXGroup;
-			children = (BBAA00000000000000003003 /* DECHIVE_Core_Mobile.mp4 */, BBAA00000000000000003010 /* room_day.jpg */, BBAA00000000000000003011 /* room_golden.jpg */, BBAA00000000000000003012 /* room_dusk.jpg */, BBAA00000000000000003013 /* room_night.jpg */, BBAA00000000000000003014 /* NanumPenScript.ttf */,);
+			children = (BBAA00000000000000003003 /* DECHIVE_Core_Mobile.mp4 */, BBAA00000000000000003015 /* room_portrait.jpg */, BBAA00000000000000003014 /* NanumPenScript.ttf */,);
 			path = Resources;
 			sourceTree = "<group>";
 		};
@@ -301,7 +295,7 @@
 		BBAA00000000000000006003 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (BBAA00000000000000002001 /* Assets.xcassets in Resources */, BBAA00000000000000002002 /* DECHIVE_Core_Mobile.mp4 in Resources */, BBAA00000000000000002010 /* room_day.jpg in Resources */, BBAA00000000000000002011 /* room_golden.jpg in Resources */, BBAA00000000000000002012 /* room_dusk.jpg in Resources */, BBAA00000000000000002013 /* room_night.jpg in Resources */, BBAA00000000000000002014 /* NanumPenScript.ttf in Resources */,);
+			files = (BBAA00000000000000002001 /* Assets.xcassets in Resources */, BBAA00000000000000002002 /* DECHIVE_Core_Mobile.mp4 in Resources */, BBAA00000000000000002015 /* room_portrait.jpg in Resources */, BBAA00000000000000002014 /* NanumPenScript.ttf in Resources */,);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */

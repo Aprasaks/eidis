@@ -3,20 +3,9 @@ import SwiftUI
 /// First native iPhone companion to the current macOS JARVIS.
 /// The primary Mac golden core video is real; Mac remote control is not yet paired.
 struct JARVISHomeView: View {
-    /// 2026-12-03 DECHIVE: 아래에는 코어 하나만. 첫 화면(코어)은 방 안에 놓인 물건들이고,
-    /// 물건을 누르면 그 화면이 열린다. 코어를 누르면 언제든 첫 화면으로.
-    enum HomeTarget: Equatable { case page(JARVISMobilePage), sites }
-    static let homeObjects: [(title: String, symbol: String, target: HomeTarget)] = [
-        ("일정", "calendar", .page(.calendar)),
-        ("알람", "alarm", .page(.alarm)),
-        ("레터", "envelope.open", .page(.letter)),
-        ("승인", "checkmark.seal", .page(.approval)),
-        ("기억", "books.vertical", .page(.memory)),
-        ("SNS", "person.2", .page(.social)),
-        ("주식", "chart.xyaxis.line", .page(.stocks)),
-        ("프로젝트", "folder", .page(.projects)),
-        ("사이트", "globe.asia.australia", .sites)
-    ]
+    /// 2026-12-03 DECHIVE: 아래에는 코어 하나만. 첫 화면(코어)은 세로 방 그림 한 장이고,
+    /// 방에 걸린 달력·시계·유튜브 액자와 방 안 물건을 누르면 그 화면이 열린다. 코어를 누르면 언제든 첫 화면으로.
+    static let youtubeStudio = URL(string: "https://studio.youtube.com")!
     /// 코어 탭의 프로젝트 사이트 (맥 대시보드 사이트 카드와 같은 목록)
     static let sites: [(title: String, domain: String, url: String, symbol: String)] = [
         ("DECHIVE.DEV", "dechive.dev", "https://dechive.dev", "book.closed"),
@@ -26,6 +15,7 @@ struct JARVISHomeView: View {
     ]
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.openURL) private var openURL
     @StateObject private var voice = JARVISVoice()
     @AppStorage(JARVISWakeConfirmation.timestampKey) private var lastWakeConfirmedAt = 0.0
     @StateObject private var alarms = JARVISAlarmStore()
@@ -60,7 +50,7 @@ struct JARVISHomeView: View {
     var body: some View {
         ZStack {
             // 2026-12-03: 화면 전체가 EIDIS의 방. 탭마다 방 안의 다른 자리를 본다.
-            JARVISRoomBackdrop(page: selectedPage, drag: 0, active: active)
+            JARVISRoomBackdrop(page: selectedPage, dimmed: chatOpen, active: active)
 
             VStack(spacing: 0) {
                 header
@@ -80,16 +70,12 @@ struct JARVISHomeView: View {
                                 .padding(.bottom, 14)
                         }
                         if selectedPage == .core {
-                            greeting
+                            // 첫 화면은 방만: 인사는 대화를 펼쳤을 때만, 방에서는 맥북 연결 상태만 작게
+                            if chatOpen { greeting } else { macLinkLine.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2) }
+                            // 첫 화면은 방만 (물건은 아래 JARVISRoomScene). 노트북을 누르면 대화가 펼쳐진다.
                             if chatOpen {
                                 chatSection
                                     .padding(.top, 22)
-                            } else {
-                                // 인사는 창밖 하늘에, 물건은 방 안에
-                                Spacer(minLength: 26)
-                                homeObjectField
-                                Spacer(minLength: 16)
-                                lastReply
                             }
                         } else if selectedPage == .memory {
                             JARVISMemoryTabView(calendar: calendar, nearby: nearby)
@@ -129,8 +115,14 @@ struct JARVISHomeView: View {
                 }
 
                 // 입력창은 첫 화면에서만, 코어 버튼 바로 위에. 키보드가 올라오면 코어 버튼은 숨긴다.
-                if selectedPage == .core { composer }
+                if selectedPage == .core && chatOpen { composer }
                 if !inputFocused { coreButton }
+            }
+
+            // 방에 걸린 것·놓인 것 (빈 곳은 눌리지 않아서 아래 화면을 가리지 않는다)
+            if selectedPage == .core && !chatOpen {
+                JARVISRoomScene(open: openSpot)
+                    .transition(.opacity)
             }
         }
         .foregroundStyle(JARVISPalette.white)
@@ -295,64 +287,6 @@ struct JARVISHomeView: View {
         .accessibilityLabel(link.routeLabel)
     }
 
-    /// 방 안에 놓인 물건들. 3줄로 놓되 가운데 줄은 살짝 내려서 선반처럼 보이게.
-    private var homeObjectField: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 14) {
-            ForEach(Array(Self.homeObjects.enumerated()), id: \.offset) { index, object in
-                Button { openHome(object.target) } label: {
-                    VStack(spacing: 7) {
-                        Image(systemName: object.symbol)
-                            .font(.system(size: 25, weight: .light))
-                            .symbolRenderingMode(.hierarchical)
-                            .foregroundStyle(Color(red: 1, green: 0.95, blue: 0.86))
-                            .shadow(color: Color(red: 1, green: 0.85, blue: 0.6).opacity(0.75), radius: 9)
-                            .frame(width: 64, height: 64)
-                            .roomGlass(RoundedRectangle(cornerRadius: 22, style: .continuous),
-                                       tint: Color(red: 1, green: 0.9, blue: 0.75))
-                        Text(object.title)
-                            .font(JARVISRoom.hand(23))
-                            .shadow(color: .black.opacity(0.6), radius: 6)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .offset(y: index % 3 == 1 ? 10 : 0)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(JARVISPressStyle())
-                .accessibilityLabel(object.title)
-            }
-        }
-        .padding(.horizontal, 6)
-    }
-
-    /// 첫 화면 아래: 이디스의 마지막 말 한 줄. 누르면 대화를 크게 펼친다.
-    private var lastReply: some View {
-        Button { withAnimation(.easeOut(duration: 0.3)) { chatOpen = true } } label: {
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("EIDIS")
-                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(JARVISPalette.white.opacity(0.7))
-                    Text(messages.last(where: { !$0.fromOwner })?.text ?? "이디스에게 말을 걸어 보세요. 알람·일정을 말로 잡거나 무엇이든 물어볼 수 있어요.")
-                        .font(.system(size: 13.5))
-                        .foregroundStyle(JARVISPalette.white.opacity(0.92))
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.up")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(JARVISPalette.white.opacity(0.6))
-                    .padding(.top, 2)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 11)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .roomGlass(RoundedRectangle(cornerRadius: 18))
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("대화 전체 보기")
-    }
-
     private var sitesSheet: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("사이트")
@@ -365,12 +299,26 @@ struct JARVISHomeView: View {
         .preferredColorScheme(.dark)
     }
 
-    private func openHome(_ target: HomeTarget) {
+    private func openSpot(_ spot: JARVISRoomSpot) {
         inputFocused = false
-        switch target {
-        case .sites: showingSites = true
-        case .page(let page): withAnimation(.easeInOut(duration: 0.35)) { selectedPage = page }
+        let page: JARVISMobilePage?
+        switch spot {
+        case .calendar: page = .calendar
+        case .clock: page = .alarm
+        case .memory: page = .memory
+        case .tableTennis:
+            if let url = URL(string: "https://gunsan-table-tennis-association.vercel.app") { openURL(url) }
+            return
+        case .letter: page = .letter
+        case .approval: page = .approval
+        case .stocks: page = .stocks
+        case .social: page = .social
+        case .projects: page = .projects
+        case .chat: withAnimation(.easeOut(duration: 0.3)) { chatOpen = true }; return
+        case .sites: showingSites = true; return
+        case .youtube: openURL(Self.youtubeStudio); return
         }
+        if let page { withAnimation(.easeInOut(duration: 0.35)) { selectedPage = page } }
     }
 
     /// 코어: 어디서든 첫 화면으로. 첫 화면에서 대화를 펼쳐 둔 상태면 접는다.

@@ -13,7 +13,7 @@ class MobileDashboardContractTests(unittest.TestCase):
         self.assertIn('JARVISMobileDataPageView(page: selectedPage, calendar: calendar, nearby: nearby)', home)
         self.assertIn('JARVISMobilePage.requestedPage(for: input)', home)
         # 2026-12-03 DECHIVE: 아래에는 코어 하나만, 첫 화면은 방 안 물건을 눌러 들어간다
-        self.assertIn('ForEach(Array(Self.homeObjects.enumerated())', home)
+        self.assertIn('JARVISRoomScene(open: openSpot)', home)
         self.assertIn('if !inputFocused { coreButton }', home)
         self.assertNotIn('navigationBar', home)
         self.assertIn('reply(page.spokenStatus, for: input)', home)

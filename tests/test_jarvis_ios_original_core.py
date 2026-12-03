@@ -14,21 +14,21 @@ class OriginalCoreContractTests(unittest.TestCase):
         self.assertIn('AVPlayerLooper', overlay)
 
     def test_ios_home_is_the_same_eidis_room_as_mac(self):
-        # 2026-12-03: 아이폰도 맥과 같은 EIDIS의 방 그림 위에 있다 (금빛 코어 영상 대신 궤도와 별).
+        # 2026-12-03 DECHIVE: 아이폰 첫 화면은 세로 방 그림 한 장(고정). 그림 속 물건을 누르면 그 화면이 열린다.
         source = (ROOT / "ios/JARVIS/Sources/JARVISHomeView.swift").read_text()
         room = (ROOT / "ios/JARVIS/Sources/JARVISRoomBackdrop.swift").read_text()
         project = (ROOT / "ios/JARVIS.xcodeproj/project.pbxproj").read_text()
-        self.assertIn('JARVISRoomBackdrop(page: selectedPage, drag: 0, active: active)', source)
-        # 2026-12-03 DECHIVE: 오른쪽 위 궤도는 없앴다
+        self.assertIn('JARVISRoomBackdrop(page: selectedPage, dimmed: chatOpen, active: active)', source)
+        self.assertIn('JARVISRoomScene(open: openSpot)', source)
         self.assertNotIn('JARVISRoomOrbit(', source)
-        for name in ("room_day", "room_golden", "room_dusk", "room_night"):
-            image = ROOT / f"ios/JARVIS/Resources/{name}.jpg"
-            mac = ROOT / f"macos/Resources/Art/EIDISRoom/{name}.jpg"
-            self.assertEqual(image.read_bytes(), mac.read_bytes())
-            self.assertIn(f'{name}.jpg in Resources', project)
+        self.assertTrue((ROOT / "ios/JARVIS/Resources/room_portrait.jpg").exists())
+        self.assertIn('room_portrait.jpg in Resources', project)
+        self.assertNotIn('room_day.jpg', project)
         self.assertIn('JARVISRoomBackdrop.swift in Sources', project)
         self.assertIn('NanumPenScript.ttf in Resources', project)
-        self.assertIn('static func sunAltitude', room)
+        # 그림 속 달력·시계는 멈춘 그림이라 진짜 날짜·시간을 덮는다
+        self.assertIn('struct JARVISWallCalendar', room)
+        self.assertIn('struct JARVISWallClock', room)
         self.assertNotIn('JarvisHologramMobileView', source)
 
     def test_mobile_crop_is_documented_and_not_fabricated(self):
