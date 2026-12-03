@@ -18,8 +18,9 @@ class OriginalCoreContractTests(unittest.TestCase):
         source = (ROOT / "ios/JARVIS/Sources/JARVISHomeView.swift").read_text()
         room = (ROOT / "ios/JARVIS/Sources/JARVISRoomBackdrop.swift").read_text()
         project = (ROOT / "ios/JARVIS.xcodeproj/project.pbxproj").read_text()
-        self.assertIn('JARVISRoomBackdrop(page: selectedPage, drag: swipeX, active: active)', source)
-        self.assertIn('JARVISRoomOrbit(', source)
+        self.assertIn('JARVISRoomBackdrop(page: selectedPage, drag: 0, active: active)', source)
+        # 2026-12-03 DECHIVE: 오른쪽 위 궤도는 없앴다
+        self.assertNotIn('JARVISRoomOrbit(', source)
         for name in ("room_day", "room_golden", "room_dusk", "room_night"):
             image = ROOT / f"ios/JARVIS/Resources/{name}.jpg"
             mac = ROOT / f"macos/Resources/Art/EIDISRoom/{name}.jpg"

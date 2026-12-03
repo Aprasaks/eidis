@@ -37,7 +37,7 @@ class JARVISWakeButtonTests(unittest.TestCase):
         self.assertIn('JARVISWakeConfirmationIntent.swift', xcode)
         self.assertIn('JARVISCalendarStore.swift', xcode)
         self.assertIn('JARVISRoomBackdrop(page: selectedPage', HOME)
-        self.assertIn('static let tabOrder: [JARVISMobilePage] = [.calendar, .letter, .core, .approval, .memory]', HOME)
+        self.assertIn('("알람", "alarm", .page(.alarm))', HOME)
         plist = plistlib.loads((ROOT/'ios/JARVIS/Info.plist').read_bytes())
         self.assertIn('NSAlarmKitUsageDescription', plist)
 

@@ -20,9 +20,9 @@ class UiAuditFixes(unittest.TestCase):
 
     def test_iphone_back_and_connect(self):
         home = read(IOS / "JARVISHomeView.swift")
-        self.assertIn('static let tabPages: Set<JARVISMobilePage> = [.alarm, .calendar, .letter, .core, .approval, .memory]', home)
-        self.assertIn('accessibilityLabel("코어로 돌아가기")', home)
-        self.assertIn("value.startLocation.x < 32", home)
+        # 2026-12-03: 뒤로 가기는 아래 코어 버튼과 왼쪽 가장자리 밀기
+        self.assertIn('accessibilityLabel("코어 · 첫 화면")', home)
+        self.assertIn("value.startLocation.x < 40", home)
         self.assertIn('Label("Mac 연결하기 · 12자리 코드", systemImage: "link")', read(IOS / "JARVISMobileSocialView.swift"))
 
     def test_team_id_not_committed(self):
