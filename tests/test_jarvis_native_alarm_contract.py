@@ -40,7 +40,7 @@ class AlarmContract(unittest.TestCase):
         self.assertIn('JARVISAlarmView(store: alarms)', HOME)
         self.assertIn('static let tabOrder: [JARVISMobilePage] = [.alarm, .calendar, .core, .approval, .memory]', HOME)
         self.assertIn('JARVISAlarmEditor', VIEW)
-        self.assertIn('3분 뒤 시험 알람', VIEW)
+        self.assertNotIn('3분 뒤 시험', VIEW)  # 2026-12-03 DECHIVE: 시험 알람 버튼 뺌
         self.assertIn('알람 삭제', VIEW)
         self.assertIn('요일 반복', VIEW)
         self.assertIn('평일', VIEW)

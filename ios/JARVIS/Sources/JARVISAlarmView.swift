@@ -46,14 +46,6 @@ struct JARVISAlarmView: View {
                     Text("이디스가 정해진 시각에 깨워줄 거예요.")
                         .font(.system(size: 12))
                         .foregroundStyle(JARVISPalette.muted)
-                    Button {
-                        testTime = Date().addingTimeInterval(3 * 60)
-                        adding = true
-                    } label: {
-                        Label("3분 뒤 시험 알람", systemImage: "clock.badge.checkmark")
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(JARVISPalette.gold)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 39)
@@ -107,17 +99,6 @@ struct JARVISAlarmView: View {
                                 deleting = alarm
                             }
                         }
-                    }
-                    HStack {
-                        Spacer()
-                        Button {
-                            testTime = Date().addingTimeInterval(3 * 60)
-                            adding = true
-                        } label: {
-                            Label("3분 뒤 시험", systemImage: "clock")
-                        }
-                        .font(.system(size: 11))
-                        .foregroundStyle(JARVISPalette.gold)
                     }
                 }
             }
