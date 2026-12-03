@@ -56,6 +56,7 @@ struct JARVISHomeView: View {
                 header
                     .padding(.top, 12)
                     .padding(.horizontal, 23)
+                    .opacity(selectedPage == .core && !chatOpen ? 0 : 1)
 
                 GeometryReader { screen in
                 ScrollViewReader { scroller in
@@ -71,7 +72,8 @@ struct JARVISHomeView: View {
                         }
                         if selectedPage == .core {
                             // 첫 화면은 방만: 인사는 대화를 펼쳤을 때만, 방에서는 맥북 연결 상태만 작게
-                            if chatOpen { greeting } else { macLinkLine.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2) }
+                            // 방에는 글씨를 얹지 않는다. 맥북 연결 상태는 대화를 펼치면 인사 아래에 보인다.
+                            if chatOpen { greeting }
                             // 첫 화면은 방만 (물건은 아래 JARVISRoomScene). 노트북을 누르면 대화가 펼쳐진다.
                             if chatOpen {
                                 chatSection
@@ -305,7 +307,6 @@ struct JARVISHomeView: View {
         switch spot {
         case .calendar: page = .calendar
         case .clock: page = .alarm
-        case .memory: page = .memory
         case .tableTennis:
             if let url = URL(string: "https://gunsan-table-tennis-association.vercel.app") { openURL(url) }
             return
@@ -313,9 +314,7 @@ struct JARVISHomeView: View {
         case .approval: page = .approval
         case .stocks: page = .stocks
         case .social: page = .social
-        case .projects: page = .projects
         case .chat: withAnimation(.easeOut(duration: 0.3)) { chatOpen = true }; return
-        case .sites: showingSites = true; return
         case .youtube: openURL(Self.youtubeStudio); return
         }
         if let page { withAnimation(.easeInOut(duration: 0.35)) { selectedPage = page } }

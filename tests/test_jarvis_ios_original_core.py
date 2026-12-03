@@ -26,9 +26,12 @@ class OriginalCoreContractTests(unittest.TestCase):
         self.assertNotIn('room_day.jpg', project)
         self.assertIn('JARVISRoomBackdrop.swift in Sources', project)
         self.assertIn('NanumPenScript.ttf in Resources', project)
-        # 그림 속 달력·시계는 멈춘 그림이라 진짜 날짜·시간을 덮는다
-        self.assertIn('struct JARVISWallCalendar', room)
-        self.assertIn('struct JARVISWallClock', room)
+        # 그림 위에는 글씨·덧그림을 얹지 않고 보이지 않는 누르는 자리만 둔다
+        self.assertNotIn('struct JARVISWallCalendar', room)
+        self.assertNotIn('struct JARVISRoomTag', room)
+        for spot in ('case .calendar: page = .calendar', 'case .clock: page = .alarm', 'case .stocks: page = .stocks',
+                     'case .approval: page = .approval', 'case .letter: page = .letter', 'case .tableTennis:'):
+            self.assertIn(spot, source)
         self.assertNotIn('JarvisHologramMobileView', source)
 
     def test_mobile_crop_is_documented_and_not_fabricated(self):

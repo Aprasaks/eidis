@@ -2,8 +2,8 @@ import SwiftUI
 import CoreMotion
 import CoreText
 
-/// 2026-12-03 DECHIVE: 아이폰 이디스의 첫 화면은 세로 방 그림 한 장 (room_portrait.jpg, 941x1672, 고정).
-/// 달력·시계·유튜브 액자는 그림에 그려 넣지 않고 따로 얹는다 → 진짜 날짜·시간을 보여 주고, 눌러서 넘어간다.
+/// 2026-12-03 DECHIVE: 아이폰 이디스의 첫 화면은 세로 방 그림 한 장 (room_portrait.jpg = room3, 941x1672, 고정).
+/// 그림 위에 글씨나 덧그림은 얹지 않고, 그림 속 물건 자리에 보이지 않는 누르는 자리만 둔다.
 /// 물건 자리는 그림 기준 비율(0~1)로 적어서 아이폰 화면 크기가 달라도 방의 같은 곳에 붙어 있다.
 enum JARVISRoom {
     static let imageSize = CGSize(width: 941, height: 1672)
@@ -25,9 +25,8 @@ enum JARVISRoom {
     static func place(for page: JARVISMobilePage) -> String? {
         switch page {
         case .calendar, .alarm: "벽에 걸린 하루"
-        case .letter: "차 한 잔, 오늘의 레터"
-        case .approval: "불 켜진 것들, 내보낼 것들"
-        case .memory: "책장, 쌓인 기억"
+        case .letter: "책 위에 놓인 편지"
+        case .approval: "창가의 탭, 내보낼 것들"
         default: nil
         }
     }
@@ -117,41 +116,24 @@ struct JARVISRoomBackdrop: View {
     }
 }
 
-/// 방 안에서 누를 수 있는 것들. 그림(room_portrait.jpg 941x1672)에 그려진 물건 위에 보이지 않는 누르는 자리를 둔다.
+/// 방 안에서 누를 수 있는 것들. 그림(room_portrait.jpg 941x1672)에 그려진 물건 위에
+/// 보이지 않는 누르는 자리만 둔다 (2026-12-03 DECHIVE: 글씨·덧그림 없이 그림 그대로).
 enum JARVISRoomSpot: String, CaseIterable, Identifiable {
-    case calendar, clock, youtube, social, projects, tableTennis, memory, letter, chat, approval, stocks, sites
+    case calendar, clock, stocks, chat, approval, letter, tableTennis, youtube, social
     var id: String { rawValue }
 
     /// 그림 픽셀 기준 누르는 자리 (x, y, 폭, 높이)
     var rect: CGRect {
         switch self {
-        case .calendar: CGRect(x: 135, y: 652, width: 142, height: 148)    // 벽 달력
-        case .clock: CGRect(x: 322, y: 688, width: 86, height: 86)         // 벽시계
-        case .youtube: CGRect(x: 105, y: 330, width: 160, height: 205)     // 유튜브 액자
-        case .social: CGRect(x: 318, y: 405, width: 122, height: 173)      // SNS 액자
-        case .projects: CGRect(x: 180, y: 808, width: 520, height: 110)    // 모니터 3대
-        case .tableTennis: CGRect(x: 340, y: 1210, width: 170, height: 90) // 바닥의 탁구채
-        case .memory: CGRect(x: 95, y: 545, width: 190, height: 80)        // 책장
-        case .letter: CGRect(x: 160, y: 1310, width: 140, height: 110)     // 찻잔
-        case .chat: CGRect(x: 690, y: 880, width: 90, height: 65)          // 책상 위 노트북
-        case .approval: CGRect(x: 805, y: 1175, width: 136, height: 180)   // 오른쪽 둥근 등
-        case .stocks: CGRect(x: 770, y: 660, width: 171, height: 150)      // 창밖 도시
-        case .sites: CGRect(x: 560, y: 280, width: 330, height: 220)       // 노을 진 하늘
-        }
-    }
-
-    /// 이름표 자리 (그림 픽셀). nil이면 그림만으로 알아볼 수 있어 이름표를 달지 않는다.
-    var tag: CGPoint? {
-        switch self {
-        case .calendar, .clock, .youtube, .social: nil
-        case .projects: CGPoint(x: 445, y: 935)
-        case .tableTennis: CGPoint(x: 430, y: 1195)
-        case .memory: CGPoint(x: 250, y: 615)
-        case .letter: CGPoint(x: 232, y: 1292)
-        case .chat: CGPoint(x: 730, y: 868)
-        case .approval: CGPoint(x: 860, y: 1160)
-        case .stocks: CGPoint(x: 860, y: 648)
-        case .sites: CGPoint(x: 720, y: 330)
+        case .calendar: CGRect(x: 133, y: 650, width: 146, height: 152)     // 벽 달력 → 일정
+        case .clock: CGRect(x: 318, y: 684, width: 94, height: 94)          // 벽시계 → 알람
+        case .stocks: CGRect(x: 180, y: 806, width: 164, height: 108)       // 왼쪽 주식 모니터 → 주식
+        case .chat: CGRect(x: 345, y: 812, width: 200, height: 102)         // 가운데 모니터 → 이디스 대화
+        case .approval: CGRect(x: 800, y: 872, width: 72, height: 54)       // 창가 탭 → 승인
+        case .letter: CGRect(x: 228, y: 1474, width: 160, height: 76)       // 책 위 편지 봉투 → 레터
+        case .tableTennis: CGRect(x: 336, y: 1218, width: 164, height: 72)  // 바닥의 탁구채 → 탁구
+        case .youtube: CGRect(x: 105, y: 330, width: 160, height: 205)      // 유튜브 액자
+        case .social: CGRect(x: 318, y: 405, width: 122, height: 173)       // SNS 액자
         }
     }
 
@@ -159,22 +141,18 @@ enum JARVISRoomSpot: String, CaseIterable, Identifiable {
         switch self {
         case .calendar: "일정"
         case .clock: "알람"
-        case .youtube: "유튜브"
-        case .social: "SNS"
-        case .projects: "프로젝트"
-        case .tableTennis: "탁구"
-        case .memory: "기억"
-        case .letter: "레터"
+        case .stocks: "주식"
         case .chat: "이디스와 대화"
         case .approval: "승인"
-        case .stocks: "주식"
-        case .sites: "사이트"
+        case .letter: "레터"
+        case .tableTennis: "탁구"
+        case .youtube: "유튜브"
+        case .social: "SNS"
         }
     }
 }
 
-/// 첫 화면: 그림 속 물건 위의 누르는 자리 + 이름표, 그리고 달력·시계 위에 덮는 진짜 날짜·시간.
-/// 빈 곳은 눌리지 않는다 (물건만 손가락을 받는다).
+/// 첫 화면: 그림 속 물건 위의 보이지 않는 누르는 자리. 빈 곳은 눌리지 않는다.
 struct JARVISRoomScene: View {
     let open: (JARVISRoomSpot) -> Void
 
@@ -184,144 +162,30 @@ struct JARVISRoomScene: View {
             let k = room.width / JARVISRoom.imageSize.width
             ForEach(JARVISRoomSpot.allCases) { spot in
                 let r = spot.rect
-                let size = CGSize(width: r.width * k, height: r.height * k)
                 Button { open(spot) } label: {
-                    Group {
-                        switch spot {
-                        case .calendar: JARVISWallCalendar(size: size)
-                        case .clock: JARVISWallClock(diameter: size.width)
-                        default: Color.clear
-                        }
-                    }
-                    .frame(width: size.width, height: size.height)
-                    .contentShape(Rectangle())
+                    Color.clear
+                        .frame(width: max(r.width * k, 44), height: max(r.height * k, 44))
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(JARVISRoomPress())
                 .accessibilityLabel(spot.title)
                 .position(x: room.minX + r.midX * k, y: room.minY + r.midY * k)
-
-                if let t = spot.tag {
-                    Button { open(spot) } label: { JARVISRoomTag(title: spot.title) }
-                        .buttonStyle(JARVISRoomPress())
-                        .accessibilityHidden(true)
-                        .position(x: min(max(room.minX + t.x * k, 44), geo.size.width - 44), y: room.minY + t.y * k)
-                }
             }
         }
         .ignoresSafeArea()
     }
 }
 
-/// 누르면 살짝 작아지고 밝아진다
+/// 누르면 그 자리에 은은한 빛이 잠깐 번진다 (그림은 그대로)
 struct JARVISRoomPress: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.92 : 1)
-            .brightness(configuration.isPressed ? 0.08 : 0)
-            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
-    }
-}
-
-/// 방 안 물건에 붙은 이름표: 숨 쉬듯 깜빡이는 빛 점 + 손글씨
-struct JARVISRoomTag: View {
-    let title: String
-    @State private var glow = false
-
-    var body: some View {
-        HStack(spacing: 5) {
-            Circle()
-                .fill(Color(red: 1, green: 0.9, blue: 0.72))
-                .frame(width: 6, height: 6)
-                .shadow(color: Color(red: 1, green: 0.85, blue: 0.6), radius: glow ? 7 : 3)
-                .opacity(glow ? 1 : 0.6)
-            Text(title)
-                .font(JARVISRoom.hand(19))
-                .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.75), radius: 4)
-                .shadow(color: .black.opacity(0.4), radius: 10)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .contentShape(Rectangle())
-        .onAppear {
-            withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) { glow = true }
-        }
-    }
-}
-
-/// 그림 속 벽 달력 위에 덮는 종이: 진짜 이번 달과 오늘 날짜 (그림의 "JAN 23"은 가린다)
-struct JARVISWallCalendar: View {
-    let size: CGSize
-    private static let korean = Locale(identifier: "ko_KR")
-
-    var body: some View {
-        TimelineView(.everyMinute) { context in
-            let date = context.date
-            VStack(spacing: 0) {
-                Text(date.formatted(.dateTime.month(.wide).locale(Self.korean)))
-                    .font(.system(size: size.height * 0.13, weight: .semibold))
-                    .foregroundStyle(Color(red: 0.35, green: 0.27, blue: 0.2))
-                    .padding(.top, size.height * 0.07)
-                Text(date.formatted(.dateTime.day(.defaultDigits)).filter(\.isNumber))
-                    .font(.system(size: size.height * 0.42, weight: .light, design: .serif))
-                    .foregroundStyle(Color(red: 0.24, green: 0.18, blue: 0.13))
-                    .overlay(Circle().stroke(Color(red: 0.8, green: 0.33, blue: 0.24).opacity(0.8), lineWidth: 1.2)
-                        .frame(width: size.height * 0.5, height: size.height * 0.5))
-                Text(date.formatted(.dateTime.weekday(.wide).locale(Self.korean)))
-                    .font(.system(size: size.height * 0.11, weight: .medium))
-                    .foregroundStyle(Color(red: 0.45, green: 0.36, blue: 0.28))
-                Spacer(minLength: 0)
-            }
-            .frame(width: size.width, height: size.height)
-            .background(LinearGradient(colors: [Color(red: 1, green: 0.97, blue: 0.92), Color(red: 0.95, green: 0.9, blue: 0.83)],
-                                       startPoint: .top, endPoint: .bottom))
-            .clipShape(RoundedRectangle(cornerRadius: 2))
-            .shadow(color: Color(red: 1, green: 0.85, blue: 0.6).opacity(0.45), radius: 6)
-        }
-    }
-}
-
-/// 그림 속 벽시계 위에 덮는 판: 지금 시간으로 바늘이 돈다
-struct JARVISWallClock: View {
-    let diameter: CGFloat
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let c = Calendar.current.dateComponents([.hour, .minute, .second], from: context.date)
-            let minute = Double(c.minute ?? 0) + Double(c.second ?? 0) / 60
-            let hour = Double((c.hour ?? 0) % 12) + minute / 60
-            let r = diameter / 2
-            ZStack {
-                Circle().fill(RadialGradient(colors: [Color(red: 1, green: 0.97, blue: 0.9), Color(red: 0.93, green: 0.86, blue: 0.74)],
-                                             center: .center, startRadius: 0, endRadius: r))
-                Circle().stroke(Color(red: 0.88, green: 0.74, blue: 0.5), lineWidth: max(1.5, r * 0.07))
-                ForEach(0..<12, id: \.self) { i in
-                    Capsule()
-                        .fill(Color(red: 0.4, green: 0.32, blue: 0.24).opacity(i % 3 == 0 ? 0.9 : 0.45))
-                        .frame(width: i % 3 == 0 ? 1.6 : 1, height: r * (i % 3 == 0 ? 0.22 : 0.14))
-                        .offset(y: -r * 0.78)
-                        .rotationEffect(.degrees(Double(i) * 30))
-                }
-                hand(length: r * 0.5, width: 2.2, angle: hour * 30)
-                hand(length: r * 0.74, width: 1.4, angle: minute * 6)
-                Capsule()
-                    .fill(Color(red: 0.8, green: 0.4, blue: 0.24))
-                    .frame(width: 0.8, height: r * 0.85)
-                    .offset(y: -r * 0.32)
-                    .rotationEffect(.degrees(Double(c.second ?? 0) * 6))
-                Circle().fill(Color(red: 0.3, green: 0.24, blue: 0.19)).frame(width: 3.5, height: 3.5)
-            }
-            .frame(width: diameter, height: diameter)
-            .shadow(color: Color(red: 1, green: 0.85, blue: 0.6).opacity(0.5), radius: 6)
-        }
-    }
-
-    private func hand(length: CGFloat, width: CGFloat, angle: Double) -> some View {
-        Capsule()
-            .fill(Color(red: 0.27, green: 0.21, blue: 0.16))
-            .frame(width: width, height: length)
-            .offset(y: -length / 2)
-            .rotationEffect(.degrees(angle))
+            .background(
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(Color(red: 1, green: 0.88, blue: 0.65).opacity(configuration.isPressed ? 0.28 : 0))
+                    .blur(radius: 8)
+            )
+            .animation(.easeOut(duration: 0.2), value: configuration.isPressed)
     }
 }
 
