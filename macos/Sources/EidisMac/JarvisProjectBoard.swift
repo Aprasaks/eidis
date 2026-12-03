@@ -127,6 +127,8 @@ final class JarvisProjectBoard: ObservableObject {
         var stats: JarvisKnowledgeStats?     // dechive.dev 상세 대시보드 재료
         var candidates: [JarvisTopicScout.Candidate] = []
         var letter: [String: Any]?           // 레터 상세 대시보드 재료 (구독자 명단·승인 기사·자동화 흐름)
+        var wiki: [String: Any]?             // 위키 상세 대시보드 재료 (분야별·자동화 흐름·다음 주제)
+        var chips: [[String]] = []           // 하늘 보드 숫자 아래 작은 칸 [이름, 값] (위키 분야별 수)
     }
 
     @Published private(set) var project: JarvisProject?
@@ -446,38 +448,7 @@ final class JarvisProjectBoard: ObservableObject {
         return s
     }
 
-    // dechive.wiki: 맥의 공개본 + 밤 파이프라인 기록
-    nonisolated static func wiki() -> Snapshot {
-        var s = Snapshot()
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let snap = home.appendingPathComponent("Desktop/dechive-wiki-site/content/snapshot.json")
-        let entries = ((try? Data(contentsOf: snap)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] })?["entries"]
-        let published = (entries as? [Any])?.count ?? (entries as? [String: Any])?.count ?? 0
-        let topicsURL = home.appendingPathComponent(".jarvis-lab/wiki/next-topics.json")
-        let topicsAny = (try? Data(contentsOf: topicsURL)).flatMap { try? JSONSerialization.jsonObject(with: $0) }
-        let topics = (topicsAny as? [Any])?.count ?? ((topicsAny as? [String: Any])?["topics"] as? [Any])?.count ?? 0
-        let f = DateFormatter(); f.dateFormat = "yyyyMMdd"
-        let night = (try? Data(contentsOf: home.appendingPathComponent(".jarvis-lab/wiki/night/\(f.string(from: Date())).json")))
-            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-        let title = night?["title"] as? String
-        let verify = night?["verify"] as? String ?? ""
-        let fact = (night?["factcheck"] as? String ?? "").contains("PASS")
-        s.big = "\(published)"; s.sub = "편 공개 중"
-        s.metrics = [["공개", "\(published)"], ["다음 주제 후보", "\(topics)"]]
-        s.rows.append(["오늘 밤 초안", title ?? "없음", night == nil ? "" : (fact ? "사실 확인 통과" : "사실 확인 필요"), night != nil && !fact ? "down" : ""])
-        s.rows.append(["승인", verify == "staged" ? "DECHIVE 승인 대기" : (verify.isEmpty ? "–" : verify), "", verify == "staged" ? "up" : ""])
-        s.rows.append(["방문자", "아직 측정 안 함", "통계 장치 없음", "down"])
-        if let title, verify == "staged" {
-            s.insight = "오늘 초안 \"\(title)\"이 사실 확인을 \(fact ? "통과했고" : "아직 못 거쳤고") 승인만 기다려요." + (topics < 3 ? " 다음 주제 후보가 \(topics)개뿐이에요." : "")
-            s.next = "\"\(title)\" 읽고 승인하기"
-            s.spoken = "DECHIVE, 위키는 \(published)편 공개 중이에요. 오늘 밤 초안 \(title)이 사실 확인을 \(fact ? "통과해서" : "기다리며") 승인만 남았어요." + (topics < 3 ? " 다음 주제 후보가 \(topics)개뿐이라 몇 개 더 골라 두면 좋겠어요." : "")
-        } else {
-            s.insight = "공개 \(published)편. 오늘은 승인 대기 초안이 없어요." + (topics < 3 ? " 다음 주제 후보가 \(topics)개뿐이에요." : "")
-            s.next = topics < 3 ? "다음 주제 후보 더 고르기" : "다음 주제로 밤 초안 돌리기"
-            s.spoken = "DECHIVE, 위키는 \(published)편 공개 중이고 오늘 승인할 초안은 없어요." + (topics < 3 ? " 다음 주제 후보를 몇 개 더 골라 둘까요?" : "")
-        }
-        return s
-    }
+    // dechive.wiki: JarvisProjectBoardWiki.swift (창문은 지식 수·분야별 수, 상세는 위키 자동화 흐름)
 
     // MARK: 창유리 보드에 보낼 내용
 
@@ -502,6 +473,7 @@ final class JarvisProjectBoard: ObservableObject {
         if !snapshot.next.isEmpty { p["next"] = snapshot.next }
         if !snapshot.say.isEmpty { p["say"] = snapshot.say }
         if !snapshot.facts.isEmpty { p["facts"] = snapshot.facts }
+        if !snapshot.chips.isEmpty { p["chips"] = snapshot.chips }
         if receded { p["recede"] = true }
         if detailOpen, let d = detailPayload() { p["detail"] = d }
         return p
@@ -511,7 +483,7 @@ final class JarvisProjectBoard: ObservableObject {
 
     /// 하늘 보드가 떠 있을 때 "상세정보 보여 줘" → 이디스가 직접 그린 투명 대시보드. 재료가 없는 보드는 예전처럼 사이트를 연다.
     @Published var detailOpen = false
-    var hasDashboard: Bool { snapshot?.stats != nil || snapshot?.letter != nil }
+    var hasDashboard: Bool { snapshot?.stats != nil || snapshot?.letter != nil || snapshot?.wiki != nil }
 
     func refreshCandidates() {
         guard snapshot != nil else { return }
@@ -523,6 +495,7 @@ final class JarvisProjectBoard: ObservableObject {
 
     func detailPayload() -> [String: Any]? {
         if project == .letter, var d = snapshot?.letter { d["say"] = snapshot?.say ?? ""; return d }
+        if project == .wiki, let d = snapshot?.wiki { return d }
         guard let project, let snapshot, let k = snapshot.stats else { return nil }
         let f = DateFormatter(); f.timeZone = JarvisKnowledgeStats.seoul; f.locale = Locale(identifier: "ko_KR")
         func md(_ d: Date?) -> String { guard let d else { return "–" }; f.dateFormat = "M월 d일"; return f.string(from: d) }
@@ -553,6 +526,7 @@ final class JarvisProjectBoard: ObservableObject {
 
     /// 상세 대시보드를 열 때 이디스가 하는 말
     func detailSpoken() -> String {
+        if project == .wiki { return wikiDetailSpoken() }
         if project == .letter, let d = snapshot?.letter {
             let subs = (d["subscribers"] as? [[String]])?.count ?? 0
             let today = d["todayCount"] as? Int ?? 0

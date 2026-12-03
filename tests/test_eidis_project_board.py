@@ -5,7 +5,8 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SRC = ROOT / "macos/Sources/EidisMac"
-BOARD = (SRC / "JarvisProjectBoard.swift").read_text(encoding="utf-8")
+BOARD = (SRC / "JarvisProjectBoard.swift").read_text(encoding="utf-8") \
+    + (SRC / "JarvisProjectBoardWiki.swift").read_text(encoding="utf-8")   # 2026-12-03 위키 보드는 따로 뺐다
 CONV = (SRC / "JarvisOverlayConversation.swift").read_text(encoding="utf-8")
 ROOM = (SRC / "JarvisRoom.swift").read_text(encoding="utf-8")
 HTML = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")

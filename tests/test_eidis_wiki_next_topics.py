@@ -32,6 +32,17 @@ class WikiNextTopicsTests(unittest.TestCase):
         self.assertIn('func pickWikiTopic(_ title: String)', ios)
         self.assertIn('if let topics = reply.nextTopics { self.wikiNextTopics = topics }', ios)
 
+    def test_wiki_board_is_simple_and_detail_has_flow_without_sns(self):
+        board = (MAC / "JarvisProjectBoardWiki.swift").read_text(encoding="utf-8")
+        self.assertIn('s.say = "지식 \\(w.total)편이 쌓였어요"', board)
+        self.assertIn('s.chips = wikiDomains.map', board)
+        self.assertIn('"kind": "wiki"', board)
+        self.assertNotIn("인스타", board)
+        self.assertNotIn("Threads", board)
+        html = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
+        self.assertIn('if (d.kind === "wiki") { dashEl.classList.remove("letter"); return renderWikiDash(d); }', html)
+        self.assertIn("flowSVG(d.flow || [], false)", html)
+
 
 if __name__ == "__main__":
     unittest.main()

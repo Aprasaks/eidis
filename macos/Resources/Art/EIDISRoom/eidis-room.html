@@ -91,6 +91,13 @@
   #board.sky .fact b { display: block; font-size: 70px; font-weight: normal; line-height: 1.05; font-variant-numeric: tabular-nums; }
   #board.sky .fact b.down { color: rgb(var(--warn)); } #board.sky .fact b.up { color: rgb(var(--good)); }
   #board.sky .fact span { display: block; margin-top: 2px; font-size: 24px; opacity: .82; }
+  /* 위키: 숫자 아래 분야별 수 (2026-12-03) */
+  #board.sky .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; margin: 20px auto 0; max-width: 720px;
+                      opacity: 0; transition: opacity .8s ease 1.25s; }
+  #board.sky.open .chips { opacity: 1; }
+  #board.sky .chips span { font-size: 23px; white-space: nowrap; }
+  #board.sky .chips span b { font-weight: normal; margin-left: 6px; font-variant-numeric: tabular-nums; }
+  #board.sky .chips span.zero { opacity: .38; }
   #board.sky .next { margin-top: 22px; font-size: 28px; opacity: 0; transition: opacity .8s ease 1.5s; }
   #board.sky.open .next { opacity: .95; }
   #board.sky .next::before { content: "다음 →  "; opacity: .65; }
@@ -194,6 +201,10 @@
   #dash .arts .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #dash .arts .today .c { color: rgb(var(--good)); opacity: 1; }
   #dash .flow svg { display: block; width: 100%; height: 560px; overflow: visible; }
+  /* 위키 상세 (2026-12-03 DECHIVE: 분야별 · 위키가 도는 순서 · 다음 주제와 최근 발행. SNS 없음) */
+  #dash.wiki .body { grid-template-columns: 400px 560px 1fr; }
+  #dash.wiki .cats { grid-template-columns: 1fr; }
+  #dash .topics .cand .rs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #dash .flow text { fill: #fff; font-family: "EIDIS Hand", sans-serif; }
   #dash .flow .ring { fill: rgba(255,255,255,.08); stroke: rgba(255,255,255,.35); stroke-width: 1.5; }
   #dash .flow .done .ring { fill: rgba(150,226,170,.16); stroke: rgb(150,226,170); }
@@ -446,6 +457,7 @@ void main() {
     let h = `<div class="eyebrow">${esc((p.eyebrow || "").split(" · ")[0])}</div><div class="say">${hi(say)}</div><div class="line"></div>`;
     const facts = p.facts || p.metrics || [];
     if (facts.length) h += `<div class="facts">${facts.slice(0, 3).map(([l, v, tone]) => `<div class="fact" style="--i:${i++}"><b class="${tone || ""}">${esc(v)}</b><span>${esc(l)}</span></div>`).join("")}</div>`;
+    if ((p.chips || []).length) h += `<div class="chips">${p.chips.map(([l, v]) => `<span class="${+v ? "" : "zero"}">${esc(l)}<b>${esc(v)}</b></span>`).join("")}</div>`;
     if (p.next) h += `<div class="next">${esc(p.next)}</div>`;
     boardEl.dataset.kind = p.kind || "";
     boardEl.classList.add("sky");
@@ -559,15 +571,16 @@ void main() {
     rocket: '<path d="M12 3c4 2 6 6 5 11l-2 3H9l-2-3C6 9 8 5 12 3z"/><circle cx="12" cy="10" r="1.8"/><path d="M9 17l-2 4M15 17l2 4"/>',
     phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
     mail: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 7l9 6 9-6"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
   };
-  function flowSVG(flow) {
+  function flowSVG(flow, branchLast = true) {
     const W = 560, top = 26, step = 66, cx = 40, r = 23;
     let pipes = "", nodes = "";
     flow.forEach(([ic, name, who, when, note, st], k) => {
       const y = top + k * step;
       if (k < flow.length - 1) {
         const next = flow[k + 1][5], y2 = y + step;
-        const weekly = k === flow.length - 2;                       // 발행호는 매일 흐름과 따로: 점선 갈래
+        const weekly = branchLast && k === flow.length - 2;                       // 발행호는 매일 흐름과 따로: 점선 갈래
         const live = !weekly && (st === "done" || st === "run") && next !== "idle";
         const cut = st === "fail" || next === "fail";
         const d = weekly ? `M${cx} ${y + r} C ${cx + 60} ${y + 34}, ${cx + 60} ${y2 - 34}, ${cx} ${y2 - r}` : `M${cx} ${y + r} L${cx} ${y2 - r}`;
@@ -599,7 +612,29 @@ void main() {
     h += `<div class="sec flow" style="--i:${i++}"><h3>자동화 흐름 <small>매일 · 발행호는 주 1회</small></h3>${flowSVG(d.flow || [])}</div>`;
     dashEl.innerHTML = h + `</div>`;
   }
+  function renderWikiDash(d) {
+    let i = 0;
+    const tone = (t) => t ? ` class="${t}"` : "";
+    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)} · 상세 · ${esc(d.when)}</div><div class="say">${esc(d.say || "")}</div></div><div class="kpis">`
+      + (d.kpis || []).map(([l, v, sub, t]) => `<div class="kpi"><b${tone(t)}>${esc(v)}</b><span>${esc(l)}</span><i>${esc(sub)}</i></div>`).join("")
+      + `</div></div><div class="body">`;
+    const cats = d.categories || [];
+    h += `<div><h3>분야별 지식 <small>${cats.filter(([, n]) => n > 0).length} / ${cats.length} 분야</small></h3><div class="cats">`
+      + cats.map(([nm, n, max]) => `<div class="cat${n ? "" : " zero"}" style="--i:${i++}"><span class="nm">${esc(nm)}</span><span class="n">${n}편</span><span class="bar"><i data-w="${(n / Math.max(1, max) * 100).toFixed(1)}"></i></span></div>`).join("")
+      + `</div></div>`;
+    h += `<div class="sec flow" style="--i:${i++}"><h3>위키 자동화 <small>매일 · 승인한 글만 발행</small></h3>${flowSVG(d.flow || [], false)}</div>`;
+    const topics = d.topics || [], recent = d.recent || [];
+    h += `<div><div class="sec topics" style="--i:${i++}"><h3>다음 주제 <small>맨 위부터 01:00</small></h3>`
+      + (topics.length ? topics.map(([t, note, from], k) => `<div class="cand"><div class="tt"><b>${k + 1}</b>${esc(t)}</div>${from ? `<div class="mt">${esc(from)}</div>` : ""}${note ? `<div class="rs">${esc(note)}</div>` : ""}</div>`).join("")
+                     : `<div class="none">다음 주제가 없어요 · 오늘 밤은 쉬어요</div>`)
+      + `</div><div class="sec" style="--i:${i++}"><h3>최근 발행</h3><div class="list rec">`
+      + (recent.length ? recent.map(([t, day]) => `<div><span class="t">${esc(t)}</span><span class="c">${esc(day)}</span></div>`).join("") : `<div class="none">기록 없음</div>`)
+      + `</div></div></div>`;
+    dashEl.innerHTML = h + `</div>`;
+  }
   function renderDash(d) {
+    dashEl.classList.toggle("wiki", d.kind === "wiki");
+    if (d.kind === "wiki") { dashEl.classList.remove("letter"); return renderWikiDash(d); }
     if (d.kind === "letter") { dashEl.classList.add("letter"); return renderLetterDash(d); }
     dashEl.classList.remove("letter");
     let i = 0;
