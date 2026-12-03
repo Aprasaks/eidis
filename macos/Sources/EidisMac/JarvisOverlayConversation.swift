@@ -1165,7 +1165,7 @@ final class JarvisOverlayConversation: ObservableObject {
         "saySite": "사이트 열어 줘", "sayAdd": "첫 번째 추가해", "sayAddAll": "추가해", "sayClose": "프로젝트 보드 닫아",
         "sayLetter": "레터 보여줘", "sayLetterOpen": "레터 열어줘", "sayDetailPage": "상세페이지 보여줘",
         "sayWiki": "위키 열어줘", "sayState": "상태 보여줘",
-        "sayYouTube": "유튜브 보여줘", "sayExp": "제목 실험 보여 줘", "sayDown": "스크롤 내려 줘", "sayUp": "위로 올려 줘"
+        "sayYouTube": "유튜브 보여줘", "sayExp": "제목 실험 보여 줘", "sayDown": "스크롤 내려 줘", "sayUp": "위로 올려 줘", "sayPropose": "제목 제안해 줘"
     ]
     private func runTestPhrase(_ name: String, _ phrase: String) {
         if isListening { pauseMicrophone() }
@@ -1366,6 +1366,12 @@ final class JarvisOverlayConversation: ObservableObject {
     /// 2026-12-03 유튜브 제목 실험: 보기 · 적용 · 되돌리기 · 빼기. 실행과 안전장치는 로컬 서버(youtube_editor.py)가 맡는다.
     func answerYouTubeExperiment(_ intent: JarvisYouTubeExpIntent) async -> String {
         if case .show = intent { return await showYouTubeExperiments() }
+        if case .propose = intent {
+            let (reply, error) = await JarvisYouTubeExperiments.request("/api/youtube/proposer/run", [:])
+            guard let reply else { return "DECHIVE, 제목 찾기를 시작하지 못했어요. " + (error ?? "") }
+            if (reply["started"] as? Bool) != true { return "DECHIVE, 이미 바꿔 볼 제목을 찾고 있어요. 조금만 기다려 주세요." }
+            return "DECHIVE, 수집한 조회수랑 이탈, 댓글을 Claude에게 보내서 바꿔 볼 제목을 찾고 있어요. 1, 2분 뒤에 제목 실험 보여 줘라고 하시면 제안이 올라와 있을 거예요. 제안은 말씀하시기 전엔 적용하지 않아요."
+        }
         if case .scroll(let step) = intent, var d = projectBoard.ytExp {
             let rows = (d["items"] as? [Any])?.count ?? 0               // 실험 하나가 한 줄
             let last = max(0, rows - 4)                                 // 한 화면에 네 줄 남짓 보인다

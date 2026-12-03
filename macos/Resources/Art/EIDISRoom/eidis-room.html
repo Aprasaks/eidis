@@ -205,7 +205,9 @@
   #dash.youtube .body { grid-template-columns: 420px 1fr 440px; }
   #dash.youtube .cats { grid-template-columns: 1fr; }
   /* 2026-12-03 유튜브 제목 실험: 카드 한 줄에 번호 · 상태 · 원래 제목 → 실험 제목 · 성과 · 말할 문장 */
-  #dash.ytexp .body { display: block; overflow: hidden; padding: 18px 0 0;
+  /* 머리말 길이와 상관없이 목록은 틀 안에서 끝난다 (넘치는 줄은 말로 스크롤) */
+  #dash.ytexp { display: flex; flex-direction: column; }
+  #dash.ytexp .body { display: block; overflow: hidden; padding: 18px 0 0; flex: 1; height: auto; min-height: 0;
     -webkit-mask-image: linear-gradient(#000 88%, transparent); mask-image: linear-gradient(#000 88%, transparent); }
   #dash.ytexp .body.end { -webkit-mask-image: none; mask-image: none; }
   /* 한 줄에 실험 하나: 번호·상태 | 원래 제목 → 바뀐 제목 | 성과 · 부를 말 */

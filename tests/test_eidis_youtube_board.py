@@ -108,3 +108,8 @@ class YouTubeTitleExperimentScreen(unittest.TestCase):
         self.assertIn('body.scrollTo({ top: to, behavior: "smooth" });', self.HTML)
         self.assertIn("case scroll(Int)", self.EXP)
         self.assertIn('if case .scroll(let step) = intent, var d = projectBoard.ytExp {', self.CONV)
+
+    def test_voice_propose_starts_server_proposer(self):
+        self.assertIn("case propose", self.EXP)
+        self.assertIn('request("/api/youtube/proposer/run", [:])', self.CONV)
+        self.assertIn("제안은 말씀하시기 전엔 적용하지 않아요", self.CONV)

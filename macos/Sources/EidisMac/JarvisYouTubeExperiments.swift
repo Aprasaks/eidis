@@ -8,6 +8,7 @@ enum JarvisYouTubeExpIntent: Equatable {
     case apply(Int)
     case revert(Int)
     case reject(Int)
+    case propose          // "제목 제안해 줘": 데이터 + Claude로 바꿔 볼 제목을 찾아 "제안"으로 올린다
     case scroll(Int)      // +1 아래로, -1 위로 (실험 화면이 떠 있을 때만)
 
     /// 0부터 센 번호. "첫 번째", "두번째", "3번" …
@@ -27,6 +28,9 @@ enum JarvisYouTubeExpIntent: Equatable {
     /// expOpen: 실험 화면이 떠 있을 때만 번호 명령을 받는다 (다른 보드의 "첫 번째 빼"와 섞이지 않게).
     static func parse(_ text: String, expOpen: Bool) -> Self? {
         let t = text.lowercased().filter { !$0.isWhitespace }
+        if t.contains("제안") || t.contains("새제목") || t.contains("새로운제목"),
+           ["찾아", "올려", "만들어", "제안해", "뽑아", "골라", "해줘"].contains(where: t.contains), !t.contains("보여") { return .propose }
+        if t.contains("제안"), t.contains("보여") { return .show }
         if t.contains("실험"), ["보여", "보자", "열어", "어때", "결과", "어떻게돼", "띄워"].contains(where: t.contains) { return .show }
         if expOpen, ["스크롤", "내려", "올려", "아래로", "위로", "밑에", "더보여", "다음거"].contains(where: t.contains), ordinal(t) == nil {
             return ["올려", "위로", "처음", "맨위"].contains(where: t.contains) ? .scroll(-1) : .scroll(1)
@@ -51,7 +55,9 @@ enum JarvisYouTubeExperiments {
 
     /// 결과 JSON, 실패하면 서버가 준 한국어 이유.
     static func request(_ action: String? = nil, _ payload: [String: Any]? = nil) async -> (json: [String: Any]?, error: String?) {
-        var r = URLRequest(url: action.map { base.appendingPathComponent($0) } ?? base)
+        // "/api/…"로 시작하면 그 경로 그대로 (제목 제안기), 아니면 실험 경로 아래 (apply · revert · reject)
+        let url = action.map { $0.hasPrefix("/") ? URL(string: "http://127.0.0.1:8765" + $0)! : base.appendingPathComponent($0) } ?? base
+        var r = URLRequest(url: url)
         r.cachePolicy = .reloadIgnoringLocalCacheData
         r.setValue("application/json", forHTTPHeaderField: "Accept")
         if let payload {
@@ -119,18 +125,23 @@ enum JarvisYouTubeExperiments {
         let change = avg.map { ($0 >= 1 ? "+" : "") + String(Int((($0 - 1) * 100).rounded())) + "%" } ?? "–"
         var say: String
         if list.isEmpty {
-            say = "DECHIVE, 아직 제목 실험이 없어요. 바꿔 볼 제목을 말해 주시면 제안으로 올려 둘게요."
+            say = "DECHIVE, 아직 제목 실험이 없어요. 제목 제안해 줘라고 하시면 Claude랑 바꿔 볼 제목을 찾아 올려 둘게요."
         } else {
             say = "DECHIVE, 제목 실험 \(list.count)개예요."
             say += applied == list.count ? " 모두 적용돼 있어요." : " 적용 중 \(applied)개, 제안 \(proposed)개예요."
-            if compared == 0 { say += applied > 0 ? " 결과는 적용하고 반나절이 지나야 비교할 수 있어요." : "" }
-            else { say += " 비교된 \(compared)개 중 \(better)개가 적용 전보다 하루 조회수가 늘었어요." }
-            if applied > 0 { say += " 되돌리려면 몇 번째 되돌려라고 말해 주세요." }
-            else if proposed > 0 { say += " 바꾸려면 몇 번째 적용해라고 말해 주세요." }
+            if compared > 0 { say += " 비교된 \(compared)개 중 \(better)개가 적용 전보다 하루 조회수가 늘었어요." }
+            else if proposed == 0, applied > 0 { say += " 결과는 적용하고 반나절이 지나야 비교할 수 있어요." }
+            if proposed > 0, let first = list.firstIndex(where: { ($0["status"] as? String) == "proposed" }) {
+                say += " 새 제안은 \(JarvisYouTubeExpIntent.word(first))부터예요. 바꾸려면 \(JarvisYouTubeExpIntent.word(first)) 적용해처럼 말해 주세요."
+            } else if applied > 0 { say += " 되돌리려면 몇 번째 되돌려라고 말해 주세요." }
         }
+        let proposer = status["proposer"] as? [String: Any] ?? [:]
+        let searching = (proposer["running"] as? Bool) == true
+        if searching { say += " 지금 Claude가 바꿔 볼 제목을 찾는 중이에요." }
+        else if let err = proposer["last_error"] as? String, !err.isEmpty { say += " 지난번 제목 찾기는 실패했어요: " + err }
         let detail: [String: Any] = [
             "kind": "ytexp", "title": "DECHIVE YOUTUBE · 제목 실험", "say": say,
-            "kpis": [["적용 중", "\(applied)", "개", ""], ["제안", "\(proposed)", "개", ""],
+            "kpis": [["적용 중", "\(applied)", "개", ""], ["제안", "\(proposed)", searching ? "찾는 중" : "개", ""],
                      ["하루 조회수 변화", change, compared > 0 ? "\(compared)개 비교" : "반나절 뒤부터",
                       (avg ?? 1) > 1.2 ? "up" : ((avg ?? 1) < 0.8 ? "down" : "")],
                      ["쓰기 권한", (status["can_edit"] as? Bool) == true ? "있음" : "없음", "", (status["can_edit"] as? Bool) == true ? "" : "down"]],
