@@ -799,7 +799,7 @@ void main() {
     h += `</div></div><div>`;
     if (dr.name) h += `<div class="sec draft"><h3>대본 초안 <small>${esc(dr.name)} · ${Number(dr.chars || 0).toLocaleString()}자`
       + (dr.checks ? ` · <span class="down">확인 필요 ${dr.checks}곳</span>` : "") + `</small></h3><pre>${esc(dr.preview || "")}</pre></div>`;
-    h += `<div class="sec"><h3>메모 창고 <small>"라디오 메모, …"로 넣어요</small></h3><div class="memos">`
+    h += `<div class="sec"><h3>메모 창고 <small>아이폰 유튜브 칠판 · "라디오 메모, …"</small></h3><div class="memos">`
       + (ideas.length ? ideas.slice(0, dr.name ? 4 : 10).map(([c, t, src]) => `<div><span class="c">${esc(c)}</span><span class="t">${esc(t)}</span><span class="c">${esc(src)}</span></div>`).join("")
         : `<div class="none">비어 있어요</div>`) + `</div></div></div></div>`;
     dashEl.innerHTML = h;

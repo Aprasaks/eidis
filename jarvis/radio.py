@@ -158,13 +158,38 @@ class RadioDesk:
 
     def add_idea(self, text, source="voice") -> dict:
         item = {"id": "r" + secrets.token_hex(3), "text": clean_idea(text),
-                "source": source if source in ("voice", "phone", "typed") else "voice",
+                "source": source if source in ("voice", "phone", "typed", "board") else "voice",
                 "at": _now().isoformat(), "status": "new"}
         with self.lock:
             items = self.ideas()
             items.append(item)
             _write_json(self.ideas_path, items)
         return item
+
+    def sync_board(self, lines) -> dict:
+        """아이폰 유튜브 칠판 → 창고 (2026-12-03 DECHIVE: "칠판에 적으면 메모 창고에 뜨게, 줄 맞춰서").
+        칠판의 한 줄 = 메모 하나. 칠판에서 지운 줄은 창고에서도 빠지고(아직 안 쓴 것만), 순서는 칠판 순서 그대로.
+        이미 추천·대본에 쓰인 메모는 칠판에서 지워도 남긴다."""
+        if not isinstance(lines, list) or len(lines) > 200:
+            raise ValueError("lines는 200줄 이하의 목록이어야 합니다.")
+        wanted = []
+        for line in lines:
+            if not isinstance(line, str):
+                raise ValueError("lines에는 글자만 넣어 주세요.")
+            t = " ".join(line.split())[:1000]
+            if len(t) >= 2 and t not in wanted:
+                wanted.append(t)
+        with self.lock:
+            items = self.ideas()
+            old = {i["text"]: i for i in items if i.get("source") == "board" and i.get("status") == "new"}
+            kept = [i for i in items if not (i.get("source") == "board" and i.get("status") == "new")]
+            used = {i["text"] for i in kept if i.get("source") == "board"}
+            # 창고 목록 순서 = 칠판 줄 순서 (적은 날짜는 처음 적은 날 그대로)
+            board = [old.get(t) or {"id": "r" + secrets.token_hex(3), "text": t, "source": "board",
+                                    "at": _now().isoformat(), "status": "new"}
+                     for t in wanted if t not in used]
+            _write_json(self.ideas_path, kept + board)
+        return {"count": len(board)}
 
     def _mark_idea(self, idea_id, status) -> None:
         with self.lock:

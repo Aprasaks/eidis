@@ -62,6 +62,26 @@ class RadioDeskTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             d.add_idea(" ")
 
+    def test_board_lines_sync_in_order(self):
+        desk = self.desk([])
+        voice = desk.add_idea("편의점 키오스크가 먼저 말을 걸었다")
+        desk.sync_board(["다음 영상: 로컬 AI 비서", "", "  제목 후보 3개  ", "x", "다음 영상: 로컬 AI 비서"])
+        board = [i for i in desk.ideas() if i["source"] == "board"]
+        self.assertEqual([i["text"] for i in board], ["다음 영상: 로컬 AI 비서", "제목 후보 3개"])
+        first_id = board[0]["id"]
+        # 칠판에서 줄 순서를 바꾸고 하나 지우면 창고도 그대로 따라간다 (음성 메모는 남는다)
+        desk.sync_board(["썸네일 다시", "다음 영상: 로컬 AI 비서"])
+        items = desk.ideas()
+        self.assertEqual(items[0]["id"], voice["id"])
+        self.assertEqual([i["text"] for i in items if i["source"] == "board"], ["썸네일 다시", "다음 영상: 로컬 AI 비서"])
+        self.assertEqual(next(i for i in items if i["text"] == "다음 영상: 로컬 AI 비서")["id"], first_id)
+        # 이미 쓰인 칠판 메모는 칠판에서 지워도 남는다
+        desk._mark_idea(first_id, "used")
+        desk.sync_board([])
+        self.assertEqual([i["id"] for i in desk.ideas() if i["source"] == "board"], [first_id])
+        with self.assertRaises(ValueError):
+            desk.sync_board("한 줄")
+
     def test_recommend_memo_first_and_drops_unknown_memo_ids(self):
         d = self.desk([])
         memo = d.add_idea("키오스크가 말을 걸었다")

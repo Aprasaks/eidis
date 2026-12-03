@@ -15,7 +15,7 @@ NEARBY_IOS = (IOS / "JARVISMobileNearbyCalendar.swift").read_text()
 
 class WikiApprovals(unittest.TestCase):
     def test_wiki_request_is_routed_on_both_paths(self):
-        self.assertIn("JarvisWikiApprovals.requestKind, JarvisLetterRemote.requestKind, JarvisLetterPhone.requestKind]", SOCIAL)
+        self.assertIn("JarvisWikiApprovals.requestKind, JarvisLetterRemote.requestKind, JarvisLetterPhone.requestKind, JarvisRadioBoardRemote.requestKind]", SOCIAL)
         self.assertIn("kind == JarvisWikiApprovals.requestKind {", NEARBY_MAC)
         self.assertIn("|| kind == JarvisWikiApprovals.requestKind {", NEARBY_MAC)
         self.assertIn('kind == "wikiReply"', NEARBY_IOS)

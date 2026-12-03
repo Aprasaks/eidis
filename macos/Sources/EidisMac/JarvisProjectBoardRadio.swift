@@ -47,6 +47,12 @@ enum JarvisRadioDesk {
         return (reply != nil, error)
     }
 
+    /// 아이폰 유튜브 칠판의 줄들 → 창고 (칠판 한 줄 = 메모 하나, 순서 그대로)
+    static func syncBoard(_ lines: [String]) async -> (count: Int?, error: String?) {
+        let (reply, error) = await JarvisYouTubeExperiments.request("/api/radio/board", ["lines": lines])
+        return (reply?["count"] as? Int, error)
+    }
+
     static func draftPreview(_ path: String?, chars: Int = 520) -> String {
         guard let path, path.hasPrefix(NSHomeDirectory() + "/Desktop/dechive-radio/drafts/"),
               let text = try? String(contentsOfFile: path, encoding: .utf8) else { return "" }
@@ -123,9 +129,11 @@ extension JarvisProjectBoard {
         s.spoken = talk
 
         // 상세 대시보드 (kind "radio")
-        let ideas = (st["ideas"] as? [[String: Any]] ?? []).reversed().prefix(8).map {
+        // 2026-12-03 DECHIVE "줄 맞춰서": 창고 순서 그대로 (칠판 메모는 칠판 줄 순서) 위에서 아래로
+        let ideas = (st["ideas"] as? [[String: Any]] ?? []).suffix(10).map {
             [String(($0["at"] as? String ?? "").prefix(10).suffix(5)).replacingOccurrences(of: "-", with: "/"),
-             $0["text"] as? String ?? "", ($0["source"] as? String) == "phone" ? "폰" : "말"]
+             $0["text"] as? String ?? "",
+             ["phone": "폰", "board": "칠판"][$0["source"] as? String ?? ""] ?? "말"]
         }
         s.radio = [
             "kind": "radio", "title": "DECHIVE AI RADIO",
@@ -195,5 +203,20 @@ extension JarvisOverlayConversation {
             NSWorkspace.shared.open(url)
             return "DECHIVE, 대본 초안을 열었어요."
         }
+    }
+}
+
+/// 아이폰 유튜브 화면의 칠판 → 라디오 창고 (2026-12-03 DECHIVE: "칠판에 메모를 적으면 메모 창고에 뜨게, 줄 맞춰서").
+/// 폰: kind "radioBoardRequest" {lines: [String]} → "radioBoardReply" {ok, count}
+enum JarvisRadioBoardRemote {
+    static let requestKind = "radioBoardRequest"
+
+    static func handle(_ request: [String: Any], requestID: String) async -> [String: Any] {
+        guard let raw = request["lines"] as? [String], raw.count <= 200 else {
+            return ["kind": "radioBoardReply", "requestID": requestID, "ok": false]
+        }
+        let lines = raw.map { String($0.prefix(1000)) }
+        let (count, _) = await JarvisRadioDesk.syncBoard(lines)
+        return ["kind": "radioBoardReply", "requestID": requestID, "ok": count != nil, "count": count ?? 0]
     }
 }

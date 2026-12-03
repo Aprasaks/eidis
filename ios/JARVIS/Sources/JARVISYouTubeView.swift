@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 방의 유튜브 액자를 누르면 여는 화면 (2026-12-03 DECHIVE).
 /// 위: 지금 YouTube 구독자 수 (맥 이디스 성장 기록의 오늘 값, 어제보다 몇 명 늘었는지).
-/// 아래: 칠판 메모장. 영상 아이디어·제목·할 일을 적어 두는 곳이고, 이 아이폰 안에만 저장한다.
+/// 아래: 칠판 메모장. 영상 아이디어·제목·할 일을 적고, 다 적으면(✓) 맥 라디오 메모 창고에 줄 단위로 올라간다.
 struct JARVISYouTubeView: View {
     @ObservedObject var nearby: JARVISMobileNearbyCalendar
     @Environment(\.openURL) private var openURL
@@ -23,7 +23,7 @@ struct JARVISYouTubeView: View {
             .padding(.top, 22)
 
             subscribers
-            JARVISChalkboard()
+            JARVISChalkboard(nearby: nearby)
         }
         .onAppear { nearby.refreshSocial() }
         // 받은 값은 이 아이폰에 남겨 둔다 (맥과 끊겨도 마지막 값을 보여 주려고)
@@ -141,8 +141,9 @@ struct JARVISYouTubeStats: Codable {
 }
 
 /// 칠판 메모장 (2026-12-03 DECHIVE: 나무 틀 대신 방에 어울리는 짙은 슬레이트 칠판).
-/// 분필 글씨로 적고, 적는 즉시 이 아이폰에 저장된다.
+/// 분필 글씨로 적고, 적는 즉시 이 아이폰에 저장된다. 다 적으면 맥 라디오 메모 창고에 줄 단위로 올라간다.
 struct JARVISChalkboard: View {
+    @ObservedObject var nearby: JARVISMobileNearbyCalendar
     @AppStorage("jarvis.youtube.memo") private var memo = ""
     @FocusState private var focused: Bool
 
@@ -156,6 +157,13 @@ struct JARVISChalkboard: View {
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
                     .tracking(3)
                     .foregroundStyle(Self.chalk.opacity(0.45))
+                if !focused, !memo.isEmpty {
+                    // 맥 라디오 메모 창고에 올라갔는지
+                    Text(nearby.radioBoardSending ? "창고에 올리는 중…" : nearby.radioBoardSynced == memo ? "라디오 창고에 있음" : "맥에 연결되면 창고로")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Self.chalk.opacity(0.35))
+                        .padding(.leading, 6)
+                }
                 Spacer()
                 if focused {
                     Button { focused = false } label: {
@@ -227,5 +235,9 @@ struct JARVISChalkboard: View {
         .overlay(shape.stroke(LinearGradient(colors: [Color.white.opacity(0.22), Color.white.opacity(0.06)],
                                              startPoint: .top, endPoint: .bottom), lineWidth: 0.7))
         .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
+        // 다 적으면(✓·화면 나감) 맥 라디오 메모 창고로: 칠판 한 줄 = 메모 하나, 순서 그대로
+        .onChange(of: focused) { _, now in if !now { nearby.syncRadioBoard(memo) } }
+        .onAppear { nearby.syncRadioBoard(memo) }
+        .onDisappear { nearby.syncRadioBoard(memo) }
     }
 }

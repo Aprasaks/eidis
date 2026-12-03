@@ -265,7 +265,7 @@ class JarvisHandler(BaseHTTPRequestHandler):
                          "/api/learning/review", "/api/learning/correct", "/api/learning/forget",
                          "/api/vault", "/api/vault/archive", "/api/vault/restore",
                          "/api/youtube/connect", "/api/youtube/collect", "/api/youtube/proposer/run", "/api/youtube/judge/run", "/api/thinking/context",
-                         "/api/radio/idea", "/api/radio/recommend", "/api/radio/choose",
+                         "/api/radio/idea", "/api/radio/board", "/api/radio/recommend", "/api/radio/choose",
                          "/api/youtube/experiments/propose", "/api/youtube/experiments/apply",
                          "/api/youtube/experiments/revert", "/api/youtube/experiments/reject",
                          "/api/calendar/create", "/api/calendar/update", "/api/calendar/delete",
@@ -312,6 +312,11 @@ class JarvisHandler(BaseHTTPRequestHandler):
                     if set(data) - {"text", "source"}:
                         raise ValueError("text, source만 보낼 수 있습니다.")
                     return self._json(200, {"idea": radio_desk.add_idea(data.get("text"), data.get("source", "voice"))})
+                if path.endswith("/board"):
+                    # 아이폰 유튜브 칠판의 줄들 → 창고 (칠판 한 줄 = 메모 하나)
+                    if set(data) != {"lines"}:
+                        raise ValueError("lines만 보낼 수 있습니다.")
+                    return self._json(200, radio_desk.sync_board(data["lines"]))
                 if path.endswith("/recommend"):
                     if data:
                         raise ValueError("보낼 값이 없습니다.")
