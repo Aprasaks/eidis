@@ -83,8 +83,19 @@ def letter_sources(days: int = 3, root: Path = LETTER_DAILY) -> list[dict]:
             title = re.search(r'^title:\s*"?(.+?)"?\s*$', head, re.M)
             desc = re.search(r'^description:\s*"?(.+?)"?\s*$', head, re.M)
             if title:
-                out.append({"date": d.name, "title": title.group(1)[:120], "description": (desc.group(1) if desc else "")[:240]})
+                out.append({"date": d.name, "title": title.group(1)[:120], "description": (desc.group(1) if desc else "")[:240],
+                            "path": str(f)})
     return out[-12:]
+
+
+def source_text(pick: dict, letters: list[dict]) -> str | None:
+    """추천의 근거가 레터 기사면 그 본문 (대본이 추측 대신 기사에 적힌 사실만 쓰게). 이미지 줄은 뺀다."""
+    ref = pick.get("from") or ""
+    hit = next((l for l in letters if ref and (ref[:20] in l["title"] or l["title"][:20] in ref)), None)
+    if not hit:
+        return None
+    body = Path(hit["path"]).read_text(encoding="utf-8", errors="ignore").split("---", 2)[-1]
+    return "\n".join(l for l in body.splitlines() if not l.startswith(("![", "*")))[:6000]
 
 
 def style_samples(studio: Path = STUDIO, n: int = 2) -> list[str]:
@@ -102,7 +113,7 @@ def build_recommend_prompt(ideas: list[dict], episodes: list[dict], comments: li
                            "result": "잘 됨" if e["per_day"] >= med * 2 else ("덜 됨" if e["per_day"] < med / 2 else "보통")}
                           for e in episodes],
         "viewer_comments": comments,
-        "letter_articles": letters,
+        "letter_articles": [{k: l[k] for k in ("date", "title", "description")} for l in letters],
         "vidiq_notes": vidiq[:3000] if vidiq else "(없음)",
     }
     return (
@@ -121,7 +132,7 @@ def build_recommend_prompt(ideas: list[dict], episodes: list[dict], comments: li
     )
 
 
-def build_draft_prompt(pick: dict, memo: str | None, samples: list[str], ep: int) -> str:
+def build_draft_prompt(pick: dict, memo: str | None, samples: list[str], ep: int, source: str | None = None) -> str:
     size = round(sum(map(len, samples)) / len(samples), -2) if samples else 2900   # 지난 대본 길이 (EP.037·038 ≈ 2,900자)
     return (
         f"DECHIVE AI RADIO {ep}번째 회차 대본 초안을 쓴다. 아래 '지난 대본'의 말투·길이·구성을 그대로 따른다:\n"
@@ -135,6 +146,7 @@ def build_draft_prompt(pick: dict, memo: str | None, samples: list[str], ep: int
         + "- 대본만 출력한다 (제목·설명·머리말 없이).\n\n"
         + f"주제: {json.dumps(pick, ensure_ascii=False)}\n"
         + (f"DECHIVE 메모: {memo}\n" if memo else "")
+        + (f"\n[근거 기사 — 사실은 여기 적힌 것만 쓴다. 여기 없는 기능·숫자·설정 경로는 쓰지 않는다]\n{source}\n" if source else "")
         + "\n".join(f"\n[지난 대본 {i + 1}]\n{s}" for i, s in enumerate(samples))
     )
 
@@ -290,7 +302,8 @@ class RadioDesk:
         day = self.latest_picks()
         pick = day["picks"][index]
         memo = next((i["text"] for i in self.ideas() if i.get("id") == pick.get("memo_id")), None)
-        text = self.proposer._ask_claude(build_draft_prompt(pick, memo, style_samples(self.studio), day["ep"]), timeout=900).strip()
+        text = self.proposer._ask_claude(build_draft_prompt(pick, memo, style_samples(self.studio), day["ep"],
+                                                       source_text(pick, letter_sources())), timeout=900).strip()
         if len(text) < 1200:
             raise RuntimeError("대본이 너무 짧게 나왔습니다.")
         safe = re.sub(r"[^\w가-힣]+", "-", pick["title"])[:40].strip("-")

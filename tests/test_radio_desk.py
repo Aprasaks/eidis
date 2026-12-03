@@ -122,6 +122,16 @@ class RadioDeskTest(unittest.TestCase):
         self.assertIn("[확인 필요]", prompt)
         self.assertIn("2,610~3,190자", prompt)
 
+    def test_draft_gets_source_article_body(self):
+        art = self.tmp / "a.ko.md"
+        art.write_text('---\ntitle: "Dots 확대"\n---\n본문 사실\n![사진](x.webp)\n*캡션*\n', encoding="utf-8")
+        letters = [{"date": "2026-12-03", "title": "Dots 확대", "description": "", "path": str(art)}]
+        text = radio.source_text({"from": "Dots 확대"}, letters)
+        self.assertIn("본문 사실", text)
+        self.assertNotIn("사진", text)
+        self.assertIn("근거 기사", radio.build_draft_prompt({"title": "x"}, None, [], 39, text))
+        self.assertIsNone(radio.source_text({"from": "다른 글"}, letters))
+
     def test_short_draft_is_an_error_not_a_file(self):
         d = self.desk([json.dumps({"picks": [{"title": "x"}]}), "짧음"])
         d.recommend()
