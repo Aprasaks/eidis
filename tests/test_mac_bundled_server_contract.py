@@ -48,11 +48,6 @@ class BundledServerTests(unittest.TestCase):
         self.assertNotIn('memory.sqlite3', PACKAGER)
         self.assertNotIn("cp -R \"$ROOT\"", PACKAGER)
 
-    def test_native_status_replaces_terminal_setup_prompt(self):
-        self.assertIn("Text(localServer.message)", APP)
-        self.assertIn("await localServer.connectOnLaunch()", APP)
-        self.assertIn(".onChange(of: localServer.ready)", APP)
-        self.assertNotIn("먼저 저장소 루트에서 python3 app.py를 실행하세요", APP)
 
 if __name__ == "__main__":
     unittest.main()

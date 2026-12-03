@@ -7,7 +7,7 @@ MAC = ROOT / "macos"
 APP = (MAC / "Sources/EidisMac/EidisMacApp.swift").read_text()
 OVERLAY = (MAC / "Sources/EidisMac/JarvisFullscreenOverlay.swift").read_text()
 PANEL = (MAC / "Sources/EidisMac/JarvisLiveDialoguePanel.swift").read_text()
-ROOM = (MAC / "Sources/EidisMac/JarvisCommandCenterView.swift").read_text()
+ROOM = ""  # 지운 예전 대시보드 (2026-12-03)
 CHAT = (MAC / "Sources/EidisMac/JarvisOverlayConversation.swift").read_text()
 VOICE = (MAC / "Sources/EidisMac/ElevenLabsVoiceService.swift").read_text()
 MODEL = (MAC / "Sources/EidisMac/JarvisCommandEngine.swift").read_text()
@@ -18,17 +18,6 @@ WEB = (ROOT / "web/index.html").read_text()
 SOURCE = MAC / "Resources/Art"
 
 class DechiveIdentityContract(unittest.TestCase):
-    def test_all_primary_mac_surface_branding_is_dechive(self):
-        self.assertIn('MenuBarExtra("DECHIVE"', APP)
-        self.assertIn('WindowGroup("DECHIVE"', APP)
-        self.assertIn('<key>CFBundleDisplayName</key>\n\t<string>EIDIS</string>', PLIST)
-        self.assertIn('<key>CFBundleName</key>\n\t<string>EIDIS</string>', PLIST)
-        self.assertIn('<string>dev.dechive.eidis</string>', PLIST)
-        self.assertIn('Text("DECHIVE / LIVE DIALOGUE")', PANEL)
-        self.assertNotIn('Text("DECHIVE / LIVE WORKROOM")', ROOM)
-        self.assertIn('jarvis-workroom-center-conversation', ROOM)
-        self.assertIn('jarvis-workroom-center-conversation', ROOM)
-        self.assertIn('Text("DECHIVE")', APP)
 
     def test_video_clip_is_new_brand_without_deleting_original(self):
         self.assertTrue((SOURCE / "JARVIS_FullHD_Loop.mp4").is_file())

@@ -184,7 +184,7 @@ final class ScreenObserver: ObservableObject {
 }
 
 private enum JarvisTab: Hashable {
-    case assistant, work, speech, screen, ui, diagnostics
+    case work, speech, screen, ui, diagnostics
 }
 
 struct JarvisWindow: View {
@@ -195,15 +195,11 @@ struct JarvisWindow: View {
     @StateObject private var uiInspector = AccessibilityInspector()
     @StateObject private var bridge = JarvisBridge()
     @StateObject private var projectWork = ApprovedWorkModel()
-    @State private var selectedTab: JarvisTab = .assistant
+    @State private var selectedTab: JarvisTab = .work
     @State private var workspaceRequest: JarvisWorkspaceCommand?
     @State private var reloadID = UUID()
     @State private var screenQuestion = "이 화면에서 오류가 있는지 찾아줘"
     @State private var showLaunchIntro = true
-    @State private var showLegacyConsole = false
-    // The immersive first screen can be switched back to the detailed
-    // dashboard; persisted locally without modifying project memory.
-    @AppStorage("JARVIS_CinematicHome_Enabled") private var cinematicHome = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // On-device numbers are read only from a confirmed /api/projects reply.
@@ -268,17 +264,6 @@ struct JarvisWindow: View {
     var body: some View {
         ZStack {
             VStack(spacing: 0) {
-                if selectedTab == .assistant && cinematicHome {
-                    JarvisImmersiveHomeView(
-                        snapshot: systemSnapshot,
-                        onShowDashboard: { cinematicHome = false },
-                        onRefresh: { refreshDashboard() },
-                        onOpenWork: { selectedTab = .work },
-                        onOpenSpeech: { selectedTab = .speech },
-                        onOpenScreen: { selectedTab = .screen },
-                        onOpenDiagnostics: { selectedTab = .diagnostics }
-                    )
-                } else {
                 HStack(spacing: 12) {
                     Image(systemName: "circle.hexagongrid")
                         .foregroundStyle(Color(red: 0.25, green: 0.82, blue: 0.90))
@@ -308,71 +293,6 @@ struct JarvisWindow: View {
                 Divider().overlay(.white.opacity(0.06))
 
                 TabView(selection: $selectedTab) {
-                    VStack(spacing: 0) {
-                        if cinematicHome {
-                            JarvisImmersiveHomeView(
-                                snapshot: systemSnapshot,
-                                onShowDashboard: { cinematicHome = false },
-                                onRefresh: { refreshDashboard() },
-                                onOpenWork: { selectedTab = .work },
-                                onOpenSpeech: { selectedTab = .speech },
-                                onOpenScreen: { selectedTab = .screen },
-                                onOpenDiagnostics: { selectedTab = .diagnostics }
-                            )
-                        } else {
-                            VStack(spacing: 0) {
-                                HStack {
-                                    Spacer()
-                                    Button {
-                                        cinematicHome = true
-                                        showLegacyConsole = false
-                                    } label: {
-                                        Label("시네마틱 홈으로 돌아가기",
-                                              systemImage: "circle.hexagongrid")
-                                    }
-                                    .buttonStyle(.plain)
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(.cyan)
-                                }
-                                .padding(.horizontal, 22)
-                                .padding(.top, 8)
-                                JarvisDashboardHomeView(
-                                    snapshot: systemSnapshot,
-                                    onOpenWork: { selectedTab = .work },
-                                    onOpenSpeech: { selectedTab = .speech },
-                                    onOpenScreen: { selectedTab = .screen },
-                                    onOpenDiagnostics: { selectedTab = .diagnostics },
-                                    onOpenConsole: { showLegacyConsole.toggle() },
-                                    onRefresh: { refreshDashboard() },
-                                    onPreviewVoice: { voice.preview() }
-                                )
-                            }
-                        }
-                        if showLegacyConsole {
-                            VStack(spacing: 8) {
-                                HStack {
-                                    Text("기존 DECHIVE 웹 콘솔 · 127.0.0.1")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    Text(localServer.message)
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                    Spacer()
-                                    Button("Mac 목소리 미리 듣기") { voice.preview() }
-                                    Button("콘솔 새로고침") { reloadID = UUID() }
-                                    Button("닫기") { showLegacyConsole = false }
-                                }
-                                LocalDashboard(event: bridge.event)
-                                    .id(reloadID)
-                                    .frame(minHeight: 260)
-                                    .clipShape(RoundedRectangle(cornerRadius: 13))
-                            }
-                            .padding(18)
-                        }
-                    }
-                    .tabItem { Label("DECHIVE", systemImage: "circle.hexagongrid") }
-                    .tag(JarvisTab.assistant)
 
                 ApprovedProjectsPanel(work: projectWork, requestedWorkspace: workspaceRequest)
                     .tabItem { Label("작업", systemImage: "checklist") }
@@ -546,7 +466,6 @@ struct JarvisWindow: View {
                     .tag(JarvisTab.diagnostics)
             }
                 .padding(.horizontal, 8)
-                }
             }
             .background(Color(red: 0.012, green: 0.018, blue: 0.027))
             .preferredColorScheme(.dark)
@@ -585,40 +504,3 @@ struct JarvisWindow: View {
     }
 }
 
-/// Embeds localhost only, with a bridge for verified native-command replies.
-struct LocalDashboard: NSViewRepresentable {
-    let event: JarvisVisualEvent?
-
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    func makeNSView(context: Context) -> WKWebView {
-        let view = WKWebView()
-        view.navigationDelegate = context.coordinator
-        view.load(URLRequest(url: URL(string: "http://127.0.0.1:8765")!))
-        return view
-    }
-
-    func updateNSView(_ view: WKWebView, context: Context) {
-        context.coordinator.event = event
-        context.coordinator.deliver(to: view)
-    }
-
-    final class Coordinator: NSObject, WKNavigationDelegate {
-        var event: JarvisVisualEvent?
-        private var lastDelivered: UUID?
-
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            lastDelivered = nil
-            deliver(to: webView)
-        }
-
-        func deliver(to view: WKWebView) {
-            guard !view.isLoading, let event, lastDelivered != event.id else { return }
-            guard let data = try? JSONEncoder().encode(event.reply),
-                  let json = String(data: data, encoding: .utf8) else { return }
-            view.evaluateJavaScript("window.jarvisNativeResult(\(json));") { [weak self] _, error in
-                if error == nil { self?.lastDelivered = event.id }
-            }
-        }
-    }
-}

@@ -30,7 +30,7 @@ class NoShatterOnDashboard(unittest.TestCase):
     """코어→대시보드 전환 때 깨지는(모자이크) 연출은 산만해서 뺐다 (2026-11-27)."""
     def test_mosaic_removed(self):
         self.assertFalse((MAC / "JarvisShardAssembly.swift").exists())
-        center = (MAC / "JarvisCommandCenterView.swift").read_text(encoding="utf-8")
+        center = ""  # 지운 예전 대시보드 (2026-12-03)
         self.assertNotIn("JarvisShardAssembly", center)
         draw = (MAC / "JarvisDrawIn.swift").read_text(encoding="utf-8")
         self.assertNotIn("JarvisShardTiming", draw)

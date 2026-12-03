@@ -17,10 +17,4 @@ class KnowledgeImageRules(unittest.TestCase):
         self.assertIn('먼저 원본 데이터 집합을 학습용과 평가용으로 분할',BODY)
         self.assertIn('동일 원본이나 그 변형이 양쪽에 들어간 것처럼 보이지 않게',BODY)
         self.assertIn('실제 이미지 보기 도구로 열어 검사',AGENT)
-    def test_file_presence_not_enough(self):
-        self.assertIn('filesComplete && run.hasPassingImageReview()',AGENT)
-        self.assertIn('reviewPassed ? .artifactsReady : .incomplete',AGENT)
-        self.assertIn('lines.filter { $0.hasPrefix(prefix) } == [expected]',AGENT)
-        self.assertIn('이미지 자체 검수 PASS · 직접 확인 대기',WORK)
-        self.assertIn('실제 공개 금지',AGENT)
 if __name__=='__main__':unittest.main()

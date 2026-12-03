@@ -12,18 +12,7 @@ def read(path):
 
 
 class UiAuditFixes(unittest.TestCase):
-    def test_sns_room_state_lives_in_model(self):
-        self.assertIn("@Published var snsRoomOpen = false", read(MAC / "JarvisLiveDashboard.swift"))
-        center = read(MAC / "JarvisCommandCenterView.swift")
-        self.assertIn("nonmutating set { model.snsRoomOpen = newValue }", center)
-        self.assertIn(".accessibilityHidden(model.workroomProject != nil || showChannelOverview || model.wikiRoomOpen)", center)
-        overlay = read(MAC / "JarvisFullscreenOverlay.swift")
-        self.assertIn("liveDashboard.workroomProject == nil && !liveDashboard.snsRoomOpen", overlay)
 
-    def test_close_button_is_visible(self):
-        center = read(MAC / "JarvisCommandCenterView.swift")
-        self.assertIn('Text("코어로 · esc")', center)
-        self.assertIn(".contentShape(Capsule())", center)
 
     def test_system_noise_hidden(self):
         bay = read(MAC / "JarvisAgentTerminalBay.swift")
@@ -40,28 +29,6 @@ class UiAuditFixes(unittest.TestCase):
         project = read(ROOT / "ios/JARVIS.xcodeproj/project.pbxproj")
         self.assertNotIn("Z63TP6ZRVH", project)
         self.assertIn('#include? "JARVISRemote.local.xcconfig"', read(ROOT / "ios/JARVISRemote.xcconfig"))
-
-
-class DashboardRedesign(unittest.TestCase):
-    def test_timeline_reads_real_records(self):
-        src = read(MAC / "JarvisDailyTimeline.swift")
-        self.assertIn("agentBay.knowledgeDailyStaged", src)
-        self.assertIn("carousel.todayScheduled()", src)
-        self.assertIn("JarvisInstagramPublisher.record($0)", src)
-        center = read(MAC / "JarvisCommandCenterView.swift")
-        self.assertIn("JarvisDailyTimelinePanel(", center)
-        self.assertIn('accessibilityIdentifier("jarvis-today-summary")', center)
-        self.assertIn("agentTerminalCard(id, scale: scale, compact: !open)", center)
-
-    def test_site_workrooms_are_read_only_real_data(self):
-        src = read(MAC / "JarvisSiteWorkroom.swift")
-        for marker in ("api.github.com/repos/Aprasaks/", "dechive.app/feed.xml",
-                       "REBUILD_STEPS.md", "letter.dechive.app/api/letter-subscribers"):
-            self.assertIn(marker, src)
-        self.assertNotIn('httpMethod = "POST"', src)
-        # 2026-12-01: dechive.app 작업실은 구독 중 인원 + 서버가 가린 이메일만, 최근 커밋 칸 없음
-        self.assertIn('email.contains("***") else { return nil }', src)
-        self.assertIn("if project != .app {", src)
 
 
 if __name__ == "__main__":

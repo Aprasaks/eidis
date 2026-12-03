@@ -56,13 +56,6 @@ final class JarvisOverlayConversation: ObservableObject {
     let stockBoard = JarvisStockBoard.shared
     let weatherCenter = JarvisWeatherCenter()
     let chrome = JarvisChromeSession()
-    @Published private(set) var socialDashboardChannel: JarvisSocialProfile?
-    @Published private(set) var chromeWorkspaceVisible = false
-    @Published private(set) var chromeWorkspaceTitle = ""
-    @Published private(set) var chromeWorkspaceNotice = ""
-    private var chromeWorkspaceOpening = false
-    var onChromeWorkspaceOpen: ((JarvisSocialProfile, String?) async -> Bool)?
-    var onChromeWorkspaceClose: (() -> Void)?
     var onChromeVerificationBegin: (() -> Void)?
     var onChromeVerificationEnd: (() -> Void)?
 
@@ -980,70 +973,6 @@ final class JarvisOverlayConversation: ObservableObject {
         }
     }
 
-    /// The same path serves both the dashboard's buttons and spoken commands.
-    /// A social profile remains read-only; opening a site never publishes content.
-    @discardableResult
-    func openSocialProfile(_ channel: JarvisSocialProfile) -> String {
-        restoreChromeWorkspace()
-        onWorkspaceRequested?()
-        weatherCenter.hide()
-        stockBoard.hide()
-        hideBriefing()
-        _ = browser.hide()
-        _ = liveDashboard.hide()
-        _ = dashboard.hide()
-        _ = vault.hide()
-        socialDashboardChannel = channel
-        return "\(channel.title) 전용 대시보드를 열었습니다."
-    }
-
-    func closeNativeSocialDashboard() async {
-        socialDashboardChannel = nil
-        _ = await liveDashboard.show(.overview)
-    }
-
-    /// Explicit external Chrome fallback; not the default SNS action.
-    func openExternalSocialProfile(_ channel: JarvisSocialProfile) -> String {
-        let channelID = liveDashboard.youtubeSummary?.data?.channelId
-        guard let url = channel.url(youtubeChannelID: channelID),
-              JarvisChromeSession.isApprovedSocialURL(url, channel: channel,
-                                                      youtubeChannelID: channelID) else {
-            return "해당 채널의 실제 프로필 주소를 확인할 수 없어 열지 않았습니다."
-        }
-        guard !chromeWorkspaceOpening else { return "Chrome 작업 공간을 여는 중입니다." }
-        chromeWorkspaceOpening = true
-        chromeWorkspaceNotice = ""
-        // Promote the same conversation if invoked from the mini core.
-        onWorkspaceRequested?()
-        Task { [weak self] in
-            guard let self else { return }
-            defer { chromeWorkspaceOpening = false }
-            let opened = await onChromeWorkspaceOpen?(channel, channelID) ?? false
-            if opened {
-                chromeWorkspaceTitle = channel.title
-                chromeWorkspaceVisible = true
-            } else {
-                chromeWorkspaceNotice = chrome.status
-                actionNotice = chrome.status
-            }
-        }
-        return "\(channel.title) 작업 공간을 여는 중입니다."
-    }
-
-    func restoreChromeWorkspace() {
-        guard chromeWorkspaceVisible else { return }
-        chromeWorkspaceVisible = false
-        chromeWorkspaceTitle = ""
-        chromeWorkspaceNotice = ""
-        onChromeWorkspaceClose?()
-    }
-
-    func returnFromChromeWorkspace() async {
-        restoreChromeWorkspace()
-        _ = browser.hide()
-        _ = await liveDashboard.show(.overview)
-    }
-
     /// Closing an opened social channel returns to the dashboard it came from.
     func closeSocialProfile() async {
         let wasSocial = browser.socialProfileOpen
@@ -1477,28 +1406,14 @@ final class JarvisOverlayConversation: ObservableObject {
         return nil
     }
 
-    private func runBriefing(token: UUID) async -> String {
-        briefingVisible = true
-        briefingJob = nil
-        briefingNotice = "실제 발행처 RSS 조회 요청 중…"
-        status = "뉴스 수집 중…"
-        do {
-            let job = try await briefingClient.collect { update in
-                guard token == self.generation && !Task.isCancelled else { return }
-                self.briefingJob = update
-                self.briefingNotice = update.pending ? "브리핑 \(update.id)번 · 실제 피드 수집 중" :
-                    "브리핑 \(update.id)번 · " + (update.state == "failed" ? "수집 실패" :
-                        update.state == "partial" ? "일부 출처 조회 실패" : "등록 피드 조회 완료")
-            }
-            guard token == generation && !Task.isCancelled else { return "" }
-            if job.pending { briefingNotice = "수집 완료 미확인 · 다시 요청하면 결과 조회" }
-            return job.summary
-        } catch {
-            guard token == generation && !Task.isCancelled else { return "" }
-            briefingNotice = "조회 완료를 확인하지 못했습니다."
-            return "DECHIVE, 뉴스 브리핑을 확인하지 못했습니다. 확인되지 않은 뉴스는 읽지 않겠습니다."
-        }
-    }
+    /// 2026-12-03: SNS 전용 대시보드 · Chrome 작업 사이드바(까만 화면)는 지웠다. 말이 오면 지웠다고만 답한다.
+    @discardableResult
+    func openSocialProfile(_ channel: JarvisSocialProfile) -> String { JarvisRoom.legacyBoardRemoved }
+
+    func openExternalSocialProfile(_ channel: JarvisSocialProfile) -> String { JarvisRoom.legacyBoardRemoved }
+
+    /// 아침 브리핑 화면(까만 패널)도 지웠다.
+    private func runBriefing(token: UUID) async -> String { JarvisRoom.legacyBoardRemoved }
 
     /// S4 라우터: 규칙(기존 판별기 · 영어 매핑 · 승인된 예문)으로 못 알아들은 짧은 요청만 Qwen JSON으로 고른다.
     /// 고르면 그 스킬의 기준 문장을 돌려준다 (실행은 기존 경로). S5: 맞힌 새 표현은 예문 제안으로 남긴다.
@@ -1639,28 +1554,6 @@ final class JarvisOverlayConversation: ObservableObject {
             conversation.append(["role": "assistant", "content": outcome])
             trimConversation()
             return outcome
-        }
-        if socialDashboardChannel != nil {
-            let close = Self.isGenericPanelClose(prompt) || prompt.contains("대시보드로 돌아") ||
-                (["인스타", "스레드", "페이스북", "유튜브"].contains { prompt.contains($0) } &&
-                 ["닫아", "꺼줘", "접어"].contains { prompt.contains($0) })
-            if close {
-                await closeNativeSocialDashboard()
-                return "네, 전체 대시보드로 돌아왔습니다."
-            }
-            if let intent = JarvisLiveDashboardIntent.parse(prompt), case .show = intent { socialDashboardChannel = nil }
-        }
-        if chromeWorkspaceVisible {
-            let namedClose = ["인스타", "스레드", "페이스북", "페북", "유튜브", "크롬", "브라우저"].contains { prompt.contains($0) }
-                && ["닫아", "꺼줘", "접어"].contains { prompt.contains($0) }
-            if namedClose || Self.isGenericPanelClose(prompt) ||
-                prompt.contains("대시보드로 돌아") {
-                await returnFromChromeWorkspace()
-                return "네, 전체 대시보드로 돌아왔습니다."
-            }
-            if let intent = JarvisLiveDashboardIntent.parse(prompt), case .show = intent {
-                restoreChromeWorkspace()
-            }
         }
         if browser.isVisible && browser.socialProfileOpen &&
            (Self.isGenericPanelClose(prompt) ||

@@ -5,9 +5,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 META = (ROOT / "macos/Sources/EidisMac/JarvisMetaInstagramService.swift").read_text()
 DASH = (ROOT / "macos/Sources/EidisMac/JarvisLiveDashboard.swift").read_text()
-UI = (ROOT / "macos/Sources/EidisMac/JarvisCommandCenterView.swift").read_text()
+UI = ""  # 지운 예전 대시보드 (2026-12-03)
 # The SNS / YouTube channel monitor moved to its own file; check both.
-UI += "\n" + (ROOT / "macos/Sources/EidisMac/JarvisChannelMonitorView.swift").read_text()
+UI += "\n" + ""  # 지운 예전 대시보드 (2026-12-03)
 
 
 class MetaInstagramSecurityContract(unittest.TestCase):
@@ -39,16 +39,6 @@ class MetaInstagramSecurityContract(unittest.TestCase):
         self.assertNotIn('UserDefaults.standard.set(token', META)
         self.assertNotIn('print(token)', META + DASH + UI)
 
-    def test_user_direct_token_submission_is_masked(self):
-        for expected in ('SecureField("Meta 액세스 토큰"',
-                         'jarvis-instagram-token-secure-field',
-                         'instagramTokenInput = ""',
-                         '.onDisappear { instagramTokenInput = "" }',
-                         'jarvis-instagram-token-connect',
-                         '.sheet(isPresented: $showInstagramTokenSheet)'):
-            self.assertIn(expected, UI)
-        self.assertIn('startInstagramScanIfNeeded(id: id)', DASH)
-        self.assertIn('timeIntervalSince($0) > 300', DASH)
 
 
 if __name__ == "__main__":

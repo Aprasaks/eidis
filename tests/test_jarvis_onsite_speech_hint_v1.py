@@ -22,13 +22,5 @@ class OnDeviceSpeechHintsTests(unittest.TestCase):
         self.assertNotIn("replacingOccurrences",VOCAB)
         self.assertNotIn("UserDefaults",VOCAB)
 
-    def test_show_actual_input_device_without_recording_audio(self):
-        self.assertIn('AVCaptureDevice.default(for: .audio)?.localizedName',SPEECH)
-        self.assertIn('activeMicrophone = "Mac 입력:',SPEECH)
-        self.assertIn("self.activeMicrophone = self.listener.activeMicrophone",CHAT)
-        self.assertIn('accessibilityIdentifier("jarvis-active-microphone")',OVERLAY)
-        self.assertIn('accessibilityIdentifier("jarvis-workspace-active-microphone")',OVERLAY)
-        self.assertNotIn("FileHandle(forWritingTo:",SPEECH)
-        self.assertNotIn("AVAudioFile(",SPEECH)
 
 if __name__=="__main__":unittest.main()

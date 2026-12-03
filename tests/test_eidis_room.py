@@ -19,9 +19,11 @@ class EidisRoom(unittest.TestCase):
 
     def test_room_replaces_core_and_form_clip(self):
         self.assertIn("JarvisRoomBackdrop(wakeToken: dialogue.formReplay,", self.overlay)
-        self.assertIn("} else if !roomMode {\n                JarvisLoopingCore(videoURL: videoURL, compact: compactCore,", self.overlay)
+        self.assertIn("} else if !roomMode {\n                JarvisLoopingCore(videoURL: videoURL, compact: false,", self.overlay)
         self.assertIn("if !roomMode && !neuronMode && formPlaying", self.overlay)
-        self.assertIn("if !roomMode && !workspaceActive && liveDashboard.workroomProject == nil", self.overlay)
+        # 2026-12-03: 예전 대시보드를 지웠다 — 전체 현황 · 작업 패널 · Chrome 사이드바가 다시 생기지 않게
+        for gone in ("JarvisCommandCenterView(", "workspaceConversationPanel", "chromeWorkspaceSidebar", "liveDashboard.show(.overview)"):
+            self.assertNotIn(gone, self.overlay)
 
     def test_time_flows_with_real_sun(self):
         self.assertIn("static func sunAltitude(at date: Date, lat: Double = 37.5665, lng: Double = 126.978)", self.room)
@@ -66,7 +68,7 @@ class EidisRoomGlassBoards(unittest.TestCase):
         self.html = (SCENE / "eidis-room.html").read_text()
 
     def test_glass_boards_replace_workspace_in_room(self):
-        self.assertIn("let workspaceActive = !commandCenter && !roomGlass && (", self.overlay)
+        self.assertNotIn("workspaceActive", self.overlay)
         self.assertIn("JarvisRoomBoards.handles(calendar: calendar, weather: weatherCenter, stock: stockBoard)", self.overlay)
         self.assertIn("board: roomGlass ? JarvisRoomBoards.payload(", self.overlay)
 

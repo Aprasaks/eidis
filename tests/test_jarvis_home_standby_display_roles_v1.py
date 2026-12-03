@@ -14,16 +14,13 @@ class HomeStandbyDisplayRolesContract(unittest.TestCase):
         body = OVERLAY.split("    private var standardBody: some View {", 1)[1].split(
             "    private var restingControls: some View {", 1
         )[0]
-        self.assertIn("JarvisLoopingCore(videoURL: videoURL, compact: compactCore,", body)
+        self.assertIn("JarvisLoopingCore(videoURL: videoURL, compact: false,", body)
         self.assertIn("persistentPlayback: corePlayback", body)
-        self.assertIn("RadialGradient(stops: [", body)  # 2026-11-27: 글자 없는 코어(잘림 해결)
-        self.assertIn("글자 없는 블렌더 원본으로 바꿔 가림막을 없앤다", body)
         self.assertNotIn(".init(color: .clear, location: 0.815)", body)  # 2026-11-27: 캡션 가림막 제거
         self.assertNotIn("restingControls", body)
         self.assertNotIn("JarvisLiveDialoguePanel(dialogue: dialogue, quiet: true)", body)
-        self.assertIn("if workspaceActive {", body)
-        self.assertIn("if commandCenter {", body)
-        self.assertIn("} else if workspaceActive {", body)
+        self.assertNotIn("workspaceActive", body)  # 2026-12-03: 예전 작업 패널 · 전체 현황은 지웠다
+        self.assertNotIn("commandCenter", body)
 
     def test_home_is_silent_and_does_not_take_keyboard(self):
         present = OVERLAY.split("private func present(fullscreenDialogue:", 1)[1].split(

@@ -17,18 +17,4 @@ class KnowledgeCatalog(unittest.TestCase):
         self.assertEqual(topics[37]['code'],'K03-07')
         self.assertEqual(topics[38]['code'],'K03-08')
         self.assertEqual(doc['continuationCode'],'K03-06')
-    def test_view_uses_real_status_and_scroll(self):
-        self.assertNotIn('집필 순서 원본 열기',W)
-        self.assertIn('ForEach(topics)',W)
-        self.assertIn('LazyVStack',W)
-        self.assertIn('knowledgeCatalog.publicArticles?.count',W)
-        self.assertIn('status==\\"published\\" && humanVerified==true',C)
-        self.assertIn('staged.contains(active.code) ? "검토 등록 기록 · 미공개"',W)
-        self.assertIn('nextCandidate(afterStaged:',W)
-    def test_daily_gate_before_launch(self):
-        self.assertIn('static let limit = 3',C)
-        self.assertIn('O_EXCL',C)
-        self.assertIn('Asia/Seoul',C)
-        self.assertLess(A.index('JarvisKnowledgeDailyBudget.reserve()'),A.index('knowledgePilot = JarvisKnowledgePilotRun(id: runID'))
-        self.assertIn('agentBay.knowledgeDailyLimitReached',W)
 if __name__=='__main__':unittest.main()

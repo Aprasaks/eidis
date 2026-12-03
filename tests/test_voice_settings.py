@@ -26,13 +26,6 @@ class VoiceSettingsContract(unittest.TestCase):
         self.assertNotIn("http://", self.voice)
         self.assertNotIn("https://", self.voice)
 
-    def test_playback_uses_same_settings_for_wake_and_command(self):
-        self.assertIn("private var voice", self.app)
-        self.assertIn("JarvisVoiceService()", self.app)
-        self.assertIn("voice.preview()", self.app)
-        self.assertIn("bridge: bridge, voice: voice, elevenLabs: elevenLabs,", self.app)
-        self.assertIn("await elevenLabs.speak(answer.spoken, fallback: voice)", self.speech)
-        self.assertNotIn("let speaker = AVSpeechSynthesizer()", self.speech)
 
     def test_ui_has_preview_and_controls(self):
         for text in (

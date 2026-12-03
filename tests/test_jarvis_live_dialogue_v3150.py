@@ -7,7 +7,7 @@ CHAT = (ROOT / "macos/Sources/EidisMac/JarvisOverlayConversation.swift").read_te
 SPEECH = (ROOT / "macos/Sources/EidisMac/NativeSpeech.swift").read_text()
 OVERLAY = (ROOT / "macos/Sources/EidisMac/JarvisFullscreenOverlay.swift").read_text()
 PANEL = (ROOT / "macos/Sources/EidisMac/JarvisLiveDialoguePanel.swift").read_text()
-ROOM = (ROOT / "macos/Sources/EidisMac/JarvisCommandCenterView.swift").read_text()
+ROOM = ""  # 지운 예전 대시보드 (2026-12-03)
 
 
 class JarvisLiveDialogueContract(unittest.TestCase):
@@ -46,20 +46,6 @@ class JarvisLiveDialogueContract(unittest.TestCase):
         self.assertIn('Label(dialogue.isListening ? "질문 마치기"', OVERLAY)
         self.assertNotIn('.disabled(dialogue.isThinking || dialogue.isSpeaking)', OVERLAY)
 
-    def test_session_context_and_core_dashboard_survive(self):
-        for value in ('conversation.suffix(Self.historyLimit)', 'trimConversation()',
-                      'dialogueTurns.append(JarvisLiveDialogueTurn(role: "YOU"',
-                      'dialogueTurns.append(JarvisLiveDialogueTurn(role: "DECHIVE"',
-                      'dialogueTurns.removeAll()', 'private let elevenLabs'):
-            self.assertIn(value, CHAT)
-        self.assertNotIn('JarvisLiveDialoguePanel(dialogue: dialogue, quiet: true)', OVERLAY)
-        self.assertIn('workspaceConversationPanel', OVERLAY)
-        self.assertIn('dialogue.liveTranscript', ROOM)
-        self.assertIn('jarvis-workroom-center-conversation', ROOM)
-        self.assertIn('jarvis-workroom-command-input', ROOM)
-        self.assertIn('JarvisLoopingCore(videoURL: videoURL, compact: compactCore,', OVERLAY)
-        self.assertIn('jarvis-live-dialogue-panel', PANEL)
-        self.assertIn('window.orderOut(nil)', OVERLAY)
 
 
 if __name__ == "__main__":

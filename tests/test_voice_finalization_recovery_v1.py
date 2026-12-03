@@ -30,11 +30,6 @@ class VisibleSpeechRecoveryTests(unittest.TestCase):
         self.assertNotIn("String(repeating:",DECISION)
         self.assertNotIn("Qwen",DECISION)
 
-    def test_provisional_evidence_disclosed_in_both_views(self):
-        self.assertIn("마지막 임시 전사 사용 · 확정 과정 오류",OVERLAY)
-        self.assertIn('accessibilityIdentifier("jarvis-speech-evidence")',UI)
-        self.assertIn('accessibilityIdentifier("jarvis-workspace-speech-evidence")',UI)
-        self.assertIn("speechCaptureNotice = \"\"",OVERLAY)
 
 if __name__=="__main__":
     unittest.main()

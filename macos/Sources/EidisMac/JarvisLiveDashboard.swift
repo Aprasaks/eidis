@@ -321,67 +321,7 @@ final class JarvisLiveDashboard: ObservableObject {
     }
 
     func show(_ selected: JarvisLiveDashboardMode) async -> String {
-        pollingTask?.cancel()
-        gitTask?.cancel()
-        gitTask = nil
-        githubTask?.cancel()
-        githubTask = nil
-        vercelTask?.cancel()
-        vercelTask = nil
-        instagramTask?.cancel()
-        instagramTask = nil
-        let id = UUID()
-        revision = id
-        isVisible = true
-        mode = selected
-        isLoading = true
-        isRefreshing = false
-        refreshedAt = nil
-        errorText = nil
-        projects = []
-        projectsReady = false
-        vaultTotal = nil
-        vaultCounts = [:]
-        recentItems = []
-        databaseStatus = nil
-        profileCount = nil
-        ollamaVersion = nil
-        ollamaChecked = false
-        recordedActivity = []
-        activityChecked = false
-        sourceChecks = []
-        gitSnapshot = nil
-        gitLastCheckedAt = nil
-        gitIsLoading = false
-        // Keep remote snapshots and last-attempt timestamps across dashboard
-        // close/reopen. Otherwise toggling the panel bypasses the cooldown.
-        githubIsLoading = false
-        vercelIsLoading = false
-        youtubeSummary = nil
-        youtubeConnectMessage = nil
-        youtubeIsConnecting = false
-        instagramSnapshot = nil
-        instagramLastCheckedAt = nil
-        instagramIsLoading = false
-        instagramConnectMessage = nil
-        let loaded = await refresh(id: id)
-        guard isVisible && revision == id && !Task.isCancelled else { return "" }
-        pollingTask = Task { [weak self] in
-            while !Task.isCancelled {
-                do { try await Task.sleep(nanoseconds: Self.intervalNanoseconds) }
-                catch { return }
-                guard let self, !Task.isCancelled, self.isVisible, self.revision == id else { return }
-                _ = await self.refresh(id: id)
-            }
-        }
-        // A dashboard launch is a short conversational handoff, not a
-        // recitation of polling intervals. Refresh timing stays visible in UI.
-        if loaded {
-            return selected == .overview
-                ? "필요한 대시보드를 알려주세요."
-                : "\(selected.koreanName) 대시보드를 열었습니다."
-        }
-        return "\(selected.koreanName) 대시보드를 열었지만 일부 데이터를 가져오지 못했습니다. 연결 상태를 표시했습니다."
+        return JarvisRoom.legacyBoardRemoved
     }
 
     @discardableResult

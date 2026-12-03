@@ -11,24 +11,6 @@ DETACHED = (ROOT / "macos/Sources/EidisMac/JarvisDetachedCasualChatView.swift").
 
 
 class CasualConversationContract(unittest.TestCase):
-    def test_chat_has_visible_entry_and_close_controls(self):
-        for marker in (
-            'accessibilityIdentifier("jarvis-mini-open-chat")',
-            'private func openMiniCasualChat()',
-            'JarvisDetachedCasualChatView(dialogue: miniDialogue)',
-            'chat.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)',
-            "workspaceConversationPanel",
-        ):
-            self.assertIn(marker, SCREEN)
-        for marker in (
-            'accessibilityIdentifier("jarvis-casual-chat-close")',
-            'accessibilityIdentifier("jarvis-casual-chat-learning")',
-            'TextField("편하게 이야기해 주세요…", text: $typedText)',
-        ):
-            self.assertIn(marker, DETACHED)
-        self.assertNotIn('accessibilityIdentifier("jarvis-casual-chat-open")', SCREEN)
-        self.assertIn('let workspaceActive = !commandCenter && !roomGlass && (dialogue.socialDashboardChannel', SCREEN)
-        self.assertNotIn('dialogue.casualChatMode || dialogue.socialDashboardChannel', SCREEN)
 
     def test_native_chat_is_detached_and_keeps_the_core_continuous(self):
         for marker in (

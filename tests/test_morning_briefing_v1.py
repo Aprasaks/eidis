@@ -101,16 +101,5 @@ class BriefingTest(unittest.TestCase):
         store=MemoryStore(self.path)
         try:self.assertEqual(briefing.get_job(store,job["id"])["state"],"no_news")
         finally:store.db.close()
-    def test_ui_routes_before_model_and_preserves_mini(self):
-        root=Path(__file__).resolve().parents[1]/"macos/Sources/EidisMac"
-        chat=(root/"JarvisOverlayConversation.swift").read_text()
-        ui=(root/"JarvisFullscreenOverlay.swift").read_text()
-        # P3 스킬 구조: 브리핑은 스킬 규칙(runSkills)으로 모델보다 먼저 판별되고, 패널은 showOnly로 하나만 연다
-        self.assertLess(chat.index("if let routed = await runSkills(prompt, token: token) { return routed }"),
-                        chat.index("if let clock = JarvisLocalClock.parse(prompt)"))
-        self.assertIn("JarvisBriefingIntent.parse(p).map",chat)
-        self.assertIn("if plan.opens { showOnly(rule.panel) }",chat)
-        self.assertIn("briefingVisible = true\n        briefingJob = nil",chat)
-        self.assertIn("JarvisMorningBriefingView(job:dialogue.briefingJob",ui)
 
 if __name__=="__main__":unittest.main()

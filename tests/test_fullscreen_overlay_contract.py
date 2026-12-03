@@ -8,11 +8,6 @@ PACKAGING = (ROOT / 'macos/scripts/package-app.sh').read_text()
 ASSET = ROOT / 'macos/Resources/Art/DECHIVE_FullHD_Loop.mp4'
 
 class FullscreenOverlayContract(unittest.TestCase):
-    def test_global_hotkey_is_explicit_and_can_close(self):
-        for marker in ('RegisterEventHotKey', 'kVK_ANSI_J', 'cmdKey | optionKey',
-                       'if panel == nil { show() }', 'else { dismiss() }', 'dialogue?.chromeWorkspaceVisible == true',
-                       'event.keyCode == 53', 'NSEvent.removeMonitor'):
-            self.assertIn(marker, OVERLAY)
 
     def test_actual_desktop_overlay_and_real_looping_video(self):
         for marker in ('window.level = .screenSaver', 'window.hidesOnDeactivate = false', '.canJoinAllSpaces',
@@ -40,28 +35,6 @@ class FullscreenOverlayContract(unittest.TestCase):
         # Keep the existing fullscreen movie unchanged.
         self.assertIn('AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))', OVERLAY)
 
-    def test_esc_is_immediate_and_screen_switching_has_input_guards(self):
-        # Esc = 한 단계 뒤로 (작업실 → 대시보드 → 코어); 코어에서만 창을 닫는다. (2026-11-27 사용자 요청)
-        self.assertIn('self.escapeOneStep()\n                    return nil', OVERLAY)
-        self.assertIn('key.onEscape = { [weak self] in self?.escapeOneStep() }', OVERLAY)
-        self.assertIn('live.snsRoomOpen = false', OVERLAY)
-        self.assertIn('live.workroomProject = nil', OVERLAY)
-        self.assertIn('} else {\n            dismiss()\n        }', OVERLAY)
-        self.assertIn('hotkey?.uninstallEscape()', OVERLAY)
-        self.assertIn('await dialogue.returnFromChromeWorkspace()', OVERLAY)
-        self.assertIn('window.orderOut(nil)', OVERLAY)
-        self.assertIn('window.contentView = nil', OVERLAY)
-        self.assertNotIn('window.animator().alphaValue = 0', OVERLAY)
-        for marker in ('DragGesture(minimumDistance: 80)',
-                       'moveToAdjacentScreen(value.translation.width < 0 ? 1 : -1)',
-                       'NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .scrollWheel])',
-                       'handleHorizontalScroll',
-                       'abs(horizontalScrollTotal) > 80',
-                       'NSScreen.screens.sorted',
-                       'screens.indices.contains(next)',
-                       'panel.setFrame(screens[next].frame, display: true, animate: false)',
-                       'event.keyCode == 123 || event.keyCode == 124'):
-            self.assertIn(marker, OVERLAY)
 
     def test_no_fake_wake_and_no_automatic_fullscreen_on_normal_launch(self):
         self.assertNotIn('SFSpeechRecognizer', OVERLAY)

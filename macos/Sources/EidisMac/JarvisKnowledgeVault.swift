@@ -85,46 +85,7 @@ final class JarvisKnowledgeVault: ObservableObject {
     }
 
     func show(query: String = "", category: String = "", itemId: Int? = nil) async -> String {
-        isVisible = true
-        isLoading = true
-        items = []
-        total = 0
-        selectedItem = nil
-        errorText = nil
-        let label = [Self.labels[category] ?? "", query].filter { !$0.isEmpty }.joined(separator: " · ")
-        searchLabel = label.isEmpty ? "최근 저장한 자료" : "저장 자료 검색 · \(label)"
-        let token = UUID()
-        generation = token
-        do {
-            var parts = URLComponents()
-            parts.queryItems = [URLQueryItem(name: "query", value: String(query.prefix(120))),
-                                URLQueryItem(name: "category", value: category),
-                                URLQueryItem(name: "limit", value: "40")]
-            let path = "api/vault" + (parts.percentEncodedQuery.map { "?" + $0 } ?? "")
-            let result: JarvisVaultList = try await send(path)
-            guard !Task.isCancelled && generation == token else { return "" }
-            items = result.items
-            total = result.total
-            counts = result.counts
-            if let itemId {
-                if let matched = result.items.first(where: { $0.id == itemId }) { selectedItem = matched }
-                else if itemId > 0 {
-                    let one: JarvisVaultSingle = try await send("api/vault/item?id=\(itemId)")
-                    if !one.item.archived { selectedItem = one.item }
-                }
-            }
-            guard !Task.isCancelled && generation == token else { return "" }
-            isLoading = false
-            if let itemId, selectedItem != nil { return "저장 번호 \(itemId)번 자료를 보관함에 표시했습니다." }
-            if result.total == 0 { return "일치하는 저장 자료가 없습니다. 보관함은 열었습니다." }
-            let kind = category.isEmpty ? "자료" : (Self.labels[category] ?? "자료")
-            return "DECHIVE, 저장한 \(kind) \(result.total)건을 보관함에 보여드릴게요."
-        } catch {
-            guard !Task.isCancelled && generation == token else { return "" }
-            isLoading = false
-            errorText = "로컬 보관함을 열지 못했습니다. 저장소를 확인해 주세요."
-            return errorText!
-        }
+        return JarvisRoom.legacyBoardRemoved
     }
 
     func save(title: String, content: String, sourceType: String = "user_text", sourceURL: String = "") async -> String {

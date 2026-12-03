@@ -44,15 +44,5 @@ class JarvisEmbeddedBrowserContract(unittest.TestCase):
         self.assertIn('document.querySelector', WEB)
         self.assertNotIn('Process()',WEB)
         self.assertNotIn('NSWorkspace.shared.open',WEB)
-    def test_overlay_only_on_demand_and_esc(self):
-        for token in ['if browser.isVisible, let url = browser.currentURL',
-                      'JarvisEmbeddedBrowser(browser: browser, url: url)',
-                      'jarvis-internal-web-browser', 'jarvis-browser-close',
-                      'workspaceConversationPanel',
-                      '.frame(width: conversationWidth)',
-                      'browser: dialogue.browser', 'hotkey?.uninstallEscape()',
-                      'self.dialogue?.browser.isVisible != true', 'DECHIVE_FullHD_Loop']:
-            self.assertIn(token,OVERLAY)
-        self.assertRegex(APP, r'<string>3\.\d+\.\d+</string>')   # 버전은 릴리스마다 오르므로 형식만 확인
 
 if __name__ == '__main__': unittest.main()

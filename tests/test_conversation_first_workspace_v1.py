@@ -24,23 +24,6 @@ class ConversationFirstTests(unittest.TestCase):
                        'accessibilityIdentifier("jarvis-voice-silence-control")'):
             self.assertIn(option,OVERLAY)
 
-    def test_work_mode_has_separate_left_composer_and_right_web_view(self):
-        self.assertIn("let workspaceActive = !commandCenter",OVERLAY)
-        self.assertIn("let conversationWidth = min(max(area.size.width * 0.30, 255), 470)",OVERLAY)
-        self.assertIn("HStack(spacing: 16) {",OVERLAY)
-        self.assertIn("workspaceConversationPanel",OVERLAY)
-        self.assertIn(".frame(width: conversationWidth)",OVERLAY)
-        self.assertIn("embeddedBrowserPanel(url: url)",OVERLAY)
-        self.assertIn("if workspaceActive {",OVERLAY)
-        self.assertNotIn("JarvisCoreReactiveEffects(dialogue:", OVERLAY)
-        self.assertNotIn("JarvisLiveDialoguePanel(dialogue: dialogue, quiet: true)",OVERLAY)
-        self.assertIn('accessibilityIdentifier("jarvis-workspace-text-input")',OVERLAY)
-        self.assertIn('accessibilityIdentifier("jarvis-workspace-send")',OVERLAY)
-        self.assertIn('accessibilityIdentifier("jarvis-workspace-microphone")',OVERLAY)
-        self.assertIn('ForEach(dialogue.dialogueTurns)',OVERLAY)
-        self.assertIn('Text(dialogue.liveTranscript)',OVERLAY)
-        self.assertNotIn(".frame(width: min(790, max(510, area.size.width * 0.29))",OVERLAY)
-        self.assertIn("JarvisLoopingCore(videoURL: videoURL, compact: compactCore,",OVERLAY)
 
     def test_global_opt_space_only_installed_with_overlay(self):
         self.assertIn('RegisterEventHotKey(UInt32(kVK_Space), UInt32(optionKey)',OVERLAY)

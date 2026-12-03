@@ -40,11 +40,5 @@ class NaturalCommandEngine(unittest.TestCase):
         self.assertIn('현재 이디스 화면:', CHAT)
         self.assertIn('if dashboard.isVisible && !browser.isVisible', CHAT)
         self.assertIn('if browser.isVisible && !dashboard.isVisible', CHAT)
-    def test_browser_home_stays_inside_fullscreen(self):
-        self.assertIn('func openHome(engine:',BROWSER)
-        self.assertIn('https://www.google.com/',BROWSER)
-        self.assertIn('https://m.naver.com/',BROWSER)
-        self.assertIn('isVisible = true',BROWSER)
-        self.assertIn('browser.cancel()',CHAT)
 
 if __name__ == '__main__': unittest.main()

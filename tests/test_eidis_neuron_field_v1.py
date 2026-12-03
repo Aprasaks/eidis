@@ -26,12 +26,8 @@ class NeuronField(unittest.TestCase):
     def test_opt_out_keeps_gold_core(self):
         self.assertIn('"eidis.neuron.enabled"', self.src)
         self.assertIn("if neuronMode {", self.overlay)
-        self.assertIn("JarvisLoopingCore(videoURL: videoURL, compact: compactCore,", self.overlay)
+        self.assertIn("JarvisLoopingCore(videoURL: videoURL, compact: false,", self.overlay)
 
-    def test_board_revealed_after_cells_assemble(self):
-        self.assertIn("static let assembleSeconds = 1.15", self.src)
-        self.assertIn(".opacity(neuronMode && !boardRevealed ? 0 : 1)", self.overlay)
-        self.assertIn(".onChange(of: neuronTarget?.kind)", self.overlay)
 
     def test_board_test_link_is_allowlisted(self):
         server = (MAC / "JarvisBundledServer.swift").read_text(encoding="utf-8")

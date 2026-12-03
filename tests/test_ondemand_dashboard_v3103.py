@@ -9,40 +9,6 @@ VOICE = (ROOT/'macos/Sources/EidisMac/ElevenLabsVoiceService.swift').read_text()
 VOICE_UI = (ROOT/'macos/Sources/EidisMac/NativeSpeech.swift').read_text()
 
 class OnDemandDashboard(unittest.TestCase):
-    def test_explicit_read_only_command_and_local_real_data(self):
-        for marker in ('enum JarvisDashboardIntent', 'case show, hide',
-                       'normalized.contains("대시보드")', 'normalized.contains("작업")',
-                       'normalized.contains("프로젝트")', '"보여"', '"띄워"',
-                       '"숨겨"', 'http://127.0.0.1:8765/api/projects',
-                       'request.httpMethod = "GET"', '.reloadIgnoringLocalCacheData',
-                       'decoder.keyDecodingStrategy = .convertFromSnakeCase',
-                       'decoder.decode(WorkProjectsReply.self', 'projects = result.items',
-                       'projects = [] // never display outdated numbers as fresh',
-                       'revision = UUID()', 'session.invalidateAndCancel()'):
-            self.assertIn(marker, DASH)
-        self.assertNotIn('request.httpMethod = "POST"', DASH)
-        self.assertNotIn('https://', DASH)
-        self.assertNotIn('project_task_added', DASH)
-    def test_dashboard_triggered_instead_of_qwen_only_when_explicit(self):
-        for marker in ('let dashboard = JarvisOverlayDashboard()',
-                       'case .showDashboard:',
-                       'result = await dashboard.show()',
-                       'case .dashboard: result = dashboard.hide()',
-                       'JarvisCommand.actions(from: message, utterance: prompt)',
-                       'dashboard.cancel()'):
-            self.assertIn(marker, CHAT)
-        for marker in ('if dashboard.isVisible', 'PROJECT STATUS',
-                       'ForEach(dashboard.projects)', 'project.nextTasks.prefix(4)',
-                       'dashboard.totalTodo', 'dashboard.totalDoing',
-                       'dashboard.totalBlocked', 'dashboard.totalDone',
-                       'dashboard: dialogue.dashboard',
-                       'jarvis-on-demand-dashboard', 'jarvis-dashboard-close'):
-            self.assertIn(marker, OVERLAY)
-        self.assertIn('DECHIVE_FullHD_Loop', OVERLAY)
-        self.assertIn('hotkey?.uninstallEscape()', OVERLAY)
-        self.assertIn('if workspaceActive {', OVERLAY)
-        self.assertNotIn('JarvisLiveDialoguePanel(dialogue: dialogue, quiet: true)', OVERLAY)
-        self.assertIn('workspaceConversationPanel', OVERLAY)
     def test_voice_request_cap_removed_without_removing_safety(self):
         self.assertNotIn('private static let maxRequests = 5', VOICE)
         self.assertNotIn('guard remaining > 0', VOICE)

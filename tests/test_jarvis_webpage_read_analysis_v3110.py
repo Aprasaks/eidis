@@ -42,24 +42,5 @@ class JarvisWebPageAnalysisContract(unittest.TestCase):
         self.assertIn('"think": false',analysis)
         self.assertIn('"stream": false',analysis)
         self.assertIn('String(snapshot.text.prefix(6500))',analysis)
-    def test_source_esc_and_fallback(self):
-        for text in ['@Published private(set) var sourceURL: URL?',
-                     'sourceURL = snapshot.url',
-                     'sourceTitle = snapshot.title',
-                     'sourceURL = nil',
-                     'dialogueTask?.cancel()',
-                     'browser.cancel()']:
-            self.assertIn(text,CHAT)
-        self.assertIn('if let source = dialogue.sourceURL',OVERLAY)
-        self.assertIn('출처:',OVERLAY)
-        self.assertIn('ScrollView(.vertical)', OVERLAY)
-        panel=(ROOT / "macos/Sources/EidisMac/JarvisLiveDialoguePanel.swift").read_text()
-        self.assertIn('if workspaceActive {', OVERLAY)
-        self.assertNotIn('JarvisLiveDialoguePanel(dialogue: dialogue, quiet: true)', OVERLAY)
-        self.assertIn('ScrollView(.vertical)', panel)
-        self.assertIn('Text(turn.content)', panel)
-        self.assertIn('.textSelection(.enabled)', panel)
-        self.assertIn('destination: source', panel)
-        self.assertIn('hotkey?.uninstallEscape()',OVERLAY)
 
 if __name__=='__main__': unittest.main()

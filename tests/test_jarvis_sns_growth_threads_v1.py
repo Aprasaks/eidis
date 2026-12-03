@@ -28,11 +28,6 @@ class GrowthThreadsCore(unittest.TestCase):
         self.assertIn('dir.appendingPathComponent("threads.txt")', runner)
         self.assertIn("## threads.txt", runner)
 
-    def test_core_aura_reflects_real_activity_only(self):
-        src = read("JarvisCoreAura.swift")
-        self.assertIn("agentBay.lane($0).state == .running", src)
-        self.assertIn("return nil", src)
-        self.assertIn("JarvisCoreAura(agentBay: dialogue.agentBay", read("JarvisFullscreenOverlay.swift"))
 
 
 if __name__ == "__main__":

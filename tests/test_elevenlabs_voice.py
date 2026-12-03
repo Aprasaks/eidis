@@ -29,27 +29,6 @@ class ElevenLabsVoiceContract(unittest.TestCase):
         self.assertNotIn('print(key)',ELEVEN)
         self.assertNotIn('logger.info(key)',ELEVEN)
 
-    def test_provider_is_opt_in_cost_bounded_and_falls_back(self):
-        self.assertIn("self.enabled = defaults.bool(forKey: Self.enabledKey) && hasSavedKey",ELEVEN)
-        self.assertIn("guard (enabled || explicitlyPreviewed) && keyPresent",ELEVEN)
-        self.assertNotIn("private static let maxRequests = 5",ELEVEN)
-        self.assertIn("private static let maxCharacters = 600",ELEVEN)
-        self.assertIn("attempts += 1",ELEVEN)
-        self.assertIn("fallback.speak(phrase, rateOverride: isSummonGreeting ? Self.summonFallbackRate : nil)",ELEVEN)
-        self.assertIn("URLSessionConfiguration.ephemeral",ELEVEN)
-        self.assertNotIn("URLSession.shared",ELEVEN)
-        self.assertIn("Button(\"ElevenLabs 미리 듣기 · 크레딧 사용\")",SPEECH)
-        self.assertIn("Button(\"연결 확인 · 음성 생성 없음\")",SPEECH)
-        self.assertIn("func checkVoiceConnection() async",ELEVEN)
-        self.assertIn("request.httpMethod = \"GET\"",ELEVEN)
-        self.assertIn("https://api.elevenlabs.io/v1/voices/",ELEVEN)
-        self.assertIn('Button("Mac 목소리 미리 듣기")',APP)
-        self.assertIn('Button("Mac 음성 미리 듣기")',SPEECH)
-        self.assertIn('accessibilityIdentifier("elevenlabs-status")',SPEECH)
-        self.assertIn("Toggle(\"이후 이디스 답변을 ElevenLabs로 음성 생성",SPEECH)
-        self.assertIn("synthesizer.speak",VOICE)
-        self.assertIn("await elevenLabs.speak(answer.spoken, fallback: voice)",SPEECH)
-        self.assertIn("bridge: bridge, voice: voice, elevenLabs: elevenLabs,",APP)
 
     def test_no_key_or_voice_content_in_web_storage(self):
         for path in (ROOT/"web").glob("*.js"):

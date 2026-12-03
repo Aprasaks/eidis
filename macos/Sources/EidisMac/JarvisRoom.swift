@@ -13,6 +13,9 @@ import WebKit
 /// 재료는 tools/room/eidis_room_v2_{base,prep,text}.py 가 GPT 그림(모니터 책상)에서 만든다.
 /// 끄려면: defaults write dev.dechive.eidis eidis.room.enabled -bool false (예전 금빛 코어로 돌아간다)
 enum JarvisRoom {
+    /// 2026-12-03: 까만 배경의 예전 대시보드(전체 현황 · 작업 패널 · 브리핑 · 보관함 · SNS · 앱 안 브라우저)는 지웠다.
+    /// 그 화면을 여는 말이 오면 아무것도 띄우지 않고 이 말만 한다.
+    static let legacyBoardRemoved = "DECHIVE, 그 화면은 예전 까만 대시보드라 지웠어요."
     static var enabled: Bool {
         UserDefaults.standard.object(forKey: "eidis.room.enabled") as? Bool ?? true
     }

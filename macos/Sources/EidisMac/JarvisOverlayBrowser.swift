@@ -46,58 +46,10 @@ final class JarvisOverlayBrowser: ObservableObject {
     private var linkSourceURL: URL?
     private weak var webView: WKWebView?
 
-    /// Opening a browser is a separate action from searching the web.
-    func openHome(engine: JarvisWebIntent.SearchEngine) -> String {
-        let url = engine == .google
-            ? URL(string: "https://www.google.com/")!
-            : URL(string: "https://m.naver.com/")!
-        clearLinkState()
-        lastControlReceipt = ""
-        socialProfileOpen = false
-        title = engine == .google ? "Google" : "네이버"
-        query = engine == .google ? "구글 홈" : "네이버 홈"
-        errorText = nil
-        pageTitle = ""
-        currentURL = url
-        isLoading = true
-        isVisible = true
-        return "\(title) 브라우저를 DECHIVE 화면 안에 열었습니다."
-    }
-
-    func search(_ query: String, engine: JarvisWebIntent.SearchEngine) -> String {
-        guard let url = engine.url(for: query) else { return "검색어를 확인해 주세요." }
-        clearLinkState()
-        lastControlReceipt = ""
-        socialProfileOpen = false
-        title = "\(engine.title) 검색"
-        self.query = query
-        errorText = nil
-        pageTitle = ""
-        currentURL = url
-        isLoading = true
-        isVisible = true
-        return "‘\(query)’ 검색 결과를 DECHIVE 화면에 띄웠습니다. 원하시는 링크를 직접 열어볼 수 있습니다."
-    }
-
-    /// Show a fixed official channel inside JARVIS's existing temporary WKWebView.
-    /// Login cookies from the user's Chrome profile are intentionally not shared.
-    func openSocialProfile(_ channel: JarvisSocialProfile, youtubeChannelID: String? = nil) -> String {
-        guard let url = channel.url(youtubeChannelID: youtubeChannelID),
-              JarvisBrowserControlPolicy.safePublicURL(url) else {
-            return "해당 채널의 실제 프로필 주소를 확인할 수 없어 페이지를 열지 않았습니다."
-        }
-        clearLinkState()
-        lastControlReceipt = "공식 프로필 접속 중 · 실제 로딩 확인 전"
-        socialProfileOpen = true
-        title = channel.title
-        query = channel.title
-        errorText = nil
-        pageTitle = ""
-        currentURL = url
-        isLoading = true
-        isVisible = true
-        return "DECHIVE, \(channel.title) 프로필을 이디스 안에서 불러오는 중입니다."
-    }
+    /// 2026-12-03: 까만 작업 패널 속 브라우저(검색 · 홈 · SNS 프로필)는 지웠다. 방 상세페이지(openDetail)만 남긴다.
+    func openHome(engine: JarvisWebIntent.SearchEngine) -> String { JarvisRoom.legacyBoardRemoved }
+    func search(_ query: String, engine: JarvisWebIntent.SearchEngine) -> String { JarvisRoom.legacyBoardRemoved }
+    func openSocialProfile(_ channel: JarvisSocialProfile, youtubeChannelID: String? = nil) -> String { JarvisRoom.legacyBoardRemoved }
 
     /// 프로젝트 보드의 상세페이지를 방 안 유리 창에 연다. 보기 전용 · 같은 임시 WebKit 창 (로그인·발행은 누르지 않는다).
     func openDetail(_ url: URL, title: String) -> Bool {

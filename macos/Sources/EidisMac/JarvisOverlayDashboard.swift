@@ -50,44 +50,7 @@ final class JarvisOverlayDashboard: ObservableObject {
     var totalDone: Int { projects.reduce(0) { $0 + $1.taskCounts.done } }
 
     func show() async -> String {
-        isVisible = true
-        isLoading = true
-        errorText = nil
-        refreshedAt = nil
-        projects = [] // never display outdated numbers as fresh
-        let current = UUID()
-        revision = current
-        guard let url = URL(string: "http://127.0.0.1:8765/api/projects") else {
-            isLoading = false
-            errorText = "로컬 서버 주소를 사용할 수 없습니다."
-            return errorText!
-        }
-        var request = URLRequest(url: url)
-        request.httpMethod = "GET"
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.timeoutInterval = 6
-        do {
-            let (data, response) = try await session.data(for: request)
-            guard current == revision, !Task.isCancelled else { return "" }
-            guard (response as? HTTPURLResponse)?.statusCode == 200, data.count < 2_000_000 else {
-                throw URLError(.badServerResponse)
-            }
-            let decoder = JSONDecoder()
-            decoder.keyDecodingStrategy = .convertFromSnakeCase
-            let result = try decoder.decode(WorkProjectsReply.self, from: data)
-            guard current == revision, !Task.isCancelled else { return "" }
-            projects = result.items
-            refreshedAt = Date()
-            isLoading = false
-            if projects.isEmpty { return "등록된 프로젝트가 없습니다. 대시보드를 열었습니다." }
-            return "작업 현황을 보여드릴게요. 프로젝트 \(projects.count)개, 예정 \(totalTodo)건, 진행 \(totalDoing)건, 막힘 \(totalBlocked)건, 완료 \(totalDone)건입니다."
-        } catch {
-            guard current == revision, !Task.isCancelled else { return "" }
-            isLoading = false
-            projects = []
-            errorText = "로컬 프로젝트 기록을 읽지 못했습니다. 서버 연결 상태를 확인해 주세요."
-            return errorText!
-        }
+        return JarvisRoom.legacyBoardRemoved
     }
 
     func hide() -> String {
