@@ -2073,6 +2073,7 @@ final class JarvisFullscreenOverlay: ObservableObject {
     /// 보드 열기 시험용 (jarvis-mac://board?name=weather · 2026-12-01 뉴런 세포 확인용).
     /// 아무 명령이나 받지 않고 정해진 보드 이름만 연다.
     func openBoard(named name: String) {
+        if JarvisPhoneChatTest.phrases[name] != nil { JarvisPhoneChatTest.run(name); return }   // 폰 대화 시험은 화면을 띄우지 않는다
         guard ["weather", "stocks", "calendar", "close", "unfocus", "focus1", "focus2", "focus3", "focus4", "focus5", "focus6",
                "dev", "letter", "gunsan", "tableTennis", "wiki", "detail", "detail2", "back", "bargeTest", "dash", "dashClose", "scoutTest"].contains(name)
                 || JarvisOverlayConversation.testPhrases[name] != nil else { return }
