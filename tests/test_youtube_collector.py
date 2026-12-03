@@ -80,9 +80,8 @@ class CollectorContract(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_only_readonly_scopes_are_used(self):
-        from jarvis import google_youtube
-        self.assertTrue(all(s.endswith(".readonly") for s in google_youtube.SCOPES))
+    def test_collector_never_writes(self):
+        # 수집기는 읽기만 한다 (쓰기는 youtube_editor.py 하나로 제한)
         src = (ROOT / "jarvis/youtube_collector.py").read_text()
         for word in ("youtube.upload", "videos.update", "method=\"PUT\"", "force-ssl\""):
             self.assertNotIn(word, src)

@@ -1,4 +1,8 @@
-"""Local-only, read-only Google YouTube OAuth with PKCE and macOS Keychain.
+"""Local-only Google YouTube OAuth with PKCE and macOS Keychain.
+
+2026-12-03 DECHIVE: 제목 실험을 위해 쓰기 권한(youtube.force-ssl)을 추가로 요청한다.
+읽기 두 권한은 필수, 쓰기 권한은 선택이다 (승인 화면에서 빼도 읽기는 그대로 된다).
+실제로 무엇을 쓰는지는 jarvis/youtube_editor.py 하나로 제한한다 (제목 바꾸기 · 되돌리기만).
 
 Never serialize access/refresh tokens, OAuth codes or secrets to JARVIS logs,
 SQLite, the UI, or the repository. Only the account owner grants consent.
@@ -22,10 +26,13 @@ from urllib.request import Request, urlopen
 CONFIG = Path.home() / ".jarvis-lab" / "oauth" / "youtube-client.json"
 KEYCHAIN_SERVICE = b"dev.dechive.jarvis.google.youtube"
 KEYCHAIN_ACCOUNT = b"primary"
-SCOPES = (
+READ_SCOPES = (
     "https://www.googleapis.com/auth/youtube.readonly",
     "https://www.googleapis.com/auth/yt-analytics.readonly",
 )
+# 제목·썸네일 수정과 댓글 읽기에 필요하다. Google에는 더 좁은 쓰기 권한이 없다.
+WRITE_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"
+SCOPES = READ_SCOPES + (WRITE_SCOPE,)
 AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
 YT_DATA = "https://youtube.googleapis.com/youtube/v3/channels"
@@ -145,6 +152,7 @@ class GoogleYouTubeConnection:
         self.detail_cache_at = 0.0
         self.access_token: str | None = None
         self.access_expires_at = 0.0
+        self.granted: set[str] | None = None   # 마지막 토큰 응답이 알려 준 승인된 권한
 
     def status(self):
         try:
@@ -199,12 +207,13 @@ class GoogleYouTubeConnection:
         })
         token = reply.get("refresh_token")
         granted = set(reply.get("scope", "").split())
-        if not token or not set(SCOPES).issubset(granted):
+        if not token or not set(READ_SCOPES).issubset(granted):
             raise YouTubeConnectionError("Google의 필요한 읽기 권한이나 재인증 토큰을 받지 못했습니다.")
         _store_token(token)
         with self.lock:
             self.access_token = reply.get("access_token")
             self.access_expires_at = time.monotonic() + min(3500, int(reply.get("expires_in", 3600)) - 60)
+            self.granted = granted
             self.cache = None
         return {"connected": True}
 
@@ -228,7 +237,20 @@ class GoogleYouTubeConnection:
         with self.lock:
             self.access_token = access_token
             self.access_expires_at = time.monotonic() + max(30, int(reply.get("expires_in", 3600)) - 60)
+            if reply.get("scope"):
+                self.granted = set(reply["scope"].split())
         return access_token
+
+    def can_edit(self) -> bool:
+        """쓰기 권한(force-ssl)을 승인받았는지. 모르면 토큰을 한 번 새로 받아 확인한다."""
+        if self.granted is None:
+            try:
+                with self.lock:
+                    self.access_token = None
+                self._access()
+            except YouTubeConnectionError:
+                return False
+        return WRITE_SCOPE in (self.granted or set())
 
     def summary(self):
         with self.lock:

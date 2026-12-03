@@ -22,6 +22,7 @@ from .projects import ProjectCheckError, verify_public_github
 from .tools import ToolRunner, ToolDenied, ToolExecutionError
 from .google_youtube import GoogleYouTubeConnection, YouTubeConnectionError
 from .youtube_collector import YouTubeCollector
+from .youtube_editor import YouTubeTitleExperiments
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 DB_PATH = Path(os.environ.get("JARVIS_DB", str(Path.home() / ".jarvis-lab" / "memory.sqlite3")))
@@ -89,6 +90,9 @@ class JarvisHandler(BaseHTTPRequestHandler):
             if not (0 < len(vid) <= 20 and all(c.isalnum() or c in "-_" for c in vid)):
                 return self._json(400, {"error": "영상 ID가 올바르지 않습니다."})
             return self._json(200, {"video": vid, "rows": self.server.youtube_collector.early(vid)})
+        if path == "/api/youtube/experiments":
+            # 제목 실험 목록 + 쓰기 권한 여부 (읽기만)
+            return self._json(200, self.server.youtube_experiments.status())
         if path == "/api/youtube/oauth/callback":
             try:
                 self.youtube.finish(parse_qs(urlsplit(self.path).query))
@@ -246,6 +250,8 @@ class JarvisHandler(BaseHTTPRequestHandler):
                          "/api/learning/review", "/api/learning/correct", "/api/learning/forget",
                          "/api/vault", "/api/vault/archive", "/api/vault/restore",
                          "/api/youtube/connect", "/api/youtube/collect", "/api/thinking/context",
+                         "/api/youtube/experiments/propose", "/api/youtube/experiments/apply",
+                         "/api/youtube/experiments/revert", "/api/youtube/experiments/reject",
                          "/api/calendar/create", "/api/calendar/update", "/api/calendar/delete",
                          "/api/calendar/sync",
                          "/api/thoughts", "/api/thoughts/review", "/api/continuity/acknowledge",
@@ -283,6 +289,24 @@ class JarvisHandler(BaseHTTPRequestHandler):
                     raise ValueError("수집 종류(kind)만 지정해 주세요.")
                 started = self.server.youtube_collector.start(data.get("kind", "daily"))
                 return self._json(200, {"started": started})
+            if path.startswith("/api/youtube/experiments/"):
+                # 제목 실험: propose/reject는 기록만, apply/revert만 YouTube를 바꾼다 (apply는 confirm + 제목 원문 필요)
+                exp = self.server.youtube_experiments
+                try:
+                    if path.endswith("/propose"):
+                        if set(data) - {"video", "title", "reason"}:
+                            raise ValueError("video, title, reason만 보낼 수 있습니다.")
+                        return self._json(200, {"experiment": exp.propose(data.get("video"), data.get("title"), data.get("reason", ""))})
+                    if path.endswith("/apply"):
+                        if set(data) != {"id", "confirm", "title"}:
+                            raise ValueError("id, confirm, title을 모두 보내야 합니다.")
+                        return self._json(200, {"experiment": exp.apply(data["id"], confirm=data["confirm"], title=data["title"])})
+                    if set(data) != {"id"}:
+                        raise ValueError("실험 id만 보내 주세요.")
+                    item = exp.revert(data["id"]) if path.endswith("/revert") else exp.reject(data["id"])
+                    return self._json(200, {"experiment": item})
+                except YouTubeConnectionError as exc:
+                    return self._json(502, {"error": str(exc)})
             if path == "/api/research/verification/submit":
                 if set(data) != {"research_id"}:
                     raise ValueError("조사 번호만 지정해 주세요.")
@@ -522,6 +546,7 @@ def make_server(host: str = "127.0.0.1", port: int = 8765, db_path: Path | None 
     server.research_runner = research.ResearchRunner(store)
     server.briefing_runner = briefing.BriefingRunner(store)
     server.youtube_collector = YouTubeCollector(youtube)
+    server.youtube_experiments = YouTubeTitleExperiments(youtube)
     # Complete the initial check before accepting requests. Diagnostics and
     # other read-only requests do not themselves cause database writes.
     server.service_actions()

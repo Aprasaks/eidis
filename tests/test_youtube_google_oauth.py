@@ -10,11 +10,18 @@ from jarvis import google_youtube as yt
 
 
 class GoogleYouTubeContract(unittest.TestCase):
-    def test_readonly_scopes_only(self):
-        self.assertEqual(yt.SCOPES, (
+    def test_scopes_read_required_write_optional(self):
+        # 2026-12-03 DECHIVE: 제목 실험용 쓰기 권한 추가. 읽기 둘은 필수, force-ssl은 선택.
+        self.assertEqual(yt.READ_SCOPES, (
             "https://www.googleapis.com/auth/youtube.readonly",
             "https://www.googleapis.com/auth/yt-analytics.readonly",
         ))
+        self.assertEqual(yt.WRITE_SCOPE, "https://www.googleapis.com/auth/youtube.force-ssl")
+        self.assertEqual(yt.SCOPES, yt.READ_SCOPES + (yt.WRITE_SCOPE,))
+        src = (Path(__file__).resolve().parents[1] / "jarvis/google_youtube.py").read_text()
+        self.assertIn("if not token or not set(READ_SCOPES).issubset(granted):", src)
+        for scope in ("youtube.upload", "auth/youtube\"", "youtubepartner"):
+            self.assertNotIn(scope, src)
 
     def test_pkce_state_and_local_loopback(self):
         connector = yt.GoogleYouTubeConnection()
