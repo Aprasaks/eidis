@@ -245,7 +245,12 @@ final class EidisNightChain {
     func wakePhone(reason: String) async {
         guard Date().timeIntervalSince(lastWake) > 20 * 60 else { return }
         lastWake = Date()
-        let result = await JarvisPushNotifier.shared.sendWake()
+        var result = await JarvisPushNotifier.shared.sendWake()
+        // 12/04 09:35: 맥이 막 깨어나 네트워크가 아직 없어 "실패(0)" → 15초 간격으로 두 번 더 해 본다.
+        for _ in 0..<2 where result.hasPrefix("실패") {
+            try? await Task.sleep(for: .seconds(15))
+            result = await JarvisPushNotifier.shared.sendWake()
+        }
         NSLog("EIDIS phone wake (%@): %@", reason, result)
         // 밤에 실제로 갔는지 아침에 볼 수 있게 남긴다 (최근 20개)
         var log = (try? JSONSerialization.jsonObject(with: Data(contentsOf: Self.phoneWakeLog))) as? [[String: Any]] ?? []
