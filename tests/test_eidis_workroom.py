@@ -47,9 +47,17 @@ class WorkroomTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.room.prepare_radio(39)                        # 이미 있는 작업 폴더는 덮지 않는다
 
+    def test_elevenlabs_file_name_is_enough(self):
+        src = self.studio / "work_ep039"
+        src.mkdir()
+        (src / "script.txt").write_text("대본", encoding="utf-8")
+        (src / "ElevenLabs_2026-12-03T13_59_13_v4.mp3").write_bytes(b"eleven")
+        folder, _ = self.room.prepare_radio(39)
+        self.assertEqual((folder / "src.mp3").read_bytes(), b"eleven")
+
     def test_brief_rules(self):
         brief = workroom.radio_brief(39, 38, Path("/x/eidis"))
-        for must in ("atempo=0.96", "서른아홉", "-14 LUFS", "지어내지 않는다", "JOBS=3", "업로드", "pv/sheet.jpg",
+        for must in ("atempo=0.96", "서른아홉", "-14 LUFS", "지어내지 않는다", "xargs -P 2", "업로드", "pv/sheet.jpg",
                      "/x/eidis/DECHIVE_AI_RADIO_EP039.mp4", "손글씨"):
             self.assertIn(must, brief)
 

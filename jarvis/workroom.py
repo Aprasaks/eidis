@@ -82,6 +82,14 @@ def previous_episode(studio: Path, ep: int) -> Path | None:
     return max(found)[1] if found else None
 
 
+def voice_mp3(folder: Path) -> Path | None:
+    """회차 음성: src.mp3가 있으면 그것, 없으면 폴더에서 가장 최근 mp3 (ElevenLabs 원래 이름 그대로 둬도 된다)."""
+    if (folder / "src.mp3").exists():
+        return folder / "src.mp3"
+    mp3s = sorted(folder.glob("*.mp3"), key=lambda p: p.stat().st_mtime)
+    return mp3s[-1] if mp3s else None
+
+
 def radio_brief(ep: int, prev: int, out: Path) -> str:
     e, p = f"{ep:03d}", f"{prev:03d}"
     return f"""# EIDIS 작업실 · DECHIVE AI RADIO EP.{e} 영상
@@ -106,13 +114,14 @@ def radio_brief(ep: int, prev: int, out: Path) -> str:
    - 대본의 단락마다 패널 하나 (12~16개). 시각은 T(i)/E(i) (lines.json 줄 번호).
    - 화면에 넣는 말과 숫자는 대본에 있는 것만. 대본에 없는 사실·숫자·UI를 지어내지 않는다.
    - 스타일 (DECHIVE 규칙):
-     · 방 안의 글자(화이트보드·액자)는 손글씨만: 나눔 펜 글꼴, 써지는 애니메이션, 방 조명에 곱하기(multiply).
+     · 화이트보드는 쓰지 않는다 (DECHIVE가 빼라고 함): BOARDS = []. 질문 대목은 화면 가운데 큰 글자 패널로.
      · 깨끗한 디지털 글자는 모니터에서 날아 나오는 패널 안에만.
      · 패널은 차분하게: 네온·글로우 없음, 영어 라벨·고정폭 글꼴 없음. 지난 회차 팔레트 그대로.
    - 첫 패널은 대본 첫 줄(훅)과 함께 바로 뜬다 — 첫 8초에 빈 화면이 없게.
 5. 확인: `mkdir -p pv && .venv/bin/python pvsheet.py` → pv/sheet.jpg 를 Read로 직접 본다.
    글자 잘림·겹침·화면 밖으로 나감·빈 패널·대본과 다른 말을 고친다. 고칠 게 없을 때까지 (최대 4번).
-6. 렌더: build.sh 마지막 ffmpeg 출력을 `{out}/DECHIVE_AI_RADIO_EP{e}.mp4` 로 고치고 `./build.sh` (기본 JOBS=3 — 느려도 그대로. 맥을 조용히).
+6. 렌더: build.sh 마지막 ffmpeg 출력을 `{out}/DECHIVE_AI_RADIO_EP{e}.mp4` 로 고친다.
+   조각 렌더는 한꺼번에 띄우지 말고 `xargs -P 2 -L 1 nice -n 20 .venv/bin/python render.py` 처럼 동시에 2개까지만 (CPU가 터진다고 DECHIVE가 말함). 느려도 괜찮다. 그다음 `./build.sh`.
 7. 쇼츠 2편: shorts.py의 CLIPS를 이번 회차에서 가장 센 두 대목(질문이 나오고 30~50초 안에 답이 닫히는 곳)으로 고친다.
    번호는 지난 회차 번호 다음 (cover.py·shorts.py의 "DECHIVE 몰라도 되는 지식 #N" 참고).
    하나씩 차례로 렌더 → `{out}/EP{e}_clip1.mp4`, `{out}/EP{e}_clip2.mp4`. cover.py로 `{out}/EP{e}_clip1_thumb.jpg`, `_clip2_thumb.jpg`.
@@ -156,8 +165,9 @@ class Workroom:
     def prepare_radio(self, ep: int) -> tuple[Path, int]:
         source = self.studio / f"work_ep{ep:03d}"
         prev_dir = previous_episode(self.studio, ep)
-        if not (source / "src.mp3").exists():
-            raise ValueError(f"EP.{ep:03d} 음성이 아직 없어요 (work_ep{ep:03d}/src.mp3).")
+        voice = voice_mp3(source)
+        if voice is None:
+            raise ValueError(f"EP.{ep:03d} 음성이 아직 없어요 (work_ep{ep:03d}/ 안에 mp3).")
         if not (source / "script.txt").exists():
             raise ValueError(f"EP.{ep:03d} 대본이 없어요 (work_ep{ep:03d}/script.txt).")
         if not prev_dir:
@@ -169,8 +179,8 @@ class Workroom:
         for name in TOOL_FILES:
             if (prev_dir / name).exists():
                 shutil.copy2(prev_dir / name, folder / name)
-        for name in ("src.mp3", "script.txt"):
-            shutil.copy2(source / name, folder / name)
+        shutil.copy2(voice, folder / "src.mp3")
+        shutil.copy2(source / "script.txt", folder / "script.txt")
         if (source / "room.png").exists():                     # 이번 회차 방 그림이 따로 있으면 그것
             shutil.copy2(source / "room.png", folder / "room.png")
         shutil.copy2(prev_dir / "script.txt", folder / "ref_prev_script.txt")
@@ -311,9 +321,9 @@ class Workroom:
         self._next_check = time.monotonic() + 60
         if os.environ.get("EIDIS_WORKROOM_AUTO", "1") == "0":
             return
-        mp3 = self.studio / f"work_ep{next_ep:03d}" / "src.mp3"
+        mp3 = voice_mp3(self.studio / f"work_ep{next_ep:03d}")
         mine = self.studio / f"work_ep{next_ep:03d}_eidis"
-        if not mp3.exists() or mine.exists() or time.time() - mp3.stat().st_mtime < 120:   # 다 복사될 때까지 2분 기다림
+        if mp3 is None or mine.exists() or time.time() - mp3.stat().st_mtime < 120:   # 다 복사될 때까지 2분 기다림
             return
         if any(j.get("ep") == next_ep and j.get("kind") == "radio-video" for j in self.jobs(50)):
             return
