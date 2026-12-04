@@ -382,10 +382,7 @@ enum EidisWorkroom {
         let judgeErr = (judge["last_error"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         rows.append(Row(time: date(judge["last_run_at"]).map { ago($0, now) } ?? "기록 없음", name: "유튜브 제목 판정", tone: judgeErr == nil ? .done : .fail,
                         detail: judgeErr.map { "오류 · " + short($0, 50) } ?? "제목 실험 적용·유지·되돌리기"))
-        let radio = json(lab.appendingPathComponent("radio/state.json")) ?? [:]
-        let radioErr = (radio["recommending_error"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        rows.append(Row(time: date(radio["recommending_at"]).map { ago($0, now) } ?? "기록 없음", name: "라디오 주제 추천", tone: radioErr == nil ? .done : .fail,
-                        detail: radioErr.map { "오류 · " + short($0, 50) } ?? "하루 한 번 후보 3개"))
+        // 라디오 주제 추천은 2026-12-04에 EIDIS에서 뺐다 (라디오는 Claude 앱에서 DECHIVE와 직접). 더 이상 돌지 않으니 줄도 없다.
         let naver = json(lab.appendingPathComponent("naver-blog/state.json")) ?? [:]
         let naverErr = (naver["last_error"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         rows.append(Row(time: (naver["last_run_epoch"] as? Double).map { ago(Date(timeIntervalSince1970: $0), now) } ?? "기록 없음",

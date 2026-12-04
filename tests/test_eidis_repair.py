@@ -84,6 +84,11 @@ class RepairApp(unittest.TestCase):
         self.assertIn("for p in r.problems where previous.contains(p.key)", SWIFT)   # 5분 뒤에도 남은 오류만
         self.assertIn("private var lastCheck = Date()", SWIFT)                       # 켜자마자는 안 본다
 
+    def test_install_quits_app_first(self):
+        self.assertIn("NSApp.terminate(nil)", SWIFT)          # 앱이 스스로 꺼지고
+        self.assertIn("/bin/kill -0", SWIFT)                    # 꺼진 걸 확인한 뒤 설치
+        self.assertNotIn("pkill -x EidisMac", SWIFT)
+
     def test_workroom_shows_repair_state(self):
         self.assertIn("🔧 이디스가 고치는 중", ROOM)
         self.assertIn("이디스가 못 고침 · ", ROOM)

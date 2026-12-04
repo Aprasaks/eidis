@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 
 /// 이디스 수리공을 부르는 쪽 (2026-12-05 DECHIVE: "오류 생기면 이제 혼자서 알아서 고쳐야지").
 /// 5분마다 작업실 보고서를 보고, 새 오류가 있으면 서버 수리공(jarvis/repair.py)에게 하나씩 맡긴다.
@@ -58,13 +59,22 @@ final class EidisRepair {
         try? fm.removeItem(at: Self.installFile)
         let script = Self.repo.appendingPathComponent("macos/scripts/install-app.sh").path
         guard fm.fileExists(atPath: script) else { return false }
+        // 2026-12-05 01:48: 예전엔 자식 스크립트가 pkill로 앱을 끄려 했는데 앱이 꺼지지 않은 채 설치가 진행됐고,
+        // 설치 스크립트가 로컬 서버만 끈 뒤 새 앱을 못 띄워 08:44까지 서버 없이 옛 앱이 돌았다.
+        // 이제는 앱이 스스로 정상 종료하고, 따로 도는 스크립트가 앱이 완전히 꺼진 걸 확인한 뒤 설치·실행한다.
+        let pid = ProcessInfo.processInfo.processIdentifier
+        let app = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications/JARVIS.app").path
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/bash")
-        p.arguments = ["-c", "sleep 3; /usr/bin/pkill -x EidisMac; sleep 1; /bin/bash \"$0\" >> \"$1\" 2>&1", script,
-                       Self.root.appendingPathComponent("install.log").path]
+        p.arguments = ["-c", """
+            for i in $(seq 1 120); do /bin/kill -0 \(pid) 2>/dev/null || break; sleep 0.5; done
+            sleep 1; /bin/bash "$0" >> "$1" 2>&1
+            sleep 5; /usr/bin/pgrep -x EidisMac >/dev/null || /usr/bin/open -a "$2"
+            """, script, Self.root.appendingPathComponent("install.log").path, app]
         p.currentDirectoryURL = Self.repo
         do { try p.run() } catch { return false }
-        NSLog("EIDIS repair: installing the new build")
+        NSLog("EIDIS repair: quitting to install the new build")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.terminate(nil) }
         return true
     }
 }

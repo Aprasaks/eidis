@@ -1199,8 +1199,15 @@ final class JarvisOverlayConversation: ObservableObject {
                                       "detailOpen": self.projectBoard.detailOpen, "roomDetail": self.browser.roomDetail,
                                       "hierarchyOpen": self.projectBoard.hierarchyOpen,
                                       "candidates": self.projectBoard.snapshot?.candidates.count ?? -1]
+            var out2 = out
+            if self.projectBoard.project == .workroom {   // 작업실 시험: 화면에 뜬 오류·고침 줄도 같이 남긴다
+                let r = EidisWorkroom.report(video: await JarvisYouTubeExperiments.request("/api/workroom").json)
+                out2["chain"] = r.chain.map(\.array)
+                out2["workers"] = r.workers.map(\.array)
+                out2["problems"] = r.problems.map(\.array)
+            }
             let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".jarvis-lab/conversation/say-test.json")
-            if let data = try? JSONSerialization.data(withJSONObject: out, options: [.prettyPrinted]) { try? data.write(to: url) }
+            if let data = try? JSONSerialization.data(withJSONObject: out2, options: [.prettyPrinted]) { try? data.write(to: url) }
         }
     }
 
