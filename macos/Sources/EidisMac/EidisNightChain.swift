@@ -78,6 +78,7 @@ final class EidisNightChain {
         if Self.mayStart(.youtube) { await startYouTubeNight() }
         if Self.morningWindow.contains(m) { morningAlarmIfDue() }
         if m < Self.chainWindow.upperBound { openWorkroomIfDue() }
+        await EidisRepair.shared.tick()          // 오류가 뜨면 이디스가 스스로 고친다 (2026-12-05)
     }
 
     // MARK: - 00:00 작업실 (2026-12-04 DECHIVE: "12시 작업이 시작되면 알아서 작업실로 들어오고")

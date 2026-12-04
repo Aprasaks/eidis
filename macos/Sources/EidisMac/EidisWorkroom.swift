@@ -71,6 +71,16 @@ enum EidisWorkroom {
             r.logTitle = number(step) + " " + step.label
             r.log = activity(step, day: day, iso: iso)
         }
+        // 이디스 수리공이 오류를 고치는 중 (2026-12-05 · EidisRepair → jarvis/repair.py)
+        let repairs = EidisRepair.repairs()
+        if let fixing = repairs.last(where: { $0["state"] as? String == "running" }) {
+            let name = fixing["name"] as? String ?? ""
+            r.now.append(Row(time: "", name: "🔧 \(name) 고치는 중", tone: .run, detail: fixing["doing"] as? String ?? "원인 찾는 중"))
+            if r.logTitle.isEmpty {
+                r.logTitle = "🔧 \(name) 오류 고치는 중"
+                r.log = ["작업실 문구: " + short(fixing["detail"] as? String ?? "", 90), "지금: " + (fixing["doing"] as? String ?? "원인 찾는 중")]
+            }
+        }
 
         // ── 밤 사슬 (그날 00:00 ~ 06:00)
         r.chain.append(wikiPublishRow(day: day, minute: minute))
@@ -108,6 +118,7 @@ enum EidisWorkroom {
 
         // ── 고친 오류 (DECHIVE: "오류 생긴 건 내가 항상 고칠 거니까 고쳐졌다고도 보여줘야지")
         applyFixes(&r, day: day)
+        applyRepairs(&r, day: day, repairs: repairs)
         r.chainDone = r.chain.filter { row in row.key != row.name && [.done, .skip, .fixed].contains(row.tone) }.count
 
         // ── 다음
@@ -430,6 +441,24 @@ enum EidisWorkroom {
         }
         r.chain = r.chain.map { fix($0, chain: true) }
         r.workers = r.workers.map { fix($0, chain: false) }
+    }
+
+    /// 아직 오류인 줄에 수리공 상황을 붙인다: 고치는 중이면 "🔧 이디스가 고치는 중", 못 고쳤으면 "이디스가 못 고침 · 원인".
+    static func applyRepairs(_ r: inout Report, day: String, repairs: [[String: Any]]) {
+        guard !repairs.isEmpty else { return }
+        func mark(_ row: Row) -> Row {
+            guard row.tone == .fail,
+                  let j = repairs.last(where: { ($0["name"] as? String) == row.key && ($0["day"] as? String) == day }) else { return row }
+            var out = row
+            switch j["state"] as? String {
+            case "running": out.detail = "🔧 이디스가 고치는 중 — 원래: " + row.detail
+            case "failed": out.detail = "이디스가 못 고침 · " + (j["cause"] as? String ?? "") + " — 원래: " + row.detail
+            default: break
+            }
+            return out
+        }
+        r.chain = r.chain.map(mark)
+        r.workers = r.workers.map(mark)
     }
 
     private static func knowledgeStaged(_ code: String) -> Bool {

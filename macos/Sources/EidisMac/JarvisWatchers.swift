@@ -134,7 +134,7 @@ final class JarvisWatchers {
             let area = item["area"] as? String
             JarvisCompletionNotices.shared.announce(agent: "EIDIS", text: text,
                                                     pushTitle: area == "radio" ? "📻 EIDIS · 라디오"
-                                                        : area == "naver" ? "📝 EIDIS · 블로그" : "▶️ EIDIS · 유튜브")
+                                                        : area == "naver" ? "📝 EIDIS · 블로그" : area == "repair" ? "🔧 EIDIS · 수리" : "▶️ EIDIS · 유튜브")
         }
     }
 }

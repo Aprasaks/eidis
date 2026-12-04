@@ -28,6 +28,7 @@ from .youtube_judge import YouTubeTitleJudge
 from .youtube_night import YouTubeNight
 from .radio import RadioDesk
 from .workroom import Workroom
+from .repair import Repairer
 from .naver_blog import NaverBlogLog
 from . import notices
 
@@ -128,6 +129,8 @@ class JarvisHandler(BaseHTTPRequestHandler):
             return self._json(200, notices.since(after))
         if path == "/api/workroom":
             return self._json(200, self.server.workroom.status())
+        if path == "/api/workroom/repair":
+            return self._json(200, self.server.repairer.status())
         if path == "/api/radio":
             return self._json(200, self.server.radio.status())
         if path == "/api/youtube/oauth/callback":
@@ -289,7 +292,7 @@ class JarvisHandler(BaseHTTPRequestHandler):
                          "/api/youtube/connect", "/api/youtube/collect", "/api/youtube/proposer/run", "/api/youtube/judge/run",
                          "/api/youtube/night/run", "/api/thinking/context",
                          "/api/radio/idea", "/api/radio/board", "/api/radio/recommend", "/api/radio/choose",
-                         "/api/workroom/radio", "/api/workroom/cancel",
+                         "/api/workroom/radio", "/api/workroom/cancel", "/api/workroom/repair",
                          "/api/youtube/experiments/propose", "/api/youtube/experiments/apply",
                          "/api/youtube/experiments/revert", "/api/youtube/experiments/reject",
                          "/api/calendar/create", "/api/calendar/update", "/api/calendar/delete",
@@ -331,6 +334,13 @@ class JarvisHandler(BaseHTTPRequestHandler):
                 return self._json(200, {"started": started})
             if path == "/api/workroom/radio":
                 raise ValueError("라디오 대본·영상은 이제 Claude 앱에서 DECHIVE와 직접 만들어요. 이디스는 분석만 해요.")
+            if path == "/api/workroom/repair":
+                # 2026-12-05: 작업실에 뜬 오류를 이디스가 claude -p로 스스로 고친다 (jarvis/repair.py)
+                if set(data) - {"name", "detail", "day", "time"}:
+                    raise ValueError("name, detail, day, time만 보낼 수 있습니다.")
+                job = self.server.repairer.start(data.get("name"), data.get("detail"), str(data.get("day", "")),
+                                                 str(data.get("time", "")))
+                return self._json(200, {"started": True, "id": job["id"]})
             if path == "/api/workroom/cancel":
                 if data:
                     raise ValueError("보낼 값이 없습니다.")
@@ -636,6 +646,7 @@ def make_server(host: str = "127.0.0.1", port: int = 8765, db_path: Path | None 
     server.youtube_judge = YouTubeTitleJudge(server.youtube_experiments, server.youtube_proposer, server.youtube_collector)
     server.youtube_proposer.after_run = server.youtube_judge.start
     server.workroom = Workroom()
+    server.repairer = Repairer()
     server.naver_blog = NaverBlogLog()
     server.radio = RadioDesk(server.youtube_proposer, server.youtube_collector)
     server.youtube_night = YouTubeNight(server.youtube_collector, server.youtube_judge,

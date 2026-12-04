@@ -1,0 +1,94 @@
+"""이디스 수리공 (2026-12-05 DECHIVE: "오류 생기면 이제 혼자서 알아서 고쳐야지")."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from jarvis import repair
+
+ROOT = Path(__file__).resolve().parent.parent
+SWIFT = (ROOT / "macos/Sources/EidisMac/EidisRepair.swift").read_text(encoding="utf-8")
+ROOM = (ROOT / "macos/Sources/EidisMac/EidisWorkroom.swift").read_text(encoding="utf-8")
+CHAIN = (ROOT / "macos/Sources/EidisMac/EidisNightChain.swift").read_text(encoding="utf-8")
+
+
+class RepairBrief(unittest.TestCase):
+    def test_brief_says_what_to_do_and_not(self):
+        text = repair.brief("Knowledge", "검토 등록 실패 · Scheduled topic identity mismatch", "20261205", "00:27")
+        self.assertIn("Scheduled topic identity mismatch", text)
+        self.assertIn("knowledge-pilot/runs", text)
+        self.assertIn("REPAIR.json", text)
+        self.assertIn("설치는 하지 마세요", text)
+        self.assertIn("게시·발행·업로드·삭제", text)
+        self.assertIn("git add <파일>", text)
+
+    def test_tools_stay_narrow(self):
+        self.assertNotIn("Edit", repair.TOOLS)
+        self.assertIn("Bash(rm:*)", repair.BLOCKED)
+        self.assertIn("Bash(curl:*)", repair.BLOCKED)
+        self.assertIn("WebFetch", repair.BLOCKED)
+
+
+class RepairFinish(unittest.TestCase):
+    def _job(self, root: Path) -> dict:
+        folder = root / "repairs" / "x"
+        folder.mkdir(parents=True)
+        return {"id": "x", "day": "20261205", "name": "Knowledge", "detail": "d", "folder": str(folder),
+                "state": "running", "at": "2026-12-05T00:00:00Z"}
+
+    def test_fixed_marks_workroom_and_install(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(repair.notices, "post") as post:
+            root = Path(tmp)
+            r = repair.Repairer(root)
+            job = self._job(root)
+            r.current = job
+            (Path(job["folder"]) / "REPAIR.json").write_text(json.dumps(
+                {"fixed": True, "cause": "오타", "note": "카탈로그 값으로 (abc1234)", "needs_install": True}), encoding="utf-8")
+            r._finish(job, {"result": "고쳤어요"})
+            fixes = json.loads((root / "fixes.json").read_text(encoding="utf-8"))
+            self.assertEqual(fixes[-1]["name"], "Knowledge")
+            self.assertIn("이디스가 고침", fixes[-1]["note"])
+            self.assertTrue((root / "install-pending.json").exists())
+            self.assertEqual(r.history()[-1]["state"], "fixed")
+            self.assertIsNone(r.current)
+            self.assertIn("고쳤어요", post.call_args[0][1])
+
+    def test_unfixed_leaves_it_for_dechive(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(repair.notices, "post") as post:
+            root = Path(tmp)
+            r = repair.Repairer(root)
+            job = self._job(root)
+            (Path(job["folder"]) / "REPAIR.json").write_text(json.dumps({"fixed": False, "cause": "원인 불명"}), encoding="utf-8")
+            r._finish(job, None)
+            self.assertFalse((root / "fixes.json").exists())
+            self.assertFalse((root / "install-pending.json").exists())
+            self.assertEqual(r.history()[-1]["state"], "failed")
+            self.assertIn("못 고쳤어요", post.call_args[0][1])
+
+    def test_start_refuses_bad_input_and_second_job(self):
+        r = repair.Repairer(Path(tempfile.mkdtemp()))
+        with self.assertRaises(ValueError):
+            r.start("", "x", "20261205")
+        r.current = {"id": "busy"}
+        with self.assertRaises(ValueError):
+            r.start("Knowledge", "x", "20261205")
+
+
+class RepairApp(unittest.TestCase):
+    def test_app_sends_new_errors_once_and_waits_for_quiet(self):
+        self.assertIn('"/api/workroom/repair"', SWIFT)
+        self.assertIn("guard r.now.isEmpty else { seenBefore = []; return }", SWIFT)
+        self.assertIn('"eidis.repair.tried.\\(day).\\(p.key)"', SWIFT)
+        self.assertIn("await EidisRepair.shared.tick()", CHAIN)
+        self.assertIn("for p in r.problems where previous.contains(p.key)", SWIFT)   # 5분 뒤에도 남은 오류만
+        self.assertIn("private var lastCheck = Date()", SWIFT)                       # 켜자마자는 안 본다
+
+    def test_workroom_shows_repair_state(self):
+        self.assertIn("🔧 이디스가 고치는 중", ROOM)
+        self.assertIn("이디스가 못 고침 · ", ROOM)
+        self.assertIn("applyRepairs(&r, day: day, repairs: repairs)", ROOM)
+
+
+if __name__ == "__main__":
+    unittest.main()
