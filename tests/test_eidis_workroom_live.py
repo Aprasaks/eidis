@@ -57,6 +57,11 @@ class WorkroomLive(unittest.TestCase):
         self.assertIn('class="bub fixed"', HTML)
         self.assertIn("고쳤어요", HTML)
 
+    def test_escape_returns_home_next_time(self):
+        overlay = (ROOT / "macos/Sources/EidisMac/JarvisFullscreenOverlay.swift").read_text(encoding="utf-8")
+        self.assertIn("dialogue.map(resetToHome)", overlay)
+        self.assertIn("JarvisProjectBoard.shared.hide()", overlay)
+
     def test_room_draws_workroom(self):
         self.assertIn('d.kind === "workroom"', HTML)
         self.assertIn("function renderWorkroomDash(d)", HTML)

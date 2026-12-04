@@ -1322,6 +1322,16 @@ final class JarvisFullscreenOverlay: ObservableObject {
         dismiss()
     }
 
+    /// 2026-12-04 DECHIVE: "화면 끄고 다시 키면 항상 첫 화면으로 돌아가게."
+    /// Esc로 끌 때 떠 있던 보드(작업실 등)·패널을 다 닫아 둔다. 미니로 이어지는 대화도 다음에 켜면 첫 화면이다.
+    private func resetToHome(_ dialogue: JarvisOverlayConversation) {
+        JarvisProjectBoard.shared.hide()
+        if dialogue.browser.isVisible || dialogue.browser.roomDetail { _ = dialogue.browser.hide() }
+        if dialogue.dashboard.isVisible { _ = dialogue.dashboard.hide() }
+        if dialogue.vault.isVisible { _ = dialogue.vault.hide() }
+        _ = dialogue.liveDashboard.hide()
+    }
+
     func dismiss() {
         guard let window = panel else { return }
         closeDetachedChat()
@@ -1332,6 +1342,7 @@ final class JarvisFullscreenOverlay: ObservableObject {
         // Highest priority: stop audio and cancel outstanding greeting requests.
         greetingTask?.cancel()
         greetingTask = nil
+        dialogue.map(resetToHome)
         dialogue?.cancel()
         dialogue = nil
         ElevenLabsVoiceService.shared.stopSpeakingNow()
