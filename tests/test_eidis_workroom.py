@@ -103,7 +103,7 @@ class WorkroomTest(unittest.TestCase):
         self.assertIn("JarvisWorkroomIntent.parse(prompt)", conv)       # 예전 "작업실"(관제실)보다 먼저
         self.assertIn("JarvisWorkroomIntent.parse(command) != nil", conv)   # 라우터가 바꾸지 않게
         board = (ROOT / "macos/Sources/EidisMac/JarvisProjectBoardWorkroom.swift").read_text(encoding="utf-8")
-        for must in ('"영상작업실"', '"/api/workroom/radio"', '"/api/workroom/cancel"'):
+        for must in ('"작업실"', '"/api/workroom/radio"', '"/api/workroom/cancel"'):
             self.assertIn(must, board)
         watch = (ROOT / "macos/Sources/EidisMac/JarvisWatchers.swift").read_text(encoding="utf-8")
         self.assertIn("project == .workroom", watch)

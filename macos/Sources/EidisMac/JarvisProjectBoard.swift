@@ -16,7 +16,7 @@ enum JarvisProject: String, CaseIterable {
         case .wiki: "DECHIVE.WIKI"
         case .youtube: "DECHIVE YOUTUBE"
         case .radio: "DECHIVE AI RADIO"
-        case .workroom: "EIDIS 영상 작업실"
+        case .workroom: "EIDIS 작업실"
         }
     }
     /// 소리 내어 말할 이름
@@ -29,7 +29,7 @@ enum JarvisProject: String, CaseIterable {
         case .wiki: "데카이브 위키"
         case .youtube: "유튜브"
         case .radio: "라디오"
-        case .workroom: "영상 작업실"
+        case .workroom: "작업실"
         }
     }
     var url: String {
@@ -146,13 +146,27 @@ final class JarvisProjectBoard: ObservableObject {
         var youtube: [String: Any]?          // 유튜브 상세 대시보드 재료 (28일 흐름·유입·영상 성적·이탈 그래프)
         var radio: [String: Any]?            // 라디오 상세 대시보드 재료 (오늘 후보 3개 · 메모 창고 · 대본 초안)
         var chips: [[String]] = []           // 하늘 보드 숫자 아래 작은 칸 [이름, 값] (위키 분야별 수)
+        var workroom: [String: Any]?         // 작업실 상세 (EidisWorkroom.detailPayload)
     }
 
     @Published private(set) var project: JarvisProject?
     @Published private(set) var snapshot: Snapshot?
     var visible: Bool { project != nil }
 
-    func hide() { project = nil; snapshot = nil; receded = false; detailOpen = false; hierarchyOpen = false }
+    func hide() { project = nil; snapshot = nil; receded = false; detailOpen = false; hierarchyOpen = false; live?.cancel(); live = nil }
+
+    /// 작업실이 떠 있는 동안 5초마다 다시 읽는다 (실시간). 다른 보드로 바뀌거나 닫으면 멈춘다.
+    private var live: Task<Void, Never>?
+    private func startLive() {
+        live?.cancel()
+        live = Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                guard let self, self.project == .workroom else { return }
+                await self.reload()
+            }
+        }
+    }
 
     /// 위키 "상태 보여 줘": 방 위에 지식 계층(세포 지도)을 띄운다. 그동안 하늘 보드는 뒤로 물러난다.
     @Published var hierarchyOpen = false
@@ -165,6 +179,7 @@ final class JarvisProjectBoard: ObservableObject {
         let snap = await Self.collect(p)
         guard project == p else { return "" }
         snapshot = snap
+        if p == .workroom { startLive() } else { live?.cancel(); live = nil }
         return snap.spoken
     }
 
@@ -508,7 +523,7 @@ final class JarvisProjectBoard: ObservableObject {
     @Published var detailOpen = false { didSet { if !detailOpen { ytExp = nil } } }
     /// 유튜브 "제목 실험 보여 줘" → 상세 대시보드 자리에 실험 화면 (JarvisYouTubeExperiments.payload)
     @Published var ytExp: [String: Any]?
-    var hasDashboard: Bool { snapshot?.stats != nil || snapshot?.letter != nil || snapshot?.wiki != nil || snapshot?.youtube != nil || snapshot?.radio != nil }
+    var hasDashboard: Bool { snapshot?.stats != nil || snapshot?.letter != nil || snapshot?.wiki != nil || snapshot?.youtube != nil || snapshot?.radio != nil || snapshot?.workroom != nil }
 
     func refreshCandidates() {
         guard snapshot != nil else { return }
@@ -522,6 +537,7 @@ final class JarvisProjectBoard: ObservableObject {
         if project == .letter, var d = snapshot?.letter { d["say"] = snapshot?.say ?? ""; return d }
         if project == .wiki, let d = snapshot?.wiki { return d }
         if project == .radio, let d = snapshot?.radio { return d }
+        if project == .workroom, let d = snapshot?.workroom { return d }
         if project == .youtube, let e = ytExp { return e }
         if project == .youtube, var d = snapshot?.youtube { d["say"] = snapshot?.say ?? ""; return d }
         guard let project, let snapshot, let k = snapshot.stats else { return nil }
@@ -557,6 +573,7 @@ final class JarvisProjectBoard: ObservableObject {
         if project == .wiki { return wikiDetailSpoken() }
         if project == .youtube { return youtubeDetailSpoken() }
         if project == .radio { return radioDetailSpoken() }
+        if project == .workroom { return "" }     // 작업실은 열 때 이미 말했다
         if project == .letter, let d = snapshot?.letter {
             let subs = (d["subscribers"] as? [[String]])?.count ?? 0
             let today = d["todayCount"] as? Int ?? 0

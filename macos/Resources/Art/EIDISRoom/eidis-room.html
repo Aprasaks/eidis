@@ -205,6 +205,34 @@
   #dash.youtube .body { grid-template-columns: 420px 1fr 440px; }
   /* 주식: 내 S&P500 적립 · 한미 TOP10 · 이디스 해설 */
   #dash.stocks .body { grid-template-columns: 520px 1fr 520px; }
+  /* 2026-12-04 EIDIS 작업실: 이디스가 하는 일 전부 (지금 · 밤 사슬 · 예약 · 승인 대기 · 늘 도는 일 · 문제) */
+  #dash.workroom .body { grid-template-columns: 470px 1fr 450px; }
+  #dash .wk div.r { display: grid; grid-template-columns: 74px 26px 150px 1fr; align-items: baseline; padding: 6px 0; font-size: 21px; border-top: 1px solid rgba(255,255,255,.1); }
+  #dash .wk div.r:first-child { border-top: 0; }
+  #dash .wk .tm { opacity: .6; font-size: 19px; font-variant-numeric: tabular-nums; }
+  #dash .wk .nm { white-space: nowrap; }
+  #dash .wk .dt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .85; }
+  #dash .wk .st { font-size: 18px; text-align: center; }
+  #dash .wk .wait, #dash .wk .skip { opacity: .5; }
+  #dash .wk .r.wait .dt, #dash .wk .r.skip .dt, #dash .wk .r.skip .nm { opacity: .55; }
+  #dash .wk .r.fail .dt { color: rgb(var(--warn)); opacity: 1; }
+  #dash .wk .r.run { background: rgba(255,255,255,.07); border-radius: 10px; }
+  #dash .st.done { color: rgb(var(--good)); } #dash .st.fail { color: rgb(var(--warn)); }
+  #dash .st.run { color: rgb(var(--good)); animation: wkpulse 1.4s ease-in-out infinite; }
+  @keyframes wkpulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+  #dash .live { padding: 12px 16px 13px; border-radius: 16px; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(150,226,170,.45); margin-bottom: 10px; }
+  #dash .live .tt { font-size: 26px; display: flex; justify-content: space-between; gap: 10px; }
+  #dash .live .tt i { font-style: normal; font-size: 19px; opacity: .65; }
+  #dash .live .tt b { font-weight: normal; color: rgb(var(--good)); animation: wkpulse 1.4s ease-in-out infinite; margin-right: 8px; }
+  #dash .live .dt { font-size: 20px; opacity: .85; margin-top: 3px; word-break: keep-all; }
+  #dash .appr { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  #dash .appr div { text-align: center; padding: 8px 0 9px; border-radius: 14px; background: rgba(255,255,255,.07); }
+  #dash .appr div.on { background: rgba(255, 190, 110, .16); box-shadow: inset 0 0 0 1px rgba(255, 190, 110, .5); }
+  #dash .appr b { display: block; font-weight: normal; font-size: 34px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  #dash .appr span { font-size: 18px; opacity: .75; }
+  #dash .wk.small div.r { grid-template-columns: 26px 170px 1fr 92px; font-size: 20px; padding: 5px 0; }
+  #dash .wk.small .tm { text-align: right; }
+  #dash .nextl { font-size: 22px; margin-top: 6px; color: rgb(var(--good)); }
   #dash .sav svg { display: block; width: 100%; height: 300px; overflow: visible; }
   #dash .sav text { fill: #fff; font-family: "OnglippDaelong", sans-serif; }
   #dash .legend { font-size: 19px; opacity: .75; margin-top: 6px; }
@@ -870,7 +898,40 @@ void main() {
       + `</div></div></div><div class="foot">${esc(d.foot || "")}</div>`;
     dashEl.innerHTML = h;
   }
+  // 2026-12-04 EIDIS 작업실 (EidisWorkroom.detailPayload) — 5초마다 새 내용이 온다
+  function renderWorkroomDash(d) {
+    let i = 0;
+    const mark = { run: "●", done: "✓", fail: "✗", wait: "○", skip: "–" };
+    const tone = (t) => t ? ` class="${t}"` : "";
+    const row = ([tm, nm, st, dt]) => `<div class="r ${st}"><span class="tm">${esc(tm)}</span><span class="st ${st}">${mark[st] || ""}</span><span class="nm">${esc(nm)}</span><span class="dt" title="${esc(dt)}">${esc(dt)}</span></div>`;
+    const small = ([tm, nm, st, dt]) => `<div class="r ${st}"><span class="st ${st}">${mark[st] || ""}</span><span class="nm">${esc(nm)}</span><span class="dt" title="${esc(dt)}">${esc(dt)}</span><span class="tm">${esc(tm)}</span></div>`;
+    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)} · 실시간 · ${esc(d.when)}</div><div class="say">${esc(d.say || "")}</div></div><div class="kpis">`
+      + (d.kpis || []).map(([l, v, sub, t]) => `<div class="kpi"><b${tone(t === "warn" ? "down" : t)}>${esc(v)}</b><span>${esc(l)}</span><i>${esc(sub)}</i></div>`).join("")
+      + `</div></div><div class="body">`;
+    // 1열: 지금 · 오늘 밤 예약
+    const now = d.now || [];
+    h += `<div><div class="sec" style="--i:${i++}"><h3>지금 <small>${now.length ? now.length + "개 도는 중" : "쉬는 중"}</small></h3>`
+      + (now.length ? now.map(([tm, nm, , dt]) => `<div class="live"><div class="tt"><span><b>●</b>${esc(nm)}</span><i>${esc(tm)}</i></div>${dt ? `<div class="dt">${esc(dt)}</div>` : ""}</div>`).join("")
+          : `<div class="none">지금 도는 일은 없어요</div>`)
+      + `<div class="nextl">${esc(d.next || "")}</div></div>`
+      + `<div class="sec" style="--i:${i++}"><h3>오늘 밤 예약</h3><div class="wk small">${(d.tonight || []).map(small).join("")}</div></div></div>`;
+    // 2열: 밤 사슬
+    const chain = d.chain || [];
+    const done = chain.filter(([, , st]) => st === "done").length;
+    h += `<div><div class="sec" style="--i:${i++}"><h3>${esc(d.chainTitle || "밤 사슬")} <small>00:00 발행 → ①~⑧ → 06:00</small></h3><div class="wk">${chain.map(row).join("")}</div></div></div>`;
+    // 3열: 승인 대기 · 늘 도는 일 · 문제
+    const probs = d.problems || [];
+    h += `<div><div class="sec" style="--i:${i++}"><h3>승인 대기 <small>폰 승인 탭</small></h3><div class="appr">`
+      + (d.approvals || []).map(([nm, n]) => `<div class="${+n > 0 ? "on" : ""}"><b>${esc(n)}</b><span>${esc(nm)}</span></div>`).join("") + `</div></div>`
+      + `<div class="sec" style="--i:${i++}"><h3>늘 도는 일 <small>마지막으로 돈 때</small></h3><div class="wk small">${(d.workers || []).map(small).join("")}</div></div>`
+      + `<div class="sec" style="--i:${i++}"><h3>문제 <small class="${probs.length ? "down" : "up"}">${probs.length ? probs.length + "건" : "없음"}</small></h3>`
+      + (probs.length ? `<div class="wk small">${probs.map(small).join("")}</div>` : `<div class="none">오류 없이 돌고 있어요</div>`) + `</div></div>`;
+    h += `</div>`;
+    dashEl.innerHTML = h;
+  }
   function renderDash(d) {
+    dashEl.classList.toggle("workroom", d.kind === "workroom");
+    if (d.kind === "workroom") { dashEl.classList.remove("letter", "youtube", "wiki", "ytexp", "radio", "stocks"); return renderWorkroomDash(d); }
     dashEl.classList.toggle("stocks", d.kind === "stocks");
     if (d.kind === "stocks") { dashEl.classList.remove("letter", "youtube", "wiki", "ytexp", "radio"); return renderStockDash(d); }
     dashEl.classList.toggle("wiki", d.kind === "wiki");
