@@ -314,7 +314,12 @@
   #dash .exp .res i { display: block; font-style: normal; font-size: 15px; opacity: .55; }
   /* 2026-12-03 라디오 상세: 왼쪽 오늘 후보 3개 (번호 · 제목 · 첫 문장 · 풀 각도) | 오른쪽 대본 초안 앞부분 + 메모 창고 */
   /* 2026-12-04 SNS 상세: 왼쪽 팔로워 흐름 + 제작→게시 흐름 | 가운데 최근 스레드·인스타 | 오른쪽 제작 기록·메모 */
-  #dash.sns .body { grid-template-columns: 430px 1fr 440px; }
+  /* 칸마다 유리 안에서 끝난다 (머리말 아래 남은 높이만 쓴다). 넘치면 아래를 흐리게 하고 "스크롤 내려 줘"로 세 칸을 함께 넘긴다 */
+  #dash.sns { display: flex; flex-direction: column; padding-bottom: 40px; }
+  #dash.sns .body { grid-template-columns: 430px 1fr 440px; grid-template-rows: minmax(0, 1fr); flex: 1; height: auto; min-height: 0; }
+  #dash.sns .body > div { height: 100%; min-height: 0; overflow: hidden; }
+  #dash.sns .body > div.more { -webkit-mask-image: linear-gradient(#000 86%, transparent); mask-image: linear-gradient(#000 86%, transparent); }
+  #dash.sns .hint { position: absolute; right: 40px; bottom: 12px; font-size: 16px; opacity: .7; color: rgb(var(--good)); }
   #dash.sns .flow svg { height: 300px; }
   #dash .gro svg { display: block; width: 100%; height: 150px; overflow: visible; }
   #dash .gro text { fill: #fff; font-family: "OnglippDaelong", sans-serif; }
@@ -323,6 +328,7 @@
   #dash .posts .c { opacity: .6; font-size: 17px; font-variant-numeric: tabular-nums; }
   #dash .posts .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #dash .posts .v { text-align: right; font-variant-numeric: tabular-nums; }
+  #dash .posts div.none { display: block; }
   #dash .posts .m { grid-column: 2 / 4; font-size: 15px; opacity: .6; margin-top: -2px; }
   #dash .posts .m b { font-weight: normal; padding: 0 8px 1px; border-radius: 8px; margin-left: 6px; background: rgba(150,226,170,.16); box-shadow: inset 0 0 0 1px rgba(150,226,170,.5); }
   #dash .posts .m b.down { background: rgba(255,190,110,.14); box-shadow: inset 0 0 0 1px rgba(255,190,110,.5); color: rgb(var(--warn)); }
@@ -1054,8 +1060,24 @@ void main() {
       + (runs.length ? runs.map(([day, t, st, m, tn]) => `<div><span class="c">${esc(day)}</span><span class="t">${esc(t)}</span><span class="s${tn ? " " + tn : ""}">${esc(st)}</span><span class="m">${esc(m)}</span></div>`).join("")
                      : `<div class="none">기록이 없어요</div>`) + `</div>`
       + `<div class="sec notes" style="--i:${i++}"><h3>이디스 메모</h3>${(d.notes || []).map((n) => `<p>${esc(n)}</p>`).join("") || `<p>특이사항 없어요</p>`}</div></div>`;
-    dashEl.innerHTML = h + `</div><div class="foot">${esc(d.foot || "")}</div>`;
+    dashEl.innerHTML = h + `</div><div class="foot">${esc(d.foot || "")}</div><div class="hint"></div>`;
+    // 말로 스크롤: d.scroll 한 번에 칸 높이의 절반씩. 다시 그려도 이전 자리에서 부드럽게 이어 간다.
+    const cols = [...dashEl.querySelectorAll(".body > div")];
+    let anyMore = false;
+    cols.forEach((col, k) => {
+      const max = Math.max(0, col.scrollHeight - col.clientHeight);
+      const to = Math.min(max, (d.scroll || 0) * col.clientHeight * .5);
+      col.scrollTop = snsScrollTops[k] || 0;
+      col.scrollTo({ top: to, behavior: "smooth" });
+      snsScrollTops[k] = to;
+      const more = max > 2 && to < max - 2;
+      col.classList.toggle("more", more);
+      anyMore = anyMore || more;
+    });
+    const hint = dashEl.querySelector(".hint");
+    if (hint) hint.textContent = anyMore ? "↓ 더 있어요 · “스크롤 내려 줘”" : ((d.scroll || 0) > 0 ? "“맨 위로” 하면 처음으로" : "");
   }
+  let snsScrollTops = [];
   function renderDash(d) {
     dashEl.classList.toggle("sns", d.kind === "sns");
     if (d.kind === "sns") { dashEl.classList.remove("letter", "youtube", "wiki", "ytexp", "radio", "stocks", "workroom"); return renderSnsDash(d); }

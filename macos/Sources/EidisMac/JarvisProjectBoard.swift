@@ -531,7 +531,9 @@ final class JarvisProjectBoard: ObservableObject {
     // MARK: 상세 대시보드 (2026-12-03 DECHIVE: "상세정보 보여줘" → 화면 거의 전체에 투명 대시보드)
 
     /// 하늘 보드가 떠 있을 때 "상세정보 보여 줘" → 이디스가 직접 그린 투명 대시보드. 재료가 없는 보드는 예전처럼 사이트를 연다.
-    @Published var detailOpen = false { didSet { if !detailOpen { ytExp = nil } } }
+    @Published var detailOpen = false { didSet { if !detailOpen { ytExp = nil; snsScroll = 0 } } }
+    /// SNS 상세: "스크롤 내려 줘" 몇 번 했는지 (방 유리는 마우스를 받지 않아서 말로 내린다)
+    @Published var snsScroll = 0
     /// 유튜브 "제목 실험 보여 줘" → 상세 대시보드 자리에 실험 화면 (JarvisYouTubeExperiments.payload)
     @Published var ytExp: [String: Any]?
     var hasDashboard: Bool { snapshot?.stats != nil || snapshot?.letter != nil || snapshot?.wiki != nil || snapshot?.youtube != nil || snapshot?.radio != nil || snapshot?.workroom != nil || snapshot?.sns != nil }
@@ -549,7 +551,7 @@ final class JarvisProjectBoard: ObservableObject {
         if project == .wiki, let d = snapshot?.wiki { return d }
         if project == .radio, let d = snapshot?.radio { return d }
         if project == .workroom, let d = snapshot?.workroom { return d }
-        if project == .sns, var d = snapshot?.sns { d["say"] = snapshot?.say ?? ""; return d }
+        if project == .sns, var d = snapshot?.sns { d["say"] = snapshot?.say ?? ""; d["scroll"] = snsScroll; return d }
         if project == .youtube, let e = ytExp { return e }
         if project == .youtube, var d = snapshot?.youtube { d["say"] = snapshot?.say ?? ""; return d }
         guard let project, let snapshot, let k = snapshot.stats else { return nil }

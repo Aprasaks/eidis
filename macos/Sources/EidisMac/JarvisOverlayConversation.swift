@@ -1175,7 +1175,7 @@ final class JarvisOverlayConversation: ObservableObject {
         "sayYouTube": "유튜브 보여줘", "sayExp": "제목 실험 보여 줘", "sayDown": "스크롤 내려 줘", "sayUp": "위로 올려 줘", "sayPropose": "제목 제안해 줘",
         "sayRadio": "라디오 보여 줘", "sayRadioAgain": "추천 다시 해 줘", "sayWork": "영상 작업실 보여 줘",
         "sayCloseAll": "대시보드 전부 닫아", "sayDetailClose": "상세정보 닫아", "sayStopListening": "듣기 꺼줘",
-        "saySNS": "SNS 열어줘", "sayInsta": "인스타 어때"
+        "saySNS": "SNS 열어줘", "sayInsta": "인스타 어때", "saySNSDown": "스크롤 내려 줘", "saySNSTop": "맨 위로 올려 줘"
     ]
     private func runTestPhrase(_ name: String, _ phrase: String) {
         if isListening { pauseMicrophone() }
@@ -1466,6 +1466,14 @@ final class JarvisOverlayConversation: ObservableObject {
                let exp = JarvisYouTubeExpIntent.parse(prompt, expOpen: projectBoard.ytExp != nil && projectBoard.detailOpen) {
                 return await answerYouTubeExperiment(exp)
             }
+            // 2026-12-04 SNS 상세: 유리가 마우스를 받지 않으니 "스크롤 내려 줘"·"위로 올려 줘"·"맨 위로"로 세 칸을 함께 넘긴다
+            if projectBoard.project == .sns, projectBoard.detailOpen, let step = JarvisProjectBoard.snsScrollStep(prompt) {
+                let now = projectBoard.snsScroll
+                let next = step == Int.min ? 0 : min(6, max(0, now + step))
+                if next == now { return step > 0 ? "DECHIVE, 맨 아래예요." : "DECHIVE, 맨 위예요." }
+                projectBoard.snsScroll = next
+                return next > now ? "DECHIVE, 내렸어요." : (next == 0 ? "DECHIVE, 맨 위로 올렸어요." : "DECHIVE, 올렸어요.")
+            }
             // 2026-12-03 라디오 보드: "두 번째로 하자" → 대본 초안, "추천 다시 해 줘", "대본 열어 줘"
             if projectBoard.project == .radio, let radio = JarvisRadioIntent.parse(prompt, radioOpen: true) {
                 return await answerRadio(radio)
@@ -1525,6 +1533,7 @@ final class JarvisOverlayConversation: ObservableObject {
         if projectBoard.visible, JarvisProjectDetailIntent.parse(command) != nil
             || (projectBoard.project == .youtube && JarvisYouTubeExpIntent.parse(command, expOpen: projectBoard.ytExp != nil) != nil)
             || (projectBoard.project == .radio && JarvisRadioIntent.parse(command, radioOpen: true) != nil)
+            || (projectBoard.project == .sns && projectBoard.detailOpen && JarvisProjectBoard.snsScrollStep(command) != nil)
             || JarvisWorkroomIntent.parse(command) != nil
             || JarvisTopicApprovalIntent.parse(command, pending: projectBoard.snapshot?.candidates.count ?? 0) != nil
             || JarvisRoomFocusIntent.parse(command) != nil || Self.isGenericPanelClose(command) { return nil }

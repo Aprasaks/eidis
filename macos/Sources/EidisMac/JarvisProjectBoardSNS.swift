@@ -70,7 +70,7 @@ extension JarvisProjectBoard {
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
 
-    struct SNSPost {
+    struct SNSPost: Codable {
         let date: Date?
         let text: String
         let link: String
@@ -182,7 +182,21 @@ extension JarvisProjectBoard {
         async let igAPI = instagramRecent()
         let runs = snsRuns()
         let growth = snsGrowth()
-        let th = await thAPI, ig = await igAPI
+        var th = await thAPI, ig = await igAPI
+        // API가 잠깐 안 읽히면(연달아 열었을 때 등) 마지막으로 읽은 숫자를 시각과 함께 쓴다. 빈 보드는 띄우지 않는다.
+        var cache = SNSCache.load()
+        var stale: [String] = []
+        if let t = th, !t.posts.isEmpty, t.posts.contains(where: { $0.views != nil }) {
+            cache.threads = t.posts; cache.thFollowers = t.followers; cache.thAt = Date()
+        } else if let posts = cache.threads, let at = cache.thAt {
+            th = (posts, cache.thFollowers); stale.append("스레드 " + SNSCache.clock(at))
+        }
+        if let i = ig {
+            cache.instagram = i.posts; cache.igFollowers = i.followers; cache.igInsights = i.insightsOK; cache.igAt = Date()
+        } else if let posts = cache.instagram, let at = cache.igAt {
+            ig = (posts, cache.igFollowers, cache.igInsights ?? false); stale.append("인스타 " + SNSCache.clock(at))
+        }
+        cache.save()
         let seoul = TimeZone(identifier: "Asia/Seoul")!
         let md = DateFormatter(); md.timeZone = seoul; md.dateFormat = "M/d"
         let hm = DateFormatter(); hm.timeZone = seoul; hm.dateFormat = "M/d HH:mm"
@@ -307,6 +321,7 @@ extension JarvisProjectBoard {
         }
         var notes: [String] = []
         if ig != nil, ig?.insightsOK == false { notes.append("인스타 조회·도달은 토큰에 insights 권한이 없어 못 읽어요. 좋아요·댓글만 보여요.") }
+        if !stale.isEmpty { notes.insert("지금은 API가 응답하지 않아 마지막으로 읽은 숫자예요 · " + stale.joined(separator: " · "), at: 0) }
         if ig == nil { notes.append("인스타 숫자를 읽지 못했어요 (토큰 확인 필요).") }
         if th == nil { notes.append("스레드 숫자를 읽지 못했어요 (토큰 확인 필요).") }
         if let a = avg(tagged), let b = avg(untagged) { notes.append("주제 태그 붙은 스레드 평균 \(a)회 · 태그 없는 글 \(b)회 (최근 \(thPosts.count)개)") }
@@ -324,9 +339,41 @@ extension JarvisProjectBoard {
         return s
     }
 
+    /// 마지막으로 읽은 SNS 숫자 (~/.jarvis-lab/growth/sns-cache.json). 공개 게시물 숫자뿐이라 비밀 값은 없다.
+    struct SNSCache: Codable {
+        var threads: [SNSPost]?
+        var thFollowers: Int?
+        var thAt: Date?
+        var instagram: [SNSPost]?
+        var igFollowers: Int?
+        var igInsights: Bool?
+        var igAt: Date?
+
+        nonisolated static let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".jarvis-lab/growth/sns-cache.json")
+        nonisolated static func load() -> SNSCache {
+            (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(SNSCache.self, from: $0) } ?? SNSCache()
+        }
+        nonisolated func save() {
+            if let data = try? JSONEncoder().encode(self) { try? data.write(to: Self.url, options: .atomic) }
+        }
+        nonisolated static func clock(_ d: Date) -> String {
+            let f = DateFormatter(); f.timeZone = TimeZone(identifier: "Asia/Seoul"); f.dateFormat = "M/d HH:mm"
+            return f.string(from: d)
+        }
+    }
+
     nonisolated private static func timeLabelSNS() -> String {
         let f = DateFormatter(); f.locale = Locale(identifier: "ko_KR"); f.timeZone = TimeZone(identifier: "Asia/Seoul"); f.dateFormat = "M월 d일 HH:mm"
         return f.string(from: Date())
+    }
+
+    /// SNS 상세가 떠 있을 때 "스크롤 내려 줘"(+1) · "위로 올려 줘"(-1) · "맨 위로"(0으로). 번호가 붙은 말은 받지 않는다.
+    nonisolated static func snsScrollStep(_ text: String) -> Int? {
+        let t = text.lowercased().filter { !$0.isWhitespace }
+        guard ["스크롤", "내려", "올려", "아래로", "위로", "밑에", "더보여", "맨위", "처음으로"].contains(where: t.contains),
+              JarvisYouTubeExpIntent.ordinal(t) == nil else { return nil }
+        if ["맨위", "처음으로"].contains(where: t.contains) { return Int.min }
+        return ["올려", "위로"].contains(where: t.contains) ? -1 : 1
     }
 
     /// "상세정보 보여 줘" (SNS)
