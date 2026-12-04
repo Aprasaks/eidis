@@ -313,6 +313,26 @@
   #dash .exp .res { font-size: 16px; opacity: .85; font-variant-numeric: tabular-nums; text-align: right; line-height: 1.4; }
   #dash .exp .res i { display: block; font-style: normal; font-size: 15px; opacity: .55; }
   /* 2026-12-03 라디오 상세: 왼쪽 오늘 후보 3개 (번호 · 제목 · 첫 문장 · 풀 각도) | 오른쪽 대본 초안 앞부분 + 메모 창고 */
+  /* 2026-12-04 SNS 상세: 왼쪽 팔로워 흐름 + 제작→게시 흐름 | 가운데 최근 스레드·인스타 | 오른쪽 제작 기록·메모 */
+  #dash.sns .body { grid-template-columns: 430px 1fr 440px; }
+  #dash.sns .flow svg { height: 300px; }
+  #dash .gro svg { display: block; width: 100%; height: 150px; overflow: visible; }
+  #dash .gro text { fill: #fff; font-family: "OnglippDaelong", sans-serif; }
+  #dash .posts div { display: grid; grid-template-columns: 50px 1fr 62px; gap: 2px 12px; padding: 5px 0 6px; font-size: 19px; border-top: 1px solid rgba(255,255,255,.1); }
+  #dash .posts div:first-of-type { border-top: 0; }
+  #dash .posts .c { opacity: .6; font-size: 17px; font-variant-numeric: tabular-nums; }
+  #dash .posts .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #dash .posts .v { text-align: right; font-variant-numeric: tabular-nums; }
+  #dash .posts .m { grid-column: 2 / 4; font-size: 15px; opacity: .6; margin-top: -2px; }
+  #dash .posts .m b { font-weight: normal; padding: 0 8px 1px; border-radius: 8px; margin-left: 6px; background: rgba(150,226,170,.16); box-shadow: inset 0 0 0 1px rgba(150,226,170,.5); }
+  #dash .posts .m b.down { background: rgba(255,190,110,.14); box-shadow: inset 0 0 0 1px rgba(255,190,110,.5); color: rgb(var(--warn)); }
+  #dash .runs div { display: grid; grid-template-columns: 46px 1fr auto; gap: 0 10px; padding: 5px 0 6px; font-size: 19px; border-top: 1px solid rgba(255,255,255,.1); }
+  #dash .runs div:first-of-type { border-top: 0; }
+  #dash .runs .c { opacity: .6; font-size: 17px; font-variant-numeric: tabular-nums; }
+  #dash .runs .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #dash .runs .s.wait { color: rgb(var(--warn)); }
+  #dash .runs .m { grid-column: 2 / 4; font-size: 15px; opacity: .55; }
+  #dash .notes p { margin: 0 0 8px; font-size: 18px; line-height: 1.35; opacity: .8; word-break: keep-all; }
   #dash.radio { display: flex; flex-direction: column; }
   #dash.radio .body { grid-template-columns: 1fr 520px; flex: 1; height: auto; min-height: 0; }
   #dash .picks { display: flex; flex-direction: column; gap: 14px; }
@@ -1000,7 +1020,45 @@ void main() {
     if (wkFixed) fixed.filter((f) => !wkFixed.includes(f)).forEach((nm) => wkToast(nm + " 고쳤어요", "오류였던 자리가 고침으로 바뀌었어요", true));
     wkFixed = fixed;
   }
+  // 2026-12-04 SNS 상세 (@dechive.wiki 인스타·스레드)
+  function snsGrowthSVG(rows) {
+    const W = 430, H = 110;
+    if (!rows.length) return `<div class="none">성장 기록이 아직 없어요</div>`;
+    const max = Math.max(5, ...rows.map(([, a, b]) => Math.max(a, b))), n = Math.max(1, rows.length - 1);
+    const pts = (k) => rows.map((r, i) => `${(i / n * W).toFixed(1)},${(H - r[k] / max * (H - 10)).toFixed(1)}`).join(" ");
+    const lastIG = rows[rows.length - 1][1], lastTH = rows[rows.length - 1][2];
+    const lab = (r) => `${+r[0].slice(0, 2)}/${+r[0].slice(2)}`;
+    return `<svg viewBox="0 0 ${W} ${H + 30}"><line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="rgba(255,255,255,.3)"/>`
+      + `<polyline points="${pts(1)}" fill="none" stroke="rgba(255,236,206,.95)" stroke-width="3" stroke-linejoin="round"/>`
+      + `<polyline points="${pts(2)}" fill="none" stroke="rgba(150,226,170,.95)" stroke-width="3" stroke-dasharray="7 5" stroke-linejoin="round"/>`
+      + `<text x="0" y="${H + 24}" font-size="18" opacity=".65">${lab(rows[0])}</text>`
+      + `<text x="${W}" y="${H + 24}" font-size="18" opacity=".65" text-anchor="end">${lab(rows[rows.length - 1])}</text>`
+      + (max === 5 && lastIG === 0 && lastTH === 0 ? `<text x="${W / 2}" y="${H / 2}" font-size="20" text-anchor="middle" opacity=".7">아직 둘 다 0명 · ${rows.length}일 기록</text>` : "")
+      + `</svg>`;
+  }
+  function renderSnsDash(d) {
+    let i = 0;
+    const tone = (t) => t ? ` class="${t}"` : "";
+    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)} · 상세 · ${esc(d.when)}</div><div class="say">${esc(d.say || "")}</div></div><div class="kpis">`
+      + (d.kpis || []).map(([l, v, sub, t]) => `<div class="kpi"><b${tone(t)}>${esc(v)}</b><span>${esc(l)}</span><i>${esc(sub)}</i></div>`).join("")
+      + `</div></div><div class="body">`;
+    h += `<div><div class="sec gro" style="--i:${i++}"><h3>팔로워 흐름 <small><span style="color:rgb(255,236,206)">— 인스타</span> · <span class="up">- - 스레드</span></small></h3>${snsGrowthSVG(d.growth || [])}</div>`
+      + `<div class="sec flow" style="--i:${i++}"><h3>오늘 글이 올라가는 길 <small>${esc(d.flowTitle || "")}</small></h3>`
+      + ((d.flow || []).length ? flowSVG(d.flow, false) : `<div class="none">아직 만든 캐러셀이 없어요</div>`) + `</div></div>`;
+    const post = (rows, empty) => rows.length ? rows.map(([day, t, v, m, tag, tt]) => `<div><span class="c">${esc(day)}</span><span class="t">${esc(t)}</span><span class="v">${esc(v)}</span>`
+        + `<span class="m">${esc(m)}${tag ? `<b class="${tt}">${esc(tag)}</b>` : ""}</span></div>`).join("") : `<div class="none">${empty}</div>`;
+    h += `<div><div class="sec posts" style="--i:${i++}"><h3>최근 스레드 <small>조회수 · 주제 태그</small></h3>${post((d.threads || []).slice(0, 6), "스레드를 읽지 못했어요")}</div>`
+      + `<div class="sec posts" style="--i:${i++}"><h3>최근 인스타 <small>좋아요 · 댓글</small></h3>${post((d.instagram || []).slice(0, 4), "인스타를 읽지 못했어요")}</div></div>`;
+    const runs = d.runs || [];
+    h += `<div><div class="sec runs" style="--i:${i++}"><h3>제작 기록 <small>최근 ${runs.length}편</small></h3>`
+      + (runs.length ? runs.map(([day, t, st, m, tn]) => `<div><span class="c">${esc(day)}</span><span class="t">${esc(t)}</span><span class="s${tn ? " " + tn : ""}">${esc(st)}</span><span class="m">${esc(m)}</span></div>`).join("")
+                     : `<div class="none">기록이 없어요</div>`) + `</div>`
+      + `<div class="sec notes" style="--i:${i++}"><h3>이디스 메모</h3>${(d.notes || []).map((n) => `<p>${esc(n)}</p>`).join("") || `<p>특이사항 없어요</p>`}</div></div>`;
+    dashEl.innerHTML = h + `</div><div class="foot">${esc(d.foot || "")}</div>`;
+  }
   function renderDash(d) {
+    dashEl.classList.toggle("sns", d.kind === "sns");
+    if (d.kind === "sns") { dashEl.classList.remove("letter", "youtube", "wiki", "ytexp", "radio", "stocks", "workroom"); return renderSnsDash(d); }
     dashEl.classList.toggle("workroom", d.kind === "workroom");
     if (d.kind === "workroom") { dashEl.classList.remove("letter", "youtube", "wiki", "ytexp", "radio", "stocks"); return renderWorkroomDash(d); }
     dashEl.classList.toggle("stocks", d.kind === "stocks");

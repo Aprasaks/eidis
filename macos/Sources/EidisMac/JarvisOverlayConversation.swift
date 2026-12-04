@@ -1154,7 +1154,7 @@ final class JarvisOverlayConversation: ObservableObject {
         case "dash": _ = openProjectDashboard()                    // 투명 상세 대시보드 시험
         case "dashClose": _ = closeProjectDashboard()
         case "scoutTest": Task { _ = await JarvisTopicScout.shared.run(force: true); projectBoard.refreshCandidates() }   // 새 주제 찾기 시험 (후보만 쓴다)
-        case "dev", "letter", "gunsan", "tableTennis", "wiki", "youtube":   // 프로젝트 보드 시험
+        case "dev", "letter", "gunsan", "tableTennis", "wiki", "youtube", "sns":   // 프로젝트 보드 시험
             guard let p = JarvisProject(rawValue: name) else { return }
             showOnly(.project); Task { _ = await projectBoard.open(p) }
         case "close":
@@ -1174,7 +1174,8 @@ final class JarvisOverlayConversation: ObservableObject {
         "sayWiki": "위키 열어줘", "sayState": "상태 보여줘",
         "sayYouTube": "유튜브 보여줘", "sayExp": "제목 실험 보여 줘", "sayDown": "스크롤 내려 줘", "sayUp": "위로 올려 줘", "sayPropose": "제목 제안해 줘",
         "sayRadio": "라디오 보여 줘", "sayRadioAgain": "추천 다시 해 줘", "sayWork": "영상 작업실 보여 줘",
-        "sayCloseAll": "대시보드 전부 닫아", "sayDetailClose": "상세정보 닫아", "sayStopListening": "듣기 꺼줘"
+        "sayCloseAll": "대시보드 전부 닫아", "sayDetailClose": "상세정보 닫아", "sayStopListening": "듣기 꺼줘",
+        "saySNS": "SNS 열어줘", "sayInsta": "인스타 어때"
     ]
     private func runTestPhrase(_ name: String, _ phrase: String) {
         if isListening { pauseMicrophone() }
