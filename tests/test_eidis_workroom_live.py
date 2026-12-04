@@ -22,8 +22,8 @@ class WorkroomLive(unittest.TestCase):
         self.assertIn('reason.contains("실패")', ROOM)
         self.assertIn("var problems: [Row]", ROOM)
 
-    def test_live_refresh_every_5s_only_while_open(self):
-        self.assertIn("Task.sleep(for: .seconds(5))", BOARD)
+    def test_live_refresh_every_3s_only_while_open(self):
+        self.assertIn("Task.sleep(for: .seconds(3))", BOARD)
         self.assertIn("self.project == .workroom", BOARD)
         self.assertIn("live?.cancel(); live = nil", BOARD)
 
@@ -32,6 +32,20 @@ class WorkroomLive(unittest.TestCase):
         self.assertIn("openProjectDashboard()", INTENT)
         self.assertIn('"지금뭐해"', INTENT)
         self.assertIn('if project == .workroom, let d = snapshot?.workroom { return d }', BOARD)
+
+    def test_opens_itself_at_midnight(self):
+        chain = (SRC / "EidisNightChain.swift").read_text(encoding="utf-8")
+        self.assertIn("if m < Self.chainWindow.upperBound { openWorkroomIfDue() }", chain)
+        self.assertIn('"eidis.workroom.autoOpened."', chain)
+        self.assertIn("board.detailOpen = true", chain)
+
+    def test_live_log_and_error_pins(self):
+        self.assertIn("static func activity(_ step: EidisNightChain.Step", ROOM)
+        self.assertIn("nonisolated static func humanize(_ line: String)", ROOM)
+        self.assertIn('"log": r.log', ROOM)
+        self.assertIn('class="bub"', HTML)          # 오류 난 역에 말풍선
+        self.assertIn("다음 단계로 넘어가요", HTML)   # 새 오류 알림
+        self.assertIn('class="flow"', HTML)         # 지금 역으로 흐르는 빛
 
     def test_room_draws_workroom(self):
         self.assertIn('d.kind === "workroom"', HTML)

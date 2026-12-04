@@ -155,13 +155,13 @@ final class JarvisProjectBoard: ObservableObject {
 
     func hide() { project = nil; snapshot = nil; receded = false; detailOpen = false; hierarchyOpen = false; live?.cancel(); live = nil }
 
-    /// 작업실이 떠 있는 동안 5초마다 다시 읽는다 (실시간). 다른 보드로 바뀌거나 닫으면 멈춘다.
+    /// 작업실이 떠 있는 동안 3초마다 다시 읽는다 (실시간). 다른 보드로 바뀌거나 닫으면 멈춘다.
     private var live: Task<Void, Never>?
     private func startLive() {
         live?.cancel()
         live = Task { [weak self] in
             while !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                do { try await Task.sleep(for: .seconds(3)) } catch { return }
                 guard let self, self.project == .workroom else { return }
                 await self.reload()
             }

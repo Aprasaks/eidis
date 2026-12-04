@@ -205,34 +205,67 @@
   #dash.youtube .body { grid-template-columns: 420px 1fr 440px; }
   /* 주식: 내 S&P500 적립 · 한미 TOP10 · 이디스 해설 */
   #dash.stocks .body { grid-template-columns: 520px 1fr 520px; }
-  /* 2026-12-04 EIDIS 작업실: 이디스가 하는 일 전부 (지금 · 밤 사슬 · 예약 · 승인 대기 · 늘 도는 일 · 문제) */
-  #dash.workroom .body { grid-template-columns: 470px 1fr 450px; }
-  #dash .wk div.r { display: grid; grid-template-columns: 74px 26px 150px 1fr; align-items: baseline; padding: 6px 0; font-size: 21px; border-top: 1px solid rgba(255,255,255,.1); }
-  #dash .wk div.r:first-child { border-top: 0; }
-  #dash .wk .tm { opacity: .6; font-size: 19px; font-variant-numeric: tabular-nums; }
-  #dash .wk .nm { white-space: nowrap; }
-  #dash .wk .dt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .85; }
-  #dash .wk .st { font-size: 18px; text-align: center; }
-  #dash .wk .wait, #dash .wk .skip { opacity: .5; }
-  #dash .wk .r.wait .dt, #dash .wk .r.skip .dt, #dash .wk .r.skip .nm { opacity: .55; }
-  #dash .wk .r.fail .dt { color: rgb(var(--warn)); opacity: 1; }
-  #dash .wk .r.run { background: rgba(255,255,255,.07); border-radius: 10px; }
-  #dash .st.done { color: rgb(var(--good)); } #dash .st.fail { color: rgb(var(--warn)); }
-  #dash .st.run { color: rgb(var(--good)); animation: wkpulse 1.4s ease-in-out infinite; }
-  @keyframes wkpulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
-  #dash .live { padding: 12px 16px 13px; border-radius: 16px; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(150,226,170,.45); margin-bottom: 10px; }
-  #dash .live .tt { font-size: 26px; display: flex; justify-content: space-between; gap: 10px; }
-  #dash .live .tt i { font-style: normal; font-size: 19px; opacity: .65; }
-  #dash .live .tt b { font-weight: normal; color: rgb(var(--good)); animation: wkpulse 1.4s ease-in-out infinite; margin-right: 8px; }
-  #dash .live .dt { font-size: 20px; opacity: .85; margin-top: 3px; word-break: keep-all; }
+  /* 2026-12-04 EIDIS 작업실 v2 (DECHIVE: "12시에 알아서 들어오고, 이동하면서 보이는 것처럼, 오류 나면 그 자리에 알림 띄우고 다음으로")
+     위: 00:00 → ①~⑧ → 06:00 역 노선 (빛이 지금 역으로 흘러간다) · 아래: 지금 역의 실제 작업 줄 + 승인 대기·예약·늘 도는 일 */
+  #dash.workroom .head { padding-bottom: 12px; }
+  #dash.workroom .say { font-size: 36px; max-width: 900px; }
+  #dash .track { position: relative; height: 205px; margin: 6px 10px 0; }
+  #dash .track .rail { position: absolute; left: 0; right: 0; top: 96px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.16); }
+  #dash .track .fill { position: absolute; left: 0; top: 96px; height: 4px; border-radius: 2px; background: rgba(150,226,170,.75); transition: width 1.2s ease; }
+  #dash .track .flow { position: absolute; top: 95px; height: 6px; border-radius: 3px;
+    background: repeating-linear-gradient(90deg, rgba(150,226,170,0) 0 14px, rgba(150,226,170,.95) 14px 30px); background-size: 60px 6px; animation: wkflow .9s linear infinite; }
+  @keyframes wkflow { from { background-position: 0 0; } to { background-position: 60px 0; } }
+  #dash .stn { position: absolute; top: 0; height: 205px; width: 120px; margin-left: -60px; text-align: center; }
+  #dash .stn .dot { position: absolute; left: 50%; top: 98px; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; font-size: 18px; background: rgba(20,30,50,.55); box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
+  #dash .stn.done .dot { background: rgba(150,226,170,.85); color: #0c2416; box-shadow: none; }
+  #dash .stn.fail .dot { background: rgba(255,170,90,.95); color: #3a1800; box-shadow: none; }
+  #dash .stn.skip .dot { opacity: .45; }
+  #dash .stn.wait .dot { opacity: .7; }
+  #dash .stn.run .dot { width: 54px; height: 54px; margin: -27px 0 0 -27px; font-size: 24px; background: rgba(150,226,170,.95); color: #0c2416; box-shadow: 0 0 26px rgba(150,226,170,.9); }
+  #dash .stn.run .dot::after { content: ""; position: absolute; inset: -12px; border-radius: 50%; border: 2px solid rgba(150,226,170,.8); animation: wkring 1.6s ease-out infinite; }
+  @keyframes wkring { from { transform: scale(.7); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+  #dash .stn .lb { position: absolute; left: 0; right: 0; top: 134px; font-size: 20px; line-height: 1.1; white-space: nowrap; }
+  #dash .stn .tm { position: absolute; left: 0; right: 0; top: 160px; font-size: 17px; opacity: .6; font-variant-numeric: tabular-nums; }
+  #dash .stn.run .lb { font-size: 23px; color: rgb(var(--good)); top: 140px; }
+  #dash .stn.run .tm { top: 168px; }
+  #dash .stn.skip .lb, #dash .stn.wait .lb { opacity: .6; }
+  #dash .stn .bub { position: absolute; left: 50%; bottom: 128px; transform: translateX(-50%); width: 210px; padding: 7px 10px 8px; border-radius: 12px;
+    font-size: 16px; line-height: 1.2; text-align: left; background: rgba(255,160,70,.24); box-shadow: inset 0 0 0 1px rgba(255,180,100,.75); color: rgb(var(--warn));
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  #dash .stn .bub b { font-weight: normal; }
+  #dash .stn .bub::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: rgba(255,180,100,.75); }
+  #dash.workroom .body { grid-template-columns: 1fr 470px; height: 370px; padding-top: 6px; }
+  #dash .term { height: 222px; padding: 14px 20px; border-radius: 18px; background: rgba(6,12,24,.42); box-shadow: inset 0 0 0 1px rgba(150,226,170,.35); display: flex; flex-direction: column; }
+  #dash .term.idle { box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+  #dash .term h3 { margin-bottom: 6px; }
+  #dash .term h3 b { font-weight: normal; color: rgb(var(--good)); }
+  #dash .term .ln { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+  #dash .term .ln div { font-size: 19px; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .62; font-variant-numeric: tabular-nums; }
+  #dash .term .ln div:last-child { opacity: 1; }
+  #dash .term .ln div:last-child::after { content: "▍"; margin-left: 4px; color: rgb(var(--good)); animation: wkpulse 1s steps(2) infinite; }
+  #dash .term .rest { font-size: 21px; opacity: .8; line-height: 1.4; }
+  #dash .term .rest b { font-weight: normal; color: rgb(var(--good)); }
+  @keyframes wkpulse { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
   #dash .appr { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-  #dash .appr div { text-align: center; padding: 8px 0 9px; border-radius: 14px; background: rgba(255,255,255,.07); }
+  #dash .appr div { text-align: center; padding: 6px 0 7px; border-radius: 14px; background: rgba(255,255,255,.07); }
   #dash .appr div.on { background: rgba(255, 190, 110, .16); box-shadow: inset 0 0 0 1px rgba(255, 190, 110, .5); }
-  #dash .appr b { display: block; font-weight: normal; font-size: 34px; line-height: 1.05; font-variant-numeric: tabular-nums; }
-  #dash .appr span { font-size: 18px; opacity: .75; }
-  #dash .wk.small div.r { grid-template-columns: 26px 170px 1fr 92px; font-size: 20px; padding: 5px 0; }
-  #dash .wk.small .tm { text-align: right; }
-  #dash .nextl { font-size: 22px; margin-top: 6px; color: rgb(var(--good)); }
+  #dash .appr b { display: block; font-weight: normal; font-size: 30px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  #dash .appr span { font-size: 17px; opacity: .75; }
+  #dash .mini div { display: grid; grid-template-columns: 22px 150px 1fr 84px; align-items: baseline; font-size: 18px; padding: 3px 0; border-top: 1px solid rgba(255,255,255,.08); }
+  #dash .mini div:first-child { border-top: 0; }
+  #dash .mini .nm { white-space: nowrap; }
+  #dash .mini .dt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .7; }
+  #dash .mini .tm { text-align: right; opacity: .55; font-size: 16px; }
+  #dash .mini .done { color: rgb(var(--good)); } #dash .mini .fail, #dash .mini .fail ~ .dt { color: rgb(var(--warn)); opacity: 1; }
+  #dash .mini .wait, #dash .mini .skip { opacity: .45; }
+  #dash.workroom .sec { margin-bottom: 12px; }
+  #dash.workroom h3 { font-size: 22px; margin-bottom: 4px; }
+  #wktoast { position: fixed; left: 50%; top: 34px; transform: translate(-50%, -20px); z-index: 50; padding: 14px 26px 15px; border-radius: 18px; max-width: 1100px;
+    font: 26px "OnglippDaelong", sans-serif; color: #fff; background: rgba(120,50,0,.62); box-shadow: inset 0 0 0 1.5px rgba(255,180,100,.9), 0 10px 40px rgba(0,0,0,.35);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); opacity: 0; transition: opacity .5s ease, transform .5s ease; pointer-events: none; }
+  #wktoast.on { opacity: 1; transform: translate(-50%, 0); }
+  #wktoast small { display: block; font-size: 20px; opacity: .85; margin-top: 2px; }
   #dash .sav svg { display: block; width: 100%; height: 300px; overflow: visible; }
   #dash .sav text { fill: #fff; font-family: "OnglippDaelong", sans-serif; }
   #dash .legend { font-size: 19px; opacity: .75; margin-top: 6px; }
@@ -898,36 +931,63 @@ void main() {
       + `</div></div></div><div class="foot">${esc(d.foot || "")}</div>`;
     dashEl.innerHTML = h;
   }
-  // 2026-12-04 EIDIS 작업실 (EidisWorkroom.detailPayload) — 5초마다 새 내용이 온다
+  // 2026-12-04 EIDIS 작업실 v2 (EidisWorkroom.detailPayload) — 3초마다 새 내용이 온다
+  let wkFails = null, wkToastTimer = 0;
+  function wkToast(title, sub) {
+    let t = document.getElementById("wktoast");
+    if (!t) { t = document.createElement("div"); t.id = "wktoast"; document.body.appendChild(t); }
+    t.innerHTML = `⚠ ${esc(title)}<small>${esc(sub)}</small>`;
+    t.classList.add("on"); clearTimeout(wkToastTimer);
+    wkToastTimer = setTimeout(() => t.classList.remove("on"), 12000);
+  }
   function renderWorkroomDash(d) {
     let i = 0;
-    const mark = { run: "●", done: "✓", fail: "✗", wait: "○", skip: "–" };
+    const mark = { done: "✓", fail: "!", skip: "–", wait: "", run: "" };
     const tone = (t) => t ? ` class="${t}"` : "";
-    const row = ([tm, nm, st, dt]) => `<div class="r ${st}"><span class="tm">${esc(tm)}</span><span class="st ${st}">${mark[st] || ""}</span><span class="nm">${esc(nm)}</span><span class="dt" title="${esc(dt)}">${esc(dt)}</span></div>`;
-    const small = ([tm, nm, st, dt]) => `<div class="r ${st}"><span class="st ${st}">${mark[st] || ""}</span><span class="nm">${esc(nm)}</span><span class="dt" title="${esc(dt)}">${esc(dt)}</span><span class="tm">${esc(tm)}</span></div>`;
     let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)} · 실시간 · ${esc(d.when)}</div><div class="say">${esc(d.say || "")}</div></div><div class="kpis">`
       + (d.kpis || []).map(([l, v, sub, t]) => `<div class="kpi"><b${tone(t === "warn" ? "down" : t)}>${esc(v)}</b><span>${esc(l)}</span><i>${esc(sub)}</i></div>`).join("")
-      + `</div></div><div class="body">`;
-    // 1열: 지금 · 오늘 밤 예약
-    const now = d.now || [];
-    h += `<div><div class="sec" style="--i:${i++}"><h3>지금 <small>${now.length ? now.length + "개 도는 중" : "쉬는 중"}</small></h3>`
-      + (now.length ? now.map(([tm, nm, , dt]) => `<div class="live"><div class="tt"><span><b>●</b>${esc(nm)}</span><i>${esc(tm)}</i></div>${dt ? `<div class="dt">${esc(dt)}</div>` : ""}</div>`).join("")
-          : `<div class="none">지금 도는 일은 없어요</div>`)
-      + `<div class="nextl">${esc(d.next || "")}</div></div>`
-      + `<div class="sec" style="--i:${i++}"><h3>오늘 밤 예약</h3><div class="wk small">${(d.tonight || []).map(small).join("")}</div></div></div>`;
-    // 2열: 밤 사슬
-    const chain = d.chain || [];
-    const done = chain.filter(([, , st]) => st === "done").length;
-    h += `<div><div class="sec" style="--i:${i++}"><h3>${esc(d.chainTitle || "밤 사슬")} <small>00:00 발행 → ①~⑧ → 06:00</small></h3><div class="wk">${chain.map(row).join("")}</div></div></div>`;
-    // 3열: 승인 대기 · 늘 도는 일 · 문제
-    const probs = d.problems || [];
-    h += `<div><div class="sec" style="--i:${i++}"><h3>승인 대기 <small>폰 승인 탭</small></h3><div class="appr">`
-      + (d.approvals || []).map(([nm, n]) => `<div class="${+n > 0 ? "on" : ""}"><b>${esc(n)}</b><span>${esc(nm)}</span></div>`).join("") + `</div></div>`
-      + `<div class="sec" style="--i:${i++}"><h3>늘 도는 일 <small>마지막으로 돈 때</small></h3><div class="wk small">${(d.workers || []).map(small).join("")}</div></div>`
-      + `<div class="sec" style="--i:${i++}"><h3>문제 <small class="${probs.length ? "down" : "up"}">${probs.length ? probs.length + "건" : "없음"}</small></h3>`
-      + (probs.length ? `<div class="wk small">${probs.map(small).join("")}</div>` : `<div class="none">오류 없이 돌고 있어요</div>`) + `</div></div>`;
-    h += `</div>`;
+      + `</div></div>`;
+    // 역 노선: 00:00 → ①~⑧ → 06:00. 지금 역까지 선이 차고, 지금 역으로 빛이 흘러간다. 오류 난 역엔 말풍선이 붙어 있다.
+    const chain = d.chain || [], n = chain.length;
+    const x = (k) => n > 1 ? (k / (n - 1)) * 100 : 50;
+    const run = chain.findIndex(([, , st]) => st === "run");
+    const last = chain.reduce((m, [, , st], k) => (st === "done" || st === "fail" || st === "skip") ? k : m, -1);
+    const reach = run >= 0 ? run : last;
+    h += `<div class="track"><div class="rail" style="left:${x(0)}%;right:${100 - x(n - 1)}%"></div>`
+      + (reach > 0 ? `<div class="fill" style="width:${x(run >= 0 ? Math.max(0, run - 1) : reach)}%"></div>` : "")
+      + (run > 0 ? `<div class="flow" style="left:${x(run - 1)}%;width:${x(run) - x(run - 1)}%"></div>` : "")
+      + chain.map(([tm, nm, st, dt], k) => {
+          const m = /^([①-⑧])\s*(.*)$/.exec(nm);
+          const glyph = m ? m[1] : (mark[st] || "•"), label = m ? m[2] : nm;
+          const bub = st === "fail" ? `<div class="bub"><b>${esc(label)}</b> · ${esc(dt)}</div>` : "";
+          return `<div class="stn ${st}" style="left:${x(k)}%" title="${esc(dt)}">${bub}<div class="dot">${st === "done" && m ? "✓" : esc(glyph)}</div><div class="lb">${esc(label)}</div><div class="tm">${esc(st === "run" ? "지금" : tm)}</div></div>`;
+        }).join("") + `</div>`;
+    // 아래: 지금 역의 실제 작업 줄 | 승인 대기 · 오늘 밤 예약 · 늘 도는 일
+    const log = d.log || [];
+    h += `<div class="body"><div>`;
+    if (d.logTitle) {
+      h += `<div class="term"><h3><span>지금 · <b>${esc(d.logTitle)}</b></span><small>실제 작업 줄</small></h3><div class="ln">`
+        + (log.length ? log.map((l) => `<div>${esc(l)}</div>`).join("") : `<div>시작하는 중…</div>`) + `</div></div>`;
+    } else {
+      const now = d.now || [];
+      h += `<div class="term idle"><h3><span>지금</span><small>${now.length ? now.length + "개 도는 중" : "쉬는 중"}</small></h3><div class="rest">`
+        + (now.length ? now.map(([, nm, , dt]) => `<b>●</b> ${esc(nm)} · ${esc(dt)}`).join("<br>") : "지금 도는 일은 없어요.")
+        + `<br><br>${esc(d.next || "")}<br><span style="opacity:.6;font-size:20px">00:00이 되면 이 화면이 저절로 열리고, 일이 도는 대로 역을 따라 움직여요.</span></div></div>`;
+    }
+    const small = ([tm, nm, st, dt]) => `<div><span class="${st}">${({ done: "✓", fail: "✗", run: "●", wait: "○", skip: "–" })[st] || ""}</span><span class="nm">${esc(nm)}</span><span class="dt" title="${esc(dt)}">${esc(dt)}</span><span class="tm">${esc(tm)}</span></div>`;
+    h += `<div class="sec" style="--i:${i++};margin-top:10px"><h3>오늘 밤 예약</h3><div class="mini">${(d.tonight || []).map(small).join("")}</div></div>`
+      + `</div><div><div class="sec" style="--i:${i++}"><h3>승인 대기 <small>폰 승인 탭</small></h3><div class="appr">`
+      + (d.approvals || []).map(([nm, c]) => `<div class="${+c > 0 ? "on" : ""}"><b>${esc(c)}</b><span>${esc(nm)}</span></div>`).join("") + `</div></div>`
+      + `<div class="sec" style="--i:${i++}"><h3>늘 도는 일</h3><div class="mini">${(d.workers || []).slice(0, 6).map(small).join("")}</div></div>`
+      + `</div></div>`;
     dashEl.innerHTML = h;
+    // 새로 생긴 오류만 위에 알림 (처음 열 때는 말풍선만)
+    const fails = chain.filter(([, , st]) => st === "fail").map(([, nm, , dt]) => nm + " — " + dt);
+    if (wkFails) fails.filter((f) => !wkFails.includes(f)).forEach((f) => {
+      const [nm, dt] = f.split(" — ");
+      wkToast(nm + " 오류", dt + " · 다음 단계로 넘어가요");
+    });
+    wkFails = fails;
   }
   function renderDash(d) {
     dashEl.classList.toggle("workroom", d.kind === "workroom");

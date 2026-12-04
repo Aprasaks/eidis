@@ -77,6 +77,22 @@ final class EidisNightChain {
         await wakePhoneIfDue(m)
         if Self.mayStart(.youtube) { await startYouTubeNight() }
         if Self.morningWindow.contains(m) { morningAlarmIfDue() }
+        if m < Self.chainWindow.upperBound { openWorkroomIfDue() }
+    }
+
+    // MARK: - 00:00 작업실 (2026-12-04 DECHIVE: "12시 작업이 시작되면 알아서 작업실로 들어오고")
+
+    /// 00:00~06:00 사이 하루 한 번 작업실을 연다. 사용자가 닫으면 그날은 다시 열지 않는다.
+    private func openWorkroomIfDue() {
+        let key = "eidis.workroom.autoOpened." + JarvisWikiNightShift.dayKey()
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        Task { @MainActor in
+            let board = JarvisProjectBoard.shared
+            _ = await board.open(.workroom)
+            if board.project == .workroom { board.detailOpen = true }
+            NSLog("EIDIS workroom opened for the night chain")
+        }
     }
 
     // MARK: - 차례

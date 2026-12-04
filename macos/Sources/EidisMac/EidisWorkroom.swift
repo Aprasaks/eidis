@@ -30,6 +30,8 @@ enum EidisWorkroom {
         var waiting: Int { approvals.reduce(0) { $0 + (Int($1[1]) ?? 0) } }
         var chainDone: Int
         var nextLine: String
+        var log: [String] = []       // 지금 도는 단계가 실제로 하는 일 (몇 줄)
+        var logTitle = ""
     }
 
     private static let home = FileManager.default.homeDirectoryForCurrentUser
@@ -57,6 +59,11 @@ enum EidisWorkroom {
             let started = (job["started_at"] as? String).flatMap(ISO8601DateFormatter.fractional.date(from:))
             r.now.append(Row(time: started.map { ago($0, now) } ?? "", name: "영상 작업",
                              tone: .run, detail: (job["title"] as? String ?? "") + ((job["last"] as? String).map { " · " + short($0, 50) } ?? "")))
+        }
+
+        if let step = EidisNightChain.Step.allCases.first(where: { EidisNightChain.running($0) }) {
+            r.logTitle = number(step) + " " + step.label
+            r.log = activity(step, day: day, iso: iso)
         }
 
         // ── 밤 사슬 (그날 00:00 ~ 06:00)
@@ -110,7 +117,100 @@ enum EidisWorkroom {
                          ["문제", "\(r.problems.count)", r.problems.isEmpty ? "없음" : "건", r.problems.isEmpty ? "up" : "down"]],
                 "now": r.now.map(\.array), "chain": r.chain.map(\.array), "tonight": r.tonight.map(\.array),
                 "approvals": r.approvals, "workers": r.workers.map(\.array), "problems": r.problems.map(\.array),
-                "next": r.nextLine, "chainTitle": dayLabel + " 밤 사슬"]
+                "next": r.nextLine, "chainTitle": dayLabel + " 밤 사슬",
+                "log": r.log, "logTitle": r.logTitle]
+    }
+
+    // MARK: 실시간 작업 줄 (2026-12-04 DECHIVE: "실시간으로 작업 돌아가는 게 보이게")
+
+    /// 지금 도는 단계가 실제로 하고 있는 일 몇 줄 (오래된 것 → 새 것). 기록이 없으면 빈 배열.
+    static func activity(_ step: EidisNightChain.Step, day: String, iso: String, limit: Int = 7) -> [String] {
+        switch step {
+        case .knowledge:
+            let logs = JarvisAgentTerminalBay.shared.lane(.codex).logs
+            return Array(logs.compactMap(humanize).suffix(limit))
+        case .wikiDraft:
+            return tail(lab.appendingPathComponent("wiki/night/\(day)-codex.log"), limit: limit, map: humanize)
+        case .wikiVerify, .sns:
+            guard let dir = latestRun() else { return [] }
+            return tail(dir.appendingPathComponent("run.log"), limit: limit) { line in
+                let t = line.trimmingCharacters(in: .whitespaces)
+                return t.isEmpty ? nil : short(t, 110)
+            }
+        case .letter:
+            // 레터는 끝날 때만 결과를 쓴다 → 오늘 편집 폴더에 생기는 파일로 진행을 보여 준다
+            let dir = JarvisLetterDaily.work.appendingPathComponent("editorial/daily/\(iso)")
+            let files = ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [])
+                .filter { !$0.hasDirectoryPath }
+                .sorted { (modified($0) ?? .distantPast) < (modified($1) ?? .distantPast) }
+            return files.suffix(limit).map { f in
+                let name = f.lastPathComponent
+                let what = name.hasSuffix(".ko.md") ? "기사 초안" : name.hasSuffix(".images.json") ? "사진 고르기" :
+                    name == "briefs.json" ? "짧은 소식" : name == "drafts.json" ? "초안 목록" : "파일"
+                return (modified(f).map { clockTime($0) + "  " } ?? "") + what + " · " + name
+            }
+        case .youtube:
+            let steps = (json(lab.appendingPathComponent("youtube/night.json"))?["steps"] as? [String: String]) ?? [:]
+            let parts: [(String, String)] = [("collect", "하루 숫자 모으기"), ("judge", "제목 판정"), ("propose", "제목 제안"), ("radio", "라디오 주제 추천")]
+            return parts.map { (k: String, v: String) -> String in
+                guard let st = steps[k] else { return "… " + v }
+                return "✓ " + v + (st == "done" ? "" : " · " + st)
+            }
+        case .topicScout, .phoneMemory:
+            return [liveDetail(step)]
+        }
+    }
+
+    /// Codex --json 한 줄 → 사람이 읽는 한 줄. 의미 없는 줄은 nil.
+    nonisolated static func humanize(_ line: String) -> String? {
+        let t = line.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty else { return nil }
+        guard t.hasPrefix("{"), let j = (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any] else {
+            return String(t.prefix(110))
+        }
+        if let event = j["event"] as? String {           // Sanity 등록 스크립트
+            let names = ["LOCAL_VALIDATED": "검사 통과", "CATEGORY_CONFIRMED": "분류 확인", "ASSET_UPLOADED": "그림 올림",
+                         "STAGED_READBACK_OK": "검토 등록 · 다시 읽기 확인"]
+            return "Sanity · " + (names[event] ?? event) + ((j["name"] as? String).map { " " + $0 } ?? "")
+        }
+        let type = j["type"] as? String ?? ""
+        let item = j["item"] as? [String: Any] ?? [:]
+        switch (type, item["type"] as? String ?? "") {
+        case ("item.started", "command_execution"):
+            var cmd = item["command"] as? String ?? ""
+            if let r = cmd.range(of: "-lc ") { cmd = String(cmd[r.upperBound...]).trimmingCharacters(in: CharacterSet(charactersIn: "\"' ")) }
+            return "▸ " + String(cmd.replacingOccurrences(of: "\\\"", with: "\"").prefix(100))
+        case ("item.completed", "agent_message"):
+            let text = (item["text"] as? String ?? "").split(separator: "\n").first.map(String.init) ?? ""
+            return text.isEmpty ? nil : "💬 " + String(text.prefix(100))
+        case ("item.completed", "file_change"):
+            let paths = (item["changes"] as? [[String: Any]] ?? []).compactMap { ($0["path"] as? String).map { URL(fileURLWithPath: $0).lastPathComponent } }
+            return paths.isEmpty ? nil : "✎ " + paths.joined(separator: ", ")
+        case ("item.completed", "web_search"), ("item.started", "web_search"):
+            return (item["query"] as? String).map { "🔎 " + String($0.prefix(90)) }
+        case ("turn.completed", _):
+            return "✓ 한 차례 끝"
+        default:
+            return nil
+        }
+    }
+
+    private static func tail(_ url: URL, limit: Int, map: (String) -> String?) -> [String] {
+        guard let h = try? FileHandle(forReadingFrom: url) else { return [] }
+        defer { try? h.close() }
+        let size = (try? h.seekToEnd()) ?? 0
+        try? h.seek(toOffset: size > 60_000 ? size - 60_000 : 0)
+        let text = String(decoding: h.readDataToEndOfFile(), as: UTF8.self)
+        return Array(text.split(separator: "\n").compactMap { map(String($0)) }.suffix(limit))
+    }
+
+    private static func latestRun() -> URL? {
+        JarvisInstagramPublisher.runs().max { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    private static func clockTime(_ d: Date) -> String {
+        let f = DateFormatter(); f.timeZone = TimeZone(identifier: "Asia/Seoul"); f.dateFormat = "HH:mm:ss"
+        return f.string(from: d)
     }
 
     static func say(_ r: Report) -> String {
