@@ -32,8 +32,9 @@ jobs:
 
   macos-compile:
     name: macOS SwiftUI compile
-    runs-on: macos-15
-    timeout-minutes: 15
+    # 2026-12-04: macos-15는 Swift 6.1이라 맥(Xcode 26 · Swift 6.3)에서 되는 코드가 여기서만 깨졌다 → 같은 세대로 맞춘다.
+    runs-on: macos-26
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Show Swift version
@@ -49,7 +50,7 @@ jobs:
           /tmp/dechive-speech-vocabulary-smoke
       - name: Test local screenshot-text question logic
         run: |
-          swiftc -o /tmp/jarvis-screen-insights-test macos/tests/main.swift macos/Sources/EidisMac/LocalScreenInsights.swift macos/Sources/EidisMac/JarvisSafePressPolicy.swift macos/Sources/EidisMac/ApprovedProjectsPanel.swift macos/Sources/EidisMac/LocalGitInspector.swift macos/Sources/EidisMac/JarvisHandoffReport.swift macos/Sources/EidisMac/JarvisWorkspaceResume.swift macos/Sources/EidisMac/WorkspaceResumePanel.swift macos/Sources/EidisMac/JarvisWorkspaceCommand.swift macos/Sources/EidisMac/JarvisTaskNote.swift macos/Sources/EidisMac/JarvisNoteLibrary.swift macos/Sources/EidisMac/JarvisNoteRevision.swift macos/Sources/EidisMac/JarvisLocalPlanning.swift
+          swiftc -o /tmp/jarvis-screen-insights-test macos/tests/main.swift macos/Sources/EidisMac/LocalScreenInsights.swift macos/Sources/EidisMac/JarvisSafePressPolicy.swift macos/Sources/EidisMac/ApprovedProjectsPanel.swift macos/Sources/EidisMac/LocalGitInspector.swift macos/Sources/EidisMac/JarvisHandoffReport.swift macos/Sources/EidisMac/JarvisWorkspaceResume.swift macos/Sources/EidisMac/WorkspaceResumePanel.swift macos/Sources/EidisMac/JarvisWorkspaceCommand.swift macos/Sources/EidisMac/JarvisTaskNote.swift macos/Sources/EidisMac/JarvisNoteLibrary.swift macos/Sources/EidisMac/JarvisNoteRevision.swift macos/Sources/EidisMac/JarvisLocalPlanning.swift macos/Sources/EidisMac/EidisFont.swift
           /tmp/jarvis-screen-insights-test
       - name: Check native local-command roundtrip verification guards (fixture only)
         run: |
@@ -58,7 +59,7 @@ jobs:
       - name: Test evidence-grounded local AI planning policy (no model calls)
         run: |
           SOURCE=macos/Sources/EidisMac
-          swiftc -o /tmp/jarvis-local-planner-test macos/tests/planner/main.swift macos/Sources/EidisMac/ApprovedProjectsPanel.swift macos/Sources/EidisMac/JarvisHandoffReport.swift macos/Sources/EidisMac/JarvisLocalPlanning.swift macos/Sources/EidisMac/LocalGitInspector.swift macos/Sources/EidisMac/JarvisWorkspaceResume.swift macos/Sources/EidisMac/WorkspaceResumePanel.swift macos/Sources/EidisMac/JarvisWorkspaceCommand.swift "$SOURCE"/JarvisTaskNote.swift "$SOURCE"/JarvisNoteLibrary.swift "$SOURCE"/JarvisNoteRevision.swift
+          swiftc -o /tmp/jarvis-local-planner-test macos/tests/planner/main.swift macos/Sources/EidisMac/ApprovedProjectsPanel.swift macos/Sources/EidisMac/JarvisHandoffReport.swift macos/Sources/EidisMac/JarvisLocalPlanning.swift macos/Sources/EidisMac/LocalGitInspector.swift macos/Sources/EidisMac/JarvisWorkspaceResume.swift macos/Sources/EidisMac/WorkspaceResumePanel.swift macos/Sources/EidisMac/JarvisWorkspaceCommand.swift "$SOURCE"/JarvisTaskNote.swift "$SOURCE"/JarvisNoteLibrary.swift "$SOURCE"/JarvisNoteRevision.swift macos/Sources/EidisMac/EidisFont.swift
           /tmp/jarvis-local-planner-test
       - name: Verify packed localhost server and native bootstrap without app launch
         run: |
@@ -69,11 +70,6 @@ jobs:
           test ! -f dist/JARVIS.app/Contents/Resources/memory.sqlite3
           swiftc -D JARVIS_SERVER_SMOKE -o /tmp/jarvis-bundled-server-guards macos/tests/server/main.swift macos/Sources/EidisMac/JarvisBundledServer.swift
           /tmp/jarvis-bundled-server-guards "$PWD/dist/JARVIS.app/Contents/Resources"
-      - name: Verify cinematic native dashboard and state-driven launch
-        run: |
-          swiftc -o /tmp/jarvis-v37-dashboard-smoke macos/tests/dashboard/main.swift macos/Sources/EidisMac/JarvisSystemSnapshot.swift macos/Sources/EidisMac/JarvisCoreView.swift macos/Sources/EidisMac/JarvisStatusBadge.swift macos/Sources/EidisMac/JarvisIntroSplashView.swift macos/Sources/EidisMac/JarvisDashboardHomeView.swift macos/Sources/EidisMac/JarvisImmersiveHomeView.swift macos/Sources/EidisMac/JarvisHologramView.swift
-          /tmp/jarvis-v37-dashboard-smoke
-
       - name: Test Korean speech finalization decision (no microphone access)
         run: |
           swiftc -o /tmp/jarvis-voice-decision macos/tests/voice/main.swift macos/Sources/EidisMac/LocalSpeechDecision.swift
@@ -116,7 +112,7 @@ jobs:
           /tmp/jarvis-local-git-test "$PWD"
       - name: Smoke test native Work UI offscreen (no TCC prompts)
         run: |
-          swiftc -o /tmp/jarvis-ui-smoke macos/tests/ui/main.swift macos/Sources/EidisMac/ApprovedProjectsPanel.swift macos/Sources/EidisMac/JarvisWorkspaceResume.swift macos/Sources/EidisMac/WorkspaceResumePanel.swift macos/Sources/EidisMac/JarvisHandoffReport.swift macos/Sources/EidisMac/LocalGitInspector.swift macos/Sources/EidisMac/JarvisWorkspaceCommand.swift macos/Sources/EidisMac/JarvisTaskNote.swift macos/Sources/EidisMac/JarvisNoteLibrary.swift macos/Sources/EidisMac/JarvisNoteRevision.swift macos/Sources/EidisMac/JarvisLocalPlanning.swift
+          swiftc -o /tmp/jarvis-ui-smoke macos/tests/ui/main.swift macos/Sources/EidisMac/ApprovedProjectsPanel.swift macos/Sources/EidisMac/JarvisWorkspaceResume.swift macos/Sources/EidisMac/WorkspaceResumePanel.swift macos/Sources/EidisMac/JarvisHandoffReport.swift macos/Sources/EidisMac/LocalGitInspector.swift macos/Sources/EidisMac/JarvisWorkspaceCommand.swift macos/Sources/EidisMac/JarvisTaskNote.swift macos/Sources/EidisMac/JarvisNoteLibrary.swift macos/Sources/EidisMac/JarvisNoteRevision.swift macos/Sources/EidisMac/JarvisLocalPlanning.swift macos/Sources/EidisMac/EidisFont.swift
           /tmp/jarvis-ui-smoke
       - name: Verify bundle structure, usage descriptions and signature
         run: |

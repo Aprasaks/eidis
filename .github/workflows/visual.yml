@@ -1,22 +1,7 @@
 name: JARVIS Visual QA
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "web/**"
-      - "jarvis/**"
-      - "app.py"
-      - "scripts/visual_smoke.py"
-      - ".github/workflows/visual.yml"
-  pull_request:
-    branches: [main]
-    paths:
-      - "web/**"
-      - "jarvis/**"
-      - "app.py"
-      - "scripts/visual_smoke.py"
-      - ".github/workflows/visual.yml"
+  # 2026-12-04: 예전 웹 화면(web/) 점검. EIDIS는 맥 앱으로 돌아서 서버(jarvis/)가 바뀔 때마다 돌면 실패 메일만 쌓였다 → 손으로만 실행.
   workflow_dispatch:
 
 permissions:

@@ -74,7 +74,7 @@ def check_browser(page, size_name: str, viewport: dict) -> None:
     expect(page.locator("body")).not_to_have_class(__import__("re").compile(r".*terminal-expanded.*"))
     screenshot(page, f"{size_name}_01_idle")
 
-    page.get_by_role("button", name="자비스 호출").click()
+    page.get_by_role("button", name="DECHIVE 호출").click()
     expect(page.locator("body")).to_have_class(__import__("re").compile(r".*awakened.*"))
     page.wait_for_timeout(2300)
     screenshot(page, f"{size_name}_02_summoned")
