@@ -21,7 +21,9 @@ final class EidisRepair {
     func tick() async {
         guard Date().timeIntervalSince(lastCheck) > 300 else { return }
         lastCheck = Date()
-        let r = EidisWorkroom.report(video: nil)
+        // 2026-12-05: video: nil 고정이면 서버가 살아있어도 "로컬 서버"가 항상 오류로 나와 수리공을 계속 불렀음.
+        let video = await JarvisYouTubeExperiments.request("/api/workroom").json
+        let r = EidisWorkroom.report(video: video)
         guard r.now.isEmpty else { seenBefore = []; return }      // 도는 일이 끝난 뒤에
         if installIfPending() { return }
         let running = Self.repairs().contains { $0["state"] as? String == "running" }
