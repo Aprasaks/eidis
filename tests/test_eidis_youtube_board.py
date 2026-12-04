@@ -92,7 +92,7 @@ class YouTubeTitleExperimentScreen(unittest.TestCase):
 
     def test_board_and_html_plumbing(self):
         self.assertIn("if project == .youtube, let e = ytExp { return e }", BOARD)
-        self.assertIn("didSet { if !detailOpen { ytExp = nil } }", BOARD)
+        self.assertIn("didSet { if !detailOpen { ytExp = nil; snsScroll = 0 } }", BOARD)
         self.assertIn('if (d.kind === "ytexp") { dashEl.classList.remove("letter", "youtube"); return renderYouTubeExpDash(d); }', self.HTML)
         self.assertIn('"sayExp": "제목 실험 보여 줘"', self.CONV)
 
