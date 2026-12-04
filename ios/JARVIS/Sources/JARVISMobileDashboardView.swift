@@ -903,7 +903,10 @@ struct JARVISReviewArticle: Decodable, Identifiable {
     let checkedAt: String
     let topicNumber: Int?
     let topicCode: String?
+    let kind: String?
     var id: String { slug + ":" + rev }
+    /// 2026-12-04: AI Update 초안은 목차 순서와 상관없이 바로 발행할 수 있다
+    var isAIUpdate: Bool { kind == "aiUpdate" }
     var numberedTitle: String {
         guard let topicNumber else { return title }
         return String(format: "%03d", topicNumber) + " · " + title
@@ -960,7 +963,8 @@ struct JARVISMobileProjectsView: View {
     }
 
     private func isFirstReview(_ review: JARVISReviewArticle) -> Bool {
-        review.topicNumber != nil && pendingReviews.first?.id == review.id
+        if review.isAIUpdate { return true }
+        return review.topicNumber != nil && pendingReviews.first { !$0.isAIUpdate }?.id == review.id
     }
 
     var body: some View {
