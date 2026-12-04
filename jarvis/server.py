@@ -330,10 +330,7 @@ class JarvisHandler(BaseHTTPRequestHandler):
                 started = self.server.youtube_collector.start(data.get("kind", "daily"))
                 return self._json(200, {"started": started})
             if path == "/api/workroom/radio":
-                # 작업실: 라디오 음성 + 대본 → 롱폼 · 쇼츠 (Claude Code가 work_ep0NN_eidis 안에서). 업로드는 하지 않는다.
-                if set(data) != {"ep"} or not isinstance(data["ep"], int) or isinstance(data["ep"], bool) or not 1 <= data["ep"] <= 999:
-                    raise ValueError("ep(회차 번호)만 보내 주세요.")
-                return self._json(200, {"job": self.server.workroom.start_radio_video(data["ep"])})
+                raise ValueError("라디오 대본·영상은 이제 Claude 앱에서 DECHIVE와 직접 만들어요. 이디스는 분석만 해요.")
             if path == "/api/workroom/cancel":
                 if data:
                     raise ValueError("보낼 값이 없습니다.")
@@ -350,10 +347,8 @@ class JarvisHandler(BaseHTTPRequestHandler):
                     if set(data) != {"lines"}:
                         raise ValueError("lines만 보낼 수 있습니다.")
                     return self._json(200, radio_desk.sync_board(data["lines"]))
-                if path.endswith("/recommend"):
-                    if data:
-                        raise ValueError("보낼 값이 없습니다.")
-                    return self._json(200, {"started": radio_desk.start_recommend()})
+                if path.endswith("/recommend") or path.endswith("/choose"):
+                    raise ValueError("라디오 대본·영상은 이제 Claude 앱에서 DECHIVE와 직접 만들어요. 이디스는 분석만 해요.")
                 if set(data) != {"index"} or not isinstance(data["index"], int) or isinstance(data["index"], bool):
                     raise ValueError("index(0부터)만 보내 주세요.")
                 return self._json(200, {"started": radio_desk.choose(data["index"])})
@@ -604,11 +599,7 @@ class ContinuityServer(HTTPServer):
             self.naver_blog.tick()
         except Exception:
             logging.warning("EIDIS naver blog tick failed")
-        try:
-            # 작업실: 다음 회차 음성(work_ep0NN/src.mp3)이 들어오면 묻지 않고 영상 작업을 시작한다
-            self.workroom.tick(self.radio.next_ep())
-        except Exception:
-            logging.warning("EIDIS workroom tick failed")
+        # 2026-12-04 DECHIVE: 라디오 제작(작업실 자동 시작·주제 추천·대본 초안)은 EIDIS에서 뺐다 — Claude 앱에서 직접 만든다.
         # 2026-12-04 밤 사슬: 제목 제안·판정·라디오 추천은 시각을 보고 따로 돌지 않는다.
         # 맥 앱 EidisNightChain이 차례를 주면 /api/youtube/night/run → youtube_night가 한 줄로 돌린다.
         now = time.monotonic()

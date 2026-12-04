@@ -3,8 +3,8 @@ import Foundation
 
 /// 2026-12-03 DECHIVE AI RADIO 보드 — "라디오 보여 줘".
 /// DECHIVE: "매일 돌아다니면서 든 생각을 하나씩 올려. 그래서 아무것도 안 한 날이 골때리지."
-/// → 생각은 아무 때나 "라디오 메모, …"(음성·폰)로 창고에 넣고, 이디스가 매일 아침 9시 넘어 주제 3개를 고른다.
-///   "두 번째로 하자" → Claude가 지난 대본 말투로 초안을 쓴다 (~/Desktop/dechive-radio/drafts). 음성(ElevenLabs)은 DECHIVE가.
+/// → 생각은 아무 때나 "라디오 메모, …"(음성·폰)로 창고에 넣는다.
+/// 2026-12-04 DECHIVE: 주제 추천·대본 초안·영상 만들기는 EIDIS에서 뺐다 — Claude 앱에서 DECHIVE와 직접. 이 보드는 숫자·메모만.
 /// 재료는 로컬 서버 GET /api/radio (jarvis/radio.py) 하나.
 enum JarvisRadioIntent: Equatable {
     case memo(String)     // 어디서든: "라디오 메모, 편의점 키오스크가 먼저 말을 걸었다"
@@ -80,56 +80,22 @@ extension JarvisProjectBoard {
         let recommending = st["recommending"] as? Bool ?? false, drafting = st["drafting"] as? Bool ?? false
         let state = st["state"] as? [String: Any] ?? [:]
 
+        // 2026-12-04 DECHIVE: 라디오 만들기(주제 추천·대본 초안·영상)는 Claude 앱에서 직접 한다. 이 보드는 분석만.
+        _ = (day, picks, today, chosen, draft, recommending, drafting, state)
         s.big = String(format: "EP.%03d", next)
         s.sub = "다음 회차 · 메모 \(memos)개"
-        s.facts = [["창고 메모", "\(memos)개", memos == 0 ? "down" : ""],
-                   ["오늘 추천", recommending ? "고르는 중" : (today && !picks.isEmpty ? "\(picks.count)개" : "아직"), ""]]
+        s.facts = [["창고 메모", "\(memos)개", ""]]
         if let last, let ep = last["ep"] as? Int {
             s.facts.append([String(format: "지난 회차 EP.%03d", ep), "\(last["views"] as? Int ?? 0)회", ""])
-        }
-        s.chips = picks.prefix(3).enumerated().map { ["\($0.offset + 1)", JarvisKnowledgeStats.short($0.element["title"] as? String ?? "", 16)] }
-
-        // 이디스 판단 한 문장 + 다음 할 일
-        if drafting {
-            s.say = "고른 주제로 대본 초안을 쓰고 있어요."
-            s.next = "초안 기다리기 (몇 분)"
-        } else if let chosen, let draft, picks.indices.contains(chosen) {
-            let checks = draft["checks"] as? Int ?? 0
-            s.say = "‘" + JarvisKnowledgeStats.short(picks[chosen]["title"] as? String ?? "", 22) + "’ 초안이 나왔어요"
-                + (checks > 0 ? ". 확인할 곳이 \(checks)군데예요." : ".")
-            s.next = "대본 다듬고 ElevenLabs로"
-        } else if today, !picks.isEmpty {
-            s.say = "오늘 주제 후보 \(picks.count)개를 골라 뒀어요" + (picks.contains { ($0["source"] as? String) == "memo" } ? ". 1번은 DECHIVE 메모에서 왔어요." : ".")
-            s.next = "번호 하나 고르기"
-        } else if recommending {
-            s.say = "메모·댓글·vidIQ·레터 기사를 보고 주제를 고르는 중이에요."
-            s.next = "1, 2분 뒤 다시 보기"
+            s.say = String(format: "지난 회차 EP.%03d는 %d회, 하루 %@회 보고 있어요.", ep, last["views"] as? Int ?? 0, "\(last["per_day"] ?? 0)")
         } else {
-            s.say = memos == 0 ? "창고가 비었어요. 다니다 든 생각을 라디오 메모로 남겨 주세요." : "오늘 추천은 아침 9시 넘어 올라와요."
-            s.next = "추천 다시 해 줘"
+            s.say = "라디오 회차 숫자를 아직 못 읽었어요."
         }
-        if let e = (state["drafting_error"] ?? state["recommending_error"]) as? String, !drafting, !recommending {
-            s.say += " 지난번엔 " + e
-        }
+        s.next = "대본·영상은 Claude 앱에서"
         s.insight = s.say
-        for (i, p) in picks.prefix(3).enumerated() {
-            s.rows.append(["\(i + 1)번", JarvisKnowledgeStats.short(p["title"] as? String ?? "", 26), p["hook"] as? String ?? "",
-                           chosen == i ? "up" : ""])
-        }
+        s.spoken = String(format: "DECHIVE, 라디오예요. 다음은 %d회차예요. ", next) + s.say
 
-        // 이디스가 하는 말
-        var talk = String(format: "DECHIVE, 라디오예요. 다음은 %d회차, 창고에 메모가 %d개 있어요.", next, memos)
-        if today, !picks.isEmpty, chosen == nil, !drafting {
-            let ord = ["첫 번째", "두 번째", "세 번째"]
-            talk += " 오늘 후보는 " + picks.prefix(3).enumerated().map { "\(ord[$0.offset]), \($0.element["title"] as? String ?? "")" }.joined(separator: ". ")
-            talk += ". 하나 골라서 몇 번째로 하자라고 해 주세요."
-        } else {
-            talk += " " + s.say
-        }
-        s.spoken = talk
-
-        // 상세 대시보드 (kind "radio")
-        // 2026-12-03 DECHIVE "줄 맞춰서": 창고 순서 그대로 (칠판 메모는 칠판 줄 순서) 위에서 아래로
+        // 상세 대시보드 (kind "radio") — 창고 메모는 Claude 앱에서 대본 만들 때 같이 본다
         let ideas = (st["ideas"] as? [[String: Any]] ?? []).suffix(10).map {
             [String(($0["at"] as? String ?? "").prefix(10).suffix(5)).replacingOccurrences(of: "-", with: "/"),
              $0["text"] as? String ?? "",
@@ -137,21 +103,14 @@ extension JarvisProjectBoard {
         }
         s.radio = [
             "kind": "radio", "title": "DECHIVE AI RADIO",
-            "when": (day?["date"] as? String).map { String($0.suffix(5)).replacingOccurrences(of: "-", with: "/") + " 추천" } ?? "추천 전",
+            "when": "분석",
             "say": s.say,
-            "kpis": [["다음 회차", s.big, "", ""], ["창고 메모", "\(memos)", "", memos == 0 ? "down" : ""]]
+            "kpis": [["다음 회차", s.big, "", ""], ["창고 메모", "\(memos)", "", ""]]
                 + (last.map { [[String(format: "EP.%03d", $0["ep"] as? Int ?? 0), "\($0["views"] as? Int ?? 0)", "회 · 하루 \($0["per_day"] ?? 0)", ""]] } ?? []),
-            "picks": picks.prefix(3).enumerated().map { i, p in
-                ["n": i + 1, "title": p["title"] ?? "", "hook": p["hook"] ?? "", "angle": p["angle"] ?? "",
-                 "why": p["why"] ?? "", "source": sourceLabel(p["source"] as? String) + ((p["from"] as? String).map { $0.isEmpty ? "" : " · " + JarvisKnowledgeStats.short($0, 34) } ?? ""),
-                 "chosen": chosen == i] as [String: Any]
-            },
+            "picks": [[String: Any]](),
             "ideas": Array(ideas),
-            "draft": draft.map { d in
-                ["name": URL(fileURLWithPath: d["path"] as? String ?? "").lastPathComponent, "chars": d["chars"] ?? 0,
-                 "checks": d["checks"] ?? 0, "preview": JarvisRadioDesk.draftPreview(d["path"] as? String)] as [String: Any]
-            } ?? [:],
-            "busy": drafting ? "대본 쓰는 중" : (recommending ? "추천 고르는 중" : ""),
+            "draft": [String: Any](),
+            "busy": "",
         ]
         return s
     }
@@ -172,7 +131,8 @@ extension JarvisProjectBoard {
         if let name = draft["name"] as? String, !name.isEmpty {
             return "DECHIVE, 라디오 상세예요. 왼쪽은 오늘 후보, 오른쪽 위는 대본 초안 앞부분이에요. 전체는 대본 열어 줘라고 하시면 열어 드릴게요."
         }
-        return "DECHIVE, 라디오 상세예요. 왼쪽은 오늘 후보 \(picks.count)개, 오른쪽은 창고에 쌓인 메모예요."
+        _ = picks
+        return "DECHIVE, 라디오 상세예요. 지난 회차 숫자와 창고에 쌓인 메모예요."
     }
 }
 
@@ -186,22 +146,9 @@ extension JarvisOverlayConversation {
             guard ok else { return "DECHIVE, 메모를 못 넣었어요. " + (error ?? "") }
             if projectBoard.project == .radio { await projectBoard.reload() }
             return "DECHIVE, 라디오 창고에 넣어 뒀어요."
-        case .recommend:
-            let (reply, error) = await JarvisYouTubeExperiments.request("/api/radio/recommend", [:])
-            guard let reply else { return "DECHIVE, 추천을 시작하지 못했어요. " + (error ?? "") }
-            if (reply["started"] as? Bool) != true { return "DECHIVE, 이미 주제를 고르고 있어요." }
-            return "DECHIVE, 창고 메모랑 댓글, vidIQ, 레터 기사를 보고 주제 세 개를 고를게요. 1, 2분 뒤에 라디오 보여 줘라고 해 주세요."
-        case .choose(let n):
-            let (reply, error) = await JarvisYouTubeExperiments.request("/api/radio/choose", ["index": n])
-            guard let reply else { return "DECHIVE, " + (error ?? "그 번호로 시작하지 못했어요.") }
-            if (reply["started"] as? Bool) != true { return "DECHIVE, 지금 다른 대본을 쓰고 있어요." }
-            return "DECHIVE, \(JarvisYouTubeExpIntent.word(n))로 대본 초안을 쓸게요. 지난 대본 말투로 쓰고, 확인이 필요한 사실은 표시해 둘게요. 몇 분 걸려요."
-        case .openDraft:
-            let d = projectBoard.snapshot?.radio?["draft"] as? [String: Any] ?? [:]
-            guard let name = d["name"] as? String, !name.isEmpty else { return "DECHIVE, 아직 쓴 대본이 없어요." }
-            let url = URL(fileURLWithPath: NSHomeDirectory() + "/Desktop/dechive-radio/drafts/" + name)
-            NSWorkspace.shared.open(url)
-            return "DECHIVE, 대본 초안을 열었어요."
+        case .recommend, .choose, .openDraft:
+            // 2026-12-04 DECHIVE: "라디오는 너랑 나 어플에서 직접 하는 걸로 하자" — 이디스는 분석만.
+            return "DECHIVE, 라디오 주제랑 대본은 이제 Claude 앱에서 같이 만들기로 했어요. 저는 숫자랑 반응만 볼게요."
         }
     }
 }

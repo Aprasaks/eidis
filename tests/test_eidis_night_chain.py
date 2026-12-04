@@ -88,7 +88,7 @@ class YouTubeNightRun(unittest.TestCase):
             night, calls = self._night(d, proposer_due=True)
             night.running = True
             night._run_safely()
-            self.assertEqual(calls, ["collect", "judge", "propose", "radio"])
+            self.assertEqual(calls, ["collect", "judge", "propose"])   # 라디오 추천은 2026-12-04에 뺐다
             state = json.loads((Path(d) / "night.json").read_text())
             self.assertEqual(state["state"], "done")
             self.assertFalse(night.start())          # 오늘은 이미 돌았다

@@ -103,8 +103,11 @@ class WorkroomTest(unittest.TestCase):
 
     def test_server_wiring(self):
         server = (ROOT / "jarvis/server.py").read_text(encoding="utf-8")
-        for must in ('"/api/workroom"', '"/api/workroom/radio"', '"/api/workroom/cancel"', "self.workroom.tick("):
+        for must in ('"/api/workroom"', '"/api/workroom/radio"', '"/api/workroom/cancel"'):
             self.assertIn(must, server)
+        # 2026-12-04 DECHIVE: 라디오 제작은 EIDIS에서 뺐다 — 음성이 들어와도 작업실이 스스로 시작하지 않는다.
+        self.assertNotIn("self.workroom.tick(", server)
+        self.assertIn("Claude 앱에서 DECHIVE와 직접", server)
 
     def test_app_voice_and_board(self):
         conv = (ROOT / "macos/Sources/EidisMac/JarvisOverlayConversation.swift").read_text(encoding="utf-8")

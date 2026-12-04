@@ -98,13 +98,7 @@ class YouTubeNight:
             else:
                 steps["propose"] = "not due"
             self._save(steps=steps)
-            # ④ 라디오 주제 추천 (하루 한 번)
-            if self.radio is not None and self.radio.due():
-                if self.radio.start_recommend():
-                    self._wait(lambda: self.radio.recommending)
-                steps["radio"] = "done"
-            else:
-                steps["radio"] = "not due"
+            # ④ 라디오 주제 추천은 2026-12-04에 뺐다 (라디오 제작은 Claude 앱에서 DECHIVE와 직접).
             self._save(state="done", steps=steps, finished_epoch=time.time())
         except Exception as exc:
             logging.warning("EIDIS YouTube night run failed")
