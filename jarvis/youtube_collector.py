@@ -163,6 +163,9 @@ class YouTubeCollector:
             self._save_state(last_result=result, last_error=None,
                              last_run_kind=kind, last_run_seconds=round(time.time() - started, 1))
         except YouTubeConnectionError as exc:
+            if "(401)" in str(exc):
+                # Mac이 잠든 동안 만료된 토큰을 계속 쓰지 않도록 버린다.
+                self.yt.forget_access()
             self._save_state(last_error=str(exc), last_failure_epoch=time.time(),
                              last_run_kind=kind)
         except Exception:

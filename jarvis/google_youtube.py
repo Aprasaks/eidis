@@ -212,14 +212,14 @@ class GoogleYouTubeConnection:
         _store_token(token)
         with self.lock:
             self.access_token = reply.get("access_token")
-            self.access_expires_at = time.monotonic() + min(3500, int(reply.get("expires_in", 3600)) - 60)
+            self.access_expires_at = time.time() + min(3500, int(reply.get("expires_in", 3600)) - 60)
             self.granted = granted
             self.cache = None
         return {"connected": True}
 
     def _access(self):
         with self.lock:
-            if self.access_token and time.monotonic() < self.access_expires_at:
+            if self.access_token and time.time() < self.access_expires_at:
                 return self.access_token
         refresh_token = _find_token()
         if refresh_token is None:
@@ -236,10 +236,16 @@ class GoogleYouTubeConnection:
             raise YouTubeConnectionError("Google 인증이 만료되었습니다. 재연결해 주세요.")
         with self.lock:
             self.access_token = access_token
-            self.access_expires_at = time.monotonic() + max(30, int(reply.get("expires_in", 3600)) - 60)
+            self.access_expires_at = time.time() + max(30, int(reply.get("expires_in", 3600)) - 60)
             if reply.get("scope"):
                 self.granted = set(reply["scope"].split())
         return access_token
+
+    def forget_access(self) -> None:
+        """401을 받으면 캐시한 access token을 버려 다음 호출에서 새로 받게 한다."""
+        with self.lock:
+            self.access_token = None
+            self.access_expires_at = 0.0
 
     def can_edit(self) -> bool:
         """쓰기 권한(force-ssl)을 승인받았는지. 모르면 토큰을 한 번 새로 받아 확인한다."""
