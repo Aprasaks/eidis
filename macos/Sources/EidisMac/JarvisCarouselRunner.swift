@@ -99,6 +99,7 @@ final class JarvisCarouselRunner: ObservableObject {
         JarvisLetterDaily.shared.start()
         // dechive.dev 지식 트리: 밤 사슬 ⑥ 하루 한 번 새 주제 후보 찾기 (후보만, "추가해"라고 해야 트리에 들어간다)
         JarvisTopicScout.shared.start()
+        JarvisAIUpdateDaily.shared.start()   // 2026-12-04 레터 레이더 → dechive.dev AI Update 초안 (낮 하루 한 번)
         // 승인된 캐러셀만 00:00~01:00 KST(위키 발행 뒤)에 Instagram API로 게시 (JarvisInstagramPublisher).
         JarvisInstagramPublisher.shared.startSchedule()
         // 채널 성장 기록 (1시간마다 실제 값, 하루 한 줄 · JarvisGrowthLog)

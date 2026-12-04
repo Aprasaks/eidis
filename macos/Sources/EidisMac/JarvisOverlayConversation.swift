@@ -1153,6 +1153,7 @@ final class JarvisOverlayConversation: ObservableObject {
             runTestPhrase(name, Self.testPhrases[name]!)
         case "dash": _ = openProjectDashboard()                    // 투명 상세 대시보드 시험
         case "dashClose": _ = closeProjectDashboard()
+        case "aiUpdateRun": Task { NSLog("EIDIS AI Update manual run: %@", await JarvisAIUpdateDaily.shared.runNow(force: true)) }   // AI Update 초안 시범 (검토 등록까지, 공개 안 함)
         case "scoutTest": Task { _ = await JarvisTopicScout.shared.run(force: true); projectBoard.refreshCandidates() }   // 새 주제 찾기 시험 (후보만 쓴다)
         case "dev", "letter", "gunsan", "tableTennis", "wiki", "youtube", "sns":   // 프로젝트 보드 시험
             guard let p = JarvisProject(rawValue: name) else { return }

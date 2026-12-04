@@ -102,7 +102,8 @@ final class JarvisMacNearbyCalendar: NSObject, ObservableObject {
             guard let slug = $0["slug"] as? String else { return false }
             return seen.insert(slug).inserted
         }
-        snapshot["reviews"] = Array(ordered.prefix(6))
+        // 2026-12-04: AI Update 초안도 같은 승인 목록에 (폰 앱은 그대로, 제목 앞에 "AI Update ·")
+        snapshot["reviews"] = Array(ordered.prefix(6)) + Array(JarvisAIUpdateDaily.phoneReviews().prefix(4))
         return snapshot
     }
 
@@ -401,11 +402,14 @@ final class JarvisMacNearbyCalendar: NSObject, ObservableObject {
         defer { publishInFlight = false }
         let home = FileManager.default.homeDirectoryForCurrentUser
         let site = home.appendingPathComponent("Documents/ChatGPT/Dechive Site")
+        // 2026-12-04: 승인한 것이 AI Update 초안이면 AI Update 발행 스크립트로 (같은 종료 코드 규칙)
+        let script = JarvisAIUpdateDaily.isStaged(slug: slug, rev: rev)
+            ? "scripts/jarvis-ai-update-publish-approved.mjs" : "scripts/jarvis-knowledge-publish-approved.mjs"
         let process = Process()
         process.executableURL = home.appendingPathComponent(".nvm/versions/node/v24.7.0/bin/node")
         process.currentDirectoryURL = site
         process.arguments = [site.appendingPathComponent("node_modules/.bin/sanity").path,
-                             "exec", site.appendingPathComponent("scripts/jarvis-knowledge-publish-approved.mjs").path,
+                             "exec", site.appendingPathComponent(script).path,
                              "--with-user-token", "--", "--mode", "publish", "--slug", slug, "--rev", rev]
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
