@@ -10,14 +10,19 @@ import Foundation
 /// 모두 실제 기록 파일과 앱 상태에서 읽는다. 기록이 없으면 "대기"·"기록 없음"으로만 쓰고 추정하지 않는다.
 @MainActor
 enum EidisWorkroom {
-    enum Tone: String { case run, done, fail, wait, skip }
+    enum Tone: String { case run, done, fail, wait, skip, fixed }   // fixed: 오류였는데 고침 (2026-12-04)
 
     struct Row {
         var time: String
         var name: String
         var tone: Tone
         var detail: String
+        var at: Date? = nil          // 늘 도는 일: 마지막으로 돈(오류 난) 시각
         var array: [String] { [time, name, tone.rawValue, detail] }
+        /// 고침 기록·화면에서 쓰는 이름 (번호 뺀 것): "① Knowledge" → "Knowledge"
+        var key: String {
+            name.first.map { "①②③④⑤⑥⑦⑧".contains($0) } == true ? String(name.dropFirst()).trimmingCharacters(in: .whitespaces) : name
+        }
     }
 
     struct Report {
@@ -27,6 +32,7 @@ enum EidisWorkroom {
         var approvals: [[String]] = []   // [이름, 수]
         var workers: [Row] = []      // 늘 도는 일 (time = 마지막으로 돈 시각)
         var problems: [Row] { (chain + workers).filter { $0.tone == .fail } }
+        var fixed: [Row] { (chain + workers).filter { $0.tone == .fixed } }
         var waiting: Int { approvals.reduce(0) { $0 + (Int($1[1]) ?? 0) } }
         var chainDone: Int
         var nextLine: String
@@ -100,6 +106,10 @@ enum EidisWorkroom {
         // ── 늘 도는 일
         r.workers = workers(video: video, now: now)
 
+        // ── 고친 오류 (DECHIVE: "오류 생긴 건 내가 항상 고칠 거니까 고쳐졌다고도 보여줘야지")
+        applyFixes(&r, day: day)
+        r.chainDone = r.chain.filter { row in row.key != row.name && [.done, .skip, .fixed].contains(row.tone) }.count
+
         // ── 다음
         r.nextLine = nextScheduled(minute: minute, now: now)
         return r
@@ -114,9 +124,9 @@ enum EidisWorkroom {
                 "kpis": [["지금 하는 일", "\(r.now.count)", r.now.isEmpty ? "쉬는 중" : "개 도는 중", r.now.isEmpty ? "" : "up"],
                          ["밤 사슬", "\(r.chainDone)/8", dayLabel + " 새벽", r.chainDone == 8 ? "up" : ""],
                          ["승인 대기", "\(r.waiting)", "건", r.waiting > 0 ? "warn" : ""],
-                         ["문제", "\(r.problems.count)", r.problems.isEmpty ? "없음" : "건", r.problems.isEmpty ? "up" : "down"]],
+                         ["문제", "\(r.problems.count)", r.problems.isEmpty ? (r.fixed.isEmpty ? "없음" : "고침 \(r.fixed.count)건") : "건" + (r.fixed.isEmpty ? "" : " · 고침 \(r.fixed.count)"), r.problems.isEmpty ? "up" : "down"]],
                 "now": r.now.map(\.array), "chain": r.chain.map(\.array), "tonight": r.tonight.map(\.array),
-                "approvals": r.approvals, "workers": r.workers.map(\.array), "problems": r.problems.map(\.array),
+                "approvals": r.approvals, "workers": r.workers.map(\.array), "problems": r.problems.map(\.array), "fixed": r.fixed.map(\.array),
                 "next": r.nextLine, "chainTitle": dayLabel + " 밤 사슬",
                 "log": r.log, "logTitle": r.logTitle]
     }
@@ -226,6 +236,7 @@ enum EidisWorkroom {
         if r.now.isEmpty { talk += "지금 도는 일은 없어요. " } else { talk += "지금 " + r.now.map(\.name).joined(separator: ", ") + "을 하고 있어요. " }
         talk += "오늘 새벽 밤 사슬은 8단계 중 \(r.chainDone)단계 끝났어요."
         if !r.problems.isEmpty { talk += " 문제는 " + r.problems.map(\.name).joined(separator: ", ") + "이에요." }
+        if !r.fixed.isEmpty { talk += " " + r.fixed.map(\.name).joined(separator: ", ") + " 오류는 고쳐졌어요." }
         if r.waiting > 0 { talk += " 승인 기다리는 게 \(r.waiting)건 있어요." }
         return talk
     }
@@ -268,8 +279,13 @@ enum EidisWorkroom {
             let attempted = (s["attempted"] as? String ?? "").split(separator: ",").count
             let reason = s["reason"] as? String ?? ""
             let bad = reason.contains("실패") || (attempted > 0 && staged < attempted)
-            return Row(time: finished(s["finishedAt"]), name: name, tone: bad ? .fail : .done,
-                       detail: "\(attempted)편 중 \(staged)편 검토 등록" + (reason.isEmpty ? "" : " · " + reason))
+            let line = "\(attempted)편 중 \(staged)편 검토 등록" + (reason.isEmpty ? "" : " · " + reason)
+            // 밤에 못 한 글이 나중에 검토 등록됐으면(손으로 고쳐서) 고친 것으로 본다
+            let codes = (s["attempted"] as? String ?? "").split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }
+            if bad, !codes.isEmpty, codes.allSatisfy(knowledgeStaged) {
+                return Row(time: finished(s["finishedAt"]), name: name, tone: .fixed, detail: "고침 · 나중에 \(codes.count)편 모두 검토 등록 — 원래: " + line)
+            }
+            return Row(time: finished(s["finishedAt"]), name: name, tone: bad ? .fail : .done, detail: line)
         case .wikiDraft, .wikiVerify:
             let w = JarvisWikiNightShift.record(day)
             let title = w["title"] as? String ?? ""
@@ -350,7 +366,7 @@ enum EidisWorkroom {
         let ytErr = (yt["last_error"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         let ytLast = [date(yt["last_light_at"]), date(yt["last_daily_at"])].compactMap { $0 }.max()
         rows.append(Row(time: ytLast.map { ago($0, now) } ?? "기록 없음", name: "유튜브 숫자 모으기", tone: ytErr == nil ? .done : .fail,
-                        detail: ytErr.map { "오류 · " + short($0, 50) } ?? "6시간마다 가볍게 · 매일 밤 전체"))
+                        detail: ytErr.map { "오류 · " + short($0, 50) } ?? "6시간마다 가볍게 · 매일 밤 전체", at: ytLast))
         let judge = json(lab.appendingPathComponent("youtube/judge.json")) ?? [:]
         let judgeErr = (judge["last_error"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         rows.append(Row(time: date(judge["last_run_at"]).map { ago($0, now) } ?? "기록 없음", name: "유튜브 제목 판정", tone: judgeErr == nil ? .done : .fail,
@@ -369,7 +385,7 @@ enum EidisWorkroom {
         if let wake = (try? JSONSerialization.jsonObject(with: Data(contentsOf: EidisNightChain.phoneWakeLog))) as? [[String: Any]], let last = wake.last {
             let ok = (last["result"] as? String ?? "").hasPrefix("전송")
             rows.append(Row(time: date(last["at"]).map { ago($0, now) } ?? "", name: "폰 깨우기", tone: ok ? .done : .fail,
-                            detail: ok ? "폰에 모아 둔 승인 받아 오기" : "안 됨 · " + (last["result"] as? String ?? "")))
+                            detail: ok ? "폰에 모아 둔 승인 받아 오기" : "안 됨 · " + (last["result"] as? String ?? ""), at: date(last["at"])))
         }
         if video == nil {
             rows.append(Row(time: "", name: "로컬 서버", tone: .fail, detail: "127.0.0.1:8765가 응답하지 않아요"))
@@ -392,6 +408,35 @@ enum EidisWorkroom {
         }.min { $0.0 < $1.0 }!
         let h = upcoming.0 / 60, m = upcoming.0 % 60
         return "다음은 " + upcoming.1 + " (" + (h > 0 ? "\(h)시간 " : "") + "\(m)분 뒤)."
+    }
+
+    // MARK: 고친 오류
+
+    nonisolated static let fixesFile = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".jarvis-lab/workroom/fixes.json")
+
+    /// tools/workroom_fixed.py가 적은 기록: 밤 사슬은 같은 날·같은 이름, 늘 도는 일은 오류 난 시각 뒤에 적은 것.
+    static func applyFixes(_ r: inout Report, day: String) {
+        let list = ((try? Data(contentsOf: fixesFile)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] }) ?? []
+        guard !list.isEmpty else { return }
+        func fix(_ row: Row, chain: Bool) -> Row {
+            guard row.tone == .fail || row.tone == .fixed,
+                  let f = list.last(where: { ($0["name"] as? String) == row.key
+                      && (chain ? ($0["day"] as? String) == day : (date($0["at"]) ?? .distantPast) >= (row.at ?? .distantFuture)) }) else { return row }
+            var out = row
+            out.tone = .fixed
+            let original = row.detail.components(separatedBy: " — 원래: ").last ?? row.detail
+            out.detail = "고침 · " + (f["note"] as? String ?? "") + " — 원래: " + original
+            return out
+        }
+        r.chain = r.chain.map { fix($0, chain: true) }
+        r.workers = r.workers.map { fix($0, chain: false) }
+    }
+
+    private static func knowledgeStaged(_ code: String) -> Bool {
+        let runs = JarvisKnowledgeCatalog.root.appendingPathComponent("runs")
+        let dirs = (try? FileManager.default.contentsOfDirectory(atPath: runs.path)) ?? []
+        return dirs.contains { $0.hasPrefix(code + "-")
+            && FileManager.default.fileExists(atPath: runs.appendingPathComponent($0).appendingPathComponent("sanity-stage.json").path) }
     }
 
     // MARK: 도우미

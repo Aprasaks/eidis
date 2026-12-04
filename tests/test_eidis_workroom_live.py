@@ -47,6 +47,16 @@ class WorkroomLive(unittest.TestCase):
         self.assertIn("다음 단계로 넘어가요", HTML)   # 새 오류 알림
         self.assertIn('class="flow"', HTML)         # 지금 역으로 흐르는 빛
 
+    def test_fixed_errors_show_as_fixed(self):
+        tool = (ROOT / "tools/workroom_fixed.py").read_text(encoding="utf-8")
+        self.assertIn(".jarvis-lab/workroom/fixes.json", tool)
+        self.assertIn('.jarvis-lab/workroom/fixes.json', ROOM)
+        self.assertIn("case run, done, fail, wait, skip, fixed", ROOM)
+        self.assertIn("static func applyFixes(_ r: inout Report, day: String)", ROOM)
+        self.assertIn("codes.allSatisfy(knowledgeStaged)", ROOM)     # 나중에 검토 등록되면 저절로 고침
+        self.assertIn('class="bub fixed"', HTML)
+        self.assertIn("고쳤어요", HTML)
+
     def test_room_draws_workroom(self):
         self.assertIn('d.kind === "workroom"', HTML)
         self.assertIn("function renderWorkroomDash(d)", HTML)
