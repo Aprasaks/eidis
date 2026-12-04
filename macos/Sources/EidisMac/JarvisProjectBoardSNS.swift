@@ -224,6 +224,7 @@ extension JarvisProjectBoard {
         // 마지막으로 "올라간" 글은 만든 순서가 아니라 게시 시각 순서 (승인이 늦은 글이 나중에 올라가기도 한다)
         func at(_ rec: [String: Any]?) -> String { rec?["at"] as? String ?? "" }
         let lastIG = runs.filter { ($0.ig?["result"] as? String) == "posted" }.max { at($0.ig) < at($1.ig) }
+        let replies = JarvisSNSReplies.recent()   // 남이 단 답글·댓글 (7일)
         let lastTH = runs.filter { ($0.th?["result"] as? String) == "posted" }.max { at($0.th) < at($1.th) }
 
         // 창문: 판단 한 문장
@@ -231,6 +232,9 @@ extension JarvisProjectBoard {
             s.say = "오늘 인스타 게시가 실패했어요 · " + snsShort(f.ig?["error"] as? String ?? "", 40)
         } else if let f = failedTH {
             s.say = "오늘 스레드 게시가 실패했어요 · " + snsShort(f.th?["error"] as? String ?? "", 40)
+        } else if let r = replies.first, Date().timeIntervalSince(r.at) < 86_400 {
+            let n = replies.filter { Date().timeIntervalSince($0.at) < 86_400 }.count
+            s.say = (n > 1 ? "오늘 새 답글 \(n)개 · " : "\(r.platform) 새 답글 · ") + "\(r.user): " + snsShort(r.text, 40)
         } else if !waiting.isEmpty {
             s.say = "새 캐러셀 \(waiting.count)편이 승인을 기다려요"
         } else if let a = avg(tagged), let b = avg(untagged), a > b {
@@ -243,6 +247,7 @@ extension JarvisProjectBoard {
                    ["스레드 7일 조회", th == nil ? "–" : "\(views7)", ""],
                    ["승인 대기", "\(waiting.count)편", waiting.isEmpty ? "" : "down"]]
         s.chips = [["스레드 팔로워", thFollowers.map(String.init) ?? "–"]]
+        if !replies.isEmpty { s.chips.append(["7일 답글", "\(replies.count)개"]) }
         if let a = avg(tagged) { s.chips.append(["태그 글 평균", "\(a)회"]) }
         if let b = avg(untagged) { s.chips.append(["태그 없는 글", "\(b)회"]) }
         if !waiting.isEmpty {
@@ -267,6 +272,10 @@ extension JarvisProjectBoard {
             s.rows.append(["최근 스레드", snsShort(p.text, 34), p.views.map { "조회 \($0)" } ?? "", ""])
             s.links["최근 스레드"] = p.link
         }
+        if let r = replies.first {
+            s.rows.append(["최근 답글", r.user + " · " + snsShort(r.text, 30), hm.string(from: r.at), "up"])
+            s.links["최근 답글"] = r.link
+        }
         s.rows.append(["승인 대기", "\(waiting.count)편", waiting.first.map { snsShort($0.title, 26) } ?? "", waiting.isEmpty ? "" : "down"])
         s.links["인스타 프로필"] = "https://www.instagram.com/dechive.wiki/"
         s.links["스레드 프로필"] = "https://www.threads.com/@dechive.wiki"
@@ -281,6 +290,9 @@ extension JarvisProjectBoard {
         }
         talk += "팔로워는 인스타 \(igFollowers ?? 0)명, 스레드 \(thFollowers ?? 0)명이에요."
         if th != nil { talk += " 스레드는 최근 7일 동안 \(views7)번 보였어요." }
+        if let r = replies.first {
+            talk += replies.count > 1 ? " 최근 7일 답글이 \(replies.count)개 있고, 가장 최근은 \(r.user)님이에요." : " \(r.platform)에 \(r.user)님이 답글을 달았어요."
+        }
         if !waiting.isEmpty { talk += " 승인을 기다리는 캐러셀이 \(waiting.count)편 있어요." }
         talk += " 자세한 건 상세정보 보여 줘라고 해 주세요."
         s.spoken = talk
@@ -321,6 +333,9 @@ extension JarvisProjectBoard {
         }
         var notes: [String] = []
         if ig != nil, ig?.insightsOK == false { notes.append("인스타 조회·도달은 토큰에 insights 권한이 없어 못 읽어요. 좋아요·댓글만 보여요.") }
+        for r in replies.prefix(3).reversed() {
+            notes.insert("💬 \(r.platform) \(hm.string(from: r.at)) · \(r.user): " + snsShort(r.text, 110), at: 0)
+        }
         if !stale.isEmpty { notes.insert("지금은 API가 응답하지 않아 마지막으로 읽은 숫자예요 · " + stale.joined(separator: " · "), at: 0) }
         if ig == nil { notes.append("인스타 숫자를 읽지 못했어요 (토큰 확인 필요).") }
         if th == nil { notes.append("스레드 숫자를 읽지 못했어요 (토큰 확인 필요).") }
