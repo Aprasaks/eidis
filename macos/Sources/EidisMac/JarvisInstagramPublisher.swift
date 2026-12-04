@@ -38,6 +38,7 @@ final class JarvisInstagramPublisher: ObservableObject {
         scheduleTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.publishIfDue()
+                await self?.recoverUnknown()
                 do { try await Task.sleep(for: .seconds(60)) } catch { return }
             }
         }
@@ -107,6 +108,7 @@ final class JarvisInstagramPublisher: ObservableObject {
             var record: [String: Any] = ["day": Self.dayKey(Date()), "trigger": trigger, "result": result,
                                          "at": ISO8601DateFormatter().string(from: Date())]
             extra.forEach { record[$0.key] = $0.value }
+            if trigger == "recovery" { record["recoveryTried"] = true }   // 복구 재게시는 한 번만
             Self.writeRecord(dir, record)
             lastMessage = result == "posted" ? "인스타 게시 완료" : "게시 실패 · " + (extra["error"] as? String ?? result)
             JarvisPushNotifier.shared.send(title: result == "posted" ? "✅ 인스타 게시 완료" : "⚠️ 인스타 게시 안 됨",
@@ -128,7 +130,7 @@ final class JarvisInstagramPublisher: ObservableObject {
         guard let caption = try? String(contentsOf: dir.appendingPathComponent("caption.txt"), encoding: .utf8) else {
             return finish("failed", ["error": "캡션 없음"])
         }
-        log(dir, "📤 인스타 게시 시작 (\(trigger == "schedule" ? "22시 자동" : "수동"))")
+        log(dir, "📤 인스타 게시 시작 (\(trigger == "schedule" ? "자정 자동" : trigger == "recovery" ? "다시 시도" : "수동"))")
 
         // 2) 슬라이드를 JPEG로 변환 (Instagram API는 JPEG만 받는다)
         let secret = UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")
@@ -203,12 +205,37 @@ final class JarvisInstagramPublisher: ObservableObject {
         // 중복 게시 방지 표시 → 게시
         Self.writeRecord(dir, ["day": Self.dayKey(Date()), "trigger": trigger, "result": "publishing",
                                "at": ISO8601DateFormatter().string(from: Date())])
-        let (pStatus, pJSON) = await Self.request(URL(string: "https://\(host)/v27.0/\(account)/media_publish")!,
+        let publishStarted = Date()
+        var (pStatus, pJSON) = await Self.request(URL(string: "https://\(host)/v27.0/\(account)/media_publish")!,
                                                   token: token, form: ["creation_id": container])
-        guard pStatus == 200, let media = pJSON?["id"] as? String else {
-            return ("unknown", ["error": "게시 응답 확인 실패 · 인스타에서 직접 확인하세요. " +
-                                     Self.describe(status: pStatus, json: pJSON, missingPermissionHint: false)])
+        // 2026-12-05 00:01: media_publish가 "호출 한도 초과"(code 4·9…)로 답하고 끝나, 올라갔는지 모르는 채 멈췄다.
+        // 이제는 ① 인스타 최근 게시물에서 같은 캡션을 찾아 보고 ② 없고 한도 초과면 1분 뒤 같은 컨테이너로 두 번 더 게시한다.
+        var publishAttempt = 0
+        while !(pStatus == 200 && pJSON?["id"] is String) {
+            log(dir, "⚠️ 게시 응답 이상 · \(Self.rawError(status: pStatus, json: pJSON)) · 인스타 최근 게시물에서 확인")
+            try? await Task.sleep(for: .seconds(20))
+            switch await Self.findPosted(caption: caption, since: publishStarted, token: token) {
+            case .found(let media, let link):
+                log(dir, "✅ 확인해 보니 올라가 있어요")
+                JarvisCarouselRunner.shared.markPosted(dir)
+                return ("posted", ["mediaID": media, "permalink": link, "note": "게시 응답은 오류였지만 인스타에서 확인됨"])
+            case .notFound where Self.isRateLimit(pJSON) && publishAttempt < 2:
+                publishAttempt += 1
+                log(dir, "⏳ 아직 안 올라감 · 호출 한도 · 1분 뒤 다시 게시 (\(publishAttempt)/2)")
+                try? await Task.sleep(for: .seconds(60))
+                (pStatus, pJSON) = await Self.request(URL(string: "https://\(host)/v27.0/\(account)/media_publish")!,
+                                                      token: token, form: ["creation_id": container])
+            case .notFound:
+                return ("unknown", ["error": "게시 안 됨 · " + Self.describe(status: pStatus, json: pJSON, missingPermissionHint: false),
+                                    "notPosted": true, "rateLimited": Self.isRateLimit(pJSON),
+                                    "raw": Self.rawError(status: pStatus, json: pJSON)])
+            case .unknown:
+                return ("unknown", ["error": "게시 응답 확인 실패 · 인스타에서 직접 확인하세요. " +
+                                         Self.describe(status: pStatus, json: pJSON, missingPermissionHint: false),
+                                    "rateLimited": Self.isRateLimit(pJSON), "raw": Self.rawError(status: pStatus, json: pJSON)])
+            }
         }
+        let media = pJSON?["id"] as? String ?? ""
         var permalink = ""
         var linkParts = URLComponents(string: "https://\(host)/v27.0/\(media)")!
         linkParts.queryItems = [URLQueryItem(name: "fields", value: "permalink")]
@@ -350,6 +377,77 @@ final class JarvisInstagramPublisher: ObservableObject {
         guard let (data, response) = try? await URLSession(configuration: .ephemeral).data(for: req) else { return (0, nil) }
         return ((response as? HTTPURLResponse)?.statusCode ?? 0,
                 (try? JSONSerialization.jsonObject(with: data)) as? [String: Any])
+    }
+
+    nonisolated static func isRateLimit(_ json: [String: Any]?) -> Bool {
+        [4, 17, 32, 613, 9].contains((json?["error"] as? [String: Any])?["code"] as? Int ?? 0)
+    }
+
+    /// 기록용 원문 오류 (코드·하위 코드·메시지 앞부분). 토큰은 들어 있지 않다.
+    nonisolated static func rawError(status: Int, json: [String: Any]?) -> String {
+        let e = json?["error"] as? [String: Any]
+        return "HTTP \(status) code \(e?["code"] as? Int ?? 0)/\(e?["error_subcode"] as? Int ?? 0) "
+            + String(((e?["message"] as? String) ?? "").prefix(120))
+    }
+
+    enum PostedCheck { case found(String, String), notFound, unknown }
+
+    /// 인스타 최근 게시물 5개에서 같은 캡션(앞 80자)이 since 이후에 올라왔는지 본다 (읽기 전용).
+    nonisolated static func findPosted(caption: String, since: Date, token: String) async -> PostedCheck {
+        let (host, account) = await MainActor.run { endpoint() }
+        var parts = URLComponents(string: "https://\(host)/v27.0/\(account)/media")!
+        parts.queryItems = [URLQueryItem(name: "fields", value: "id,caption,permalink,timestamp"),
+                            URLQueryItem(name: "limit", value: "5")]
+        let (status, json) = await request(parts.url!, token: token)
+        guard status == 200, let items = json?["data"] as? [[String: Any]] else { return .unknown }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd'T'HH:mm:ssZ"
+        func head(_ text: String) -> String {
+            String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
+        }
+        for item in items {
+            guard let text = item["caption"] as? String, head(text) == head(caption),
+                  let stamp = (item["timestamp"] as? String).flatMap(f.date(from:)),
+                  stamp >= since.addingTimeInterval(-15 * 60) else { continue }
+            return .found(item["id"] as? String ?? "", item["permalink"] as? String ?? "")
+        }
+        return .notFound
+    }
+
+    /// 결과를 모른 채 끝난 게시를 나중에 다시 확인한다 (23시간 안, 10분에 한 번).
+    /// 올라가 있으면 "게시됨"으로 바로잡고, 확실히 안 올라갔고 원인이 호출 한도면 한 번만 다시 게시한다.
+    private var lastRecoveryCheck: [String: Date] = [:]
+    private func recoverUnknown() async {
+        guard !publishing, !JarvisSNSPause.paused else { return }
+        for dir in Self.runs() {
+            guard let rec = Self.record(dir), ["unknown", "publishing"].contains(rec["result"] as? String ?? ""),
+                  let at = (rec["at"] as? String).flatMap({ ISO8601DateFormatter().date(from: $0) }),
+                  Date().timeIntervalSince(at) < 23 * 3600,
+                  Date().timeIntervalSince(lastRecoveryCheck[dir.lastPathComponent] ?? .distantPast) > 600,
+                  let token = JarvisMetaInstagramService.readToken(),
+                  let caption = try? String(contentsOf: dir.appendingPathComponent("caption.txt"), encoding: .utf8) else { continue }
+            lastRecoveryCheck[dir.lastPathComponent] = Date()
+            switch await Self.findPosted(caption: caption, since: at.addingTimeInterval(-10 * 60), token: token) {
+            case .found(let media, let link):
+                var fixed = rec
+                fixed["result"] = "posted"; fixed["mediaID"] = media; fixed["permalink"] = link
+                fixed["note"] = "결과 불명이었으나 인스타에서 확인됨"
+                Self.writeRecord(dir, fixed)
+                JarvisCarouselRunner.shared.markPosted(dir)
+                log(dir, "✅ 다시 확인: 인스타에 올라가 있어요 · 게시됨으로 바로잡음")
+                lastMessage = "인스타 게시 완료 (나중에 확인)"
+            case .notFound where rec["result"] as? String == "unknown" && rec["recoveryTried"] == nil
+                && (rec["rateLimited"] as? Bool == true || (rec["error"] as? String ?? "").contains("호출 한도")):
+                var marked = rec
+                marked["recoveryTried"] = true
+                Self.writeRecord(dir, marked)
+                log(dir, "🔁 다시 확인: 안 올라갔어요 · 호출 한도가 원인이라 한 번 더 게시")
+                await publish(dir, trigger: "recovery")
+            default:
+                break
+            }
+        }
     }
 
     /// Meta가 image_url에서 JPEG를 받지 못했을 때의 오류인지 (주소가 아직 안 열렸거나 오류 페이지를 받음).

@@ -62,6 +62,16 @@ class WorkroomLive(unittest.TestCase):
         self.assertIn("dialogue.map(resetToHome)", overlay)
         self.assertIn("JarvisProjectBoard.shared.hide()", overlay)
 
+    def test_neighbor_bubbles_do_not_overlap(self):
+        self.assertIn("function layoutBubbles(chain)", HTML)
+        self.assertIn("layoutBubbles(chain);", HTML)
+
+    def test_instagram_unknown_publish_is_checked(self):
+        pub = (ROOT / "macos/Sources/EidisMac/JarvisInstagramPublisher.swift").read_text(encoding="utf-8")
+        self.assertIn("static func findPosted(caption: String, since: Date, token: String)", pub)
+        self.assertIn("await self?.recoverUnknown()", pub)
+        self.assertIn('if trigger == "recovery" { record["recoveryTried"] = true }', pub)
+
     def test_room_draws_workroom(self):
         self.assertIn('d.kind === "workroom"', HTML)
         self.assertIn("function renderWorkroomDash(d)", HTML)

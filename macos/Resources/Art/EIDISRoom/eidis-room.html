@@ -253,10 +253,10 @@
   #dash .stn.run .tm { top: 168px; }
   #dash .stn.skip .lb, #dash .stn.wait .lb { opacity: .6; }
   #dash .stn .bub { position: absolute; left: 50%; bottom: 128px; transform: translateX(-50%); width: 210px; padding: 7px 10px 8px; border-radius: 12px;
-    font-size: 16px; line-height: 1.2; text-align: left; background: rgba(255,160,70,.24); box-shadow: inset 0 0 0 1px rgba(255,180,100,.75); color: rgb(var(--warn));
-    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    font-size: 16px; line-height: 1.2; /* 폭·위치는 layoutBubbles가 이웃 역에 맞춰 다시 잡는다 */ text-align: left; background: rgba(255,160,70,.24); box-shadow: inset 0 0 0 1px rgba(255,180,100,.75); color: rgb(var(--warn));
+    display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
   #dash .stn .bub b { font-weight: normal; }
-  #dash .stn .bub::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: rgba(255,180,100,.75); }
+  #dash .stn .bub::after { content: ""; position: absolute; left: var(--ax, 50%); bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: rgba(255,180,100,.75); }
   #dash.workroom .body { grid-template-columns: 1fr 470px; height: 370px; padding-top: 6px; }
   #dash .term { height: 222px; padding: 14px 20px; border-radius: 18px; background: rgba(6,12,24,.42); box-shadow: inset 0 0 0 1px rgba(150,226,170,.35); display: flex; flex-direction: column; }
   #dash .term.idle { box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
@@ -990,6 +990,23 @@ void main() {
     t.classList.add("on"); clearTimeout(wkToastTimer);
     wkToastTimer = setTimeout(() => t.classList.remove("on"), 12000);
   }
+  // 2026-12-05: 이웃한 두 역이 다 오류면 말풍선끼리 겹쳤다. 말풍선마다 옆 역 쪽으로 쓸 수 있는 폭을 나눠 갖는다
+  // (옆 역에도 말풍선이 있으면 그 사이의 절반까지만, 없으면 거의 옆 역까지). 화살표는 늘 자기 역을 가리킨다.
+  function layoutBubbles(chain) {
+    const tr = dashEl.querySelector(".track"), n = chain.length;
+    if (!tr || n < 2) return;
+    const sp = tr.offsetWidth / (n - 1), has = chain.map(([, , st]) => st === "fail" || st === "fixed");
+    tr.querySelectorAll(".stn").forEach((el, k) => {
+      const b = el.querySelector(".bub");
+      if (!b) return;
+      const side = (j, room) => j < 0 || j >= n ? 0 : Math.min(130, has[j] ? sp / 2 - 5 : sp * 0.92, room);
+      const L = Math.max(46, side(k - 1, k * sp + 30)), R = Math.max(46, side(k + 1, (n - 1 - k) * sp + 30));
+      b.style.width = (L + R) + "px";
+      b.style.left = (60 - L) + "px";
+      b.style.transform = "none";
+      b.style.setProperty("--ax", L + "px");
+    });
+  }
   function renderWorkroomDash(d) {
     let i = 0;
     const mark = { done: "✓", fail: "!", skip: "–", wait: "", run: "", fixed: "✓" };
@@ -1032,6 +1049,7 @@ void main() {
       + `<div class="sec" style="--i:${i++}"><h3>늘 도는 일</h3><div class="mini">${(d.workers || []).slice(0, 6).map(small).join("")}</div></div>`
       + `</div></div>`;
     dashEl.innerHTML = h;
+    layoutBubbles(chain);
     // 새로 생긴 오류만 위에 알림 (처음 열 때는 말풍선만)
     const fails = chain.filter(([, , st]) => st === "fail").map(([, nm, , dt]) => nm + " — " + dt);
     if (wkFails) fails.filter((f) => !wkFails.includes(f)).forEach((f) => {
