@@ -41,7 +41,31 @@ TOOLS = ",".join([
 ])
 BLOCKED = "WebFetch,WebSearch,Task,NotebookEdit"
 TOOL_FILES = ("align.py", "bgm.py", "build.sh", "core.py", "render.py", "shorts.py", "whisper_run.py", "pvsheet.py",
-              "cover.py", "mid.py", "room.png")
+              "cover.py", "mid.py", "room.png",
+              # EP.039부터: 스튜디오 배경 · 인트로 책상 · 스테이션 ID 타이밍 · 소리 섞기 · 썸네일
+              "timing.py", "mix.py", "studio.webp", "desk_matched.png", "space.webp", "bg2ident.npy", "thumb.py")
+
+
+def make_ident(studio: Path, folder: Path, ep: int) -> bool:
+    """회차 번호가 들어간 스테이션 ID(5.6초, 'DECHIVE AI RADIO | N번째')를 만들어 folder/ident/에 프레임·소리로 풀어 둔다."""
+    tool = studio / "brand" / "ident" / "veo_ident2.py"
+    py = folder / ".venv" / "bin" / "python"
+    if not tool.exists() or not py.exists():
+        return False
+    try:
+        subprocess.run([str(py), tool.name, str(ep), "번째", "6.8"], cwd=tool.parent, check=True,
+                       capture_output=True, timeout=900)
+        final = tool.parent / f"ident_EP{ep:03d}_final.mp4"
+        ident = folder / "ident"
+        ident.mkdir(exist_ok=True)
+        shutil.copy2(final, ident / "ident.mp4")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", "ident.mp4", "-q:v", "2", "%03d.jpg"], cwd=ident,
+                       check=True, timeout=300)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", "ident.mp4", "-vn", "-ac", "1", "-ar", "48000",
+                        "ident.wav"], cwd=ident, check=True, timeout=300)
+        return True
+    except (subprocess.SubprocessError, OSError):
+        return False
 
 
 def _now() -> str:
@@ -92,6 +116,7 @@ def voice_mp3(folder: Path) -> Path | None:
 
 def radio_brief(ep: int, prev: int, out: Path) -> str:
     e, p = f"{ep:03d}", f"{prev:03d}"
+    k = korean_number(ep)
     return f"""# EIDIS 작업실 · DECHIVE AI RADIO EP.{e} 영상
 
 너는 DECHIVE AI RADIO 영상 제작자다. 이 폴더 안에서 EP.{e}을 끝까지 만든다. 사람에게 묻지 않는다 (아무도 답하지 않는다).
@@ -100,32 +125,40 @@ def radio_brief(ep: int, prev: int, out: Path) -> str:
 ## 입력 (이 폴더)
 - script.txt — 이번 대본 (한 줄 = 한 문장). 바꾸지 않는다.
 - src.mp3 — ElevenLabs 음성.
-- room.png, core.py — 방 그림과 방 좌표. 그대로 쓴다.
-- render.py · mid.py · shorts.py · cover.py · align.py · bgm.py · whisper_run.py · pvsheet.py · build.sh — 지난 회차(EP.{p})를 그대로 복사해 온 것. 이걸 고쳐서 EP.{e}을 만든다.
+- 지난 회차(EP.{p}) 도구를 그대로 복사해 온 것: render.py · core.py · timing.py · mix.py · bgm.py · align.py · whisper_run.py ·
+  shorts.py · cover.py · thumb.py · pvsheet.py · build.sh, 배경 그림 studio.webp(본문 스튜디오) · desk_matched.png(인트로 책상).
+  이걸 고쳐서 EP.{e}을 만든다. 배경 그림은 바꾸지 않는다.
+- ident/ — 이번 회차 스테이션 ID (5.6초, 3.8초에 제목 'DECHIVE AI RADIO | {ep}번째'). 프레임 001.jpg…, ident.wav. 이미 만들어져 있다.
+  (IDENT_MISSING.txt가 있으면 ID가 없는 것 — REPORT.md에 적는다.)
 - ref_prev_script.txt, ref_prev_lines.json — EP.{p}의 대본과 줄 타이밍. render.py의 패널이 대본 어느 줄에 붙어 있었는지 보는 참고용.
+
+## 영상 구조 (EP.039부터, DECHIVE가 정함)
+훅 카드(첫 줄, 0초부터) → 알림·약속 패널 (인트로, 흐린 책상 위 유리 대시보드) → 책상이 선명해지며 스테이션 ID →
+ID 위에 인사말, ID 제목은 '{k} 번째'를 말하는 순간에 뜬다 → 본문 (스튜디오 배경, 패널이 가운데 문에서 날아 나온다) → 정리.
 
 ## 순서
 1. 음성: `ffmpeg -y -i src.mp3 -af atempo=0.96 -ar 48000 -ac 1 voice.wav` (DECHIVE가 정한 0.96배 — 더 느리면 늘어진다).
 2. 타이밍: `.venv/bin/python whisper_run.py` → words.json. align.py의 SUB(영어·숫자를 소리 나는 대로 바꾸는 표)를 이번 대본에 맞게 고친다
-   (회차는 ('{korean_number(ep)}','{ep}')). `.venv/bin/python align.py` → lines.json. cov < 0.8 줄이 있으면 SUB를 고쳐 다시.
-3. 소리: 길이는 `.venv/bin/python render.py info`. `.venv/bin/python bgm.py bgm.wav <길이>`.
-   mix.wav = voice.wav를 1.0초 늦춘 것 + bgm (bgm은 목소리보다 약 20dB 작게), 최종 loudnorm I=-14 LUFS, 48kHz 스테레오, 길이는 bgm과 같게.
-4. 패널: render.py의 "EP.{p} panels" 구역(p_* 함수들, PANELS 목록, BOARDS 화이트보드 손글씨)과 mid.py를 이번 대본 내용으로 새로 쓴다.
+   (회차는 ('{k}','{ep}')). `.venv/bin/python align.py` → lines.json. cov < 0.8 줄이 있으면 SUB를 고쳐 다시.
+3. timing.py: GREET = 인사 줄 번호 ("아침마다 만나는 AI 라디오, {k} 번째 시간입니다." 같은 줄, 0부터 셈).
+   NUM_IN_GREET = words.json에서 '{k}'를 말하기 시작한 시각 − LINES[GREET]["s"]. 나머지 식은 그대로.
+4. 소리: `.venv/bin/python mix.py` → mix.wav (배경음악·ID 징글·-14 LUFS까지 mix.py가 한다).
+5. 패널: render.py의 패널 함수(p_*), 인트로(opening — 훅 카드·알림·약속), PANELS 목록을 이번 대본 내용으로 새로 쓴다.
    - 대본의 단락마다 패널 하나 (12~16개). 시각은 T(i)/E(i) (lines.json 줄 번호).
    - 화면에 넣는 말과 숫자는 대본에 있는 것만. 대본에 없는 사실·숫자·UI를 지어내지 않는다.
-   - 스타일 (DECHIVE 규칙):
-     · 화이트보드는 쓰지 않는다 (DECHIVE가 빼라고 함): BOARDS = []. 질문 대목은 화면 가운데 큰 글자 패널로.
-     · 깨끗한 디지털 글자는 모니터에서 날아 나오는 패널 안에만.
-     · 패널은 차분하게: 네온·글로우 없음, 영어 라벨·고정폭 글꼴 없음. 지난 회차 팔레트 그대로.
-   - 첫 패널은 대본 첫 줄(훅)과 함께 바로 뜬다 — 첫 8초에 빈 화면이 없게.
-5. 확인: `mkdir -p pv && .venv/bin/python pvsheet.py` → pv/sheet.jpg 를 Read로 직접 본다.
+   - 스타일 (DECHIVE 규칙): 화이트보드는 쓰지 않는다 (BOARDS = []). 질문 대목은 화면 가운데 큰 글자 패널로.
+     패널은 지난 회차처럼 반투명 남색 유리 · 밝은 테두리 · 팔레트 그대로. 네온·글로우 없음, 영어 라벨·고정폭 글꼴 없음.
+   - 첫 화면은 대본 첫 줄(훅)과 함께 바로 뜬다 — 첫 8초에 빈 화면이 없게.
+6. 확인: `mkdir -p pv && .venv/bin/python pvsheet.py "<시각들>"` → pv/sheet.jpg 를 Read로 직접 본다.
    글자 잘림·겹침·화면 밖으로 나감·빈 패널·대본과 다른 말을 고친다. 고칠 게 없을 때까지 (최대 4번).
-6. 렌더: build.sh 마지막 ffmpeg 출력을 `{out}/DECHIVE_AI_RADIO_EP{e}.mp4` 로 고친다.
-   조각 렌더는 한꺼번에 띄우지 말고 `xargs -P 2 -L 1 nice -n 20 .venv/bin/python render.py` 처럼 동시에 2개까지만 (CPU가 터진다고 DECHIVE가 말함). 느려도 괜찮다. 그다음 `./build.sh`.
-7. 쇼츠 2편: shorts.py의 CLIPS를 이번 회차에서 가장 센 두 대목(질문이 나오고 30~50초 안에 답이 닫히는 곳)으로 고친다.
+7. 렌더: build.sh 마지막 ffmpeg 출력을 `{out}/DECHIVE_AI_RADIO_EP{e}.mp4` 로 고치고 `./build.sh`.
+   build.sh는 조각 렌더를 xargs -P 2 로 동시에 2개까지만 돌린다 (CPU가 터진다고 DECHIVE가 말함). JOBS를 올리지 않는다. 느려도 괜찮다.
+8. 소리 확인: 완성 mp4의 첫 40초를 whisper로 받아 써서 대본 순서와 겹침이 없는지 본다 (미리보기 그림으로는 소리 버그를 못 잡는다).
+9. 쇼츠 2편: shorts.py의 CLIPS를 이번 회차에서 가장 센 두 대목(질문이 나오고 30~50초 안에 답이 닫히는 곳)으로 고친다.
    번호는 지난 회차 번호 다음 (cover.py·shorts.py의 "DECHIVE 몰라도 되는 지식 #N" 참고).
    하나씩 차례로 렌더 → `{out}/EP{e}_clip1.mp4`, `{out}/EP{e}_clip2.mp4`. cover.py로 `{out}/EP{e}_clip1_thumb.jpg`, `_clip2_thumb.jpg`.
-8. REPORT.md: 결과 파일과 길이(ffprobe), 패널 목록(시각 · 내용 한 줄), 쇼츠 두 대목, 확인할 점.
+10. 롱폼 썸네일: thumb.py의 글자를 이번 회차 훅으로 고쳐 `{out}/EP{e}_thumb.jpg` 하나 (1280x720, 노란 큰 글자 + 흰 띠).
+11. REPORT.md: 결과 파일과 길이(ffprobe), 패널 목록(시각 · 내용 한 줄), 쇼츠 두 대목, 롱폼 제목 후보 2개, 확인할 점.
    마지막 답은 한국어 한두 문장 요약 (DECHIVE에게 이디스가 그대로 말한다).
 
 ## 하지 않는 것
@@ -189,6 +222,9 @@ class Workroom:
         venv = (prev_dir / ".venv").resolve()
         if venv.is_dir():
             (folder / ".venv").symlink_to(venv)
+        if (prev_dir / "timing.py").exists() and not make_ident(self.studio, folder, ep):
+            (folder / "IDENT_MISSING.txt").write_text("스테이션 ID를 만들지 못했어요. REPORT.md 확인할 점에 적어 주세요.\n",
+                                                     encoding="utf-8")
         prev = int(re.search(r"(\d+)$", prev_dir.name).group(1))
         return folder, prev
 

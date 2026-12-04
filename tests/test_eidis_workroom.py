@@ -58,7 +58,7 @@ class WorkroomTest(unittest.TestCase):
     def test_brief_rules(self):
         brief = workroom.radio_brief(39, 38, Path("/x/eidis"))
         for must in ("atempo=0.96", "서른아홉", "-14 LUFS", "지어내지 않는다", "xargs -P 2", "업로드", "pv/sheet.jpg",
-                     "/x/eidis/DECHIVE_AI_RADIO_EP039.mp4", "손글씨"):
+                     "/x/eidis/DECHIVE_AI_RADIO_EP039.mp4", "timing.py", "BOARDS = []"):
             self.assertIn(must, brief)
 
     def test_tools_block_network_and_writes_stay_scoped(self):
