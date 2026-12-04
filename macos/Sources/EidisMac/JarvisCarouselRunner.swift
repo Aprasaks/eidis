@@ -851,7 +851,9 @@ final class JarvisCarouselRunner: ObservableObject {
     /// 폰 승인을 기다리는 캐러셀 수 / 승인돼 게시를 기다리는 캐러셀 제목
     func approvalQueue() -> (waiting: Int, approvedTitle: String?) {
         let metas = allMetas().sorted { $0.startedAt > $1.startedAt }
-        return (metas.filter { $0.status == "review" }.count, metas.first { $0.status == "approved" }?.title)
+        // 시험 실행(dryrun · test- 위키)은 게시할 수 없으니 승인 대기로 세지 않는다 (2026-12-04 작업실에 '승인 대기 1'로 남음).
+        let real = metas.filter { $0.trigger != "dryrun" && !JarvisWikiApprovals.isDryRun($0.wikiSlug ?? "") }
+        return (real.filter { $0.status == "review" }.count, real.first { $0.status == "approved" }?.title)
     }
 
     /// 대시보드가 다시 그려질 때마다 디스크를 읽지 않도록 5초 동안 결과를 재사용한다.
