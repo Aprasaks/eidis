@@ -154,6 +154,7 @@ final class JarvisProjectBoard: ObservableObject {
         var chips: [[String]] = []           // 하늘 보드 숫자 아래 작은 칸 [이름, 값] (위키 분야별 수)
         var workroom: [String: Any]?         // 작업실 상세 (EidisWorkroom.detailPayload)
         var sns: [String: Any]?              // SNS 상세 (팔로워 흐름 · 제작→게시 흐름 · 최근 스레드·인스타 · 제작 기록)
+        var tableTennis: [String: Any]?      // 탁구협회 상세 (7일 방문·가입 · 많이 본 화면 · 서버 상태)
     }
 
     @Published private(set) var project: JarvisProject?
@@ -208,7 +209,7 @@ final class JarvisProjectBoard: ObservableObject {
         case .dev: s = await dev()
         case .letter: s = await letter()
         case .gunsan: s = await gunsan(commit: await commit)
-        case .tableTennis: s = tableTennis()
+        case .tableTennis: s = await tableTennis()
         case .wiki: s = wiki()
         case .youtube: s = youtube()
         case .radio: s = await radio()
@@ -485,15 +486,32 @@ final class JarvisProjectBoard: ObservableObject {
         return s
     }
 
-    // 탁구협회: 하루 방문자 수만 본다 (DECHIVE 결정). 아직 세는 장치가 없다.
-    nonisolated static func tableTennis() -> Snapshot {
+    // 탁구협회 (2026-12-04 DECHIVE): 창문에는 오늘 방문자 · 회원 수, 상세정보에서 트래픽과 서버 상태
+    nonisolated static func tableTennis() async -> Snapshot {
         var s = Snapshot()
-        s.big = "–"
-        s.sub = "오늘 방문자 · 아직 측정 전"
-        s.rows.append(["오늘 방문자", "측정 장치 없음", "사이트에 방문 집계 코드가 없어요", "down"])
-        s.insight = "이 사이트는 하루 방문자만 보기로 했는데, 지금은 방문을 세는 장치가 없어서 숫자를 보여 드릴 수 없어요."
-        s.next = "방문 집계 달기 (Supabase 표 하나 + 신호 코드)"
-        s.spoken = "DECHIVE, 탁구협회 사이트는 잘 열리는데 아직 방문자를 세는 장치가 없어요. 집계 코드를 달려면 Supabase에 표 하나를 만들어야 해요. 진행할까요?"
+        s.sub = "오늘 방문자"
+        guard let t = await tableTennisStats() else {
+            s.big = "–"
+            s.rows.append(["오늘 방문자", "숫자를 못 읽음", "통계 API가 답하지 않아요", "down"])
+            s.insight = "탁구협회 방문 통계를 지금 읽지 못했어요."
+            s.next = "사이트 배포 상태 확인하기"
+            s.spoken = "DECHIVE, 탁구협회 방문 통계를 지금 읽지 못했어요."
+            return s
+        }
+        let members = t.members.map { "\($0)명" } ?? "–"
+        s.big = "\(t.todayVisitors)"
+        s.sub = "오늘 방문자 · 페이지뷰 \(t.todayViews)"
+        s.metrics = [["오늘 방문자", "\(t.todayVisitors)"], ["회원", members], ["가입 대기", "\(t.pending)"]]
+        s.facts = [["오늘 방문자", "\(t.todayVisitors)명", t.todayVisitors > t.yesterdayVisitors ? "up" : ""],
+                   ["회원", members, ""],
+                   [t.joinedToday > 0 ? "오늘 가입" : "이번 주 가입", t.joinedToday > 0 ? "+\(t.joinedToday)" : "+\(t.joinedWeek)", t.joinedToday > 0 ? "up" : ""]]
+        s.rows.append(["오늘 방문자", "\(t.todayVisitors)명", "어제 \(t.yesterdayVisitors)명 · 페이지뷰 \(t.todayViews)", ""])
+        s.rows.append(["회원", members, t.pending > 0 ? "승인 대기 \(t.pending)명" : "이번 주 +\(t.joinedWeek)", t.pending > 0 ? "down" : ""])
+        s.say = "오늘 \(t.todayVisitors)명이 들렀고, 회원은 \(members)이에요." + (t.pending > 0 ? " 가입 승인 대기가 \(t.pending)명 있어요." : "")
+        s.insight = s.say
+        s.next = t.pending > 0 ? "협회관리에서 가입 \(t.pending)명 승인하기" : "\"상세정보 보여 줘\" — 트래픽·서버 상태"
+        s.spoken = "DECHIVE, 탁구협회예요. " + s.say
+        s.tableTennis = tableTennisDetail(t, say: s.say)
         return s
     }
 
@@ -536,7 +554,7 @@ final class JarvisProjectBoard: ObservableObject {
     @Published var snsScroll = 0
     /// 유튜브 "제목 실험 보여 줘" → 상세 대시보드 자리에 실험 화면 (JarvisYouTubeExperiments.payload)
     @Published var ytExp: [String: Any]?
-    var hasDashboard: Bool { snapshot?.stats != nil || snapshot?.letter != nil || snapshot?.wiki != nil || snapshot?.youtube != nil || snapshot?.radio != nil || snapshot?.workroom != nil || snapshot?.sns != nil }
+    var hasDashboard: Bool { snapshot?.stats != nil || snapshot?.letter != nil || snapshot?.wiki != nil || snapshot?.youtube != nil || snapshot?.radio != nil || snapshot?.workroom != nil || snapshot?.sns != nil || snapshot?.tableTennis != nil }
 
     func refreshCandidates() {
         guard snapshot != nil else { return }
@@ -552,6 +570,7 @@ final class JarvisProjectBoard: ObservableObject {
         if project == .radio, let d = snapshot?.radio { return d }
         if project == .workroom, let d = snapshot?.workroom { return d }
         if project == .sns, var d = snapshot?.sns { d["say"] = snapshot?.say ?? ""; d["scroll"] = snsScroll; return d }
+        if project == .tableTennis, let d = snapshot?.tableTennis { return d }
         if project == .youtube, let e = ytExp { return e }
         if project == .youtube, var d = snapshot?.youtube { d["say"] = snapshot?.say ?? ""; return d }
         guard let project, let snapshot, let k = snapshot.stats else { return nil }
@@ -589,6 +608,7 @@ final class JarvisProjectBoard: ObservableObject {
         if project == .radio { return radioDetailSpoken() }
         if project == .workroom { return "" }     // 작업실은 열 때 이미 말했다
         if project == .sns { return snsDetailSpoken() }
+        if project == .tableTennis { return tableTennisDetailSpoken() }
         if project == .letter, let d = snapshot?.letter {
             let subs = (d["subscribers"] as? [[String]])?.count ?? 0
             let today = d["todayCount"] as? Int ?? 0
