@@ -177,7 +177,9 @@ final class JarvisMacNearbyCalendar: NSObject, ObservableObject {
                       // 기존 Knowledge 허용 목록은 그대로 두고, SNS 두 종류만 별도 목록으로 추가한다
                       // (JarvisSocialRemote.remoteKinds · 같은 기기 인증·암호화를 그대로 사용).
                       (["projectSnapshotRequest", "publishKnowledge"].contains(kind)
-                       || JarvisSocialRemote.remoteKinds.contains(kind)),
+                       || JarvisSocialRemote.remoteKinds.contains(kind)
+                       // 2026-12-05 방의 책 "이디스의 하루" + 잠금화면 토큰 (EidisPhoneWork)
+                       || kind == EidisPhoneWork.requestKind || kind == EidisPhoneWork.tokenKind),
                       let id = request["requestID"] as? String, UUID(uuidString: id) != nil,
                       let sent = request["sentAt"] as? Double, abs(Date().timeIntervalSince1970 - sent) <= 60
                 else { self?.remoteConnections.removeValue(forKey: token)?.cancel(); return }
