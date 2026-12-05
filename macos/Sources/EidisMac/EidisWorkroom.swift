@@ -72,6 +72,14 @@ enum EidisWorkroom {
             r.logTitle = number(step) + " " + step.label
             r.log = activity(step, day: day, iso: iso)
         }
+        // AI Update (낮 08~22시 · 2026-12-05부터 동작 줄이 days/<day>/stream.jsonl에 남는다)
+        if JarvisAIUpdateDaily.shared.running {
+            r.now.append(Row(time: "", name: "AI Update 초안", tone: .run, detail: "공식 원문 확인 · 그림 · 초안"))
+            if r.logTitle.isEmpty {
+                r.logTitle = "AI Update 초안"
+                r.log = EidisLive.tail(JarvisAIUpdateDaily.days.appendingPathComponent(iso).appendingPathComponent("stream.jsonl"))
+            }
+        }
         // 이디스 수리공이 오류를 고치는 중 (2026-12-05 · EidisRepair → jarvis/repair.py)
         let repairs = EidisRepair.repairs()
         if let fixing = repairs.last(where: { $0["state"] as? String == "running" }) {
@@ -79,7 +87,8 @@ enum EidisWorkroom {
             r.now.append(Row(time: "", name: "🔧 \(name) 고치는 중", tone: .run, detail: fixing["doing"] as? String ?? "원인 찾는 중"))
             if r.logTitle.isEmpty {
                 r.logTitle = "🔧 \(name) 오류 고치는 중"
-                r.log = ["작업실 문구: " + short(fixing["detail"] as? String ?? "", 90), "지금: " + (fixing["doing"] as? String ?? "원인 찾는 중")]
+                let steps = (fixing["log"] as? [String]) ?? []
+                r.log = ["원래 오류: " + short(fixing["detail"] as? String ?? "", 90)] + (steps.isEmpty ? ["지금: " + (fixing["doing"] as? String ?? "원인 찾는 중")] : steps)
             }
         }
 
@@ -154,7 +163,7 @@ enum EidisWorkroom {
                 "now": r.now.map(\.array), "chain": r.chain.map(\.array), "tonight": r.tonight.map(\.array),
                 "approvals": r.approvals, "workers": r.workers.map(\.array), "sns": r.sns.map(\.array), "problems": r.problems.map(\.array), "fixed": r.fixed.map(\.array),
                 "next": r.nextLine, "chainTitle": dayLabel + " 밤 사슬",
-                "log": r.log, "logTitle": r.logTitle]
+                "log": r.log, "logTitle": r.logTitle, "live": livePayload(r, now: now)]
     }
 
     // MARK: 실시간 작업 줄 (2026-12-04 DECHIVE: "실시간으로 작업 돌아가는 게 보이게")
@@ -174,6 +183,9 @@ enum EidisWorkroom {
                 return t.isEmpty ? nil : short(t, 110)
             }
         case .letter:
+            // 2026-12-05: claude-live 래퍼가 남긴 동작 줄이 있으면 그걸 보여 준다
+            let stream = EidisLive.tail(JarvisLetterDaily.streamURL(day), limit: limit)
+            if !stream.isEmpty { return stream }
             // 레터는 끝날 때만 결과를 쓴다 → 오늘 편집 폴더에 생기는 파일로 진행을 보여 준다
             let dir = JarvisLetterDaily.work.appendingPathComponent("editorial/daily/\(iso)")
             let files = ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [])

@@ -290,8 +290,11 @@ final class JarvisAIUpdateDaily {
         fm.createFile(atPath: log.path, contents: nil)
         let result = dayDir.appendingPathComponent("result.md")
         let prompt = "days/\(day)/BRIEF.md를 처음부터 끝까지 읽고 그대로 따른다. 작업 폴더는 지금 폴더(~/.jarvis-lab/ai-update)이고, 쓰는 것은 runs/ 안에만 둔다."
+        // 2026-12-05 작업실 라이브: claude-live 래퍼로 동작을 days/<day>/stream.jsonl에 (결과 글은 예전처럼 stdout → result.md)
+        EidisLive.installWrapper()
+        fm.createFile(atPath: dayDir.appendingPathComponent("stream.jsonl").path, contents: nil)
         let p = Process()
-        p.executableURL = URL(fileURLWithPath: claude)
+        p.executableURL = EidisLive.wrapper
         p.currentDirectoryURL = Self.lab
         p.arguments = ["-p", prompt,
                        "--permission-mode", "acceptEdits",
@@ -309,6 +312,8 @@ final class JarvisAIUpdateDaily {
         env["PATH"] = [claudeDir, "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"].joined(separator: ":")
         env["NO_COLOR"] = "1"
         env["TZ"] = "Asia/Seoul"
+        env["EIDIS_REAL_CLAUDE"] = claude
+        env["EIDIS_STREAM"] = dayDir.appendingPathComponent("stream.jsonl").path
         p.environment = env
         p.standardInput = FileHandle.nullDevice
         fm.createFile(atPath: result.path, contents: nil)

@@ -62,6 +62,7 @@ final class JarvisLetterDaily {
     // MARK: 기록
 
     nonisolated static func recordURL(_ day: String) -> URL { runs.appendingPathComponent(day + ".json") }
+    nonisolated static func streamURL(_ day: String) -> URL { logs.appendingPathComponent(day + "-stream.jsonl") }
 
     nonisolated static func record(_ day: String) -> [String: Any] {
         guard let data = try? Data(contentsOf: recordURL(day)),
@@ -120,7 +121,13 @@ final class JarvisLetterDaily {
         }
         let claudeDir = URL(fileURLWithPath: claude).deletingLastPathComponent().path
         env["PATH"] = [claudeDir, "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"].joined(separator: ":")
-        env["LETTER_CLAUDE"] = claude
+        // 2026-12-05 작업실 라이브: claude-live 래퍼를 거쳐 동작 하나하나를 logs/<day>-stream.jsonl에 남긴다 (결과 글은 예전과 같다)
+        EidisLive.installWrapper()
+        let stream = Self.streamURL(day)
+        fm.createFile(atPath: stream.path, contents: nil)
+        env["LETTER_CLAUDE"] = EidisLive.wrapper.path
+        env["EIDIS_REAL_CLAUDE"] = claude
+        env["EIDIS_STREAM"] = stream.path
         env["LETTER_RESULT"] = Self.logs.appendingPathComponent(day + "-result.md").path
         env["NO_COLOR"] = "1"
         env["TZ"] = "Asia/Seoul"

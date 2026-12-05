@@ -282,6 +282,42 @@
   #dash .mini .done { color: rgb(var(--good)); } #dash .mini .fail, #dash .mini .fail ~ .dt { color: rgb(var(--warn)); opacity: 1; }
   #dash .mini .wait, #dash .mini .skip { opacity: .45; }
   #dash .mini .fixed { color: rgb(140,200,255); }
+  /* 2026-12-05 작업실 라이브 v3 (DECHIVE: "새벽에 책 읽다가 보면 실시간으로 움직이고, 오류 나면 혼자 고치고 다시 하는 게 보이게")
+     머리 한 줄은 지금 하는 일(색: 하는 중 초록 · 한 번 더 주황 · 고치는 중 파랑 · 안 됨 빨강) · 왼쪽: 만들어지는 것 + 작업대 · 안 돌 때는 밤새 나간 것·승인할 것 */
+  #dash.workroom .say.live { font-size: 40px; }
+  #dash.workroom .say .lsub { display: block; font-size: 21px; opacity: .72; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 900px; }
+  #dash.workroom .say.run b { color: rgb(var(--good)); font-weight: normal; }
+  #dash.workroom .say.retry b { color: rgb(255, 200, 120); font-weight: normal; animation: wkpulse 1.4s ease-in-out infinite; }
+  #dash.workroom .say.repair b { color: rgb(140, 200, 255); font-weight: normal; animation: wkpulse 1.4s ease-in-out infinite; }
+  #dash.workroom .say.fail b { color: rgb(var(--warn)); font-weight: normal; }
+  #dash.workroom .say.idle b { color: rgb(var(--good)); font-weight: normal; }
+  #dash .made { height: 150px; margin-bottom: 10px; padding: 10px 16px; border-radius: 18px; background: rgba(6,12,24,.32); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); display: flex; gap: 16px; overflow: hidden; }
+  #dash .made .th { display: flex; gap: 8px; align-items: flex-end; flex-shrink: 0; max-width: 62%; overflow: hidden; }
+  #dash .made .th img { height: 126px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.35); animation: wkin .6s ease both; }
+  #dash .made .th .card { width: 150px; height: 120px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.08); font-size: 17px; line-height: 1.2; overflow: hidden; animation: wkin .6s ease both; }
+  #dash .made .th .card small { display: block; font-size: 14px; opacity: .6; }
+  #dash .made .tx { flex: 1; min-width: 0; font-size: 19px; line-height: 1.35; }
+  #dash .made .tx h4 { margin: 0 0 4px; font-weight: normal; font-size: 23px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #dash .made .tx p { margin: 0; opacity: .75; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  #dash .made .tx .hook { color: rgb(255, 224, 170); opacity: 1; }
+  #dash .made .empty { opacity: .55; font-size: 19px; align-self: center; }
+  #dash.retrying .stn.run .dot { background: rgba(255, 196, 120, .95); color: #3a2000; box-shadow: 0 0 26px rgba(255, 190, 110, .9); }
+  #dash.retrying .stn.run .dot::after { border-color: rgba(255, 190, 110, .8); }
+  #dash.retrying .stn.run .lb { color: rgb(255, 200, 120); }
+  @keyframes wkin { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  #dash.workroom .term.short { height: 196px; }
+  #dash .brief h3 { margin-bottom: 6px; }
+  #dash .brief .row { display: flex; gap: 10px; margin-bottom: 12px; overflow: hidden; }
+  #dash .brief .bc { width: 170px; flex-shrink: 0; border-radius: 12px; overflow: hidden; background: rgba(255,255,255,.08); }
+  #dash .brief .bc .im { height: 96px; background: rgba(255,255,255,.06) center/cover no-repeat; display: flex; align-items: center; justify-content: center; font-size: 30px; opacity: .9; }
+  #dash .brief .bc .lb { padding: 5px 9px 7px; font-size: 16px; line-height: 1.2; }
+  #dash .brief .bc .lb small { display: block; font-size: 14px; opacity: .65; }
+  #dash .brief .bc.ok .lb small { color: rgb(var(--good)); opacity: 1; }
+  #dash .brief .bc.ap { box-shadow: inset 0 0 0 1px rgba(255, 190, 110, .55); }
+  #dash .brief .bc.ap .lb small { color: rgb(255, 200, 130); opacity: 1; }
+  #dash .brief .none { opacity: .55; font-size: 18px; padding: 6px 0 12px; }
+  #dash .okline { font-size: 19px; opacity: .8; padding: 4px 0; }
+  #dash .okline b { font-weight: normal; color: rgb(var(--good)); }
   #dash.workroom .sec { margin-bottom: 12px; }
   #dash.workroom h3 { font-size: 22px; margin-bottom: 4px; }
   #wktoast { position: fixed; left: 50%; top: 34px; transform: translate(-50%, -20px); z-index: 50; padding: 14px 26px 15px; border-radius: 18px; max-width: 1100px;
@@ -1011,7 +1047,10 @@ void main() {
     let i = 0;
     const mark = { done: "✓", fail: "!", skip: "–", wait: "", run: "", fixed: "✓" };
     const tone = (t) => t ? ` class="${t}"` : "";
-    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)} · 실시간 · ${esc(d.when)}</div><div class="say">${esc(d.say || "")}</div></div><div class="kpis">`
+    const lv = d.live || {};
+    dashEl.classList.toggle("retrying", lv.tone === "retry");
+    const sayHTML = lv.head ? `<div class="say live ${esc(lv.tone || "")}"><b>${esc(lv.head)}</b><span class="lsub">${esc(lv.sub || "")}</span></div>` : `<div class="say">${esc(d.say || "")}</div>`;
+    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)} · 실시간 · ${esc(d.when)}</div>${sayHTML}</div><div class="kpis">`
       + (d.kpis || []).map(([l, v, sub, t]) => `<div class="kpi"><b${tone(t === "warn" ? "down" : t)}>${esc(v)}</b><span>${esc(l)}</span><i>${esc(sub)}</i></div>`).join("")
       + `</div></div>`;
     // 역 노선: 00:00 → ①~⑧ → 06:00. 지금 역까지 선이 차고, 지금 역으로 빛이 흘러간다. 오류 난 역엔 말풍선이 붙어 있다.
@@ -1030,25 +1069,39 @@ void main() {
             : st === "fixed" ? `<div class="bub fixed"><b>${esc(label)}</b> ${esc(dt)}</div>` : "";
           return `<div class="stn ${st}" style="left:${x(k)}%" title="${esc(dt)}">${bub}<div class="dot">${(st === "done" || st === "fixed") && m ? "✓" : esc(glyph)}</div><div class="lb">${esc(label)}</div><div class="tm">${esc(st === "run" ? "지금" : tm)}</div></div>`;
         }).join("") + `</div>`;
-    // 아래: 지금 역의 실제 작업 줄 | 승인 대기 · 오늘 밤 예약 · 늘 도는 일
+    // 아래 왼쪽: 만들어지는 것 + 작업대 (돌 때) · 밤새 나간 것 + 승인할 것 (안 돌 때) | 오른쪽: 승인 대기 · 운영실 · 오늘 밤 · 늘 도는 일
     const log = d.log || [];
+    const idle = !d.logTitle && (lv.tone === "idle" || lv.tone === "fail") && lv.brief;
     h += `<div class="body"><div>`;
-    if (d.logTitle) {
-      h += `<div class="term"><h3><span>지금 · <b>${esc(d.logTitle)}</b></span><small>실제 작업 줄</small></h3><div class="ln">`
-        + (log.length ? log.map((l) => `<div>${esc(l)}</div>`).join("") : `<div>시작하는 중…</div>`) + `</div></div>`;
+    if (idle) {
+      const card = (x, cls, icon) => `<div class="bc ${cls}"><div class="im"${x.img ? ` style="background-image:url('${x.img}')"` : ""}>${x.img ? "" : icon}</div><div class="lb"><small>${esc(x.label)}${cls === "ok" ? " · 나감" : " · 승인 대기"}</small>${esc(x.title)}</div></div>`;
+      const pub = lv.brief.published || [], ap = lv.brief.approve || [];
+      h += `<div class="brief"><h3>밤새 나간 것</h3>` + (pub.length ? `<div class="row">${pub.map((x) => card(x, "ok", "✓")).join("")}</div>` : `<div class="none">오늘 나간 건 아직 없어요</div>`)
+        + `<h3>승인할 것 <small>폰 승인 탭</small></h3>` + (ap.length ? `<div class="row">${ap.map((x) => card(x, "ap", "✎")).join("")}</div>` : `<div class="none">승인할 게 없어요</div>`) + `</div>`;
     } else {
-      const now = d.now || [];
-      h += `<div class="term idle"><h3><span>지금</span><small>${now.length ? now.length + "개 도는 중" : "쉬는 중"}</small></h3><div class="rest">`
-        + (now.length ? now.map(([, nm, , dt]) => `<b>●</b> ${esc(nm)} · ${esc(dt)}`).join("<br>") : "지금 도는 일은 없어요.")
-        + `<br><br>${esc(d.next || "")}<br><span style="opacity:.6;font-size:20px">00:00이 되면 이 화면이 저절로 열리고, 일이 도는 대로 역을 따라 움직여요.</span></div></div>`;
+      const made = lv.made || [], dc = lv.doc;
+      const th = made.map((m) => m.img ? `<img src="${m.img}" alt="">` : `<div class="card"><small>${esc(m.label || "")}</small>${esc(m.text || "")}</div>`).join("");
+      const tx = (dc ? `<h4>${esc(dc.title || dc.file || "")}</h4><p>${esc(dc.text || "")}</p>` : "")
+        + (lv.hook ? `<p class="hook">스레드 훅 · “${esc(lv.hook)}”</p>` : "");
+      h += `<div class="made">` + (th || tx ? `${th ? `<div class="th">${th}</div>` : ""}<div class="tx">${tx}</div>` : `<div class="empty">만들어지는 것이 생기면 여기 한 장씩 쌓여요</div>`) + `</div>`;
+      if (d.logTitle) {
+        h += `<div class="term short"><h3><span>작업대 · <b>${esc(d.logTitle)}</b></span><small>지금 하는 동작</small></h3><div class="ln">`
+          + (log.length ? log.map((l) => `<div>${esc(l)}</div>`).join("") : `<div>시작하는 중…</div>`) + `</div></div>`;
+      } else {
+        const now = d.now || [];
+        h += `<div class="term idle short"><h3><span>작업대</span><small>${now.length ? now.length + "개 도는 중" : "쉬는 중"}</small></h3><div class="rest">`
+          + (now.length ? now.map(([, nm, , dt]) => `<b>●</b> ${esc(nm)} · ${esc(dt)}`).join("<br>") : "지금 도는 일은 없어요.")
+          + `<br>${esc(d.next || "")}</div></div>`;
+      }
     }
     const small = ([tm, nm, st, dt]) => `<div><span class="${st}">${({ done: "✓", fail: "✗", run: "●", wait: "○", skip: "–", fixed: "✓" })[st] || ""}</span><span class="nm">${esc(nm)}</span><span class="dt" title="${esc(dt)}">${esc(dt)}</span><span class="tm">${esc(tm)}</span></div>`;
-    h += `<div class="sec" style="--i:${i++};margin-top:10px"><h3>오늘 밤 예약</h3><div class="mini">${(d.tonight || []).map(small).join("")}</div></div>`
-      + `</div><div><div class="sec" style="--i:${i++}"><h3>승인 대기 <small>폰 승인 탭</small></h3><div class="appr">`
+    const workers = d.workers || [], bad = workers.filter(([, , st]) => st !== "done");
+    h += `</div><div><div class="sec" style="--i:${i++}"><h3>승인 대기 <small>폰 승인 탭</small></h3><div class="appr">`
       + (d.approvals || []).map(([nm, c]) => `<div class="${+c > 0 ? "on" : ""}"><b>${esc(c)}</b><span>${esc(nm)}</span></div>`).join("") + `</div></div>`
-      // 2026-12-05 @eidis.ai 운영실: 스레드 08:30·12:30·20:30·22:30 · 인스타 19:00 (jarvis/sns_ops.py). 왼쪽 열은 넘쳐서 오른쪽에.
       + ((d.sns || []).length ? `<div class="sec" style="--i:${i++}"><h3>@eidis.ai 운영 <small>스레드·인스타</small></h3><div class="mini">${d.sns.map(small).join("")}</div></div>` : "")
-      + `<div class="sec" style="--i:${i++}"><h3>늘 도는 일</h3><div class="mini">${(d.workers || []).slice(0, (d.sns || []).length ? 4 : 6).map(small).join("")}</div></div>`
+      + `<div class="sec" style="--i:${i++}"><h3>오늘 밤</h3><div class="mini">${(d.tonight || []).slice(0, 4).map(small).join("")}</div></div>`
+      + `<div class="sec" style="--i:${i++}">` + (bad.length ? `<h3>늘 도는 일</h3><div class="mini">${bad.slice(0, 3).map(small).join("")}</div>`
+        : `<div class="okline"><b>✓</b> 늘 도는 일 ${workers.length}개 정상</div>`) + `</div>`
       + `</div></div>`;
     dashEl.innerHTML = h;
     layoutBubbles(chain);

@@ -80,3 +80,24 @@ class WorkroomLive(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WorkroomLiveV3(unittest.TestCase):
+    """2026-12-05 시안 v2: 머리 한 줄·만들어지는 것·작업대·안 돌 때 브리핑, claude-live 래퍼."""
+
+    def test_payload_and_room(self):
+        src = pathlib.Path(__file__).resolve().parents[1] / "macos"
+        room = (src / "Sources/EidisMac/EidisWorkroom.swift").read_text()
+        live = (src / "Sources/EidisMac/EidisWorkroomLive.swift").read_text()
+        html = (src / "Resources/Art/EIDISRoom/eidis-room.html").read_text()
+        self.assertIn('"live": livePayload(r, now: now)', room)
+        self.assertIn('live["brief"] = brief(day: day)', live)
+        self.assertIn('<div class="made">', html)
+        self.assertIn("밤새 나간 것", html)
+        self.assertIn('dashEl.classList.toggle("retrying", lv.tone === "retry")', html)
+
+    def test_letter_and_ai_update_stream_through_wrapper(self):
+        src = pathlib.Path(__file__).resolve().parents[1] / "macos/Sources/EidisMac"
+        self.assertIn('env["LETTER_CLAUDE"] = EidisLive.wrapper.path', (src / "JarvisLetterDaily.swift").read_text())
+        self.assertIn("p.executableURL = EidisLive.wrapper", (src / "JarvisAIUpdateDaily.swift").read_text())
+        self.assertIn("--output-format stream-json --verbose", (src / "EidisLive.swift").read_text())

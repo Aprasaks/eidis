@@ -69,6 +69,15 @@ WHERE = {
 }
 
 
+def _humanize(name: str, inp: dict) -> str:
+    """작업대 한 줄 (EidisLive.tool과 같은 말)."""
+    f = Path(str(inp.get("file_path") or "")).name
+    cmd = str(inp.get("command") or "").replace("\n", " ").replace(str(Path.home()), "~")
+    return {"Read": "📖 읽기 · " + f, "Write": "✍️ 쓰기 · " + f, "Edit": "✏️ 고치기 · " + f,
+            "Bash": "▶ 실행 · " + cmd[:70], "Glob": "🔍 찾기 · " + str(inp.get("pattern") or "")[:40],
+            "Grep": "🔍 찾기 · " + str(inp.get("pattern") or "")[:40]}.get(name, "🔧 " + name)
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
@@ -144,7 +153,7 @@ class Repairer:
 
     def _record(self, job: dict) -> None:
         items = [j for j in self.history() if j.get("id") != job["id"]] + [
-            {k: job.get(k) for k in ("id", "day", "name", "state", "note", "cause", "at", "doing", "finished_at")}]
+            {k: job.get(k) for k in ("id", "day", "name", "state", "note", "cause", "at", "doing", "log", "finished_at")}]
         _write(self.list_path, items[-100:])
 
     def status(self) -> dict:
@@ -206,6 +215,8 @@ class Repairer:
                                 inp = part.get("input") or {}
                                 job["doing"] = (part.get("name", "") + " " + str(inp.get("command") or inp.get("file_path")
                                                                                   or inp.get("pattern") or ""))[:120]
+                                # 2026-12-05 작업실 라이브: 최근 동작 8줄 (작업대에 흘러간다)
+                                job["log"] = (job.get("log") or [])[-7:] + [_humanize(part.get("name", ""), inp)]
                                 self._record(job)
                     if time.time() - started > TIMEOUT:
                         self._kill()

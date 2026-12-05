@@ -1206,6 +1206,26 @@ final class JarvisOverlayConversation: ObservableObject {
                 out2["chain"] = r.chain.map(\.array)
                 out2["workers"] = r.workers.map(\.array)
                 out2["problems"] = r.problems.map(\.array)
+                // 2026-12-05 작업실 라이브: 한 줄·색·결과물 수·브리핑 카드 수 (썸네일 data URL은 빼고)
+                let lv = EidisWorkroom.livePayload(r)
+                let brief = lv["brief"] as? [String: Any]
+                func cards(_ key: String) -> [String] {
+                    let rows = (brief?[key] as? [[String: String]]) ?? []
+                    return rows.map { row -> String in
+                        let img = (row["img"] ?? "").isEmpty ? "" : " [img]"
+                        return (row["label"] ?? "") + ":" + (row["title"] ?? "") + img
+                    }
+                }
+                var liveOut: [String: Any] = [:]
+                liveOut["tone"] = lv["tone"] as? String ?? ""
+                liveOut["head"] = lv["head"] as? String ?? ""
+                liveOut["sub"] = lv["sub"] as? String ?? ""
+                liveOut["made"] = ((lv["made"] as? [[String: String]]) ?? []).count
+                liveOut["published"] = cards("published")
+                liveOut["approve"] = cards("approve")
+                out2["live"] = liveOut
+                out2["logTitle"] = r.logTitle
+                out2["log"] = r.log
             }
             let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".jarvis-lab/conversation/say-test.json")
             if let data = try? JSONSerialization.data(withJSONObject: out2, options: [.prettyPrinted]) { try? data.write(to: url) }
