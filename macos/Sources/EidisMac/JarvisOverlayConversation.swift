@@ -1176,7 +1176,8 @@ final class JarvisOverlayConversation: ObservableObject {
         "sayYouTube": "유튜브 보여줘", "sayExp": "제목 실험 보여 줘", "sayDown": "스크롤 내려 줘", "sayUp": "위로 올려 줘", "sayPropose": "제목 제안해 줘",
         "sayRadio": "라디오 보여 줘", "sayRadioAgain": "추천 다시 해 줘", "sayWork": "영상 작업실 보여 줘",
         "sayCloseAll": "대시보드 전부 닫아", "sayDetailClose": "상세정보 닫아", "sayStopListening": "듣기 꺼줘",
-        "saySNS": "SNS 열어줘", "sayInsta": "인스타 어때", "saySNSDown": "스크롤 내려 줘", "saySNSTop": "맨 위로 올려 줘"
+        "saySNS": "SNS 열어줘", "sayInsta": "인스타 어때", "saySNSDown": "스크롤 내려 줘", "saySNSTop": "맨 위로 올려 줘",
+        "sayWorkroom": "작업실 보여 줘"
     ]
     private func runTestPhrase(_ name: String, _ phrase: String) {
         if isListening { pauseMicrophone() }

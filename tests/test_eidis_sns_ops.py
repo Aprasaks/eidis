@@ -104,3 +104,21 @@ class Wiring(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WorkroomShowsSnsOps(unittest.TestCase):
+    """2026-12-05 DECHIVE: "이디스에서 확인할 수 있게" → 작업실에 @eidis.ai 운영 칸."""
+
+    def test_swift_reads_sns_ops_records(self):
+        swift = (ROOT / "macos/Sources/EidisMac/EidisWorkroom.swift").read_text(encoding="utf-8")
+        self.assertIn(".jarvis-lab/sns-ops", swift)
+        self.assertIn('"sns": r.sns.map(\\.array)', swift)
+        self.assertIn("@eidis.ai 스레드", swift)
+        # 시간표가 서버와 같아야 한다
+        for _, slot, start in sns_ops.SLOTS:
+            self.assertIn(f'"{slot}", {start})', swift)
+
+    def test_room_renders_section(self):
+        html = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
+        self.assertIn("@eidis.ai 운영", html)
+        self.assertIn("d.sns", html)

@@ -1044,6 +1044,8 @@ void main() {
     }
     const small = ([tm, nm, st, dt]) => `<div><span class="${st}">${({ done: "✓", fail: "✗", run: "●", wait: "○", skip: "–", fixed: "✓" })[st] || ""}</span><span class="nm">${esc(nm)}</span><span class="dt" title="${esc(dt)}">${esc(dt)}</span><span class="tm">${esc(tm)}</span></div>`;
     h += `<div class="sec" style="--i:${i++};margin-top:10px"><h3>오늘 밤 예약</h3><div class="mini">${(d.tonight || []).map(small).join("")}</div></div>`
+      // 2026-12-05 @eidis.ai 운영실: 스레드 08:30·12:30·20:30·22:30 · 인스타 19:00 (jarvis/sns_ops.py)
+      + ((d.sns || []).length ? `<div class="sec" style="--i:${i++}"><h3>@eidis.ai 운영 <small>스레드·인스타</small></h3><div class="mini">${d.sns.map(small).join("")}</div></div>` : "")
       + `</div><div><div class="sec" style="--i:${i++}"><h3>승인 대기 <small>폰 승인 탭</small></h3><div class="appr">`
       + (d.approvals || []).map(([nm, c]) => `<div class="${+c > 0 ? "on" : ""}"><b>${esc(c)}</b><span>${esc(nm)}</span></div>`).join("") + `</div></div>`
       + `<div class="sec" style="--i:${i++}"><h3>늘 도는 일</h3><div class="mini">${(d.workers || []).slice(0, 6).map(small).join("")}</div></div>`

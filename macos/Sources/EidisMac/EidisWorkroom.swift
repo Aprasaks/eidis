@@ -31,6 +31,7 @@ enum EidisWorkroom {
         var tonight: [Row] = []      // 오늘 밤 예약
         var approvals: [[String]] = []   // [이름, 수]
         var workers: [Row] = []      // 늘 도는 일 (time = 마지막으로 돈 시각)
+        var sns: [Row] = []          // @eidis.ai 스레드·인스타 운영실 (2026-12-05 · jarvis/sns_ops.py)
         var problems: [Row] { (chain + workers).filter { $0.tone == .fail } }
         var fixed: [Row] { (chain + workers).filter { $0.tone == .fixed } }
         var waiting: Int { approvals.reduce(0) { $0 + (Int($1[1]) ?? 0) } }
@@ -81,6 +82,18 @@ enum EidisWorkroom {
                 r.log = ["작업실 문구: " + short(fixing["detail"] as? String ?? "", 90), "지금: " + (fixing["doing"] as? String ?? "원인 찾는 중")]
             }
         }
+
+        // @eidis.ai SNS 운영실 (2026-12-05 DECHIVE: "이거 이디스에 넣을 거야, 이디스에서 확인할 수 있게")
+        let ops = snsOps()
+        if let job = ops.history.last(where: { $0["state"] as? String == "running" }) {
+            let name = "📣 " + snsName(job)
+            r.now.append(Row(time: date(job["at"]).map { ago($0, now) } ?? "", name: name, tone: .run, detail: job["doing"] as? String ?? "규칙 읽는 중"))
+            if r.logTitle.isEmpty {
+                r.logTitle = name
+                r.log = snsActivity(job)
+            }
+        }
+        r.sns = snsRows(ops: ops, minute: minute, now: now)
 
         // ── 밤 사슬 (그날 00:00 ~ 06:00)
         r.chain.append(wikiPublishRow(day: day, minute: minute))
@@ -137,7 +150,7 @@ enum EidisWorkroom {
                          ["승인 대기", "\(r.waiting)", "건", r.waiting > 0 ? "warn" : ""],
                          ["문제", "\(r.problems.count)", r.problems.isEmpty ? (r.fixed.isEmpty ? "없음" : "고침 \(r.fixed.count)건") : "건" + (r.fixed.isEmpty ? "" : " · 고침 \(r.fixed.count)"), r.problems.isEmpty ? "up" : "down"]],
                 "now": r.now.map(\.array), "chain": r.chain.map(\.array), "tonight": r.tonight.map(\.array),
-                "approvals": r.approvals, "workers": r.workers.map(\.array), "problems": r.problems.map(\.array), "fixed": r.fixed.map(\.array),
+                "approvals": r.approvals, "workers": r.workers.map(\.array), "sns": r.sns.map(\.array), "problems": r.problems.map(\.array), "fixed": r.fixed.map(\.array),
                 "next": r.nextLine, "chainTitle": dayLabel + " 밤 사슬",
                 "log": r.log, "logTitle": r.logTitle]
     }
@@ -419,10 +432,85 @@ enum EidisWorkroom {
         return rows
     }
 
+    // MARK: @eidis.ai SNS 운영실 (jarvis/sns_ops.py가 쓰는 기록을 읽기만 한다)
+
+    nonisolated static let snsOpsRoot = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".jarvis-lab/sns-ops")
+    /// (채널, 칸, 시작 분) — jarvis/sns_ops.py SLOTS와 같다
+    nonisolated static let snsSlots: [(String, String, Int)] = [("threads", "am", 510), ("threads", "noon", 750), ("instagram", "daily", 1140),
+                                                                 ("threads", "pm", 1230), ("threads", "night", 1350)]
+
+    struct SNSOps { var today: [String: [String: Any]]; var history: [[String: Any]] }
+
+    static func snsOps(now: Date = Date()) -> SNSOps {
+        let iso = JarvisKnowledgeDailyBudget.dayKey(at: now)
+        let today = (json(snsOpsRoot.appendingPathComponent("days/\(iso).json")) as? [String: [String: Any]]) ?? [:]
+        let history = (try? Data(contentsOf: snsOpsRoot.appendingPathComponent("history.json")))
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] } ?? []
+        return SNSOps(today: today, history: history)
+    }
+
+    private static func snsName(_ job: [String: Any]) -> String {
+        let channel = job["channel"] as? String ?? ""
+        let slot = snsSlots.first { $0.0 == channel && $0.1 == job["slot"] as? String }
+        return (channel == "threads" ? "스레드" : "인스타") + (slot.map { " " + clock($0.2) } ?? "")
+    }
+
+    /// 지금 도는 SNS 일의 실제 작업 줄: stream.jsonl 끝에서 도구 이름 몇 개
+    private static func snsActivity(_ job: [String: Any]) -> [String] {
+        guard let id = job["id"] as? String else { return [] }
+        let url = snsOpsRoot.appendingPathComponent("runs/\(id)/stream.jsonl")
+        return tail(url, limit: 7) { line in
+            guard line.contains("\"tool_use\""), let data = line.data(using: .utf8),
+                  let event = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let parts = (event["message"] as? [String: Any])?["content"] as? [[String: Any]] else { return nil }
+            return parts.compactMap { part -> String? in
+                guard part["type"] as? String == "tool_use", let name = part["name"] as? String else { return nil }
+                let input = part["input"] as? [String: Any] ?? [:]
+                let what = (input["url"] ?? input["command"] ?? input["file_path"] ?? input["query"] ?? input["action"]).map { " " + short("\($0)", 60) } ?? ""
+                return name.replacingOccurrences(of: "mcp__claude-in-chrome__", with: "크롬 ") + what
+            }.first
+        }
+    }
+
+    /// 스레드 한 줄 + 인스타 한 줄: 오늘 칸마다 ✓ ! ● ○ – 와 마지막 결과
+    static func snsRows(ops: SNSOps, minute: Int, now: Date) -> [Row] {
+        func mark(_ channel: String, _ slot: String, _ start: Int) -> (String, Tone) {
+            let state = ops.today["\(channel)-\(slot)"]?["state"] as? String
+            switch state {
+            case "done": return ("✓", .done)
+            case "running": return ("●", .run)
+            case "failed": return ("!", .fail)
+            case "skipped": return ("–", .skip)
+            default: return minute < start + 120 ? ("○", .wait) : ("–", .skip)
+            }
+        }
+        var rows: [Row] = []
+        for (channel, label) in [("threads", "@eidis.ai 스레드"), ("instagram", "@eidis.ai 인스타")] {
+            let slots = snsSlots.filter { $0.0 == channel }
+            let marks = slots.map { (clock($0.2), mark(channel, $0.1, $0.2)) }
+            let tone: Tone = marks.contains { $0.1.1 == .run } ? .run : marks.contains { $0.1.1 == .fail } ? .fail
+                : marks.contains { $0.1.1 == .done } ? .done : .wait
+            let last = ops.history.last { $0["channel"] as? String == channel && $0["state"] as? String != "running" }
+            var result = ""
+            if let last {
+                let posted = (last["posted"] as? [[String: Any]])?.compactMap { $0["title"] as? String } ?? []
+                let problem = last["problem"] as? String ?? ""
+                result = !posted.isEmpty ? "올림: " + posted.joined(separator: ", ") : (!problem.isEmpty ? problem : (last["say"] as? String ?? ""))
+            }
+            let line = marks.map { "\($0.0) \($0.1.0)" }.joined(separator: " · ")
+            let at = date(last?["finished_at"])
+            rows.append(Row(time: at.map { ago($0, now) } ?? "", name: label, tone: tone,
+                            detail: line + (result.isEmpty ? "" : " — " + short(result, 40)), at: at))
+        }
+        return rows
+    }
+
     // MARK: 다음 예약
 
     private static func nextScheduled(minute: Int, now: Date) -> String {
-        let marks: [(Int, String)] = [(23 * 60 + 56, "폰 깨우기"), (0, "위키 발행 · 인스타"), (10, "밤 사슬 시작"), (6 * 60, "Threads · 폰 알람")]
+        let marks: [(Int, String)] = [(23 * 60 + 56, "폰 깨우기"), (0, "위키 발행 · 인스타"), (10, "밤 사슬 시작"), (6 * 60, "Threads · 폰 알람"),
+                                      (510, "@eidis.ai 스레드"), (750, "@eidis.ai 스레드"), (1140, "@eidis.ai 인스타"),
+                                      (1230, "@eidis.ai 스레드"), (1350, "@eidis.ai 스레드")]
         let upcoming = marks.map { m, label -> (Int, String) in
             var wait = m - minute
             if wait <= 0 { wait += 24 * 60 }
