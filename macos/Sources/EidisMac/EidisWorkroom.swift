@@ -322,8 +322,9 @@ enum EidisWorkroom {
         case .youtube:
             let y = json(lab.appendingPathComponent("youtube/night.json")) ?? [:]
             let steps = y["steps"] as? [String: String] ?? [:]
-            let names = [("collect", "수집"), ("judge", "판정"), ("propose", "제안"), ("radio", "라디오")]
-            let line = names.map { k, v in v + (steps[k] == "done" ? " ✓" : steps[k] == "failed" ? " ✗" : " –") }.joined(separator: " · ")
+            // 라디오는 2026-12-04 EIDIS에서 뺐다. 제안은 며칠에 한 번이라 "not due"면 "오늘 차례 아님"으로 보여 준다.
+            let names = [("collect", "수집"), ("judge", "판정"), ("propose", "제안")]
+            let line = names.map { k, v in v + (steps[k] == "done" ? " ✓" : steps[k] == "failed" ? " ✗" : steps[k] == "not due" ? " (오늘 차례 아님)" : " –") }.joined(separator: " · ")
             let state = y["state"] as? String ?? ""
             return Row(time: finished(y["finished_epoch"]), name: name, tone: state == "failed" ? .fail : (state == "skipped" ? .skip : .done),
                        detail: state == "failed" ? "실패 · " + (y["error"] as? String ?? "") : (state == "skipped" ? (y["reason"] as? String ?? "건너뜀") : line))
