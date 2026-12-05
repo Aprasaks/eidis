@@ -154,7 +154,9 @@ class NaverBlogLog:
         now = now or _now_kst()
         fresh = parse_visitors(self.fetch(VISITOR_URL))
         if not fresh:
-            raise ValueError("visitor feed empty")
+            # 2026-12-05: 네이버 204 No Content(일시적 빈 응답)는 오류 아님—기존 데이터 유지
+            days = self.visitors()
+            return {"days": len(days), "today": days.get(now.date().isoformat())}
         days = self.visitors()
         days.update(fresh)  # 지난날 값도 덮어쓴다 (네이버가 뒤늦게 보정하는 경우)
         days = dict(sorted(days.items()))

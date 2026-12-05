@@ -80,6 +80,13 @@ class NaverBlogLogTest(unittest.TestCase):
         self.assertEqual(self.log.state()["last_error"], "OSError")
         self.assertFalse(self.log.due())
 
+    def test_empty_feed_not_error(self):
+        """204 No Content(빈 피드)는 오류 아님—last_error 없이 성공 처리"""
+        self.feeds[nb.VISITOR_URL] = ''
+        self.log._run_safely()
+        self.assertIsNone(self.log.state().get("last_error"))
+        self.assertFalse(self.log.due())
+
     def test_wired_into_server(self):
         src = (ROOT / "jarvis/server.py").read_text(encoding="utf-8")
         self.assertIn("self.naver_blog.tick()", src)
