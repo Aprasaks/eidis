@@ -45,8 +45,12 @@ enum JarvisKnowledgeNightPolicy {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Seoul")!
         let minute = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
-        guard (startMinute..<deadlineMinute).contains(minute) else { return nil }
-        return calendar.startOfDay(for: date).addingTimeInterval(TimeInterval(deadlineMinute * 60))
+        // 2026-12-05: Codex 한도에 걸린 밤은 풀린 뒤로 1시간 창을 미룬다 (EidisCodexLimit). 아직 걸려 있거나 오늘은 못 풀리면 시작하지 않는다.
+        if EidisCodexLimit.active(now: date) { return nil }
+        let start = EidisCodexLimit.startMinute(now: date) ?? startMinute
+        let end = start + (deadlineMinute - startMinute)
+        guard (start..<end).contains(minute) else { return nil }
+        return calendar.startOfDay(for: date).addingTimeInterval(TimeInterval(end * 60))
     }
     static func mayStart(at now: Date, deadline: Date) -> Bool {
         // No new generation in the final five minutes.

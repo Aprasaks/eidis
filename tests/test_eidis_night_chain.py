@@ -21,7 +21,7 @@ class NightChainSchedule(unittest.TestCase):
     def test_order_one_at_a_time_with_give_up(self):
         self.assertIn("case knowledge, wikiDraft, wikiVerify, letter, sns, youtube, topicScout, phoneMemory", CHAIN)
         self.assertIn("if running(other) { return false }", CHAIN)
-        self.assertIn("if other.rawValue < step.rawValue, !done(other), minute < other.giveUpMinute { return false }", CHAIN)
+        self.assertIn("if other.rawValue < step.rawValue, !done(other), minute < other.giveUpMinute, !codexWaiting(other) { return false }", CHAIN)
 
     def test_every_step_waits_for_its_turn(self):
         for name, needle in (("JarvisWikiNightShift.swift", "EidisNightChain.mayStart(.wikiDraft"),

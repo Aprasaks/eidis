@@ -41,11 +41,14 @@ final class EidisNightChain {
             }
         }
 
+        var usesCodex: Bool { self == .knowledge || self == .wikiDraft }
+
         /// 이 시각까지 시작도 기록도 없으면 사슬은 다음으로 넘어간다 (멈춤 방지).
         var giveUpMinute: Int {
             switch self {
-            case .knowledge: return 70          // 01:10 (Knowledge 마감과 같다)
-            case .wikiDraft: return 130         // 02:10
+            // 2026-12-05: Codex 한도로 미뤄진 밤엔 풀린 시각 + 5분부터 ① 1시간 → ② 1시간
+            case .knowledge: return EidisCodexLimit.startMinute().map { $0 + 60 } ?? 70          // 01:10 (Knowledge 마감과 같다)
+            case .wikiDraft: return EidisCodexLimit.startMinute().map { $0 + 120 } ?? 130        // 02:10
             case .wikiVerify: return 210        // 03:30
             case .letter: return 300            // 05:00
             case .sns: return 320               // 05:20
@@ -79,6 +82,18 @@ final class EidisNightChain {
         if Self.morningWindow.contains(m) { morningAlarmIfDue() }
         if m < Self.chainWindow.upperBound { openWorkroomIfDue() }
         await EidisRepair.shared.tick()          // 오류가 뜨면 이디스가 스스로 고친다 (2026-12-05)
+        await probeCodexIfDue(m)
+    }
+
+    // MARK: - Codex 한도 확인 (2026-12-05: "코덱스 토큰 다 떨어졌네")
+
+    /// 00:03~00:09에 하루 한 번 Codex에 짧게 물어본다. 한도면 ①·②를 풀린 뒤로 미루거나 건너뛴다 (EidisCodexLimit).
+    private func probeCodexIfDue(_ minute: Int) async {
+        guard (3..<10).contains(minute) else { return }
+        let key = "eidis.codexProbe." + JarvisWikiNightShift.dayKey()
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        await EidisCodexLimit.probe()
     }
 
     // MARK: - 00:00 작업실 (2026-12-04 DECHIVE: "12시 작업이 시작되면 알아서 작업실로 들어오고")
@@ -102,11 +117,18 @@ final class EidisNightChain {
     static func mayStart(_ step: Step, minute: Int = JarvisWikiNightShift.minutes()) -> Bool {
         guard chainWindow.contains(minute) else { return false }
         if EidisRepair.repairRunning() { return false }      // 2026-12-05: 수리하는 동안은 기다린다
+        // 2026-12-05 Codex 한도: ①·②는 풀릴 때까지 시작하지 않고(오늘 못 풀리면 건너뜀), 나머지는 기다리지 않고 먼저 돈다.
+        if step.usesCodex, EidisCodexLimit.active() || EidisCodexLimit.skipTonight() { return false }
         for other in Step.allCases where other != step {
             if running(other) { return false }
-            if other.rawValue < step.rawValue, !done(other), minute < other.giveUpMinute { return false }
+            if other.rawValue < step.rawValue, !done(other), minute < other.giveUpMinute, !codexWaiting(other) { return false }
         }
         return true
+    }
+
+    /// Codex 한도 때문에 ①·②가 미뤄져 있나 (그동안 뒤 단계는 기다리지 않는다)
+    static func codexWaiting(_ step: Step) -> Bool {
+        step.usesCodex && (EidisCodexLimit.active() || EidisCodexLimit.skipTonight())
     }
 
     static func running(_ step: Step) -> Bool {

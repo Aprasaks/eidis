@@ -304,6 +304,16 @@ enum EidisWorkroom {
         let name = number(step) + " " + step.label
         let start = EidisNightChain.chainWindow.lowerBound
         if EidisNightChain.running(step) { return Row(time: "지금", name: name, tone: .run, detail: liveDetail(step)) }
+        // 2026-12-05 Codex 한도: 실패가 아니라 기다리는 것 (다시 하기·수리공을 부르지 않는다)
+        if step.usesCodex, !EidisNightChain.done(step) {
+            if EidisCodexLimit.skipTonight() {
+                return Row(time: "", name: name, tone: .skip, detail: "Codex 한도 · 오늘 밤엔 못 풀려서 건너뛰어요")
+            }
+            if let u = EidisCodexLimit.until() {
+                let f = DateFormatter(); f.timeZone = TimeZone(identifier: "Asia/Seoul"); f.dateFormat = "HH:mm"
+                return Row(time: "", name: name, tone: .wait, detail: "Codex 한도 · " + f.string(from: u) + "에 풀리면 시작해요")
+            }
+        }
         guard EidisNightChain.done(step) else {
             if minute >= step.giveUpMinute {
                 return Row(time: clock(step.giveUpMinute), name: name, tone: .fail, detail: "시작하지 못하고 마감이 지났어요")

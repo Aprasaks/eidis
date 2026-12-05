@@ -41,6 +41,8 @@ final class EidisRepair {
         let previous = seenBefore
         seenBefore = Set(r.problems.map(\.key))
         for p in r.problems where previous.contains(p.key) {
+            // Codex 한도 때문이면 고칠 게 아니라 기다릴 일 (2026-12-05)
+            if EidisCodexLimit.codexKeys.contains(p.key), EidisCodexLimit.active() { continue }
             // ① 처음 실패면 그냥 한 번 더 (코드는 안 건드린다: 한도·잠깐 끊김·명령 실수는 대부분 여기서 끝난다)
             if EidisRetry.keys.contains(p.key), !EidisRetry.did(p.key, day: day, by: "auto"),
                await EidisRetry.run(p.key, day: day, by: "auto", detail: p.detail) {

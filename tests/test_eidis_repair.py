@@ -126,3 +126,20 @@ class EidisRetryOrder(unittest.TestCase):
     def test_workroom_shows_retry(self):
         self.assertIn("applyRetries(&r, day: day, ledger: EidisRetry.ledger())", self.room)
         self.assertIn("🔁 다시 하는 중", self.room)
+
+
+class CodexLimitNight(unittest.TestCase):
+    """2026-12-05: Codex 한도면 ①·②는 풀린 뒤로 미루고(오늘 못 풀리면 건너뜀) 나머지는 먼저, 다시 하기·수리공은 안 부른다."""
+
+    def test_wiring(self):
+        src = Path(__file__).resolve().parents[1] / "macos/Sources/EidisMac"
+        chain = (src / "EidisNightChain.swift").read_text()
+        policy = (src / "JarvisKnowledgeNightPolicy.swift").read_text()
+        repair = (src / "EidisRepair.swift").read_text()
+        room = (src / "EidisWorkroom.swift").read_text()
+        self.assertIn("if step.usesCodex, EidisCodexLimit.active() || EidisCodexLimit.skipTonight() { return false }", chain)
+        self.assertIn("!codexWaiting(other)", chain)
+        self.assertIn("await probeCodexIfDue(m)", chain)
+        self.assertIn("if EidisCodexLimit.active(now: date) { return nil }", policy)
+        self.assertIn("EidisCodexLimit.codexKeys.contains(p.key), EidisCodexLimit.active()", repair)
+        self.assertIn("Codex 한도 · ", room)

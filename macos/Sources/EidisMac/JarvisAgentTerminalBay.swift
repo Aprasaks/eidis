@@ -468,6 +468,8 @@ final class JarvisAgentTerminalBay: ObservableObject {
               JarvisKnowledgeNightPolicy.mayStart(at: now, deadline: deadline) else { return }
         let day = JarvisKnowledgeDailyBudget.dayKey(at: now)
         guard nightCheckedDay != day, !isAnyRunning, processes[.codex] == nil else { return }
+        // 2026-12-05: 미뤄진 밤엔 레터·SNS가 먼저 돌고 있을 수 있다 → 한 번에 하나
+        guard EidisNightChain.Step.allCases.allSatisfy({ $0 == .knowledge || !EidisNightChain.running($0) }) else { return }
         nightCheckedDay = day
         do {
             guard let folder = try JarvisKnowledgeNightPolicy.claim(root: Self.pilotRoot, day: day) else {
