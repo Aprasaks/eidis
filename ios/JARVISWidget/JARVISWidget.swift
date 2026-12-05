@@ -121,5 +121,83 @@ struct JARVISStatusWidget: Widget {
 
 @main
 struct JARVISWidgetBundle: WidgetBundle {
-    var body: some Widget { JARVISStatusWidget() }
+    var body: some Widget {
+        JARVISStatusWidget()
+        EidisWorkLiveActivity()
+    }
+}
+
+
+// MARK: - 잠금화면 "이디스 지금" (2026-12-05)
+
+import ActivityKit
+
+private func toneColor(_ tone: String) -> Color {
+    switch tone {
+    case "run": return Palette.gold
+    case "retry", "repair": return Color(red: 0.62, green: 0.55, blue: 0.98)
+    case "fail": return Color(red: 0.95, green: 0.42, blue: 0.40)
+    default: return Palette.mint
+    }
+}
+
+private func stepDots(_ s: EidisWorkAttributes.ContentState) -> some View {
+    HStack(spacing: 3) {
+        ForEach(1...max(s.total, 1), id: \.self) { i in
+            Capsule()
+                .fill(i <= s.done ? Palette.mint : (i == s.step ? toneColor(s.tone) : Color.white.opacity(0.18)))
+                .frame(height: 5)
+        }
+    }
+}
+
+struct EidisWorkLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: EidisWorkAttributes.self) { context in
+            let s = context.state
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 6) {
+                    Circle().fill(toneColor(s.tone)).frame(width: 7, height: 7)
+                    Text("EIDIS").font(.system(size: 12, weight: .bold, design: .monospaced)).foregroundStyle(Palette.gold)
+                    Spacer()
+                    Text("밤 사슬 \(s.done)/\(s.total)").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted)
+                }
+                Text(s.head).font(.system(size: 16, weight: .semibold)).lineLimit(1)
+                if !s.sub.isEmpty {
+                    Text(s.sub).font(.system(size: 12)).foregroundStyle(Palette.muted).lineLimit(1)
+                }
+                stepDots(s)
+                Text("맥 기준 " + Date(timeIntervalSince1970: s.at).formatted(date: .omitted, time: .shortened))
+                    .font(.system(size: 10)).foregroundStyle(Palette.muted)
+            }
+            .padding(14)
+            .foregroundStyle(.white)
+            .activityBackgroundTint(Palette.black.opacity(0.92))
+            .activitySystemActionForegroundColor(.white)
+            .widgetURL(URL(string: "jarvis://eidisday"))
+        } dynamicIsland: { context in
+            let s = context.state
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Text("EIDIS").font(.system(size: 12, weight: .bold, design: .monospaced)).foregroundStyle(Palette.gold)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text("\(s.done)/\(s.total)").font(.system(size: 13, weight: .semibold))
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(s.head).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                        stepDots(s)
+                    }
+                }
+            } compactLeading: {
+                Circle().fill(toneColor(s.tone)).frame(width: 8, height: 8)
+            } compactTrailing: {
+                Text("\(s.done)/\(s.total)").font(.system(size: 12, weight: .semibold))
+            } minimal: {
+                Circle().fill(toneColor(s.tone)).frame(width: 8, height: 8)
+            }
+            .widgetURL(URL(string: "jarvis://eidisday"))
+        }
+    }
 }

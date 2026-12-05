@@ -100,6 +100,26 @@ final class JarvisPushNotifier: ObservableObject {
         return results.joined(separator: ", ")
     }
 
+    /// 2026-12-05: 잠금화면 "이디스 지금" (Live Activity). 토큰은 활동마다 따로 (EidisLiveActivity가 보관).
+    /// 돌려주는 값: APNs 상태 코드 (200 = 받음, 0 = 보내지 못함)
+    func sendLiveActivity(token: String, environment: String, payload: [String: Any], priority: Int) async -> Int {
+        guard let jwt = jwtToken(), let data = try? JSONSerialization.data(withJSONObject: payload) else { return 0 }
+        let host = environment == "production" ? "api.push.apple.com" : "api.sandbox.push.apple.com"
+        guard let url = URL(string: "https://\(host)/3/device/\(token)") else { return 0 }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.httpBody = data
+        req.timeoutInterval = 15
+        req.setValue("bearer " + jwt, forHTTPHeaderField: "authorization")
+        req.setValue(Self.topic + ".push-type.liveactivity", forHTTPHeaderField: "apns-topic")
+        req.setValue("liveactivity", forHTTPHeaderField: "apns-push-type")
+        req.setValue("\(priority)", forHTTPHeaderField: "apns-priority")
+        guard let (body, response) = try? await URLSession.shared.data(for: req) else { return 0 }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status != 200 { NSLog("EIDIS live activity push \(status): \(String(data: body, encoding: .utf8) ?? "")") }
+        return status
+    }
+
     /// ES256 JWT (Apple 권장: 20~60분마다 갱신)
     private func jwtToken() -> String? {
         if let cached = cachedJWT, Date().timeIntervalSince(cached.made) < 40 * 60 { return cached.token }

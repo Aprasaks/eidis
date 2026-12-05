@@ -109,7 +109,7 @@ struct JARVISRoomBackdrop: View {
 /// 방 안에서 누를 수 있는 것들. 그림(room_portrait.jpg 941x1672)에 그려진 물건 위에
 /// 보이지 않는 누르는 자리만 둔다 (2026-12-03 DECHIVE: 글씨·덧그림 없이 그림 그대로).
 enum JARVISRoomSpot: String, CaseIterable, Identifiable {
-    case calendar, clock, stocks, chat, traffic, approval, letter, tableTennis, youtube, social
+    case calendar, clock, stocks, chat, traffic, approval, letter, book, tableTennis, youtube, social
     var id: String { rawValue }
 
     /// 그림 픽셀 기준 누르는 자리 (x, y, 폭, 높이)
@@ -122,6 +122,7 @@ enum JARVISRoomSpot: String, CaseIterable, Identifiable {
         case .traffic: CGRect(x: 547, y: 812, width: 150, height: 98)       // 오른쪽 모니터 → 내 사이트 트래픽
         case .approval: CGRect(x: 800, y: 872, width: 72, height: 54)       // 창가 탭 → 승인
         case .letter: CGRect(x: 228, y: 1474, width: 160, height: 76)       // 책 위 편지 봉투 → 레터
+        case .book: CGRect(x: 318, y: 1362, width: 300, height: 104)        // 편지 오른쪽 노을 표지 책 → 이디스의 하루
         case .tableTennis: CGRect(x: 336, y: 1218, width: 164, height: 72)  // 바닥의 탁구채 → 탁구
         case .youtube: CGRect(x: 105, y: 330, width: 160, height: 205)      // 유튜브 액자
         case .social: CGRect(x: 318, y: 405, width: 122, height: 173)       // SNS 액자
@@ -136,6 +137,7 @@ enum JARVISRoomSpot: String, CaseIterable, Identifiable {
         case .chat: "이디스와 대화"
         case .approval: "승인"
         case .letter: "레터"
+        case .book: "이디스의 하루"
         case .tableTennis: "탁구"
         case .traffic: "사이트 트래픽"
         case .youtube: "유튜브"

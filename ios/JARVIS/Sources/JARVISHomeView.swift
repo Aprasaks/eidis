@@ -82,6 +82,8 @@ struct JARVISHomeView: View {
                             JARVISTableTennisView()
                         } else if selectedPage == .traffic {
                             JARVISTrafficView()
+                        } else if selectedPage == .eidisday {
+                            JARVISEidisDayView(nearby: nearby)
                         } else if selectedPage == .letter {
                             JARVISLetterTabView(nearby: nearby)
                         } else if selectedPage == .dashboard {
@@ -264,6 +266,7 @@ struct JARVISHomeView: View {
         case .tableTennis: page = .tableTennis   // 방문자 수를 먼저 보고, 거기서 사이트로
         case .traffic: page = .traffic           // 오른쪽 모니터: 내 사이트 전부의 방문자
         case .letter: page = .letter
+        case .book: page = .eidisday             // 편지 옆 책: 이디스의 하루 시간표 + 지금 하는 일
         case .approval: page = .approval
         case .stocks: page = .stocks
         case .social: page = .social

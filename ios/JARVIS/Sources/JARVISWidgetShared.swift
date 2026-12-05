@@ -35,3 +35,21 @@ struct JARVISWidgetSummary: Codable {
         }
     }
 }
+
+#if canImport(ActivityKit)
+import ActivityKit
+
+/// 2026-12-05 잠금화면 "이디스 지금" (Live Activity). 앱·위젯이 함께 쓰고, 맥(EidisLiveActivity)이 같은 이름으로 푸시한다.
+struct EidisWorkAttributes: ActivityAttributes {
+    struct ContentState: Codable, Hashable {
+        var head: String        // 지금 하는 일 한 줄 ("③ 위키 검증 · 하는 중")
+        var sub: String         // 작업 줄 마지막 한 줄
+        var tone: String        // run · retry · repair · fail · idle
+        var done: Int           // 밤 사슬 끝난 단계 수
+        var total: Int          // 8
+        var step: Int           // 지금 단계 번호 (0 = 사슬 밖)
+        var at: Double          // 맥이 본 시각 (1970 기준 초)
+    }
+    var title: String
+}
+#endif

@@ -231,6 +231,12 @@ final class JarvisMacNearbyCalendar: NSObject, ObservableObject {
                 } else if kind == JarvisRadioBoardRemote.requestKind {
                     // 유튜브 칠판 → 라디오 메모 창고 (칠판 한 줄 = 메모 하나)
                     response = await JarvisRadioBoardRemote.handle(request, requestID: id)
+                } else if kind == EidisPhoneWork.requestKind {
+                    // 방의 책: 이디스의 하루 시간표 (지금 상태, 읽기 전용)
+                    response = await EidisPhoneWork.snapshot(requestID: id)
+                } else if kind == EidisPhoneWork.tokenKind {
+                    // 잠금화면 이디스 (Live Activity 토큰)
+                    response = EidisPhoneWork.register(request, requestID: id)
                 } else if kind == JarvisWikiApprovals.requestKind {
                     // 승인 탭 Wiki: 이디스가 준비한 위키 초안 → 승인하면 이디스 계정으로 발행
                     response = await JarvisWikiApprovals.shared.handle(request, requestID: id)
@@ -488,6 +494,15 @@ final class JarvisMacNearbyCalendar: NSObject, ObservableObject {
             guard let id = object["requestID"] as? String, UUID(uuidString: id) != nil,
                   authorized.contains(remote) else { return }
             let response = await JarvisLetterPhone.shared.handle(object, requestID: id)
+            if authorized.contains(remote) { send(response, to: [remote]) }
+            return
+        }
+        if kind == EidisPhoneWork.requestKind || kind == EidisPhoneWork.tokenKind {
+            guard let id = object["requestID"] as? String, UUID(uuidString: id) != nil,
+                  authorized.contains(remote) else { return }
+            let response = kind == EidisPhoneWork.tokenKind
+                ? EidisPhoneWork.register(object, requestID: id)
+                : await EidisPhoneWork.snapshot(requestID: id)
             if authorized.contains(remote) { send(response, to: [remote]) }
             return
         }

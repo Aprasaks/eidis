@@ -387,6 +387,12 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
     /// 응답을 기다리는 요청들 (requestID → 완료 처리). 근거리 응답은 receive()에서 여기로 전달된다.
     private var macReplies: [String: (Data?) -> Void] = [:]
 
+    /// 방의 책 "이디스의 하루": 맥이 지금 하는 일 (읽기 전용 · 근거리 또는 Tailscale)
+    func workSnapshot(completion: @escaping (Data?) -> Void) {
+        let id = UUID().uuidString
+        sendToMac(["kind": "workSnapshotRequest", "requestID": id], id: id, expect: "workSnapshot", timeout: 12, completion: completion)
+    }
+
     func refreshSocial() {
         guard !socialLoading else { return }
         guard connected || remembered else { socialStatus = "Mac 기기 등록 필요"; return }

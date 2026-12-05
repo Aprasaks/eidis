@@ -116,6 +116,8 @@ final class JarvisCarouselRunner: ObservableObject {
         JarvisWikiPublisher.shared.start()
         // 2026-12-04 밤 사슬: 00:10~06:00 차례 · 유튜브 서버 차례 · 잠자기 막기 · 06:00 폰 알람 하나
         EidisNightChain.shared.start()
+        // 2026-12-05 잠금화면 이디스: 밤 사슬이 시작되면 폰 잠금화면에 진행을 띄우고 고친다
+        EidisLiveActivity.shared.start()
     }
 
     /// 화면이 다시 그려질 때마다 불리므로 포맷터는 한 번만 만든다.
