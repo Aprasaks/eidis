@@ -51,3 +51,15 @@ class AIUpdateDaily(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AIUpdateCoverFallback(unittest.TestCase):
+    def test_eidis_fetches_cover_when_writer_was_blocked(self):
+        self.assertIn("await Self.ensureCover(folder)", DAILY)
+        self.assertIn("nonisolated static func coverSource(report: String)", DAILY)
+        self.assertIn("Bash(./bin/media.sh:*)", DAILY)
+        self.assertIn("커버 이미지 출처:", DAILY)
+
+    def test_workroom_shows_ai_update_row(self):
+        room = (SRC / "EidisWorkroom.swift").read_text()
+        self.assertIn('name: "AI Update 초안"', room)

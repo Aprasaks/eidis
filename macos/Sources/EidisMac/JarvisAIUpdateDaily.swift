@@ -238,6 +238,8 @@ final class JarvisAIUpdateDaily {
            - 마땅치 않으면 `bin/media.sh shot <공식 URL> runs/\(day)-<slug>/cover.webp` (실제 화면 캡처)
            - 저장한 그림은 Read로 직접 열어 소식과 맞는지, 쿠키 배너·빈 화면이 아닌지 확인한다. 아니면 다시 받는다.
            - 그림을 만들어 내지(생성) 않는다.
+           - 셸 명령은 위 모양 그대로 한 번에 하나씩만 쓴다. `cd`·`&&`·`;`·파이프·`2>&1`을 붙이거나 여러 명령을 묶으면 막힌다.
+           - 그래도 막히면 멈추지 말고 report.md에 `커버 이미지 출처: <이미지 URL 또는 캡처할 공식 URL>` 한 줄을 남긴다. 이디스가 대신 받는다.
 
         3. `report.md` — 아래 두 줄을 그대로 포함 (확인했을 때만 pass/ready):
         ```
@@ -293,7 +295,7 @@ final class JarvisAIUpdateDaily {
         p.currentDirectoryURL = Self.lab
         p.arguments = ["-p", prompt,
                        "--permission-mode", "acceptEdits",
-                       "--allowedTools", "Read,Write,Edit,Glob,Grep,WebFetch,WebSearch,Bash(bin/media.sh:*),Bash(bin/check.sh:*),Bash(\(Self.bin.path)/media.sh:*),Bash(\(Self.bin.path)/check.sh:*)",
+                       "--allowedTools", "Read,Write,Edit,Glob,Grep,WebFetch,WebSearch,Bash(bin/media.sh:*),Bash(bin/check.sh:*),Bash(./bin/media.sh:*),Bash(./bin/check.sh:*),Bash(bash bin/media.sh:*),Bash(bash bin/check.sh:*),Bash(\(Self.bin.path)/media.sh:*),Bash(\(Self.bin.path)/check.sh:*)",
                        "--disallowedTools", "NotebookEdit",
                        "--max-turns", "150",
                        "--output-format", "text",
@@ -351,6 +353,7 @@ final class JarvisAIUpdateDaily {
             if FileManager.default.fileExists(atPath: folder.appendingPathComponent("sanity-stage.json").path) {
                 staged.append(folder.lastPathComponent); continue
             }
+            await Self.ensureCover(folder)
             let ok = await Self.stage(folder)
             if ok { staged.append(folder.lastPathComponent) } else { failed.append(folder.lastPathComponent) }
         }
@@ -370,6 +373,39 @@ final class JarvisAIUpdateDaily {
                                            page: "core")
         }
         NSLog("EIDIS AI Update writer finished (code %d): %@ · staged %d", code, resultLine, staged.count)
+    }
+
+    /// 2026-12-05: 글쓴이(claude -p)의 media.sh 명령이 막혀 표지 없이 끝났고, 두 편 다 등록에 실패했다.
+    /// 표지가 없으면 이디스가 report.md에 적힌 출처로 직접 받는다: 그림 URL이면 fetch, 아니면 첫 공식 URL을 shot.
+    nonisolated static func coverSource(report: String) -> (mode: String, url: String)? {
+        let stop = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "()<>[]\"'`"))
+        let urls = report.components(separatedBy: stop).filter { $0.hasPrefix("http://") || $0.hasPrefix("https://") }
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:")) }
+        if let img = urls.first(where: { $0.lowercased().range(of: #"\.(png|jpe?g|webp|gif)(\?|$)"#, options: .regularExpression) != nil }) {
+            return ("fetch", img)
+        }
+        return urls.first.map { ("shot", $0) }
+    }
+
+    nonisolated static func ensureCover(_ folder: URL) async {
+        let cover = folder.appendingPathComponent("cover.webp")
+        guard !FileManager.default.fileExists(atPath: cover.path),
+              let report = try? String(contentsOf: folder.appendingPathComponent("report.md"), encoding: .utf8),
+              let src = coverSource(report: report) else { return }
+        let log = folder.appendingPathComponent("cover-eidis.log")
+        FileManager.default.createFile(atPath: log.path, contents: nil)
+        let _: Int32 = await withCheckedContinuation { continuation in
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/bin/bash")
+            p.currentDirectoryURL = lab
+            p.arguments = [bin.appendingPathComponent("media.sh").path, src.mode, src.url, cover.path]
+            let h = FileHandle(forWritingAtPath: log.path)
+            p.standardOutput = h ?? FileHandle.nullDevice
+            p.standardError = h ?? FileHandle.nullDevice
+            p.terminationHandler = { proc in try? h?.close(); continuation.resume(returning: proc.terminationStatus) }
+            do { try p.run() } catch { continuation.resume(returning: -1) }
+        }
+        NSLog("EIDIS AI Update: cover by EIDIS (%@) %@", src.mode, FileManager.default.fileExists(atPath: cover.path) ? "ok" : "failed")
     }
 
     /// 검사(check) 뒤 Sanity 초안 등록(stage). 성공하면 sanity-stage.json이 생긴다.

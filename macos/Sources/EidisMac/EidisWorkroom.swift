@@ -398,6 +398,17 @@ enum EidisWorkroom {
             rows.append(Row(time: date(last["at"]).map { ago($0, now) } ?? "", name: "폰 깨우기", tone: ok ? .done : .fail,
                             detail: ok ? "폰에 모아 둔 승인 받아 오기" : "안 됨 · " + (last["result"] as? String ?? ""), at: date(last["at"])))
         }
+        // 2026-12-05: AI Update 초안 두 편이 등록에 실패했는데 작업실 어디에도 안 보였다.
+        if let rec = json(JarvisAIUpdateDaily.days.appendingPathComponent("\(JarvisAIUpdateDaily.dayKey())/record.json")),
+           let state = rec["state"] as? String, state != "running" {
+            let failed = (rec["stageFailed"] as? [String]) ?? []
+            let staged = (rec["staged"] as? [String]) ?? []
+            let at = (rec["finishedAt"] as? Double).map { Date(timeIntervalSince1970: $0) }
+            let bad = state == "failed" || !failed.isEmpty
+            rows.append(Row(time: at.map { ago($0, now) } ?? "", name: "AI Update 초안", tone: bad ? .fail : .done,
+                            detail: bad ? "등록 실패 \(failed.count)편 · " + short((rec["error"] as? String) ?? failed.joined(separator: ", "), 50)
+                                        : (staged.isEmpty ? short(rec["summary"] as? String ?? "오늘 고른 소식 없음", 50) : "초안 \(staged.count)편 · 아이폰 승인 대기"), at: at))
+        }
         if video == nil {
             rows.append(Row(time: "", name: "로컬 서버", tone: .fail, detail: "127.0.0.1:8765가 응답하지 않아요"))
         } else if let job = (video?["jobs"] as? [[String: Any]])?.first, job["state"] as? String != "running" {
