@@ -29,6 +29,7 @@ from .youtube_night import YouTubeNight
 from .radio import RadioDesk
 from .workroom import Workroom
 from .repair import Repairer
+from .sns_ops import SnsOps
 from .naver_blog import NaverBlogLog
 from . import notices
 
@@ -131,6 +132,8 @@ class JarvisHandler(BaseHTTPRequestHandler):
             return self._json(200, self.server.workroom.status())
         if path == "/api/workroom/repair":
             return self._json(200, self.server.repairer.status())
+        if path == "/api/sns-ops":
+            return self._json(200, self.server.sns_ops.status())
         if path == "/api/radio":
             return self._json(200, self.server.radio.status())
         if path == "/api/youtube/oauth/callback":
@@ -292,7 +295,7 @@ class JarvisHandler(BaseHTTPRequestHandler):
                          "/api/youtube/connect", "/api/youtube/collect", "/api/youtube/proposer/run", "/api/youtube/judge/run",
                          "/api/youtube/night/run", "/api/thinking/context",
                          "/api/radio/idea", "/api/radio/board", "/api/radio/recommend", "/api/radio/choose",
-                         "/api/workroom/radio", "/api/workroom/cancel", "/api/workroom/repair",
+                         "/api/workroom/radio", "/api/workroom/cancel", "/api/workroom/repair", "/api/sns-ops/run",
                          "/api/youtube/experiments/propose", "/api/youtube/experiments/apply",
                          "/api/youtube/experiments/revert", "/api/youtube/experiments/reject",
                          "/api/calendar/create", "/api/calendar/update", "/api/calendar/delete",
@@ -340,6 +343,12 @@ class JarvisHandler(BaseHTTPRequestHandler):
                     raise ValueError("name, detail, day, time만 보낼 수 있습니다.")
                 job = self.server.repairer.start(data.get("name"), data.get("detail"), str(data.get("day", "")),
                                                  str(data.get("time", "")))
+                return self._json(200, {"started": True, "id": job["id"]})
+            if path == "/api/sns-ops/run":
+                # 2026-12-05: @eidis.ai 스레드·인스타 운영 칸을 지금 한 번 돌린다 (jarvis/sns_ops.py)
+                if set(data) - {"channel", "slot"}:
+                    raise ValueError("channel, slot만 보낼 수 있습니다.")
+                job = self.server.sns_ops.start(str(data.get("channel", "")), str(data.get("slot", "")))
                 return self._json(200, {"started": True, "id": job["id"]})
             if path == "/api/workroom/cancel":
                 if data:
@@ -647,6 +656,7 @@ def make_server(host: str = "127.0.0.1", port: int = 8765, db_path: Path | None 
     server.youtube_proposer.after_run = server.youtube_judge.start
     server.workroom = Workroom()
     server.repairer = Repairer()
+    server.sns_ops = SnsOps()
     server.naver_blog = NaverBlogLog()
     server.radio = RadioDesk(server.youtube_proposer, server.youtube_collector)
     server.youtube_night = YouTubeNight(server.youtube_collector, server.youtube_judge,
