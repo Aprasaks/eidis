@@ -5,7 +5,8 @@
 - 이 모듈은 YouTube를 바꾸지 않는다. 결과는 youtube_editor.propose()로 "제안" 상태가 될 뿐이고,
   적용은 DECHIVE가 이디스에게 "N번째 적용해"라고 말할 때만 한다.
 - 재료: 수집기 스냅샷(조회수·나이·30초 유지율·평균 시청 비율), 영상 설명(읽기 API), 최근 댓글,
-  지난 실험 결과, ~/.jarvis-lab/youtube/vidiq.md (vidIQ에서 읽어 둔 키워드·점수 메모, 있으면).
+  지난 실험 결과, ~/.jarvis-lab/youtube/vidiq.md (vidIQ에서 읽어 둔 키워드·점수 메모, 있으면),
+  ~/.jarvis-lab/youtube/benchmarks.md (다른 채널 분석 메모, 있으면).
 - Claude Code CLI(`claude -p`)를 도구 없이 한 번 부른다. 웹·파일·명령은 막는다.
 - 한 번에 최대 3개, 제안 상태가 3개 이상 쌓여 있으면 새로 찾지 않는다. 자동 실행은 3일에 한 번.
 """
@@ -144,7 +145,7 @@ def _info(descriptions: dict, vid: str) -> dict:
 
 
 def build_prompt(candidates: list[dict], descriptions: dict, best: list[dict], history: list[dict],
-                 comments: list[str], vidiq: str) -> str:
+                 comments: list[str], vidiq: str, benchmarks: str = "") -> str:
     brief = {
         "channel": "DECHIVE (@dechive) — AI를 쉽게 풀어 주는 한국어 채널. 쇼츠가 조회수의 대부분, 롱폼은 'DECHIVE AI RADIO EP.N' 시리즈.",
         "candidates": [dict(c, description=_info(descriptions, c["id"])["description"][:600],
@@ -154,6 +155,7 @@ def build_prompt(candidates: list[dict], descriptions: dict, best: list[dict], h
                              for e in history],
         "recent_comments": comments,
         "vidiq_notes": vidiq[:4000] if vidiq else "(아직 없음)",
+        "benchmark_notes": benchmarks[:3000] if benchmarks else "(아직 없음)",
     }
     return (
         "너는 DECHIVE 유튜브 채널의 제목 실험을 고르는 분석가다. 아래 JSON 자료만 근거로 쓴다.\n"
@@ -167,6 +169,7 @@ def build_prompt(candidates: list[dict], descriptions: dict, best: list[dict], h
         "- 롱폼 RADIO 시리즈는 끝에 ' · EP.숫자'를 남긴다. 쇼츠는 짧게(40자 안팎).\n"
         "- 100자 이하, < > 문자 금지. 기존 제목과 달라야 한다.\n"
         "- past_experiments에서 효과가 없던 방식은 되풀이하지 않는다. vidiq_notes가 있으면 그 키워드·점수를 우선 참고한다.\n"
+        "- benchmark_notes는 다른 채널에서 잘 된 제목 방식이다. 방식만 빌리고, 그 채널의 문장·숫자를 가져오지 않는다.\n"
         "- 확신이 없으면 적게 골라도 된다. 고를 게 없으면 빈 목록.\n"
         '출력은 JSON 하나만: {"proposals":[{"video":"영상ID","title":"새 제목","reason":"왜 (40자 이내 한국어)"}]}\n\n'
         "자료:\n" + json.dumps(brief, ensure_ascii=False)
@@ -427,7 +430,9 @@ class YouTubeTitleProposer:
         vidiq_note = self.read_vidiq(candidates)
         vidiq_path = self.root / "vidiq.md"
         vidiq = vidiq_path.read_text(encoding="utf-8") if vidiq_path.exists() else ""
-        prompt = build_prompt(candidates, descriptions, best_titles(snapshot), history, comments, vidiq)
+        bench_path = self.root / "benchmarks.md"  # 다른 채널 분석 메모 (vidiq.md와 달리 자동으로 덮어쓰지 않는다)
+        benchmarks = bench_path.read_text(encoding="utf-8") if bench_path.exists() else ""
+        prompt = build_prompt(candidates, descriptions, best_titles(snapshot), history, comments, vidiq, benchmarks)
         answer = self._ask_claude(prompt)
         allowed = {c["id"] for c in candidates}
         proposed, skipped = [], []

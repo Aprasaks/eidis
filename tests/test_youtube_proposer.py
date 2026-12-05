@@ -41,6 +41,13 @@ class Picking(unittest.TestCase):
         self.assertIn("지어내지 않는다", p)
         self.assertIn("vidiq_notes", p)
 
+    def test_prompt_carries_benchmark_notes(self):
+        args = ([{"id": "v1", "title": "t", "short": False}], {}, [], [], [], "")
+        self.assertIn('"benchmark_notes": "(아직 없음)"', yp.build_prompt(*args))
+        p = yp.build_prompt(*args, "다른 채널: 숫자+1인칭 체험 제목")
+        self.assertIn("숫자+1인칭 체험 제목", p)
+        self.assertIn("방식만 빌리고", p)
+
 
 class FakeExperiments:
     def __init__(self):
