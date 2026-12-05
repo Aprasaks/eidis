@@ -124,6 +124,7 @@ enum EidisWorkroom {
                        ["위키", "\(JarvisWikiApprovals.waitingCount())"],
                        ["SNS", "\(JarvisCarouselRunner.shared.approvalQueue().waiting)"],
                        ["레터", "\(letter)"],
+                       ["AI Update", "\(JarvisAIUpdateDaily.phoneReviews().count)"],   // 2026-12-05: 폰엔 2편 대기인데 작업실은 0이었다
                        ["기억 후보", "\(JarvisPhoneLearning.shared.ranNight(iso) ? JarvisPhoneLearning.shared.lastNightCount : 0)"]]
 
         // ── 늘 도는 일
@@ -131,6 +132,7 @@ enum EidisWorkroom {
 
         // ── 고친 오류 (DECHIVE: "오류 생긴 건 내가 항상 고칠 거니까 고쳐졌다고도 보여줘야지")
         applyFixes(&r, day: day)
+        applyRetries(&r, day: day, ledger: EidisRetry.ledger())
         applyRepairs(&r, day: day, repairs: repairs)
         r.chainDone = r.chain.filter { row in row.key != row.name && [.done, .skip, .fixed].contains(row.tone) }.count
 
@@ -543,6 +545,37 @@ enum EidisWorkroom {
     }
 
     /// 아직 오류인 줄에 수리공 상황을 붙인다: 고치는 중이면 "🔧 이디스가 고치는 중", 못 고쳤으면 "이디스가 못 고침 · 원인".
+    /// 다시 하기(EidisRetry) 표시: 다시 하는 중이면 "🔁 다시 하는 중"(실패로 세지 않는다),
+    /// 다시 해서 됐으면 "고침"처럼 파랗게 "다시 해서 됨", 다시 했는데도 실패면 그대로 실패(→ 수리공).
+    static func applyRetries(_ r: inout Report, day: String, ledger: [[String: Any]], now: Date = Date()) {
+        let today = ledger.filter { $0["day"] as? String == day }
+        guard !today.isEmpty else { return }
+        func mark(_ row: Row) -> Row {
+            let mine = today.filter { $0["key"] as? String == row.key }
+            guard let last = mine.last else { return row }
+            var out = row
+            let who = mine.contains { $0["by"] as? String == "repair" } ? "수리 뒤 다시 해서 됨" : "한 번 더 해서 됨"
+            let first = mine.first?["detail"] as? String ?? ""
+            switch row.tone {
+            case .fail:
+                let at = last["at"] as? Double ?? 0
+                if now.timeIntervalSince1970 - at < EidisRetry.pendingWindow, last["detail"] as? String == row.detail {
+                    out.tone = .wait
+                    out.detail = "🔁 다시 하는 중 (\(mine.count)번째) — 원래: " + row.detail
+                } else {
+                    out.detail = "다시 했지만 실패 (\(mine.count)번) — " + row.detail
+                }
+            case .done:
+                out.tone = .fixed
+                out.detail = who + " · " + row.detail + (first.isEmpty ? "" : " — 원래: " + first)
+            default: break
+            }
+            return out
+        }
+        r.chain = r.chain.map(mark)
+        r.workers = r.workers.map(mark)
+    }
+
     static func applyRepairs(_ r: inout Report, day: String, repairs: [[String: Any]]) {
         guard !repairs.isEmpty else { return }
         func mark(_ row: Row) -> Row {

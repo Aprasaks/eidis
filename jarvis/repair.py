@@ -104,7 +104,9 @@ def brief(name: str, detail: str, day: str, when: str) -> str:
 1. **원인 찾기** — 짐작하지 말고 실제 로그·기록 파일을 읽어서. 원문 오류 줄을 찾으면 그대로 적어 두세요.
 2. **다시 안 나게 고치기** — 그 원인을 막는 가장 작은 코드 수정. 같은 종류의 실수(오타·형식 차이·일시적 한도 등)를
    스스로 견디게 만드는 쪽이 좋아요. 코드 주석에 날짜(2026-…)와 무엇 때문인지 한 줄.
-3. **오늘 것 되살리기** — 안전하게 다시 돌릴 수 있으면 다시 돌려요 (예: Knowledge 검토 등록은
+3. **오늘 것 되살리기** — Knowledge 등록·위키 초안·위키 검증·레터·SNS·AI Update는 **앱이 다시 돌려요**:
+   REPAIR.json에 fixed:true를 남기면 이디스가 그 단계를 한 번 더 해서 사슬을 이어 가요. 그러니 이 단계들은 직접 다시 돌리지 말고 고치기만 해요.
+   그 밖의 역은 안전하게 다시 돌릴 수 있으면 다시 돌려요 (예: Knowledge 검토 등록은
    `cd "{SITE}" && {HOME}/.nvm/versions/node/v24.7.0/bin/node node_modules/.bin/sanity exec scripts/jarvis-knowledge-import.mjs --with-user-token -- --run-dir <실행 폴더> --mode stage`).
 4. **확인** — `python3 -m unittest discover -s tests -p 'test_*.py'` 가 통과해야 해요. 테스트가 코드의 문자열을 고정하고
    있으면 바꾼 코드에 맞춰 같이 고쳐요. Swift를 바꿨으면 `macos/Resources/Info.plist`의 CFBundleVersion을 1 올리고

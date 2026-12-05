@@ -97,3 +97,32 @@ class RepairApp(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EidisRetryOrder(unittest.TestCase):
+    """2026-12-05: 오류 → 그냥 한 번 더 → 그래도 실패면 수리공 → 고치면 한 번 더 (사슬 이어 가기)."""
+
+    def setUp(self):
+        src = Path(__file__).resolve().parents[1] / "macos/Sources/EidisMac"
+        self.retry = (src / "EidisRetry.swift").read_text()
+        self.repair = (src / "EidisRepair.swift").read_text()
+        self.chain = (src / "EidisNightChain.swift").read_text()
+        self.room = (src / "EidisWorkroom.swift").read_text()
+
+    def test_retry_before_repair_and_after_fix(self):
+        auto = self.repair.index('by: "auto"')
+        server = self.repair.index('"/api/workroom/repair"')
+        self.assertLess(auto, server)
+        self.assertIn('EidisRetry.run(key, day: day, by: "repair"', self.repair)
+        self.assertIn("EidisRetry.stillFailed(key, day: day)", self.repair)
+
+    def test_chain_waits_while_repairing(self):
+        self.assertIn("if EidisRepair.repairRunning() { return false }", self.chain)
+
+    def test_never_retries_publishing(self):
+        for key in ("위키 발행", "인스타", "Threads"):
+            self.assertNotIn(f'"{key}"', self.retry.split("nonisolated static let keys")[1].split("\n")[0])
+
+    def test_workroom_shows_retry(self):
+        self.assertIn("applyRetries(&r, day: day, ledger: EidisRetry.ledger())", self.room)
+        self.assertIn("🔁 다시 하는 중", self.room)

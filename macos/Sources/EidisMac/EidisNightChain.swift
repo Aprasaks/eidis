@@ -101,6 +101,7 @@ final class EidisNightChain {
     /// 이 단계가 지금 시작해도 되나: 사슬 시간 안 · 앞 단계가 모두 끝났거나 마감이 지났고 · 다른 단계가 돌고 있지 않다.
     static func mayStart(_ step: Step, minute: Int = JarvisWikiNightShift.minutes()) -> Bool {
         guard chainWindow.contains(minute) else { return false }
+        if EidisRepair.repairRunning() { return false }      // 2026-12-05: 수리하는 동안은 기다린다
         for other in Step.allCases where other != step {
             if running(other) { return false }
             if other.rawValue < step.rawValue, !done(other), minute < other.giveUpMinute { return false }

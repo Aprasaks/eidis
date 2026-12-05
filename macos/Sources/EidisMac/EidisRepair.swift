@@ -2,7 +2,7 @@ import Foundation
 import AppKit
 
 /// 이디스 수리공을 부르는 쪽 (2026-12-05 DECHIVE: "오류 생기면 이제 혼자서 알아서 고쳐야지").
-/// 5분마다 작업실 보고서를 보고, 새 오류가 있으면 서버 수리공(jarvis/repair.py)에게 하나씩 맡긴다.
+/// 2분마다 작업실 보고서를 보고, 오류가 있으면 먼저 그 단계를 한 번 더 하고(EidisRetry), 그래도 실패하면 서버 수리공(jarvis/repair.py)에게 하나씩 맡긴다. 수리공이 고치면 한 번 더 한다.
 /// - 도는 일이 있으면 기다린다 (밤 사슬 단계와 같은 파일을 동시에 만지지 않게).
 /// - 같은 날 같은 역은 한 번만 맡긴다. 못 고치면 작업실에 "이디스가 못 고침"으로 남고 DECHIVE 몫이 된다.
 /// - 수리공이 Swift를 고쳐 새 빌드를 만들었으면(install-pending.json) 도는 일이 없을 때 직접 설치한다.
@@ -11,7 +11,7 @@ final class EidisRepair {
     static let shared = EidisRepair()
     /// 켜자마자는 보지 않는다: 2026-12-05 설치 직후 서버가 뜨는 중이던 "로컬 서버 응답 없음"을 바로 수리로 보냈다.
     private var lastCheck = Date()
-    /// 지난번(5분 전)에도 보였던 오류만 맡긴다 — 잠깐 스쳐 간 오류로 수리공을 부르지 않게.
+    /// 지난번(2분 전)에도 보였던 오류만 맡긴다 — 잠깐 스쳐 간 오류로 수리공을 부르지 않게.
     private var seenBefore: Set<String> = []
 
     nonisolated static let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".jarvis-lab/workroom")
@@ -20,19 +20,33 @@ final class EidisRepair {
     private static let repo = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Documents/JARVIS-FULLSCREEN-PREVIEW")
 
     func tick() async {
-        guard Date().timeIntervalSince(lastCheck) > 300 else { return }
+        // 2026-12-05: 5분 → 2분. "그냥 한 번 더"가 빨리 돌아야 사슬이 덜 밀린다.
+        guard Date().timeIntervalSince(lastCheck) > 120 else { return }
         lastCheck = Date()
         // 2026-12-05: video: nil 고정이면 서버가 살아있어도 "로컬 서버"가 항상 오류로 나와 수리공을 계속 불렀음.
         let video = await JarvisYouTubeExperiments.request("/api/workroom").json
         let r = EidisWorkroom.report(video: video)
         guard r.now.isEmpty else { seenBefore = []; return }      // 도는 일이 끝난 뒤에
         if installIfPending() { return }
-        let running = Self.repairs().contains { $0["state"] as? String == "running" }
-        guard !running else { return }
+        guard !Self.repairRunning() else { return }
         let day = JarvisWikiNightShift.dayKey()
+
+        // ③ 수리공이 고쳤다고 하면 그 단계를 한 번 더 → 사슬이 이어진다
+        for rep in Self.repairs() where rep["day"] as? String == day && rep["state"] as? String == "fixed" {
+            guard let key = rep["name"] as? String, EidisRetry.keys.contains(key),
+                  !EidisRetry.did(key, day: day, by: "repair"), EidisRetry.stillFailed(key, day: day) else { continue }
+            if await EidisRetry.run(key, day: day, by: "repair", detail: rep["note"] as? String ?? "") { return }
+        }
+
         let previous = seenBefore
         seenBefore = Set(r.problems.map(\.key))
         for p in r.problems where previous.contains(p.key) {
+            // ① 처음 실패면 그냥 한 번 더 (코드는 안 건드린다: 한도·잠깐 끊김·명령 실수는 대부분 여기서 끝난다)
+            if EidisRetry.keys.contains(p.key), !EidisRetry.did(p.key, day: day, by: "auto"),
+               await EidisRetry.run(p.key, day: day, by: "auto", detail: p.detail) {
+                return
+            }
+            // ② 한 번 더 해도 실패(또는 다시 할 수 없는 역)면 수리공
             let key = "eidis.repair.tried.\(day).\(p.key)"
             guard !UserDefaults.standard.bool(forKey: key) else { continue }
             let (reply, error) = await JarvisYouTubeExperiments.request("/api/workroom/repair",
@@ -44,6 +58,16 @@ final class EidisRepair {
                 NSLog("EIDIS repair not started: \(p.key) · \(error ?? "?")")
             }
             return                                                // 한 번에 하나
+        }
+    }
+
+    /// 수리공이 도는 중이면 밤 사슬은 다음 단계를 시작하지 않는다 (같은 파일을 동시에 만지지 않게).
+    nonisolated static func repairRunning(now: Date = Date()) -> Bool {
+        repairs().contains { r in
+            guard r["state"] as? String == "running" else { return false }
+            // 수리 제한 시간(45분)보다 오래 "running"이면 끊긴 것으로 본다
+            let at = (r["at"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) } ?? .distantPast
+            return now.timeIntervalSince(at) < 50 * 60
         }
     }
 
