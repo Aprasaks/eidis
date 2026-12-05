@@ -8,6 +8,7 @@
 /* Begin PBXBuildFile section */
 		BBAA00000000000000001042 /* JARVISYouTubeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000000042 /* JARVISYouTubeView.swift */; };
 		BBAA00000000000000001043 /* JARVISTableTennisView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000000043 /* JARVISTableTennisView.swift */; };
+		BBAA00000000000000001044 /* JARVISTrafficView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000000044 /* JARVISTrafficView.swift */; };
 		BBAA00000000000000002015 /* room_portrait.jpg in Resources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000003015 /* room_portrait.jpg */; };
 		BBAA0000000000000000B005 /* JARVISPush.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBAA0000000000000000A007 /* JARVISPush.swift */; };
 		BBAA0000000000000000B0F1 /* JARVISMemoryTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBAA0000000000000000A0F1 /* JARVISMemoryTabView.swift */; };
@@ -65,6 +66,7 @@
 /* Begin PBXFileReference section */
 		BBAA00000000000000000042 /* JARVISYouTubeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JARVISYouTubeView.swift; sourceTree = "<group>"; };
 		BBAA00000000000000000043 /* JARVISTableTennisView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JARVISTableTennisView.swift; sourceTree = "<group>"; };
+		BBAA00000000000000000044 /* JARVISTrafficView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JARVISTrafficView.swift; sourceTree = "<group>"; };
 		BBAA00000000000000003015 /* room_portrait.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = room_portrait.jpg; sourceTree = "<group>"; };
 		BBAA0000000000000000A007 /* JARVISPush.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JARVISPush.swift; sourceTree = "<group>"; };
 		BBAA0000000000000000A0F1 /* JARVISMemoryTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JARVISMemoryTabView.swift; sourceTree = "<group>"; };
@@ -161,6 +163,7 @@
 				BBAA00000000000000000041 /* JARVISLetterTabView.swift */,
 				BBAA00000000000000000042 /* JARVISYouTubeView.swift */,
 				BBAA00000000000000000043 /* JARVISTableTennisView.swift */,
+				BBAA00000000000000000044 /* JARVISTrafficView.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -273,6 +276,7 @@
 				BBAA00000000000000001041 /* JARVISLetterTabView.swift in Sources */,
 				BBAA00000000000000001042 /* JARVISYouTubeView.swift in Sources */,
 				BBAA00000000000000001043 /* JARVISTableTennisView.swift in Sources */,
+				BBAA00000000000000001044 /* JARVISTrafficView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
