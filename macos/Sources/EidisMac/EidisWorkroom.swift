@@ -267,7 +267,7 @@ enum EidisWorkroom {
         case .sns: return "캐러셀·Threads 만드는 중 (Claude)"
         case .youtube:
             let steps = (json(lab.appendingPathComponent("youtube/night.json"))?["steps"] as? [String: String]) ?? [:]
-            return "수집 → 판정 → 제안 → 라디오 추천 · " + (steps.isEmpty ? "시작" : steps.keys.sorted().joined(separator: "·") + " 끝")
+            return "수집 → 판정 → 제안 · " + (steps.isEmpty ? "시작" : steps.keys.sorted().joined(separator: "·") + " 끝")
         case .topicScout: return "레터 기사에서 새 주제 찾는 중 (Qwen)"
         case .phoneMemory: return "폰 대화에서 기억 후보 고르는 중 (Qwen)"
         }
@@ -312,8 +312,10 @@ enum EidisWorkroom {
         case .letter:
             let l = JarvisLetterDaily.record(day)
             let ok = l["state"] as? String == "done"
+            // 2026-12-05: 위키 줄처럼 "승인 대기"를 붙인다 — 줄만 보면 다 끝난 줄 알고 레터 승인을 놓쳤다.
+            let waiting = EidisNightChain.letterLine().pending
             return Row(time: finished(l["finishedAt"]), name: name, tone: ok ? .done : .fail,
-                       detail: (l["summary"] as? String) ?? (l["state"] as? String ?? ""))
+                       detail: ((l["summary"] as? String) ?? (l["state"] as? String ?? "")) + (ok && waiting > 0 ? " · 승인 대기 (레터 탭)" : ""))
         case .sns:
             guard let meta = snsRun(day: day) else { return Row(time: "", name: name, tone: .skip, detail: "만들 글이 없었어요") }
             let status = meta["status"] as? String ?? ""
