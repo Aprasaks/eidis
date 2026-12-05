@@ -763,9 +763,16 @@ final class JarvisAgentTerminalBay: ObservableObject {
                     reason = "제작 미완료 · 다음 근무에서 재검토"; return
                 }
                 if knowledgePilot?.state != .artifactsReady {
+                    // 아티팩트가 하나도 없으면 (HTTP 403 등 일시 오류) 한도·시간이 남으면 같은 주제를 처음부터 다시 시도한다 (2026-12-06).
+                    let noneProduced = !JarvisKnowledgePilotRun.artifactNames.contains(where: { run.hasArtifact($0) })
                     guard !nightStopRequested,
                           JarvisKnowledgeNightPolicy.mayStart(at: Date(), deadline: deadline),
                           let source = repairCandidate(for: topic), source.id == run.id else {
+                        if noneProduced && !knowledgeDailyLimitReached && !nightStopRequested &&
+                           JarvisKnowledgeNightPolicy.mayStart(at: Date(), deadline: deadline) {
+                            attempted.removeAll(where: { $0 == topic.code })
+                            continue
+                        }
                         reason = "제작 미완료 · 다음 근무에서 재검토"; return
                     }
                     nightShiftStatus = topic.code + " · 본문 이미지 복구"
