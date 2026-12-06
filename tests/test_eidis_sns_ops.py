@@ -33,7 +33,7 @@ class Schedule(unittest.TestCase):
 class Brief(unittest.TestCase):
     def test_threads_brief_points_at_playbook_and_limits(self):
         text = sns_ops.brief("threads", "pm", Path("/tmp/x"), at(20, 30))
-        for word in ("PLAYBOOK.md", "type: main", "AI Threads", "OPS.json", "비밀번호를 넣지 말고", "삭제·광고"):
+        for word in ("PLAYBOOK.md", "type: main", "AI Threads", "OPS.json", "비밀번호를 넣지 말고", "삭제·광고", "threads.net 은 열지 않는다"):
             self.assertIn(word, text)
 
     def test_instagram_brief(self):

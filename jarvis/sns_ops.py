@@ -121,6 +121,7 @@ def brief(channel: str, slot: str, folder: Path, now: datetime) -> str:
 ## 이번 칸
 {task}
 
+- 주소는 무조건 https://www.threads.com/ — threads.net 은 열지 않는다 (크롬 허용이 threads.com 에만 있음).
 - 모든 게시: 주제 칸("커뮤니티 또는 주제")에 AI Threads. 게시 전 답글마다 zoom 으로 확대해 오타(한글 받침 꼬임) 확인, 링크 미리보기 카드 제거.
   게시 후 글 페이지에서 전부 올라갔는지 확인 → 파일을 posted/ 로 옮기고 맨 위에 url:, posted: 추가, log.md 한 줄.
 - 어느 칸이든 내 글에 새 답글이 있으면 같이 답한다 (PLAYBOOK §4, 남의 글 답글은 하루 합계 10개 이하).
