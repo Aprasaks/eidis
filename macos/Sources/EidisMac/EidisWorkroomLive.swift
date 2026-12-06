@@ -30,6 +30,20 @@ extension EidisWorkroom {
             live["tone"] = "retry"
             live["head"] = "🔁 " + retrying.name + " · 한 번 더 하는 중"
             live["sub"] = JarvisKnowledgeStats.short(retrying.detail.replacingOccurrences(of: "🔁 ", with: ""), 80)
+        } else if let arc = Optional(archiveStatus()), arc["state"] as? String == "running", r.now.count == 1 {
+            // 드라이브 보관함만 도는 중 (2026-12-06): 올리기 → 드라이브와 대조 → 맥에서 지우기
+            let phase = arc["phase"] as? String ?? ""
+            let cur = arc["current"] as? [String: Any] ?? [:]
+            live["tone"] = "archive"
+            live["head"] = (phase.contains("지우") ? "🧹 맥에서 지우는 중" : phase.contains("확인") ? "🔎 드라이브와 대조하는 중" : "☁️ 드라이브에 올리는 중")
+                + " · \(arc["index"] ?? 0)/\(arc["total"] ?? 0)"
+            live["sub"] = [cur["kind"] as? String, cur["name"] as? String, (arc["progress"] as? String).flatMap { $0.isEmpty ? nil : $0 }]
+                .compactMap { $0 }.joined(separator: " · ")
+            let today = arc["today"] as? [String: Any] ?? [:]
+            live["archive"] = ["kind": cur["kind"] as? String ?? "", "name": cur["name"] as? String ?? "", "phase": phase,
+                               "progress": arc["progress"] as? String ?? "", "files": "\(cur["files"] ?? 0)", "size": bytes(cur["bytes"]),
+                               "uploaded": bytes(today["uploaded"]), "freed": bytes(today["freed"]),
+                               "index": "\(arc["index"] ?? 0)", "total": "\(arc["total"] ?? 0)"]
         } else if let first = r.now.first {
             live["tone"] = "run"
             live["head"] = first.name + " · 하는 중"

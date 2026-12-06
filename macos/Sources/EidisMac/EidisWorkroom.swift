@@ -104,6 +104,16 @@ enum EidisWorkroom {
         }
         r.sns = snsRows(ops: ops, minute: minute, now: now)
 
+        // 드라이브 보관함 (2026-12-06 DECHIVE: "파일 지우는 중, 업로드 하는 걸 이디스에서도 볼 수 있게" · jarvis/archive.py)
+        let arc = archiveStatus()
+        if arc["state"] as? String == "running" {
+            r.now.append(Row(time: date(arc["started_at"]).map { ago($0, now) } ?? "", name: "☁️ 드라이브 보관", tone: .run, detail: archiveLine(arc)))
+            if r.logTitle.isEmpty {
+                r.logTitle = "☁️ 드라이브 보관"
+                r.log = Array(((arc["log"] as? [String]) ?? []).suffix(7))
+            }
+        }
+
         // ── 밤 사슬 (그날 00:00 ~ 06:00)
         r.chain.append(wikiPublishRow(day: day, minute: minute))
         r.chain.append(instagramRow(day: day, minute: minute))
@@ -446,6 +456,17 @@ enum EidisWorkroom {
                             detail: bad ? "등록 실패 \(failed.count)편 · " + short((rec["error"] as? String) ?? failed.joined(separator: ", "), 50)
                                         : (staged.isEmpty ? short(rec["summary"] as? String ?? "오늘 고른 소식 없음", 50) : "초안 \(staged.count)편 · 아이폰 승인 대기"), at: at))
         }
+        // 드라이브 보관함: 마지막으로 돈 결과 (올린 양 · 맥에서 비운 양)
+        let arc = archiveStatus()
+        if let state = arc["state"] as? String, state != "running" {
+            let today = arc["today"] as? [String: Any] ?? [:]
+            let at = date(arc["finished_at"])
+            let failed = (today["failed"] as? Int) ?? 0
+            let bad = state == "failed" || failed > 0
+            rows.append(Row(time: at.map { ago($0, now) } ?? "", name: "드라이브 보관", tone: bad ? .fail : .done,
+                            detail: bad ? "안 됨 \(failed)개 · " + short((arc["error"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? ((arc["log"] as? [String])?.last ?? ""), 50)
+                                        : "올림 " + bytes(today["uploaded"]) + " · 맥에서 비움 " + bytes(today["freed"]), at: at))
+        }
         if video == nil {
             rows.append(Row(time: "", name: "로컬 서버", tone: .fail, detail: "127.0.0.1:8765가 응답하지 않아요"))
         } else if let job = (video?["jobs"] as? [[String: Any]])?.first, job["state"] as? String != "running" {
@@ -454,6 +475,26 @@ enum EidisWorkroom {
                             detail: (job["title"] as? String ?? "") + (job["state"] as? String == "failed" ? " · " + (job["error"] as? String ?? "못 끝냄") : " · 끝")))
         }
         return rows
+    }
+
+    // MARK: 드라이브 보관함 (jarvis/archive.py가 쓰는 status.json을 읽기만 한다)
+
+    static func archiveStatus() -> [String: Any] {
+        json(lab.appendingPathComponent("archive/status.json")) ?? [:]
+    }
+
+    /// "올리는 중 · 라디오 작업 · work_ep035 · 45% · 1.2GB / 2.6GB · 3/12"
+    static func archiveLine(_ arc: [String: Any]) -> String {
+        let cur = arc["current"] as? [String: Any] ?? [:]
+        return [arc["phase"] as? String, cur["name"].map { "\(cur["kind"] ?? "") · \($0)" },
+                (arc["progress"] as? String).flatMap { $0.isEmpty ? nil : $0 },
+                "\(arc["index"] ?? 0)/\(arc["total"] ?? 0)"]
+            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    static func bytes(_ value: Any?) -> String {
+        let n = (value as? Double) ?? Double((value as? Int) ?? 0)
+        return n >= 1_073_741_824 ? String(format: "%.1fGB", n / 1_073_741_824) : String(format: "%.0fMB", n / 1_048_576)
     }
 
     // MARK: @eidis.ai SNS 운영실 (jarvis/sns_ops.py가 쓰는 기록을 읽기만 한다)

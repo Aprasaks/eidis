@@ -1,0 +1,124 @@
+"""2026-12-06 드라이브 보관함: 끝난 결과물만 올리고, 드라이브와 대조가 통과한 그림·영상만 맥에서 지운다."""
+import json
+import os
+from pathlib import Path
+import stat
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+from jarvis import archive
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def touch(path: Path, data: bytes = b"x" * 100, age_days: float = 5) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    t = time.time() - age_days * 86400
+    os.utime(path, (t, t))
+    return path
+
+
+class Candidates(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.radio = self.tmp / "radio"
+        self.carousel = self.tmp / "carousel"
+        self.sources = [
+            ("라디오 작업", self.radio, "dirs:work_", archive.always_done, ()),
+            ("라디오 완성본", self.radio, "files", archive.always_done, ()),
+            ("캐러셀", self.carousel, "dirs", archive.carousel_done, ()),
+        ]
+
+    def pick(self):
+        with mock.patch.object(archive, "SOURCES", self.sources):
+            return {c["name"]: c for c in archive.candidates()}
+
+    def test_old_finished_media_only(self):
+        touch(self.radio / "work_ep1/mix.wav")
+        touch(self.radio / "work_ep1/lines.json")
+        touch(self.radio / "work_new/mix.wav", age_days=1)          # 3일 안 됨
+        touch(self.radio / "brand/eidis.png")                      # work_ 아님
+        touch(self.radio / "EP1.mp4")
+        touch(self.radio / "EP1_script.txt")                       # 글은 대상 아님
+        got = self.pick()
+        self.assertEqual(set(got), {"work_ep1", "EP1.mp4"})
+        self.assertEqual(got["work_ep1"]["files"], 1)
+        self.assertIn("EIDIS 보관함/", got["EP1.mp4"]["remote"])
+
+    def test_carousel_waits_for_threads(self):
+        for name, status, threads in [("a", "posted", True), ("b", "posted", False), ("c", "review", False), ("d", "rejected", False)]:
+            touch(self.carousel / name / "slide-01.png")
+            touch(self.carousel / name / "meta.json", json.dumps({"status": status}).encode())
+            if threads:
+                touch(self.carousel / name / "threads-publish.json", b"{}")
+        self.assertEqual(set(self.pick()), {"a", "d"})
+
+
+class ArchiveOne(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.fake = self.tmp / "rclone"
+        # copy은 늘 성공, check는 CHECK_CODE로 결과를 정한다
+        self.fake.write_text('#!/bin/bash\nif [ "$1" = "check" ]; then exit ${CHECK_CODE:-0}; fi\necho "Transferred: 1 MiB / 2 MiB, 50%, 3 MiB/s, ETA 1s"\nexit 0\n')
+        self.fake.chmod(self.fake.stat().st_mode | stat.S_IEXEC)
+        self.item_dir = self.tmp / "work_ep1"
+        touch(self.item_dir / "mix.wav")
+        touch(self.item_dir / "part0.mp4")
+        touch(self.item_dir / "lines.json")
+        self.arc = archive.DriveArchive(root=self.tmp / "state", rclone=str(self.fake))
+        self.item = {"kind": "라디오 작업", "path": str(self.item_dir), "name": "work_ep1", "remote": "gdrive:x/work_ep1",
+                     "files": 2, "bytes": 200, "is_file": False}
+
+    def test_deletes_media_after_check(self):
+        today = {"uploaded": 0, "freed": 0, "items": 0, "failed": 0}
+        with mock.patch.dict(os.environ, {"CHECK_CODE": "0"}):
+            self.assertTrue(self.arc.archive_one(self.item, today))
+        self.assertFalse((self.item_dir / "mix.wav").exists())
+        self.assertTrue((self.item_dir / "lines.json").exists())        # 기록은 남긴다
+        self.assertEqual(today["freed"], 200)
+        rows = (self.tmp / "state/manifest.jsonl").read_text().splitlines()
+        self.assertEqual(len(rows), 2)
+        self.assertIn("gdrive:x/work_ep1/", rows[0])
+
+    def test_keeps_everything_when_check_fails(self):
+        today = {"uploaded": 0, "freed": 0, "items": 0, "failed": 0}
+        with mock.patch.dict(os.environ, {"CHECK_CODE": "1"}):
+            self.assertFalse(self.arc.archive_one(self.item, today))
+        self.assertTrue((self.item_dir / "mix.wav").exists())
+        self.assertEqual(today["freed"], 0)
+
+    def test_progress_is_visible(self):
+        with mock.patch.dict(os.environ, {"CHECK_CODE": "0"}):
+            self.arc.archive_one(self.item, {"uploaded": 0, "freed": 0, "items": 0, "failed": 0})
+        status = self.arc.status()
+        self.assertTrue(any("☁️ 올리는 중" in l for l in status["log"]))
+        self.assertTrue(any("🧹 맥에서 지움" in l for l in status["log"]))
+
+
+class Wiring(unittest.TestCase):
+    def test_server_app_and_workroom(self):
+        server = (ROOT / "jarvis/server.py").read_text(encoding="utf-8")
+        app = (ROOT / "app.py").read_text(encoding="utf-8")
+        room = (ROOT / "macos/Sources/EidisMac/EidisWorkroom.swift").read_text(encoding="utf-8")
+        live = (ROOT / "macos/Sources/EidisMac/EidisWorkroomLive.swift").read_text(encoding="utf-8")
+        html = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
+        self.assertIn('"/api/archive"', server)
+        self.assertIn('"/api/archive/run"', server)
+        self.assertIn("server.archive.start_loop()", app)
+        self.assertIn('name: "☁️ 드라이브 보관"', room)
+        self.assertIn('name: "드라이브 보관"', room)
+        self.assertIn('live["tone"] = "archive"', live)
+        self.assertIn("오늘 드라이브에 올림", html)
+
+    def test_never_reads_tokens_and_keeps_queue(self):
+        src = (ROOT / "jarvis/archive.py").read_text(encoding="utf-8")
+        self.assertNotIn("rclone.conf", src)
+        self.assertIn('"threads", "ig"', src)
+        self.assertIn('"check"', src)
+
+
+if __name__ == "__main__":
+    unittest.main()
