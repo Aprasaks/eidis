@@ -46,6 +46,19 @@ class EidisClaudeChatTests(unittest.TestCase):
         self.assertIn('if let image { object["image"] = image }', nearby)
         self.assertIn('expect: "chatReply", timeout: 90', nearby)
 
+    def test_phone_calls_user_jarvis(self):
+        src = read(MAC / "JarvisPhoneChat.swift")
+        self.assertIn("호칭은 '자비스'예요", src)
+        self.assertIn("koreanDirective + phoneAddress", src)
+        self.assertIn("phoneName(tidy(", src)
+        # 맥 공통 호칭(영어 음성, Hey JARVIS 깨우기)은 그대로
+        self.assertIn('static let preferredAddress = "DECHIVE"', read(MAC / "JarvisPersona.swift"))
+
+    def test_chat_opens_at_bottom(self):
+        home = read(IOS / "JARVISHomeView.swift")
+        self.assertIn(".defaultScrollAnchor(selectedPage == .core && chatOpen ? .bottom : .top)", home)
+        self.assertIn('Text(line.fromOwner ? "자비스" :', home)
+
 
 if __name__ == "__main__":
     unittest.main()

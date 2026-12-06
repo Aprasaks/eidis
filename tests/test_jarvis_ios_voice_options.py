@@ -10,9 +10,9 @@ class JARVISIOSVoiceOptionTests(unittest.TestCase):
     def test_mobile_only_address_is_orabeoni(self):
         commands = (IOS / 'JARVISCommand.swift').read_text()
         home = (IOS / 'JARVISHomeView.swift').read_text()
-        self.assertIn('Text("안녕하세요 DECHIVE")', home)
+        self.assertIn('Text("안녕하세요 자비스")', home)
         self.assertNotIn('오빠', commands)
-        self.assertIn('DECHIVE', commands)
+        self.assertIn('"자비스, ', commands)  # 2026-12-06 폰 호칭 = 자비스
         self.assertNotIn('오라버니', commands)
         self.assertNotIn('JARVIS RESPONSE', home)
         self.assertNotIn('Text("LOCAL")', home)

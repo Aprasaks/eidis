@@ -605,7 +605,7 @@ struct JARVISLetterTabView: View {
         case "done": "완료"
         case "run": "진행 중"
         case "fail": "실패"
-        case "wait": "DECHIVE 차례"
+        case "wait": "자비스 차례"
         default: "대기"
         }
     }

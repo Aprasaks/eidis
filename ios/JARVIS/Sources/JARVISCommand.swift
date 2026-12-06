@@ -46,17 +46,17 @@ enum JARVISCommand {
     static func response(to input: String) -> String {
         switch intent(for: input) {
         case .greeting:
-            return "네, DECHIVE. 다만 지금은 맥북과 연결되지 않아서 Qwen이랑 대화는 못 해요. 맥북을 등록하면 바로 이어서 얘기할 수 있어요."
+            return "네, 자비스. 다만 지금은 맥북과 연결되지 않아서 Qwen이랑 대화는 못 해요. 맥북을 등록하면 바로 이어서 얘기할 수 있어요."
         case .macStatus:
-            return "DECHIVE, 맥 이디스와 아직 연결되지 않았어요. 연결이 완료되기 전에는 맥 상태를 알 수 없어요."
+            return "자비스, 맥 이디스와 아직 연결되지 않았어요. 연결이 완료되기 전에는 맥 상태를 알 수 없어요."
         case .macWake:
-            return "DECHIVE, 맥 깨우기 기능은 아직 연결 전이에요. 명령을 실행한 것은 아니에요."
+            return "자비스, 맥 깨우기 기능은 아직 연결 전이에요. 명령을 실행한 것은 아니에요."
         case .stockBoard:
-            return "DECHIVE, 주식 현황표는 맥과 연결한 후에 열 수 있도록 준비할게요. 아직 실제 시세를 가져오지 않았어요."
+            return "자비스, 주식 현황표는 맥과 연결한 후에 열 수 있도록 준비할게요. 아직 실제 시세를 가져오지 않았어요."
         case .help:
             return "맥북과 연결되면 Qwen이랑 대화하고 날씨·일정·레터·승인 같은 걸 물어볼 수 있어요. 지금은 연결 전이라 일정·알람만 폰에서 돼요."
         case .unavailable:
-            return "DECHIVE, 지금 맥북과 연결되지 않아서 이 말을 Qwen한테 전하지 못했어요. 맥북이 연결되면 다시 보내 주세요."
+            return "자비스, 지금 맥북과 연결되지 않아서 이 말을 Qwen한테 전하지 못했어요. 맥북이 연결되면 다시 보내 주세요."
         }
     }
 

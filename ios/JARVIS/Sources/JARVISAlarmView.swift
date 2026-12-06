@@ -178,7 +178,7 @@ struct JARVISAlarmEditor: View {
                                   minute: current?.minute ?? 0,
                                   second: 0, of: Date()) ?? Date()
         _time = State(initialValue: initial)
-        _title = State(initialValue: current?.title ?? "좋은 아침이에요, DECHIVE")
+        _title = State(initialValue: current?.title ?? "좋은 아침이에요, 자비스")
         _repeatDays = State(initialValue: Set(current?.weekdays ?? []))
         _isRepeating = State(initialValue: !(current?.weekdays.isEmpty ?? true))
     }
