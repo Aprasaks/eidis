@@ -10,8 +10,8 @@ final class JARVISPushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotifi
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
-        // 2026-12-05 잠금화면 이디스: 맥이 푸시로 켠 활동의 토큰을 받아 맥에 보낸다 (백그라운드로 깨워져도)
-        Task { @MainActor in JARVISLiveWork.shared.observe() }
+        // 2026-12-06 잠금화면 이디스 걷어냄: 남은 활동 내리고 기록 지우기
+        Task { @MainActor in JARVISLiveWorkCleanup.run() }
         center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
             guard granted else { return }
             DispatchQueue.main.async { application.registerForRemoteNotifications() }

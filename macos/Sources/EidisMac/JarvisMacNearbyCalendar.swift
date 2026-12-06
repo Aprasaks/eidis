@@ -178,8 +178,8 @@ final class JarvisMacNearbyCalendar: NSObject, ObservableObject {
                       // (JarvisSocialRemote.remoteKinds · 같은 기기 인증·암호화를 그대로 사용).
                       (["projectSnapshotRequest", "publishKnowledge"].contains(kind)
                        || JarvisSocialRemote.remoteKinds.contains(kind)
-                       // 2026-12-05 방의 책 "이디스의 하루" + 잠금화면 토큰 (EidisPhoneWork)
-                       || kind == EidisPhoneWork.requestKind || kind == EidisPhoneWork.tokenKind),
+                       // 2026-12-05 방의 책 "이디스의 하루" (EidisPhoneWork)
+                       || kind == EidisPhoneWork.requestKind),
                       let id = request["requestID"] as? String, UUID(uuidString: id) != nil,
                       let sent = request["sentAt"] as? Double, abs(Date().timeIntervalSince1970 - sent) <= 60
                 else { self?.remoteConnections.removeValue(forKey: token)?.cancel(); return }
@@ -236,9 +236,6 @@ final class JarvisMacNearbyCalendar: NSObject, ObservableObject {
                 } else if kind == EidisPhoneWork.requestKind {
                     // 방의 책: 이디스의 하루 시간표 (지금 상태, 읽기 전용)
                     response = await EidisPhoneWork.snapshot(requestID: id)
-                } else if kind == EidisPhoneWork.tokenKind {
-                    // 잠금화면 이디스 (Live Activity 토큰)
-                    response = EidisPhoneWork.register(request, requestID: id)
                 } else if kind == JarvisWikiApprovals.requestKind {
                     // 승인 탭 Wiki: 이디스가 준비한 위키 초안 → 승인하면 이디스 계정으로 발행
                     response = await JarvisWikiApprovals.shared.handle(request, requestID: id)
@@ -499,12 +496,10 @@ final class JarvisMacNearbyCalendar: NSObject, ObservableObject {
             if authorized.contains(remote) { send(response, to: [remote]) }
             return
         }
-        if kind == EidisPhoneWork.requestKind || kind == EidisPhoneWork.tokenKind {
+        if kind == EidisPhoneWork.requestKind {
             guard let id = object["requestID"] as? String, UUID(uuidString: id) != nil,
                   authorized.contains(remote) else { return }
-            let response = kind == EidisPhoneWork.tokenKind
-                ? EidisPhoneWork.register(object, requestID: id)
-                : await EidisPhoneWork.snapshot(requestID: id)
+            let response = await EidisPhoneWork.snapshot(requestID: id)
             if authorized.contains(remote) { send(response, to: [remote]) }
             return
         }

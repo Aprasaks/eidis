@@ -39,7 +39,7 @@ struct JARVISWidgetSummary: Codable {
 #if canImport(ActivityKit)
 import ActivityKit
 
-/// 2026-12-05 잠금화면 "이디스 지금" (Live Activity). 앱·위젯이 함께 쓰고, 맥(EidisLiveActivity)이 같은 이름으로 푸시한다.
+/// 2026-12-05 잠금화면 "이디스 지금" (Live Activity) — 2026-12-06 걷어냄. 남은 활동을 내리려고 이름만 남겨 둔다.
 struct EidisWorkAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         var head: String        // 지금 하는 일 한 줄 ("③ 위키 검증 · 하는 중")

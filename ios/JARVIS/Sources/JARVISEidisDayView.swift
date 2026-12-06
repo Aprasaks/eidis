@@ -11,14 +11,11 @@ struct JARVISEidisDayView: View {
     @State private var snap: [String: Any]? = JARVISEidisDayView.cached()
     @State private var lastOK: Date?
     @State private var failed = false
-    @State private var liveOn = JARVISLiveWork.shared.isRunning
-    @State private var liveNote = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             header
             nowCard
-            lockScreenCard
             section("밤 · 만들고 발행", icon: "moon.stars", note: "23:55~08:00 맥 꼭 켜짐") {
                 ForEach(0..<10, id: \.self) { i in chainRow(i) }
                 Text("Codex가 한도에 걸리면 풀린 뒤 5분부터 ①② 를 돌리고, 그동안 ③~⑧ 이 먼저 돌아요. 단계가 포기 시각까지 시작을 못 하면 다음으로 넘어가요.")
@@ -100,35 +97,6 @@ struct JARVISEidisDayView: View {
             return (failed ? "맥 응답 없음 · " : "") + lastOK.formatted(.dateTime.hour().minute().second()) + " 확인"
         }
         return failed ? "맥 연결 안 됨 · 시간표만" : "확인 중…"
-    }
-
-    private var lockScreenCard: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "lock.iphone").font(.system(size: 18)).foregroundStyle(JARVISPalette.gold)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("잠금화면에 이디스").font(.system(size: 14, weight: .semibold))
-                Text(liveNote.isEmpty ? (snap?["liveActivity"] as? String ?? "밤 사슬이 시작되면 저절로 떠요") : liveNote)
-                    .font(.system(size: 11)).foregroundStyle(JARVISPalette.muted)
-            }
-            Spacer()
-            Button(liveOn ? "내리기" : "띄우기") {
-                if liveOn {
-                    JARVISLiveWork.shared.endAll()
-                    liveOn = false
-                    liveNote = "내렸어요"
-                } else {
-                    let ok = JARVISLiveWork.shared.startLocal(Self.state(from: snap))
-                    liveOn = ok
-                    liveNote = ok ? "떠 있어요 · 맥이 상태를 계속 고쳐요" : "아이폰 설정에서 이디스 실시간 현황을 켜 주세요"
-                }
-            }
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(JARVISPalette.black)
-            .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(Capsule().fill(JARVISPalette.gold))
-        }
-        .padding(14)
-        .roomGlass(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     // MARK: 줄
@@ -234,24 +202,10 @@ struct JARVISEidisDayView: View {
         lastOK = Date()
         snap = obj
         JARVISReplyCache.save(data, as: "workSnapshot")
-        liveOn = JARVISLiveWork.shared.isRunning
-        if liveOn { JARVISLiveWork.shared.update(Self.state(from: obj)) }
     }
 
     private static func cached() -> [String: Any]? {
         JARVISReplyCache.load("workSnapshot").flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
-    }
-
-    static func state(from snap: [String: Any]?) -> EidisWorkAttributes.ContentState {
-        let chain = (snap?["chain"] as? [[String]]) ?? []
-        let steps = chain.count == 12 ? Array(chain[2..<10]) : []
-        let step = (steps.firstIndex { $0[eidis: 2] == "run" }).map { $0 + 1 } ?? 0
-        let log = (snap?["log"] as? [String]) ?? []
-        return .init(head: String((snap?["head"] as? String ?? "이디스").prefix(40)),
-                     sub: String((log.last ?? snap?["sub"] as? String ?? "").prefix(60)),
-                     tone: snap?["tone"] as? String ?? "idle",
-                     done: snap?["chainDone"] as? Int ?? 0, total: 8, step: step,
-                     at: Date().timeIntervalSince1970)
     }
 
     // MARK: 고정 시간표 (맥 EidisNightChain · EidisWorkroom.report의 chain 12줄과 같은 순서)
@@ -308,92 +262,22 @@ struct JARVISEidisDayView: View {
     }
 }
 
-// MARK: - 잠금화면 "이디스 지금" (Live Activity)
+// MARK: - 잠금화면 "이디스 지금" 걷어냄 (2026-12-06 DECHIVE "싹 없애 데이터 캐시도 싹 지우고")
 
-/// 토큰은 맥으로 보낸다 (보내기 대기함 → 근거리·Tailscale). 맥이 꺼져 있으면 담아 뒀다가 켜질 때 보낸다.
-/// - start: 맥이 밤 사슬 시작 때 잠금화면을 켤 수 있는 토큰 (push-to-start)
-/// - update: 켜진 활동을 맥이 고칠 수 있는 토큰
+/// 앱이 켜질 때 한 번: 남아 있는 잠금화면 활동을 바로 내리고, 토큰 기록·보내기 대기함 몫을 지운다.
+/// (EidisWorkAttributes 이름은 내리기 위해서만 남겨 둔다. 알람(AlarmKit)이 쓰는 실시간 현황 권한은 그대로.)
 @MainActor
-final class JARVISLiveWork {
-    static let shared = JARVISLiveWork()
-    private var watching: Set<String> = []
-    private var observing = false
-
-    #if DEBUG
-    private let environment = "sandbox"
-    #else
-    private let environment = "production"
-    #endif
-
-    var isRunning: Bool { Activity<EidisWorkAttributes>.activities.contains { $0.activityState == .active || $0.activityState == .stale } }
-
-    /// 앱이 켜질 때(백그라운드로 깨워졌을 때 포함) 한 번
-    func observe() {
-        guard !observing else { return }
-        observing = true
-        if #available(iOS 17.2, *) {
-            Task {
-                for await data in Activity<EidisWorkAttributes>.pushToStartTokenUpdates {
-                    send(type: "start", token: data, id: "start")
-                }
-            }
-        }
-        for activity in Activity<EidisWorkAttributes>.activities { watch(activity) }
-        Task {
-            for await activity in Activity<EidisWorkAttributes>.activityUpdates { watch(activity) }
-        }
-    }
-
-    private func watch(_ activity: Activity<EidisWorkAttributes>) {
-        guard !watching.contains(activity.id) else { return }
-        watching.insert(activity.id)
-        Task {
-            for await data in activity.pushTokenUpdates { send(type: "update", token: data, id: activity.id) }
-        }
-        Task {
-            for await state in activity.activityStateUpdates where state == .ended || state == .dismissed {
-                send(type: "ended", token: nil, id: activity.id)
-            }
-        }
-    }
-
-    private func send(type: String, token: Data?, id: String) {
-        let hex = token.map { $0.map { String(format: "%02x", $0) }.joined() } ?? ""
-        let sentKey = "eidis.live.sent.\(type).\(id)"
-        if !hex.isEmpty, UserDefaults.standard.string(forKey: sentKey) == hex { return }
-        var object: [String: Any] = ["kind": "liveActivityToken", "type": type, "id": id, "environment": environment]
-        if !hex.isEmpty { object["token"] = hex }
-        JARVISOutbox.add(object, expect: "liveActivityTokenSaved", label: "잠금화면 이디스 연결")
-        if !hex.isEmpty { UserDefaults.standard.set(hex, forKey: sentKey) }
-        JARVISOutbox.flush { _, _ in }
-    }
-
-    @discardableResult
-    func startLocal(_ state: EidisWorkAttributes.ContentState) -> Bool {
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return false }
-        if isRunning { update(state); return true }
-        do {
-            let activity = try Activity.request(attributes: EidisWorkAttributes(title: "이디스"),
-                                                content: .init(state: state, staleDate: nil), pushType: .token)
-            watch(activity)
-            return true
-        } catch {
-            return false
-        }
-    }
-
-    func update(_ state: EidisWorkAttributes.ContentState) {
-        for activity in Activity<EidisWorkAttributes>.activities {
-            let old = activity.content.state
-            guard old.head != state.head || old.sub != state.sub || old.tone != state.tone || old.done != state.done else { continue }
-            Task { await activity.update(.init(state: state, staleDate: nil)) }
-        }
-    }
-
-    func endAll() {
+enum JARVISLiveWorkCleanup {
+    static func run() {
         for activity in Activity<EidisWorkAttributes>.activities {
             Task { await activity.end(nil, dismissalPolicy: .immediate) }
         }
+        let defaults = UserDefaults.standard
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("eidis.live.") {
+            defaults.removeObject(forKey: key)
+        }
+        let rest = JARVISOutbox.load().filter { $0.expect != "liveActivityTokenSaved" }
+        if rest.count != JARVISOutbox.load().count { JARVISOutbox.save(rest) }
     }
 }
 
