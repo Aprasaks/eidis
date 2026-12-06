@@ -754,6 +754,7 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
                   let answer = reply["text"] as? String else { completion(nil, false, nil); return }
             // 2026-12-06: 이번 달 크레딧 사용량 → 채팅방 맨 위 (JARVISChatSpend)
             if let spend = reply["spend"] as? [String: Any] {
+                JARVISDirectClaude.saveMacSpend(spend)
                 let d = UserDefaults.standard
                 d.set(spend["usd"] as? Double ?? 0, forKey: "eidis.chat.spend.usd")
                 d.set(spend["calls"] as? Int ?? 0, forKey: "eidis.chat.spend.calls")
@@ -762,6 +763,34 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
                 d.set(Date().timeIntervalSince1970, forKey: "eidis.chat.spend.at")
             }
             completion(answer, reply["ok"] as? Bool ?? false, reply["engine"] as? String)
+        }
+    }
+
+    // MARK: 맥 없이 채팅 (2026-12-06 DECHIVE "밖에서 맥북이 꺼져도 채팅")
+
+    /// 맥이 켜져 있을 때 기억 묶음(성격·기억·오늘 한 일)을 받아 폰에 저장해 둔다 (10분에 한 번까지).
+    func refreshChatContext(force: Bool = false) {
+        guard connected || remembered else { return }
+        if !force, let at = JARVISDirectClaude.contextAt, Date().timeIntervalSince(at) < 600 { return }
+        let id = UUID().uuidString
+        sendToMac(["kind": "chatRequest", "requestID": id, "op": "context"], id: id, expect: "chatReply", timeout: 40) { data in
+            guard let data, let reply = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  let context = reply["context"] as? [String: Any] else { return }
+            JARVISDirectClaude.saveContext(context)
+            if let spend = reply["spend"] as? [String: Any] { JARVISDirectClaude.saveMacSpend(spend) }
+        }
+    }
+
+    /// 맥이 꺼져 있던 동안 폰에서 Claude와 한 대화를 맥으로 보낸다 (맥 대화 기록·오늘 요약·이번 달 장부).
+    func syncOfflineChats() {
+        let turns = JARVISDirectClaude.unsynced()
+        guard !turns.isEmpty, connected || remembered else { return }
+        let id = UUID().uuidString
+        sendToMac(["kind": "chatRequest", "requestID": id, "op": "sync", "turns": turns], id: id, expect: "chatReply", timeout: 40) { data in
+            guard let data, let reply = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  let ids = reply["synced"] as? [String] else { return }
+            JARVISDirectClaude.markSynced(ids)
+            if let spend = reply["spend"] as? [String: Any] { JARVISDirectClaude.saveMacSpend(spend) }
         }
     }
 
@@ -943,6 +972,14 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
             }
         }
         c.start(queue: .main)
+        // 2026-12-06: 맥이 꺼져 있으면 Tailscale 연결이 '준비 중'에 오래 머문다 → 10초 안에 안 붙으면 실패로 보고
+        // (채팅은 그 즉시 폰이 Claude에 직접 묻는다). 붙은 뒤의 답 기다리기는 원래 timeout 그대로.
+        Task { @MainActor [weak self, weak c] in
+            try? await Task.sleep(for: .seconds(10))
+            guard let c, c.state != .ready, c.state != .cancelled else { return }
+            c.cancel()
+            self?.deliverMacReply(id, nil)
+        }
     }
 
     init(calendar: JARVISCalendarStore) {

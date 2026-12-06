@@ -297,7 +297,7 @@ final class JarvisVerificationRunner {
             "think":false,"format":"json","stream":false,"keep_alive": JarvisLocalModelConfiguration.keepAlive,
             "options":["num_ctx": JarvisLocalModelConfiguration.contextLength,"num_predict":1050,"temperature":0.1]
         ])
-        let (data,response)=try await ollama.data(for:req)
+        let (data,response)=try await EidisLLM.data(for: req, session: ollama, tier: .haiku)
         guard !Task.isCancelled,(response as? HTTPURLResponse)?.statusCode == 200,
               data.count<160_000,
               let document=try JSONSerialization.jsonObject(with:data) as? [String:Any],

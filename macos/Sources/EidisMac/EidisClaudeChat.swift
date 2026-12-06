@@ -8,20 +8,21 @@ import Foundation
 /// - 키가 없거나 API가 실패하면 nil을 돌려주고, JarvisPhoneChat이 원래대로 로컬 Qwen에 묻는다.
 @MainActor
 enum EidisClaudeChat {
-    static let opus = "claude-opus-5-5"
-    static let sonnet = "claude-sonnet-5-5"
-    static let sonnetFromUSD = 80.0
-    static let stopAtUSD = 97.0
+    nonisolated static let opus = "claude-opus-5-5"
+    nonisolated static let sonnet = "claude-sonnet-5-5"
+    nonisolated static let sonnetFromUSD = 80.0
+    nonisolated static let stopAtUSD = 97.0
+    nonisolated private static let ledgerLock = NSLock()
 
-    private static let home = FileManager.default.homeDirectoryForCurrentUser
-    private static let keyFile = home.appendingPathComponent(".jarvis-lab/secrets/anthropic_api_key")
-    private static let spendFile = home.appendingPathComponent(".jarvis-lab/phone-chat/api-spend.json")
+    nonisolated private static let home = FileManager.default.homeDirectoryForCurrentUser
+    nonisolated private static let keyFile = home.appendingPathComponent(".jarvis-lab/secrets/anthropic_api_key")
+    nonisolated private static let spendFile = home.appendingPathComponent(".jarvis-lab/phone-chat/api-spend.json")
 
     struct Answer { let text: String; let model: String; let usd: Double }
 
-    static var hasKey: Bool { apiKey() != nil }
+    nonisolated static var hasKey: Bool { apiKey() != nil }
 
-    private static func apiKey() -> String? {
+    nonisolated static func apiKey() -> String? {
         guard let raw = try? String(contentsOf: keyFile, encoding: .utf8) else { return nil }
         let key = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         return key.hasPrefix("sk-ant-") && key.count > 40 ? key : nil
@@ -29,19 +30,21 @@ enum EidisClaudeChat {
 
     // MARK: 이번 달 지출
 
-    private static func monthKey(_ date: Date = Date()) -> String {
+    nonisolated private static func monthKey(_ date: Date = Date()) -> String {
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = .current; f.dateFormat = "yyyy-MM"
         return f.string(from: date)
     }
 
-    static func spentThisMonth() -> (usd: Double, calls: Int) {
+    nonisolated static func spentThisMonth() -> (usd: Double, calls: Int) {
         guard let data = try? Data(contentsOf: spendFile),
               let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               object["month"] as? String == monthKey() else { return (0, 0) }
         return (object["usd"] as? Double ?? 0, object["calls"] as? Int ?? 0)
     }
 
-    private static func addSpend(_ usd: Double, model: String) {
+    /// 2026-12-06: 폰 채팅·맥 음성·잔일(Haiku)이 같은 장부에 쓴다 → 동시에 써도 안 겹치게 잠근다
+    nonisolated static func addSpend(_ usd: Double, model: String) {
+        ledgerLock.lock(); defer { ledgerLock.unlock() }
         let now = spentThisMonth()
         let object: [String: Any] = ["month": monthKey(), "usd": now.usd + usd, "calls": now.calls + 1,
                                      "lastModel": model, "updatedAt": ISO8601DateFormatter().string(from: Date())]
@@ -52,7 +55,7 @@ enum EidisClaudeChat {
     }
 
     /// 2026-12-06: 폰 채팅방 맨 위에 보여 줄 이번 달 사용량 (이디스 채팅이 쓴 몫만, 매달 크레딧 $100 기준)
-    static func spendSummary() -> [String: Any] {
+    nonisolated static func spendSummary() -> [String: Any] {
         let now = spentThisMonth()
         let model = modelForNow()
         return ["usd": (now.usd * 10_000).rounded() / 10_000, "calls": now.calls, "budget": 100,
@@ -60,22 +63,23 @@ enum EidisClaudeChat {
     }
 
     /// 이번 달 쓴 돈에 따라 고른 모델 (nil = 이번 달은 API 쉼)
-    static func modelForNow() -> String? {
+    nonisolated static func modelForNow() -> String? {
         let spent = spentThisMonth().usd
         if spent >= stopAtUSD { return nil }
         return spent >= sonnetFromUSD ? sonnet : opus
     }
 
     /// 100만 토큰당 달러 (입력, 캐시 읽기, 캐시 쓰기, 출력)
-    private static func price(_ model: String) -> (input: Double, read: Double, write: Double, output: Double) {
-        model == sonnet ? (2, 0.10, 2.5, 10) : (4, 0.20, 5, 20)
+    nonisolated static func price(_ model: String) -> (input: Double, read: Double, write: Double, output: Double) {
+        if model.hasPrefix("claude-haiku") { return (0.10, 0.01, 0.125, 0.50) }
+        return model.hasPrefix("claude-sonnet") ? (2, 0.10, 2.5, 10) : (4, 0.20, 5, 20)
     }
 
     // MARK: 묻기
 
     /// stable: 매번 같은 규칙(캐시), dynamic: 시각·오늘 요약처럼 매번 바뀌는 것.
     /// history는 user/assistant 번갈아. image는 이번 말에 붙인 사진(JPEG base64).
-    static func ask(stable: String, dynamic: String, history: [[String: String]], text: String,
+    nonisolated static func ask(stable: String, dynamic: String, history: [[String: String]], text: String,
                     image: String?) async -> Answer? {
         guard let key = apiKey(), let model = modelForNow() else { return nil }
 
@@ -110,7 +114,8 @@ enum EidisClaudeChat {
                 ["type": "text", "text": dynamic]
             ],
             "messages": turns,
-            "output_config": ["effort": "medium"],
+            // 2026-12-06 DECHIVE: 대화는 Opus 5.5 낮음 (티키타카는 빠르게, 머리는 그대로 Opus)
+            "output_config": ["effort": "low"],
             "fallbacks": "default"
         ]
         var req = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
@@ -135,7 +140,7 @@ enum EidisClaudeChat {
         let usage = object["usage"] as? [String: Any] ?? [:]
         func n(_ k: String) -> Double { Double(usage[k] as? Int ?? 0) }
         let servedBy = object["model"] as? String ?? model
-        let p = price(servedBy.hasPrefix("claude-sonnet") ? sonnet : opus)
+        let p = price(servedBy)
         let usd = (n("input_tokens") * p.input + n("cache_read_input_tokens") * p.read
                    + n("cache_creation_input_tokens") * p.write + n("output_tokens") * p.output) / 1_000_000
         addSpend(usd, model: servedBy)

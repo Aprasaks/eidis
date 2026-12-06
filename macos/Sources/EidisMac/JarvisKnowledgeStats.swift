@@ -363,7 +363,7 @@ final class JarvisTopicScout {
             "stream": false, "think": false, "format": "json", "keep_alive": JarvisLocalModelConfiguration.keepAlive,
             "options": ["num_ctx": JarvisLocalModelConfiguration.contextLength, "num_predict": 1200, "temperature": 0.2]
         ] as [String: Any])
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+        guard let (data, response) = try? await EidisLLM.data(for: request, tier: .opusLow),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let content = (object["message"] as? [String: Any])?["content"] as? String,

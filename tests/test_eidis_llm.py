@@ -1,0 +1,71 @@
+"""2026-12-06 DECHIVE: "Qwen이 하는 일이 거의 없다" → 대화는 Opus 5.5 낮음, 잔일은 Haiku 5.5, Qwen은 예비(상주 안 함)."""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "macos/Sources/EidisMac"
+
+
+def read(name):
+    return (SRC / name).read_text(encoding="utf-8")
+
+
+class EidisLLMRouting(unittest.TestCase):
+    def test_models_and_fallback(self):
+        llm = read("EidisLLM.swift")
+        self.assertIn('static let haiku = "claude-haiku-5-5"', llm)
+        self.assertIn('"output_config": ["effort": "low"]', llm)
+        self.assertIn("return try await session.data(for: ollama)", llm)       # Claude가 안 되면 원래 Qwen
+        self.assertIn("EidisClaudeChat.addSpend(", llm)                        # 같은 장부
+        self.assertNotIn("print(key", llm)
+
+    def test_call_sites(self):
+        haiku = ["JarvisCompletionNotices.swift", "JarvisDaySummary.swift", "JarvisEnglishCommand.swift",
+                 "JarvisPhoneTools.swift", "JarvisSkills.swift", "JarvisStockSavings.swift",
+                 "JarvisResearchVerification.swift", "JarvisThinkingCore.swift", "JarvisLearningMemory.swift",
+                 "JarvisWikiSocialStudio.swift"]
+        for name in haiku:
+            self.assertIn("tier: .haiku", read(name), name)
+        self.assertIn("tier: .opusLow", read("JarvisKnowledgeStats.swift"))     # 밤 새 주제
+        self.assertIn("tier: .opusLow", read("JarvisOverlayConversation.swift"))
+        self.assertIn("EidisLLM.stream(request, tier: .opusLow", read("JarvisOllamaTextStream.swift"))
+
+    def test_qwen_not_resident(self):
+        self.assertIn("if EidisLLM.claudeReady { return }", read("JarvisLocalModelWarmup.swift"))
+        self.assertIn('static let keepAlive = "5m"', read("JarvisLocalModelConfiguration.swift"))
+        self.assertIn("guard !EidisLLM.claudeReady else { return }", read("JarvisOverlayConversation.swift"))
+
+    def test_haiku_price_in_ledger(self):
+        chat = read("EidisClaudeChat.swift")
+        self.assertIn('if model.hasPrefix("claude-haiku") { return (0.10, 0.01, 0.125, 0.50) }', chat)
+        self.assertIn("ledgerLock.lock()", chat)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class PhoneWithoutMac(unittest.TestCase):
+    """2026-12-06 DECHIVE: "밖에서 맥북이 꺼져도 채팅을 좀 치려고" — 폰이 맥에서 받아 둔 기억으로 Claude에 직접 묻는다."""
+
+    def test_phone_direct_claude(self):
+        ios = ROOT / "ios/JARVIS/Sources"
+        direct = (ios / "JARVISDirectClaude.swift").read_text(encoding="utf-8")
+        home = (ios / "JARVISHomeView.swift").read_text(encoding="utf-8")
+        nearby = (ios / "JARVISMobileNearbyCalendar.swift").read_text(encoding="utf-8")
+        pbx = (ROOT / "ios/JARVIS.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
+        self.assertIn("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", direct)     # 키는 키체인에만
+        self.assertIn('"output_config": ["effort": "low"]', direct)
+        self.assertIn("if spent >= 97 { return nil }", direct)
+        self.assertIn("if JARVISDirectClaude.looksLikeKey(text) {", home)                # 키는 대화 기록에 안 남김
+        self.assertIn("askDirect(input, history: history, image: image)", home)
+        self.assertIn('"op": "context"', nearby)
+        self.assertIn('"op": "sync"', nearby)
+        self.assertIn("try? await Task.sleep(for: .seconds(10))", nearby)
+        self.assertIn("JARVISDirectClaude.swift in Sources", pbx)
+
+    def test_mac_context_and_sync(self):
+        chat = read("JarvisPhoneChat.swift")
+        self.assertIn('case "context": return await contextPack(requestID: requestID)', chat)
+        self.assertIn('case "sync": return syncOffline(request, requestID: requestID)', chat)
+        self.assertNotIn("apiKey", chat.split("static func contextPack")[1].split("static func syncOffline")[0])

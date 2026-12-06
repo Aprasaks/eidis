@@ -12,8 +12,8 @@ import Foundation
 ///   the last keep_alive (30m) lets Ollama unload on its own.
 @MainActor
 final class JarvisLocalModelWarmup {
-    /// Must stay shorter than JarvisLocalModelConfiguration.keepAlive (30m).
-    static let heartbeatInterval: Duration = .seconds(10*60)
+    /// Must stay shorter than JarvisLocalModelConfiguration.keepAlive (5m). Claude가 될 때는 warm()이 바로 돌아간다.
+    static let heartbeatInterval: Duration = .seconds(4*60)
 
     private var heartbeat: Task<Void,Never>?
     private var inFlight: Task<Void,Never>?
@@ -39,6 +39,8 @@ final class JarvisLocalModelWarmup {
     }
 
     private func warm() async {
+        // 2026-12-06 DECHIVE: 대화·잔일은 Claude가 맡는다 → Qwen(RAM 5GB)을 미리 올려 두지 않는다. Claude가 안 될 때만 예전처럼.
+        if EidisLLM.claudeReady { return }
         guard !ProcessInfo.processInfo.isLowPowerModeEnabled,
               ProcessInfo.processInfo.thermalState != .serious,
               ProcessInfo.processInfo.thermalState != .critical else { return }

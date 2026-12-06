@@ -8,6 +8,6 @@ enum JarvisLocalModelConfiguration {
     // Every Ollama call must send the same num_ctx: a different value makes
     // Ollama reload the model (measured 1.2-1.5s per switch on this Mac).
     static let contextLength = 6144
-    // Keep Qwen resident between sparse work-time questions (cold load ~6s).
-    static let keepAlive = "30m"
+    // 2026-12-06: Qwen은 Claude가 안 될 때만 쓰는 예비 → 부를 때 올라오고 5분 쉬면 내려간다 (맥 RAM 5GB 비움).
+    static let keepAlive = "5m"
 }

@@ -1629,6 +1629,8 @@ final class JarvisOverlayConversation: ObservableObject {
     /// 화면이나 데이터는 바꾸지 않고, 대화 기록이 비어 있을 때만 한다.
     private var prewarmTask: Task<Void, Never>?
     func prewarmConversation() {
+        // 2026-12-06: Claude가 답할 때는 Qwen을 미리 깨울 필요가 없다 (깨우면 RAM 5GB가 다시 찬다)
+        guard !EidisLLM.claudeReady else { return }
         guard conversation.isEmpty, prewarmTask == nil else { return }
         prewarmTask = Task { [weak self] in
             guard let self else { return }
@@ -2010,7 +2012,7 @@ final class JarvisOverlayConversation: ObservableObject {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await session.data(for: request)
+            (data, response) = try await EidisLLM.data(for: request, session: session, tier: .opusLow)
         } catch {
             guard !Task.isCancelled && token == generation else { return "" }
             if let localAction = JarvisCommand.directFallback(for: prompt) ?? contextualPanelFallback(for: prompt) {
@@ -2220,7 +2222,7 @@ final class JarvisOverlayConversation: ObservableObject {
             "options": ["num_ctx": JarvisLocalModelConfiguration.contextLength, "num_predict": 320, "temperature": 0.1]
         ]
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await EidisLLM.data(for: request, session: session, tier: .haiku)
         guard (response as? HTTPURLResponse)?.statusCode == 200, data.count < 200_000,
               let decoded = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let message = decoded["message"] as? [String: Any],

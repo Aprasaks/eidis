@@ -26,6 +26,11 @@ enum JarvisOllamaTextStream {
         maxReplyChars: Int = 450,
         onPartial: @MainActor (String) -> Void
     ) async throws -> String {
+        // 2026-12-06 DECHIVE: 맥 음성 대화도 Claude Opus 5.5 낮음으로 (안 되면 아래 원래 Qwen)
+        if let claude = try await EidisLLM.stream(request, tier: .opusLow,
+                                                   maxChars: max(1, min(maxReplyChars, 1200)), onPartial: onPartial) {
+            return claude
+        }
         let (bytes,response)=try await session.bytes(for:request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
             throw URLError(.badServerResponse)

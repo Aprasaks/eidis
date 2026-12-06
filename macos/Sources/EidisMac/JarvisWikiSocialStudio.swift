@@ -153,7 +153,7 @@ struct JarvisWikiSocialDraft: Codable, Identifiable {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 120
         config.timeoutIntervalForResource = 180
-        let (data,response) = try await URLSession(configuration: config).data(for:request)
+        let (data,response) = try await EidisLLM.data(for: request, session: URLSession(configuration: config), tier: .haiku)
         guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 150_000 else {
             throw StudioError("로컬 Qwen 응답이 정상적이지 않습니다.")
         }

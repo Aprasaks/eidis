@@ -15,7 +15,7 @@ class EidisClaudeChatTests(unittest.TestCase):
     def test_model_effort_and_budget(self):
         src = read(MAC / "EidisClaudeChat.swift")
         self.assertIn('static let opus = "claude-opus-5-5"', src)
-        self.assertIn('"output_config": ["effort": "medium"]', src)
+        self.assertIn('"output_config": ["effort": "low"]', src)
         self.assertIn("static let sonnetFromUSD = 80.0", src)
         self.assertIn("static let stopAtUSD = 97.0", src)
         self.assertIn(".jarvis-lab/secrets/anthropic_api_key", src)

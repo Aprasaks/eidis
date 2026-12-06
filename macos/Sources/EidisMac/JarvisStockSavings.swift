@@ -268,7 +268,7 @@ extension JarvisStockBoard {
             "options": ["num_ctx": JarvisLocalModelConfiguration.contextLength, "num_predict": 1400, "temperature": 0.2],
             "messages": [["role": "system", "content": system], ["role": "user", "content": lines]]
         ] as [String: Any])
-        guard let (data, response) = try? await URLSession.shared.data(for: req),
+        guard let (data, response) = try? await EidisLLM.data(for: req, tier: .haiku),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let content = (obj["message"] as? [String: Any])?["content"] as? String,

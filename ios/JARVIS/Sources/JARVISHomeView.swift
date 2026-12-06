@@ -183,6 +183,8 @@ struct JARVISHomeView: View {
             if phase == .active {
                 nearby.sync()
                 alarms.refresh()
+                // 2026-12-06: 맥이 켜져 있으면 맥 없이 쓸 기억 묶음을 받아 두고, 밖에서 한 대화는 맥으로
+                Task { try? await Task.sleep(for: .seconds(3)); nearby.refreshChatContext(); nearby.syncOfflineChats() }
             }
         }
     }
@@ -527,6 +529,15 @@ struct JARVISHomeView: View {
         guard !text.isEmpty else { return }
         prompt = ""
         inputFocused = false
+        // 2026-12-06: 대화창에 Claude 키(sk-ant-…)를 붙여 넣으면 키체인에만 저장한다. 대화 기록·맥으로는 보내지 않는다.
+        if JARVISDirectClaude.looksLikeKey(text) {
+            if selectedPage == .core { withAnimation(.easeOut(duration: 0.3)) { chatOpen = true } }
+            let saved = JARVISDirectClaude.saveKey(text)
+            messages.append(JARVISChatLine(fromOwner: false, text: saved
+                ? "Claude 키를 이 아이폰 키체인에만 저장했어요. 이제 맥북이 꺼져 있어도 제가 직접 답할게요, 주인님."
+                : "키를 키체인에 저장하지 못했어요. 한 번만 다시 붙여 넣어 주세요."))
+            return
+        }
         dispatch(text, spoken: false)
     }
 
@@ -585,13 +596,14 @@ struct JARVISHomeView: View {
     }
 
     private func askQwen(_ input: String, image: String? = nil) {
-        guard nearby.macLink != .unpaired else {
-            reply(JARVISCommand.response(to: input), for: input)
-            return
-        }
-        // 이번 질문 앞까지의 대화만 맥에 함께 보낸다 (최근 8개).
+        // 이번 질문 앞까지의 대화만 함께 보낸다 (최근 8개).
         let history: [[String: String]] = messages.dropLast().filter { !$0.pending }.suffix(8).map {
             ["role": $0.fromOwner ? "user" : "assistant", "content": $0.text]
+        }
+        // 2026-12-06: 맥이 없거나 방금 연결이 안 됐으면 기다리지 않고 바로 폰이 Claude에 묻는다
+        guard nearby.macLink != .unpaired, nearby.macLink != .offline else {
+            askDirect(input, history: history, image: image)
+            return
         }
         let pendingID = UUID()
         messages.append(JARVISChatLine(id: pendingID, fromOwner: false, text: "생각 중…", pending: true))
@@ -599,8 +611,28 @@ struct JARVISHomeView: View {
             messages.removeAll { $0.id == pendingID }
             if let answer {
                 reply(answer, for: input, engine: engine)
+                nearby.refreshChatContext()
+                nearby.syncOfflineChats()
             } else {
-                reply("맥북이 지금 답하지 않아서 Qwen한테 전하지 못했어요. 맥이 자고 있거나 꺼져 있을 수 있어요. 깨운 뒤 다시 보내 주세요.", for: input)
+                askDirect(input, history: history, image: image)
+            }
+        }
+    }
+
+    /// 맥 없이 폰이 Claude에 직접 묻는다 (맥에서 받아 둔 기억 묶음 사용, 대화는 맥이 켜지면 맥으로 보냄)
+    private func askDirect(_ input: String, history: [[String: String]], image: String?) {
+        let pendingID = UUID()
+        messages.append(JARVISChatLine(id: pendingID, fromOwner: false, text: "맥 없이 생각 중…", pending: true))
+        Task { @MainActor in
+            let result = await JARVISDirectClaude.ask(input, history: history, image: image)
+            messages.removeAll { $0.id == pendingID }
+            switch result {
+            case .success(let r): reply(r.text, for: input, engine: r.engine)
+            case .failure(.noKey):
+                reply(nearby.macLink == .unpaired ? JARVISCommand.response(to: input)
+                      : "맥북이 지금 답하지 않아요. 대화창에 Claude 키(sk-ant-…)를 한 번 붙여 넣어 주시면, 맥이 꺼져 있어도 제가 직접 답할게요.", for: input)
+            case .failure(.budget): reply("이번 달 Claude 크레딧을 거의 다 써서 맥 없이 답하는 건 쉬고 있어요. 맥이 켜지면 맥에서 답할게요.", for: input)
+            case .failure(.network(let why)): reply("맥북도 Claude도 지금 닿지 않아요. \(why)", for: input)
             }
         }
     }
