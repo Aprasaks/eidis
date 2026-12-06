@@ -18,6 +18,8 @@ struct JARVISSocialSnapshot: Decodable {
         let youtubeYesterday: Int?
         let youtubeViews: Int?
         let youtubeVideos: Int?
+        // 2026-12-06: 하루 조회수 막대 (확정 + 잠정)
+        let youtubeDaily: [JARVISYouTubeDay]?
     }
 
     /// 위젯에 보낼 요약 (실제로 받은 값만)

@@ -1,8 +1,9 @@
 import SwiftUI
+import Charts
 
 /// 방의 유튜브 액자를 누르면 여는 화면 (2026-12-03 DECHIVE).
 /// 위: 지금 YouTube 구독자 수 (맥 이디스 성장 기록의 오늘 값, 어제보다 몇 명 늘었는지).
-/// 아래: 칠판 메모장. 영상 아이디어·제목·할 일을 적고, 다 적으면(✓) 맥 라디오 메모 창고에 줄 단위로 올라간다.
+/// 아래: 하루 조회수 막대 (2026-12-06 DECHIVE: 칠판 대신). 확정(YouTube 분석) + 잠정(맥 성장 기록, 연한 색).
 struct JARVISYouTubeView: View {
     @ObservedObject var nearby: JARVISMobileNearbyCalendar
     @Environment(\.openURL) private var openURL
@@ -23,13 +24,21 @@ struct JARVISYouTubeView: View {
             .padding(.top, 22)
 
             subscribers
-            JARVISChalkboard(nearby: nearby)
+            JARVISYouTubeDailyChart(days: daily)
         }
         .onAppear { nearby.refreshSocial() }
+        .onChange(of: nearby.socialSnapshot?.summary?.youtubeDaily?.count) { _, _ in
+            if let days = nearby.socialSnapshot?.summary?.youtubeDaily, !days.isEmpty { JARVISYouTubeDay.save(days) }
+        }
         // 받은 값은 이 아이폰에 남겨 둔다 (맥과 끊겨도 마지막 값을 보여 주려고)
         .onChange(of: nearby.socialSnapshot?.checkedAt) { _, _ in
             if nearby.socialSnapshot?.summary?.youtubeSubscribers != nil { stats?.save() }
         }
+    }
+
+    private var daily: [JARVISYouTubeDay] {
+        if let days = nearby.socialSnapshot?.summary?.youtubeDaily, !days.isEmpty { return days }
+        return JARVISYouTubeDay.load()
     }
 
     private var stats: JARVISYouTubeStats? {
@@ -140,104 +149,134 @@ struct JARVISYouTubeStats: Codable {
     }
 }
 
-/// 칠판 메모장 (2026-12-03 DECHIVE: 나무 틀 대신 방에 어울리는 짙은 슬레이트 칠판).
-/// 분필 글씨로 적고, 적는 즉시 이 아이폰에 저장된다. 다 적으면 맥 라디오 메모 창고에 줄 단위로 올라간다.
-struct JARVISChalkboard: View {
-    @ObservedObject var nearby: JARVISMobileNearbyCalendar
-    @AppStorage("jarvis.youtube.memo") private var memo = ""
-    @FocusState private var focused: Bool
+/// 하루 조회수 한 칸 (Mac EidisYouTubeDaily.series)
+struct JARVISYouTubeDay: Codable, Identifiable {
+    let day: String        // yyyy-MM-dd
+    let views: Int
+    let state: String      // final · provisional · today
+    var id: String { day }
+    var final: Bool { state == "final" }
+    var date: Date {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        return f.date(from: day) ?? Date()
+    }
 
-    private static let chalk = Color(red: 0.94, green: 0.95, blue: 0.91)
-    private let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+    private static let key = "jarvis.youtube.daily"
+    static func load() -> [Self] {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([Self].self, from: $0) } ?? []
+    }
+    static func save(_ days: [Self]) {
+        if let data = try? JSONEncoder().encode(days) { UserDefaults.standard.set(data, forKey: key) }
+    }
+}
+
+/// 2026-12-06 DECHIVE: 칠판 자리의 하루 조회수 막대. 7일/28일, 막대를 누르면 그날 숫자.
+struct JARVISYouTubeDailyChart: View {
+    let days: [JARVISYouTubeDay]
+    @State private var range = 28
+    @State private var picked: Date?
+
+    private var shown: [JARVISYouTubeDay] { Array(days.suffix(range)) }
+    private let gold = Color(red: 1, green: 0.84, blue: 0.59)
+
+    private var pickedDay: JARVISYouTubeDay? {
+        guard let picked else { return nil }
+        return shown.first { Calendar.current.isDate($0.date, inSameDayAs: picked) }
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("MEMO")
-                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                    .tracking(3)
-                    .foregroundStyle(Self.chalk.opacity(0.45))
-                if !focused, !memo.isEmpty {
-                    // 맥 라디오 메모 창고에 올라갔는지
-                    Text(nearby.radioBoardSending ? "창고에 올리는 중…" : nearby.radioBoardSynced == memo ? "라디오 창고에 있음" : "맥에 연결되면 창고로")
-                        .font(.system(size: 10))
-                        .foregroundStyle(Self.chalk.opacity(0.35))
-                        .padding(.leading, 6)
-                }
+                Text("하루 조회수")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(JARVISPalette.white.opacity(0.9))
                 Spacer()
-                if focused {
-                    Button { focused = false } label: {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Self.chalk.opacity(0.85))
-                            .frame(width: 30, height: 30)
-                            .background(Circle().fill(Color.white.opacity(0.1)))
-                    }
-                    .accessibilityLabel("다 적었어")
-                } else if !memo.isEmpty {
-                    Button { focused = true } label: {
-                        Image(systemName: "pencil")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(Self.chalk.opacity(0.6))
-                            .frame(width: 30, height: 30)
-                    }
-                    .accessibilityLabel("메모 적기")
+                Picker("기간", selection: $range) {
+                    Text("7일").tag(7)
+                    Text("28일").tag(28)
                 }
+                .pickerStyle(.segmented)
+                .frame(width: 120)
             }
-            .frame(height: 30)
-            .padding(.horizontal, 20)
-            .padding(.top, 14)
 
-            ZStack(alignment: .topLeading) {
-                if memo.isEmpty {
-                    Text("영상 아이디어, 제목, 할 일…")
-                        .font(JARVISRoom.hand(25))
-                        .foregroundStyle(Self.chalk.opacity(0.28))
-                        .padding(.horizontal, 21)
-                        .padding(.top, 8)
-                        .allowsHitTesting(false)
+            Text(headline)
+                .font(.system(size: 22, weight: .light, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(JARVISPalette.white)
+            Text(subline)
+                .font(.system(size: 11))
+                .foregroundStyle(JARVISPalette.white.opacity(0.6))
+
+            if shown.isEmpty {
+                Text("맥북이 연결되면 조회수 기록을 받아올게요.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(JARVISPalette.white.opacity(0.7))
+                    .frame(maxWidth: .infinity, minHeight: 160)
+            } else {
+                Chart(shown) { day in
+                    BarMark(x: .value("날짜", day.date, unit: .day), y: .value("조회수", day.views))
+                        .foregroundStyle(gold.opacity(pickedDay.map { $0.day == day.day ? 1 : 0.35 } ?? (day.final ? 0.95 : 0.4)))
+                        .cornerRadius(3)
                 }
-                TextEditor(text: $memo)
-                    .font(JARVISRoom.hand(25))
-                    .foregroundStyle(Self.chalk.opacity(0.9))
-                    .shadow(color: Self.chalk.opacity(0.25), radius: 1.2)   // 분필 번짐
-                    .tint(Self.chalk)
-                    .scrollContentBackground(.hidden)
-                    .focused($focused)
-                    .frame(maxWidth: .infinity, minHeight: 226, alignment: .topLeading)   // 칠판 어디를 눌러도 적힌다
-                    .padding(.horizontal, 16)
-                    .accessibilityLabel("유튜브 칠판 메모")
-            }
-            // 안 쓰고 있을 때는 칠판 어디를 눌러도 바로 분필을 든다 (쓰는 중에는 글자 사이를 누를 수 있게 비킨다)
-            .overlay {
-                if !focused {
-                    Color.clear
-                        .contentShape(Rectangle())
-                        .onTapGesture { focused = true }
+                .chartXSelection(value: $picked)
+                .chartXAxis {
+                    AxisMarks(values: .stride(by: .day, count: range == 7 ? 1 : 7)) { _ in
+                        AxisValueLabel(format: .dateTime.month(.defaultDigits).day(), centered: true)
+                            .foregroundStyle(JARVISPalette.white.opacity(0.55))
+                    }
+                }
+                .chartYAxis {
+                    AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { _ in
+                        AxisGridLine().foregroundStyle(Color.white.opacity(0.12))
+                        AxisValueLabel().foregroundStyle(JARVISPalette.white.opacity(0.55))
+                    }
+                }
+                .frame(height: 180)
+
+                HStack(spacing: 14) {
+                    legend(opacity: 0.95, "확정 (YouTube 분석)")
+                    legend(opacity: 0.4, "잠정 (맥 기록)")
                 }
             }
-            .padding(.bottom, 14)
         }
-        .background {
-            ZStack {
-                // 짙은 슬레이트: 아주 어두운 초록빛 먹색, 살짝 비친다
-                LinearGradient(colors: [Color(red: 0.11, green: 0.16, blue: 0.145), Color(red: 0.06, green: 0.09, blue: 0.085)],
-                               startPoint: .top, endPoint: .bottom)
-                    .opacity(0.9)
-                // 지운 자국처럼 옅은 분필 먼지
-                RadialGradient(colors: [Color.white.opacity(0.06), .clear], center: UnitPoint(x: 0.28, y: 0.3),
-                               startRadius: 0, endRadius: 200)
-                RadialGradient(colors: [Color.white.opacity(0.035), .clear], center: UnitPoint(x: 0.82, y: 0.78),
-                               startRadius: 0, endRadius: 150)
+        .padding(22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .roomGlass(RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    private var headline: String {
+        if let day = pickedDay {
+            return "\(day.views.formatted())회"
+        }
+        return "\(shown.reduce(0) { $0 + $1.views }.formatted())회"
+    }
+
+    private var subline: String {
+        if let day = pickedDay {
+            let label = day.date.formatted(.dateTime.month().day().weekday())
+            switch day.state {
+            case "today": return label + " · 오늘, 아직 쌓이는 중"
+            case "provisional": return label + " · 잠정 (YouTube 확정 전)"
+            default: return label + " · 확정"
             }
-            .clipShape(shape)
         }
-        .overlay(shape.stroke(LinearGradient(colors: [Color.white.opacity(0.22), Color.white.opacity(0.06)],
-                                             startPoint: .top, endPoint: .bottom), lineWidth: 0.7))
-        .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
-        // 다 적으면(✓·화면 나감) 맥 라디오 메모 창고로: 칠판 한 줄 = 메모 하나, 순서 그대로
-        .onChange(of: focused) { _, now in if !now { nearby.syncRadioBoard(memo) } }
-        .onAppear { nearby.syncRadioBoard(memo) }
-        .onDisappear { nearby.syncRadioBoard(memo) }
+        var line = "최근 \(min(range, shown.count))일 합계"
+        if range == 7, days.count >= 14 {
+            let previous = days.dropLast(7).suffix(7).reduce(0) { $0 + $1.views }
+            let now = shown.reduce(0) { $0 + $1.views }
+            if previous > 0 {
+                let change = Double(now) / Double(previous)
+                line += change >= 1 ? String(format: " · 그 전 7일보다 %.1f배", change)
+                                     : String(format: " · 그 전 7일의 %.0f%%", change * 100)
+            }
+        }
+        return line + " · 막대를 누르면 그날 숫자"
+    }
+
+    private func legend(opacity: Double, _ text: String) -> some View {
+        HStack(spacing: 5) {
+            RoundedRectangle(cornerRadius: 2).fill(gold.opacity(opacity)).frame(width: 9, height: 9)
+            Text(text).font(.system(size: 10)).foregroundStyle(JARVISPalette.white.opacity(0.6))
+        }
     }
 }

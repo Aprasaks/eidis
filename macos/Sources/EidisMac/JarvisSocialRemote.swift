@@ -147,6 +147,8 @@ enum JarvisSocialRemote {
         if let value = JarvisGrowthLog.shared.days[yesterday]?["youtubeSubscribers"] { summary["youtubeYesterday"] = value }
         if let value = JarvisGrowthLog.shared.days[today]?["youtubeViews"] { summary["youtubeViews"] = value }
         if let value = JarvisGrowthLog.shared.days[today]?["youtubeVideos"] { summary["youtubeVideos"] = value }
+        // 2026-12-06: 아이폰 유튜브 화면 하루 조회수 막대 (확정 + 잠정, EidisYouTubeDaily)
+        summary["youtubeDaily"] = EidisYouTubeDaily.series()
         reply["summary"] = summary
         return reply
     }

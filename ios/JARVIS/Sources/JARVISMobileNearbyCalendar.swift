@@ -737,30 +737,6 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
         }
     }
 
-    // MARK: 유튜브 칠판 → 맥 라디오 메모 창고 (Mac: JarvisRadioBoardRemote · 칠판 한 줄 = 메모 하나)
-
-    /// 마지막으로 창고에 올린 칠판 (같은 내용은 다시 보내지 않는다)
-    @Published private(set) var radioBoardSynced: String? = UserDefaults.standard.string(forKey: "jarvis.youtube.memo.synced")
-    @Published private(set) var radioBoardSending = false
-
-    func syncRadioBoard(_ memo: String) {
-        guard connected || remembered, memo != radioBoardSynced, !radioBoardSending else { return }
-        let lines = memo.components(separatedBy: .newlines)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-        let id = UUID().uuidString
-        radioBoardSending = true
-        sendToMac(["kind": "radioBoardRequest", "requestID": id, "lines": Array(lines.prefix(200))],
-                  id: id, expect: "radioBoardReply", timeout: 20) { [weak self] data in
-            guard let self else { return }
-            self.radioBoardSending = false
-            guard let data, let reply = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-                  reply["ok"] as? Bool == true else { return }
-            self.radioBoardSynced = memo
-            UserDefaults.standard.set(memo, forKey: "jarvis.youtube.memo.synced")
-        }
-    }
-
     // MARK: 코어 탭 대화창 → 맥에 상주 중인 Qwen (Mac: JarvisPhoneChat.swift)
 
     /// 답을 받으면 (text, true), 맥이 답하지 못했으면 (안내 문구, false), 연결 실패면 (nil, false).
