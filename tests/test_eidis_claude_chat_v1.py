@@ -63,7 +63,7 @@ class EidisClaudeChatTests(unittest.TestCase):
         self.assertIn('"spend": EidisClaudeChat.spendSummary()', read(MAC / "JarvisPhoneChat.swift"))
         home = read(IOS / "JARVISHomeView.swift")
         self.assertIn("struct JARVISChatSpend: View", home)
-        self.assertIn("            JARVISChatSpend()", home)
+        self.assertIn("if selectedPage == .core && chatOpen { JARVISChatSpend() }", home)
         self.assertIn('forKey: "eidis.chat.spend.usd"', read(IOS / "JARVISMobileNearbyCalendar.swift"))
 
 
