@@ -84,8 +84,8 @@ enum JarvisDialogueInput {
         let names = ["이디스", "이디스야", "자비스", "자비스야", "eidis", "edith", "eddis", "edis", "idis", "aidis",
                      "jarvis", "heyeidis", "heyedith", "heyjarvis"]
         guard names.contains(compact.lowercased()) else { return nil }
-        // 맥은 영어가 기본 (UserDefaults "jarvis.conversation.language" = "ko"일 때만 한국어)
-        let english = UserDefaults.standard.string(forKey: "jarvis.conversation.language") != "ko"
+        // 2026-12-07: 설정이 비어 있으면 영어로 인사하던 것을 대화 언어 설정과 맞춘다 ("en"일 때만 영어, 한글로 부르면 한국어)
+        let english = JarvisConversationLanguage.english && !compact.contains("이디스") && !compact.contains("자비스")
         return (english ? "What can I help you with?" : "네, DECHIVE. 뭘 도와드릴까요?", false)
     }
     static func presenceOrEnd(_ text:String) -> (reply:String, end:Bool)? {

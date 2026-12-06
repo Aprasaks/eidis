@@ -1511,7 +1511,7 @@ final class JarvisOverlayConversation: ObservableObject {
             }
             // 2026-12-03 투명 상세 대시보드: "원래대로"·"닫아"·"보드로" → 하늘 보드로
             if projectBoard.detailOpen, JarvisRoomFocusIntent.parse(prompt) == .clear || Self.isGenericPanelClose(prompt)
-                || Self.isDetailClose(prompt) || ["보드로", "돌아가", "대시보드닫", "상세닫아", "그만볼래"].contains(where: t.contains) {
+                || Self.isDetailClose(prompt) || ["보드로", "돌아가자", "돌아가줘", "대시보드닫", "상세닫아", "그만볼래"].contains(where: t.contains) {
                 return closeProjectDashboard()
             }
             // 새 주제 후보 승인: "추가해", "첫 번째 추가해", "그건 빼"

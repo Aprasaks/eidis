@@ -52,24 +52,24 @@ struct EidisChatPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Text("이디스와 채팅").font(.eidis(size: 15, weight: .semibold))
+                Text("이디스와 채팅").font(.eidis(size: 19, weight: .semibold))
                 Spacer()
-                if dialogue.isThinking { ProgressView().controlSize(.small) }
-                Button { chat.roomOpen = false } label: { Image(systemName: "xmark") }.buttonStyle(.plain)
+                if dialogue.isThinking { ProgressView().controlSize(.regular) }
+                Button { chat.roomOpen = false } label: { Image(systemName: "xmark").font(.eidis(size: 18)) }.buttonStyle(.plain)
             }
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
             Divider().opacity(0.3)
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 10) {
+                    LazyVStack(alignment: .leading, spacing: 16) {
                         if dialogue.dialogueTurns.isEmpty {
                             Text("말 대신 여기 쳐도 똑같이 알아들어요. 예: 작업실 열어줘 · 오늘 뭐 했어 · 날씨 어때")
-                                .font(.eidis(size: 13)).foregroundStyle(.secondary)
+                                .font(.eidis(size: 16)).foregroundStyle(.secondary)
                         }
                         ForEach(dialogue.dialogueTurns) { turn in bubble(turn).id(turn.id) }
                         if dialogue.isThinking {
                             Text(dialogue.streamingAnswer.isEmpty ? "생각 중…" : dialogue.streamingAnswer)
-                                .font(.eidis(size: 14)).foregroundStyle(.secondary).id("live")
+                                .font(.eidis(size: 18)).foregroundStyle(.secondary).id("live")
                         }
                     }.padding(16)
                 }
@@ -81,13 +81,15 @@ struct EidisChatPanel: View {
             Divider().opacity(0.3)
             HStack(alignment: .bottom, spacing: 8) {
                 TextField("이디스에게…", text: $draft, axis: .vertical)
-                    .textFieldStyle(.plain).font(.eidis(size: 14)).lineLimit(1...5).focused($focused)
+                    .textFieldStyle(.plain).font(.eidis(size: 18)).lineLimit(1...6)
+                    .padding(.horizontal, 14).padding(.vertical, 12)
+                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14)).focused($focused)
                     .onSubmit { submit() }
                     .onChange(of: focused) { _, f in dialogue.textInputFocused = f }
-                Button(action: submit) { Image(systemName: "arrow.up.circle.fill").font(.eidis(size: 22)) }
+                Button(action: submit) { Image(systemName: "arrow.up.circle.fill").font(.eidis(size: 30)) }
                     .buttonStyle(.plain).disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || dialogue.isListening)
             }
-            .padding(12)
+            .padding(14)
         }
         .onAppear { focused = true; dialogue.textChatSilent = true }
         .onDisappear { dialogue.textChatSilent = false; dialogue.textInputFocused = false }
@@ -103,10 +105,10 @@ struct EidisChatPanel: View {
     @ViewBuilder private func bubble(_ turn: JarvisLiveDialogueTurn) -> some View {
         if turn.role == "YOU" {
             HStack { Spacer(minLength: 50)
-                Text(turn.content).font(.eidis(size: 14)).textSelection(.enabled).padding(10)
-                    .background(Color(red: 0.55, green: 0.45, blue: 0.95).opacity(0.30), in: RoundedRectangle(cornerRadius: 12)) }
+                Text(turn.content).font(.eidis(size: 18)).textSelection(.enabled).padding(12)
+                    .background(Color(red: 0.55, green: 0.45, blue: 0.95).opacity(0.45), in: RoundedRectangle(cornerRadius: 14)) }
         } else {
-            Text(turn.content).font(.eidis(size: 14)).textSelection(.enabled)
+            Text(turn.content).font(.eidis(size: 18)).lineSpacing(4).textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }

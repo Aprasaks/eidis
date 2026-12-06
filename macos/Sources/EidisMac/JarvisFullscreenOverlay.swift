@@ -415,11 +415,11 @@ private struct JarvisSummonedView: View {
                     .allowsHitTesting(false)
                 }
                 // 2026-12-06: 이디스 안의 채팅 (음성과 같은 머리·명령, 어느 화면 위에서도 맨 앞)
-                let chatWidth = min(area.size.width * 0.36, 620)
+                let chatWidth = min(area.size.width * 0.40, 720)
                 if codeChat.roomOpen {
                     EidisChatPanel(dialogue: dialogue, chat: codeChat)
                         .frame(width: chatWidth, height: area.size.height * 0.80)
-                        .background(Color(red: 0.05, green: 0.045, blue: 0.08).opacity(0.82),
+                        .background(Color(red: 0.05, green: 0.045, blue: 0.08).opacity(0.97),
                                     in: RoundedRectangle(cornerRadius: 22))
                         .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.white.opacity(0.18), lineWidth: 1))
                         .position(x: area.size.width - chatWidth / 2 - 28, y: area.size.height * 0.5)
