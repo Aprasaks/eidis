@@ -12,6 +12,8 @@
 		BBAA00000000000000001045 /* JARVISEidisDayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000000045 /* JARVISEidisDayView.swift */; };
 		BBAA00000000000000001046 /* JARVISDirectClaude.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000000046 /* JARVISDirectClaude.swift */; };
 		BBAA00000000000000002015 /* room_portrait.jpg in Resources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000003015 /* room_portrait.jpg */; };
+		BBAA00000000000000002017 /* luna_0600.caf in Resources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000003017 /* luna_0600.caf */; };
+		BBAA00000000000000002018 /* luna_0630.caf in Resources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000003018 /* luna_0630.caf */; };
 		BBAA00000000000000002016 /* eidis_wake.caf in Resources */ = {isa = PBXBuildFile; fileRef = BBAA00000000000000003016 /* eidis_wake.caf */; };
 		BBAA0000000000000000B005 /* JARVISPush.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBAA0000000000000000A007 /* JARVISPush.swift */; };
 		BBAA0000000000000000B0F1 /* JARVISMemoryTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBAA0000000000000000A0F1 /* JARVISMemoryTabView.swift */; };
@@ -73,6 +75,8 @@
 		BBAA00000000000000000045 /* JARVISEidisDayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JARVISEidisDayView.swift; sourceTree = "<group>"; };
 		BBAA00000000000000000046 /* JARVISDirectClaude.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JARVISDirectClaude.swift; sourceTree = "<group>"; };
 		BBAA00000000000000003015 /* room_portrait.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = room_portrait.jpg; sourceTree = "<group>"; };
+		BBAA00000000000000003017 /* luna_0600.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; path = luna_0600.caf; sourceTree = "<group>"; };
+		BBAA00000000000000003018 /* luna_0630.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; path = luna_0630.caf; sourceTree = "<group>"; };
 		BBAA00000000000000003016 /* eidis_wake.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; path = eidis_wake.caf; sourceTree = "<group>"; };
 		BBAA0000000000000000A007 /* JARVISPush.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JARVISPush.swift; sourceTree = "<group>"; };
 		BBAA0000000000000000A0F1 /* JARVISMemoryTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JARVISMemoryTabView.swift; sourceTree = "<group>"; };
@@ -178,7 +182,7 @@
 		};
 		BBAA00000000000000004005 /* Resources */ = {
 			isa = PBXGroup;
-			children = (BBAA00000000000000003003 /* DECHIVE_Core_Mobile.mp4 */, BBAA00000000000000003015 /* room_portrait.jpg */, BBAA00000000000000003014 /* NanumPenScript.ttf */, BBAA00000000000000003016 /* eidis_wake.caf */,);
+			children = (BBAA00000000000000003003 /* DECHIVE_Core_Mobile.mp4 */, BBAA00000000000000003015 /* room_portrait.jpg */, BBAA00000000000000003014 /* NanumPenScript.ttf */, BBAA00000000000000003016 /* eidis_wake.caf */, BBAA00000000000000003017 /* luna_0600.caf */, BBAA00000000000000003018 /* luna_0630.caf */,);
 			path = Resources;
 			sourceTree = "<group>";
 		};
@@ -317,7 +321,7 @@
 		BBAA00000000000000006003 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (BBAA00000000000000002001 /* Assets.xcassets in Resources */, BBAA00000000000000002002 /* DECHIVE_Core_Mobile.mp4 in Resources */, BBAA00000000000000002015 /* room_portrait.jpg in Resources */, BBAA00000000000000002014 /* NanumPenScript.ttf in Resources */, BBAA00000000000000002016 /* eidis_wake.caf in Resources */,);
+			files = (BBAA00000000000000002001 /* Assets.xcassets in Resources */, BBAA00000000000000002002 /* DECHIVE_Core_Mobile.mp4 in Resources */, BBAA00000000000000002015 /* room_portrait.jpg in Resources */, BBAA00000000000000002014 /* NanumPenScript.ttf in Resources */, BBAA00000000000000002016 /* eidis_wake.caf in Resources */, BBAA00000000000000002017 /* luna_0600.caf in Resources */, BBAA00000000000000002018 /* luna_0630.caf in Resources */,);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */

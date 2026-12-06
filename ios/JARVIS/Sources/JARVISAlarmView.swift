@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 
 /// JARVIS Alarm: native system alarms, visually consistent with the core.
 struct JARVISAlarmView: View {
@@ -61,7 +62,7 @@ struct JARVISAlarmView: View {
                                         .tracking(-0.8)
                                         .foregroundStyle(alarm.isEnabled ? JARVISPalette.white :
                                             JARVISPalette.muted)
-                                    Text(alarm.recurrenceLabel)
+                                    Text(alarm.recurrenceLabel + " · " + JARVISAlarmSound.label(alarm.sound))
                                         .font(.system(size: 11))
                                         .foregroundStyle(JARVISPalette.muted)
                                 }
@@ -159,7 +160,10 @@ struct JARVISAlarmEditor: View {
     @State private var title: String
     @State private var repeatDays: Set<Int>
     @State private var isRepeating: Bool
+    @State private var sound: String
+    @State private var soundTouched = false
     @State private var feedback = ""
+    @State private var player: AVAudioPlayer?
 
     private let weekdays: [(id: Int, label: String)] = [
         (2, "월"), (3, "화"), (4, "수"), (5, "목"),
@@ -181,6 +185,9 @@ struct JARVISAlarmEditor: View {
         _title = State(initialValue: current?.title ?? "좋은 아침이에요, 주인님")
         _repeatDays = State(initialValue: Set(current?.weekdays ?? []))
         _isRepeating = State(initialValue: !(current?.weekdays.isEmpty ?? true))
+        _sound = State(initialValue: current?.sound ?? JARVISAlarmSound.suggested(
+            hour: Calendar.current.component(.hour, from: initial),
+            minute: Calendar.current.component(.minute, from: initial)))
     }
 
     var body: some View {
@@ -196,6 +203,34 @@ struct JARVISAlarmEditor: View {
                 Section("이름") {
                     TextField("예: 기상 알람", text: $title)
                         .accessibilityIdentifier("jarvis-alarm-title")
+                }
+                Section("소리") {
+                    ForEach(JARVISAlarmSound.options) { option in
+                        Button {
+                            sound = option.id
+                            soundTouched = true
+                            preview(option.id)
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: sound == option.id ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(sound == option.id ? JARVISPalette.white : JARVISPalette.muted)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(option.label).foregroundStyle(JARVISPalette.white)
+                                    if !option.line.isEmpty {
+                                        Text(option.line).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                                Spacer()
+                                if option.id != JARVISAlarmSound.systemDefault {
+                                    Image(systemName: "play.circle").foregroundStyle(JARVISPalette.muted)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(sound == option.id ? .isSelected : [])
+                    }
+                    Text("누르면 미리 들려요.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("반복") {
                     Toggle("요일 반복", isOn: $isRepeating)
@@ -260,11 +295,17 @@ struct JARVISAlarmEditor: View {
             }
             .scrollContentBackground(.hidden)
             .background(JARVISPalette.black)
+            // 새 알람: 소리를 직접 고르기 전에는 시각에 맞춰 (6:00 → 루나 6시, 6:30 → 루나 6시 30분)
+            .onChange(of: time) { _, newTime in
+                guard current == nil, !soundTouched else { return }
+                sound = JARVISAlarmSound.suggested(hour: Calendar.current.component(.hour, from: newTime),
+                                                   minute: Calendar.current.component(.minute, from: newTime))
+            }
             .navigationTitle(current == nil ? "새 알람" : "알람 편집")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("취소") { dismiss() }
+                    Button("취소") { player?.stop(); dismiss() }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("저장") {
@@ -279,7 +320,19 @@ struct JARVISAlarmEditor: View {
         }
     }
 
+    /// 고른 소리를 바로 들려준다 (무음 스위치와 상관없이 · 다시 누르면 처음부터)
+    private func preview(_ id: String) {
+        player?.stop()
+        guard id != JARVISAlarmSound.systemDefault,
+              let url = Bundle.main.url(forResource: id, withExtension: nil) else { player = nil; return }
+        try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.duckOthers])
+        try? AVAudioSession.sharedInstance().setActive(true)
+        player = try? AVAudioPlayer(contentsOf: url)
+        player?.play()
+    }
+
     private func commit() async {
+        player?.stop()
         let hour = Calendar.current.component(.hour, from: time)
         let minute = Calendar.current.component(.minute, from: time)
         if isRepeating && repeatDays.isEmpty {
@@ -291,6 +344,7 @@ struct JARVISAlarmEditor: View {
         record.minute = minute
         record.title = title
         record.weekdays = isRepeating ? repeatDays.sorted() : []
+        record.sound = sound
         record.isEnabled = true
         let okay = await store.save(record)
         if okay { dismiss() }

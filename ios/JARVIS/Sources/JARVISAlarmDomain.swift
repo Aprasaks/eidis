@@ -11,10 +11,12 @@ struct JARVISAlarmRecord: Codable, Identifiable, Equatable {
     var weekdays: [Int]
     var isEnabled: Bool
     var createdAt: Date
+    /// 2026-12-07 알람마다 소리 고르기 (JARVISAlarmSound.id). nil = 예전 알람 → 모닝콜(점호)
+    var sound: String?
 
     init(id: UUID = UUID(), title: String = "좋은 아침이에요, 주인님",
          hour: Int = 7, minute: Int = 0, weekdays: [Int] = [],
-         isEnabled: Bool = true, createdAt: Date = Date()) {
+         isEnabled: Bool = true, createdAt: Date = Date(), sound: String? = nil) {
         self.id = id
         self.title = title
         self.hour = hour
@@ -22,6 +24,7 @@ struct JARVISAlarmRecord: Codable, Identifiable, Equatable {
         self.weekdays = weekdays
         self.isEnabled = isEnabled
         self.createdAt = createdAt
+        self.sound = sound
     }
 
     func validate() throws {
@@ -92,5 +95,36 @@ enum JARVISAlarmError: LocalizedError {
         case .denied:
             "알람 권한이 필요해요. iPhone 설정에서 EIDIS의 알람 접근을 허용해 주세요."
         }
+    }
+}
+
+/// 2026-12-07 주인님 "알람에 소리 설정할 수 있게": 앱 안에 넣은 소리들 (모두 30초 안쪽, 파일은 맥에만 · 공개 저장소에 안 올림)
+enum JARVISAlarmSound {
+    struct Option: Identifiable, Hashable { let id: String; let label: String; let line: String }
+    static let systemDefault = "default"
+    static let options: [Option] = [
+        Option(id: "luna_0600.caf", label: "루나 · 6시", line: "주인님 6시에요. 일어나실 시간이에요."),
+        Option(id: "luna_0630.caf", label: "루나 · 6시 30분", line: "주인님 벌써 6시 30분이에요. 이젠 진짜 일어나야 돼요."),
+        Option(id: "eidis_wake.caf", label: "모닝콜 · 점호", line: "현재 시간 6시 30분 · 일어났어? 빨리 일어나"),
+        Option(id: systemDefault, label: "아이폰 기본 알람음", line: "")
+    ]
+    static let fallback = "eidis_wake.caf"
+
+    /// 알람 시각에 맞는 처음 소리: 6:00 → 루나 6시, 6:30 → 루나 6시 30분
+    static func suggested(hour: Int, minute: Int) -> String {
+        if hour == 6 && minute == 0 { return "luna_0600.caf" }
+        if hour == 6 && minute == 30 { return "luna_0630.caf" }
+        return fallback
+    }
+
+    static func resolved(_ id: String?) -> String {
+        let id = id ?? fallback
+        guard id != systemDefault, options.contains(where: { $0.id == id }),
+              Bundle.main.url(forResource: id, withExtension: nil) != nil else { return systemDefault }
+        return id
+    }
+
+    static func label(_ id: String?) -> String {
+        options.first { $0.id == (id ?? fallback) }?.label ?? "아이폰 기본 알람음"
     }
 }
