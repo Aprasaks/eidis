@@ -346,6 +346,7 @@ class DriveArchive:
     def _rclone(self, args: list[str], live: bool = False) -> tuple[int, str]:
         cmd = [self.rclone] + args
         tail: list[str] = []
+        errs: list[str] = []  # 2026-12-06: ERROR/Failed 줄 따로 보관 — stats NOTICE에 밀려 사라지지 않게
         started = time.time()
         moved, moved_at = "", time.time()
         try:
@@ -356,10 +357,14 @@ class DriveArchive:
                 if not line or "shared Google Drive client_id" in line:
                     continue
                 tail = (tail + [line])[-20:]
+                if "ERROR" in line or "Failed" in line:
+                    errs = (errs + [line])[-5:]
                 if live:
                     m = re.search(r"([\d.]+ ?\w?i?B) / ([\d.]+ ?\w?i?B), (\d+)%(?:, ([\d.]+ ?\w?i?B/s))?(?:, ETA (\S+))?", line)
                     if m and m.group(1) != moved:
                         moved, moved_at = m.group(1), time.time()
+                    elif m and m.group(3) == "100":
+                        moved_at = time.time()  # 2026-12-06: 100% 후 rclone이 Google Drive 확인 대기 중이면 stall로 오인하지 않게
                     if m:
                         speed = f" · {m.group(4)}" if m.group(4) else ""
                         eta = f" · {m.group(5)} 남음" if m.group(5) and m.group(5) != "-" else ""
@@ -377,7 +382,7 @@ class DriveArchive:
             return 1, str(exc)
         finally:
             self.proc = None
-        return code, "\n".join(tail)
+        return code, "\n".join(errs or tail)  # 오류 줄이 있으면 stats에 우선해서 반환
 
     @staticmethod
     def _last_error(out: str) -> str:
