@@ -25,3 +25,6 @@ dist/
 
 # Private per-device Tailscale configuration
 ios/JARVISRemote.local.xcconfig
+
+# 2026-12-07 알람 소리: 남의 영상에서 딴 개인용 소리 → 공개 저장소에 올리지 않음 (사본: ~/.jarvis-lab/alarm/eidis_wake.caf)
+ios/JARVIS/Resources/eidis_wake.caf

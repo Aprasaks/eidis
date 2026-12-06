@@ -77,7 +77,8 @@ enum JARVISAlarmSystem {
             schedule: schedule,
             attributes: attributes,
             secondaryIntent: JARVISWakeConfirmationIntent(alarmID: spec.id.uuidString),
-            sound: .default
+            // 2026-12-07 주인님: "현재 시간 6시 30분 / 일어났어? 빨리 일어나" 세 번 (19초, 앱 안 소리 파일)
+            sound: .named("eidis_wake.caf")
         )
         _ = try await manager.schedule(id: spec.id, configuration: configuration)
     }
@@ -170,7 +171,29 @@ final class JARVISAlarmStore: ObservableObject {
                 }
             }
         }
+        if system.authorizationState == .authorized { reinstallForSound() }
         refreshedAt = Date()
+    }
+
+    /// 2026-12-07: 알람 소리를 바꾸면, 이미 등록된 알람은 옛 소리를 들고 있다 → 한 번만 다시 등록한다.
+    static let soundVersion = "eidis_wake.v1"
+    private func reinstallForSound() {
+        guard #available(iOS 26.0, *),
+              UserDefaults.standard.string(forKey: "jarvis.alarm.soundVersion") != Self.soundVersion else { return }
+        let enabled = records.filter(\.isEnabled)
+        Task { @MainActor in
+            var allOK = true
+            for spec in enabled {
+                do {
+                    if try JARVISAlarmSystem.isInstalled(spec.id) { try JARVISAlarmSystem.remove(spec.id) }
+                    try await JARVISAlarmSystem.install(spec)
+                } catch {
+                    allOK = false
+                }
+            }
+            if allOK { UserDefaults.standard.set(Self.soundVersion, forKey: "jarvis.alarm.soundVersion") }
+            status = allOK ? "" : "알람 새 소리로 다시 등록하다 일부 실패했어요. 알람을 한 번 껐다 켜 주세요."
+        }
     }
 
     func save(_ input: JARVISAlarmRecord) async -> Bool {
