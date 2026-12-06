@@ -557,9 +557,15 @@ enum EidisWorkroom {
                   let f = list.last(where: { ($0["name"] as? String) == row.key
                       && (chain ? ($0["day"] as? String) == day : (date($0["at"]) ?? .distantPast) >= (row.at ?? .distantFuture)) }) else { return row }
             var out = row
-            out.tone = .fixed
             let original = row.detail.components(separatedBy: " — 원래: ").last ?? row.detail
-            out.detail = "고침 · " + (f["note"] as? String ?? "") + " — 원래: " + original
+            let note = (f["note"] as? String ?? "").replacingOccurrences(of: "이디스가 고침 · ", with: "")
+            // 2026-12-06: 밤 사슬은 코드를 고쳤어도 그날 결과가 여전히 실패면 "고침"이 아니다 (Knowledge 0편인데 고침으로 보였음).
+            if chain, row.tone == .fail {
+                out.detail = "오늘은 못 살림 · 코드는 고침(다음 밤부터) · " + note + " — 원래: " + original
+                return out
+            }
+            out.tone = .fixed
+            out.detail = "고침 · " + note + " — 원래: " + original
             return out
         }
         r.chain = r.chain.map { fix($0, chain: true) }

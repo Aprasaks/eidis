@@ -159,9 +159,10 @@ enum EidisRetry {
             guard !mine.contains(where: { FileManager.default.fileExists(atPath: runs.appendingPathComponent($0).appendingPathComponent("sanity-stage.json").path) }),
                   let last = mine.last else { return nil }
             let dir = runs.appendingPathComponent(last)
-            // 글이 없으면(쓰다가 실패) 등록으로는 못 살린다 → 수리공 몫
-            guard FileManager.default.fileExists(atPath: dir.appendingPathComponent("article.md").path)
-                    || FileManager.default.fileExists(atPath: dir.appendingPathComponent("result.md").path) else { return nil }
+            // 글이 없으면(쓰다가 실패) 등록으로는 못 살린다 → 수리공 몫.
+            // 2026-12-06: result.md는 "403으로 중단" 같은 실패 메모일 수 있다 → 본문·표지가 있어야 "등록만 실패"로 본다.
+            guard FileManager.default.fileExists(atPath: dir.appendingPathComponent("article.md").path),
+                  FileManager.default.fileExists(atPath: dir.appendingPathComponent("cover.png").path) else { return nil }
             return dir
         }
     }

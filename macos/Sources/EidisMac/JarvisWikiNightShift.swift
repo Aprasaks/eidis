@@ -378,7 +378,9 @@ final class JarvisWikiNightShift: ObservableObject {
                                           "GEMINI", "META", "TOKEN", "SECRET"].contains(where: { key.uppercased().contains($0) }) {
             env.removeValue(forKey: key)
         }
-        env["PATH"] = ["/opt/homebrew/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"].joined(separator: ":")
+        // 2026-12-06: 초안 검사에 node를 쓰는데 PATH에 없어 "command not found: node"가 났다 → nvm node 폴더도 넣는다.
+        let nodeDir = (JarvisAIUpdateDaily.node as NSString).deletingLastPathComponent
+        env["PATH"] = [nodeDir, "/opt/homebrew/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"].joined(separator: ":")
         env["NO_COLOR"] = "1"
         p.environment = env
         p.standardInput = FileHandle.nullDevice

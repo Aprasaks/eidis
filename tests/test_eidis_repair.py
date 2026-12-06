@@ -143,3 +143,30 @@ class CodexLimitNight(unittest.TestCase):
         self.assertIn("if EidisCodexLimit.active(now: date) { return nil }", policy)
         self.assertIn("EidisCodexLimit.codexKeys.contains(p.key), EidisCodexLimit.active()", repair)
         self.assertIn("Codex 한도 · ", room)
+
+
+class NoFakeFixes(unittest.TestCase):
+    """2026-12-06: Knowledge가 이미지 403으로 0편인데 작업실엔 '고침', 다시 하기는 실패 메모(result.md)를 '등록만 실패'로 보고 헛돌았다."""
+
+    def setUp(self):
+        src = Path(__file__).resolve().parents[1] / "macos/Sources/EidisMac"
+        self.retry = (src / "EidisRetry.swift").read_text()
+        self.room = (src / "EidisWorkroom.swift").read_text()
+        self.bay = (src / "JarvisAgentTerminalBay.swift").read_text()
+        self.wiki = (src / "JarvisWikiNightShift.swift").read_text()
+
+    def test_stage_retry_needs_real_article(self):
+        body = self.retry.split("func unstagedKnowledge")[1].split("func stageKnowledge")[0]
+        self.assertIn('appendingPathComponent("cover.png")', body)
+        self.assertNotIn('"result.md"', body)
+
+    def test_chain_fix_is_not_shown_as_fixed_when_still_failed(self):
+        self.assertIn("if chain, row.tone == .fail {", self.room)
+        self.assertIn("오늘은 못 살림 · 코드는 고침(다음 밤부터)", self.room)
+
+    def test_knowledge_retries_when_only_report(self):
+        self.assertIn('!["article.md", "cover.png", "body-01.png"].contains(where: { run.hasArtifact($0) })', self.bay)
+        self.assertIn("try? await Task.sleep(for: .seconds(180))", self.bay)
+
+    def test_wiki_codex_can_find_node(self):
+        self.assertIn("let nodeDir = (JarvisAIUpdateDaily.node as NSString).deletingLastPathComponent", self.wiki)

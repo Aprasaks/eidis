@@ -764,13 +764,18 @@ final class JarvisAgentTerminalBay: ObservableObject {
                 }
                 if knowledgePilot?.state != .artifactsReady {
                     // 아티팩트가 하나도 없으면 (HTTP 403 등 일시 오류) 한도·시간이 남으면 같은 주제를 처음부터 다시 시도한다 (2026-12-06).
-                    let noneProduced = !JarvisKnowledgePilotRun.artifactNames.contains(where: { run.hasArtifact($0) })
+                    // 2026-12-06: report.md(중단 보고)는 결과물로 치지 않는다 — 403 밤에 report.md만 있어서 이 재시도가 안 걸렸다.
+                    let noneProduced = !["article.md", "cover.png", "body-01.png"].contains(where: { run.hasArtifact($0) })
                     guard !nightStopRequested,
                           JarvisKnowledgeNightPolicy.mayStart(at: Date(), deadline: deadline),
                           let source = repairCandidate(for: topic), source.id == run.id else {
                         if noneProduced && !knowledgeDailyLimitReached && !nightStopRequested &&
                            JarvisKnowledgeNightPolicy.mayStart(at: Date(), deadline: deadline) {
                             attempted.removeAll(where: { $0 == topic.code })
+                            // 일시 오류(403 등)가 바로 다시 나지 않게 3분 쉬고 처음부터 (하루 신규 집필 한도 안에서만)
+                            nightShiftStatus = topic.code + " · 결과물 없음 · 3분 뒤 처음부터 다시"
+                            record("Knowledge 결과물 없음(일시 오류 추정) · 3분 뒤 같은 주제 다시 시도 · " + topic.code)
+                            try? await Task.sleep(for: .seconds(180))
                             continue
                         }
                         reason = "제작 미완료 · 다음 근무에서 재검토"; return
