@@ -38,6 +38,11 @@ MEDIA = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".heic", ".mp4", ".mov", ".m4
          ".wav", ".mp3", ".m4a", ".aac", ".flac", ".aiff", ".zip"}
 EXCLUDE = ["node_modules/**", ".git/**", ".venv/**", "venv/**", "__pycache__/**", ".DS_Store"]
 ITEM_TIMEOUT = 3 * 3600
+STALL_SECONDS = 10 * 60            # 올린 양이 10분 동안 그대로면 멈춘 것으로 본다
+# 2026-12-06: rclone 공용 키는 구글 한도(rateLimitExceeded)에 걸려 0.7KB/s로 멈췄다 → 개인 키(eidis-drive)로 바꾸고, 동시 전송·조각 크기를 키운다.
+SPEED = ["--transfers", "6", "--checkers", "8", "--drive-chunk-size", "64M",
+         "--retries", "3", "--low-level-retries", "5", "--timeout", "2m"]
+RATE_LIMIT = ("rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded")
 
 
 def _now() -> datetime:
@@ -181,6 +186,7 @@ class DriveArchive:
         self.running = False
         self.loop: threading.Thread | None = None
         self.proc: subprocess.Popen | None = None
+        self.rate_limited = False
 
     # ---- 기록
     @property
@@ -279,6 +285,9 @@ class DriveArchive:
             ok = self.archive_one(item, today)
             today["items" if ok else "failed"] += 1
             self._save(today=today)
+            if self.rate_limited:
+                self._say("구글 한도에 걸림 · 남은 건 내일 다시 (맥 파일은 그대로)")
+                break
         state = "done" if today["failed"] == 0 else "partial"
         self._save(state=state, phase="", current=None, progress="", finished_at=_iso(), last_day=day)
         self._say(f"끝 · 올림 {human(today['uploaded'])} · 맥에서 비움 {human(today['freed'])}"
@@ -295,7 +304,9 @@ class DriveArchive:
             args = ["copyto", str(src), item["remote"]]
         else:
             args = ["copy", str(src), item["remote"]] + [x for pat in EXCLUDE for x in ("--exclude", pat)]
-        code, out = self._rclone(args + ["--stats", "2s", "--stats-one-line", "--stats-log-level", "NOTICE"], live=True)
+        code, out = self._rclone(args + SPEED + ["--stats", "2s", "--stats-one-line", "--stats-log-level", "NOTICE"], live=True)
+        if code != 0 and any(word in out for word in RATE_LIMIT):
+            self.rate_limited = True
         if code != 0:
             self._say(f"✗ 올리기 실패 · {label} · {self._last_error(out)}")
             return False
@@ -336,6 +347,7 @@ class DriveArchive:
         cmd = [self.rclone] + args
         tail: list[str] = []
         started = time.time()
+        moved, moved_at = "", time.time()
         try:
             self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                          stdin=subprocess.DEVNULL)
@@ -346,10 +358,16 @@ class DriveArchive:
                 tail = (tail + [line])[-20:]
                 if live:
                     m = re.search(r"([\d.]+ ?\w?i?B) / ([\d.]+ ?\w?i?B), (\d+)%(?:, ([\d.]+ ?\w?i?B/s))?(?:, ETA (\S+))?", line)
+                    if m and m.group(1) != moved:
+                        moved, moved_at = m.group(1), time.time()
                     if m:
                         speed = f" · {m.group(4)}" if m.group(4) else ""
                         eta = f" · {m.group(5)} 남음" if m.group(5) and m.group(5) != "-" else ""
                         self._save(progress=f"{m.group(3)}% · {m.group(1)} / {m.group(2)}{speed}{eta}")
+                if live and time.time() - moved_at > STALL_SECONDS:
+                    self.proc.kill()
+                    tail.append("10분 동안 그대로라 멈췄어요 (rateLimitExceeded 또는 연결 끊김).")
+                    break
                 if time.time() - started > ITEM_TIMEOUT:
                     self.proc.kill()
                     tail.append("3시간을 넘겨 멈췄어요.")

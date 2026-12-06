@@ -352,7 +352,15 @@ private struct JarvisSummonedView: View {
                                                                       speaking: dialogue.isSpeaking, heard: dialogue.liveTranscript,
                                                                       question: dialogue.question,
                                                                       reply: dialogue.streamingAnswer.isEmpty ? dialogue.answer : dialogue.streamingAnswer),
-                                       level: { [weak d = dialogue] in d?.inputAmplitude ?? 0 })
+                                       level: { [weak d = dialogue] in d?.inputAmplitude ?? 0 },
+                                       onMonitor: {
+                                           // 2026-12-06: 책상 위 모니터를 누르면 작업실 상세 화면
+                                           Task { @MainActor in
+                                               let board = JarvisProjectBoard.shared
+                                               _ = await board.open(.workroom)
+                                               if board.project == .workroom { board.detailOpen = true }
+                                           }
+                                       })
                         .frame(width: area.size.width, height: area.size.height)
                         .position(x: area.size.width / 2, y: area.size.height / 2)
                         .opacity(appeared ? 1 : 0)

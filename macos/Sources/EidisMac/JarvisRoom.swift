@@ -62,6 +62,9 @@ struct JarvisRoomBackdrop: View {
     var voice: String? = nil
     /// 듣는 동안의 마이크 크기 (0~1). 자막 고리와 궤도의 별이 목소리에 맞춰 커진다
     var level: () -> Double = { 0 }
+    /// 책상 위 모니터를 누르면 (2026-12-06 DECHIVE: "모니터를 누르면 작업실 화면으로 넘어가게")
+    var onMonitor: () -> Void = {}
+    @State private var bridge = JarvisRoomScene.Bridge()
     @State private var fallback: NSImage? = JarvisRoom.fallbackImage()
     @State private var command: JarvisRoomScene.Command?
     @State private var focused = false
@@ -73,7 +76,7 @@ struct JarvisRoomBackdrop: View {
         ZStack {
             Color.clear
             if JarvisRoom.sceneDirectory != nil {
-                JarvisRoomScene(command: command, board: board, voice: voice, level: level)
+                JarvisRoomScene(command: command, board: board, voice: voice, level: level, bridge: bridge)
             }
         }
         .background {
@@ -85,6 +88,15 @@ struct JarvisRoomBackdrop: View {
         }
         .clipped()
         .allowsHitTesting(false)
+        // 방은 누를 수 없지만, 빈 자리를 누르면 장면에 "여기 뭐가 있어?"를 묻는다 → 모니터면 작업실을 연다.
+        // (위에 떠 있는 상세 창·위키 지도 같은 화면이 먼저 누름을 받는다)
+        .overlay {
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture(coordinateSpace: .local) { point in
+                    bridge.hit(point) { what in if what == "monitor" { onMonitor() } }
+                }
+        }
         .accessibilityIdentifier("eidis-room")
         .onChange(of: wakeToken) { _, _ in
             releaseTask?.cancel()
@@ -119,6 +131,18 @@ struct JarvisRoomScene: NSViewRepresentable {
     let board: String?
     var voice: String? = nil
     var level: () -> Double = { 0 }
+    var bridge: Bridge? = nil
+
+    /// 바깥(SwiftUI 누름)에서 장면 웹뷰에 묻는 통로
+    final class Bridge {
+        weak var web: WKWebView?
+        func hit(_ point: CGPoint, _ done: @escaping (String) -> Void) {
+            guard let web else { return }
+            web.evaluateJavaScript(String(format: "window.eidis && eidis.hit ? eidis.hit(%.1f, %.1f) : ''", point.x, point.y)) { result, _ in
+                done(result as? String ?? "")
+            }
+        }
+    }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -139,6 +163,7 @@ struct JarvisRoomScene: NSViewRepresentable {
         c.voice = voice
         c.level = level
         c.web = web
+        bridge?.web = web
         if c.loaded { c.syncBoard(web); c.syncVoice(web) }
         guard let command, command != c.lastCommand else { return }
         c.lastCommand = command

@@ -98,6 +98,29 @@ class ArchiveOne(unittest.TestCase):
         self.assertTrue(any("🧹 맥에서 지움" in l for l in status["log"]))
 
 
+class RateLimit(unittest.TestCase):
+    """2026-12-06: 공용 키가 구글 한도에 걸려 멈췄다 → 한도면 그날은 멈추고, 맥 파일은 그대로."""
+
+    def test_rate_limit_stops_and_keeps_files(self):
+        tmp = Path(tempfile.mkdtemp())
+        fake = tmp / "rclone"
+        fake.write_text('#!/bin/bash\necho "googleapi: Error 403: rateLimitExceeded"\nexit 1\n')
+        fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+        d = tmp / "work_ep1"
+        touch(d / "mix.wav")
+        arc = archive.DriveArchive(root=tmp / "state", rclone=str(fake))
+        item = {"kind": "라디오 작업", "path": str(d), "name": "work_ep1", "remote": "gdrive:x/work_ep1",
+                "files": 1, "bytes": 100, "is_file": False}
+        self.assertFalse(arc.archive_one(item, {"uploaded": 0, "freed": 0, "items": 0, "failed": 0}))
+        self.assertTrue(arc.rate_limited)
+        self.assertTrue((d / "mix.wav").exists())
+
+    def test_speed_and_stall_settings(self):
+        src = (ROOT / "jarvis/archive.py").read_text(encoding="utf-8")
+        self.assertIn('"--transfers", "6"', src)
+        self.assertIn("STALL_SECONDS = 10 * 60", src)
+
+
 class Wiring(unittest.TestCase):
     def test_server_app_and_workroom(self):
         server = (ROOT / "jarvis/server.py").read_text(encoding="utf-8")
@@ -122,3 +145,17 @@ class Wiring(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MonitorOpensWorkroom(unittest.TestCase):
+    """2026-12-06 DECHIVE: "화면에 모니터 있잖아, 모니터를 누르면 작업실 화면으로 넘어가게"."""
+
+    def test_wiring(self):
+        html = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
+        room = (ROOT / "macos/Sources/EidisMac/JarvisRoom.swift").read_text(encoding="utf-8")
+        overlay = (ROOT / "macos/Sources/EidisMac/JarvisFullscreenOverlay.swift").read_text(encoding="utf-8")
+        self.assertIn("const MONITOR = { x: 115, y: 475, w: 265, h: 270 };", html)
+        self.assertIn('return "monitor";', html)
+        self.assertIn("eidis.hit(%.1f, %.1f)", room)
+        self.assertIn('if what == "monitor" { onMonitor() }', room)
+        self.assertIn("_ = await board.open(.workroom)", overlay.split("onMonitor:")[1][:600])
