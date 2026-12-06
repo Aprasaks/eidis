@@ -29,7 +29,7 @@ class LiveSentenceSpeech(unittest.TestCase):
 
     def test_only_korean_mac_voice_and_not_silent_text_chat(self):
         self.assertIn("!JarvisConversationLanguage.english && JarvisKokoroVoice.shared.isPrimary", CHAT)
-        self.assertIn("!(typed && casualChatMode) && Self.liveSpeechAvailable", CHAT)
+        self.assertIn("!(typed && (casualChatMode || textChatSilent)) && Self.liveSpeechAvailable", CHAT)
 
     def test_promise_sentences_are_dropped_per_sentence(self):
         self.assertIn("static func tidySentence", LIVE)

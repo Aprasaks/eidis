@@ -50,7 +50,7 @@ class CasualConversationContract(unittest.TestCase):
             'conversation.suffix(Self.historyLimit)',
             '"model": JarvisLocalModelConfiguration.selectedModel',
             'maxReplyChars: 1000',
-            'if typed && casualChatMode {',
+            'if typed && (casualChatMode || textChatSilent) {',
             'isSpeaking = false',
         ):
             self.assertIn(marker, CHAT)

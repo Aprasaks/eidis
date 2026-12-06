@@ -322,7 +322,7 @@ private struct JarvisSummonedView: View {
     @State private var closeHovered = false
     @State private var showDiagnostics = false
     @State private var showChatMemoryReview = false
-    /// 2026-12-06 DECHIVE "이디스 안에 채팅창": Claude Code 패널 (⌥⌘K · 오른쪽 아래 버튼)
+    /// 2026-12-06 DECHIVE "이디스 안에 채팅창": 채팅 패널 (⌥⌘K · 오른쪽 아래 버튼)
     @ObservedObject private var codeChat = EidisCodeChat.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View { standardBody }
@@ -414,10 +414,10 @@ private struct JarvisSummonedView: View {
                     .opacity(formPlaying ? 0 : (appeared ? 1 : 0))
                     .allowsHitTesting(false)
                 }
-                // 2026-12-06: 이디스 안의 Claude Code 채팅 (어느 화면 위에서도 맨 앞)
+                // 2026-12-06: 이디스 안의 채팅 (음성과 같은 머리·명령, 어느 화면 위에서도 맨 앞)
                 let chatWidth = min(area.size.width * 0.36, 620)
                 if codeChat.roomOpen {
-                    EidisCodeChatView(chat: codeChat)
+                    EidisChatPanel(dialogue: dialogue, chat: codeChat)
                         .frame(width: chatWidth, height: area.size.height * 0.80)
                         .background(Color(red: 0.05, green: 0.045, blue: 0.08).opacity(0.82),
                                     in: RoundedRectangle(cornerRadius: 22))
@@ -427,7 +427,7 @@ private struct JarvisSummonedView: View {
                         .zIndex(20)
                 } else {
                     Button { withAnimation(.easeOut(duration: 0.25)) { codeChat.roomOpen = true } } label: {
-                        Label("Claude Code", systemImage: "text.bubble").font(.eidis(size: 13))
+                        Label("채팅", systemImage: "text.bubble").font(.eidis(size: 13))
                             .padding(.horizontal, 14).padding(.vertical, 9)
                             .background(Color.black.opacity(0.45), in: Capsule())
                             .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 1))

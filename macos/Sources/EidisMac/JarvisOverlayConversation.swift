@@ -83,6 +83,8 @@ final class JarvisOverlayConversation: ObservableObject {
     var inputAmplitude: Double { listener.inputLevel }
     @Published private(set) var dialogueTurns: [JarvisLiveDialogueTurn] = []
     @Published private(set) var casualChatMode = false
+    /// 2026-12-06: 이디스 안 채팅 패널이 열려 있으면 친 글의 답은 소리 없이 글로만
+    var textChatSilent = false
     // The fullscreen coordinator owns the detached native window.
     // Voice commands and the on-screen button use this same transition.
     var onCasualChatModeChanged: ((Bool) -> Void)?
@@ -825,7 +827,7 @@ final class JarvisOverlayConversation: ObservableObject {
         status = "질문 처리 중…"
         liveSpeechChunker = JarvisSpeechChunker()
         liveSpokenCount = 0
-        liveSpeechToken = (!(typed && casualChatMode) && Self.liveSpeechAvailable) ? token : nil
+        liveSpeechToken = (!(typed && (casualChatMode || textChatSilent)) && Self.liveSpeechAvailable) ? token : nil
         defer { if liveSpeechToken == token { liveSpeechToken = nil } }
         do {
             let stripped = JarvisDialogueInput.command(prompt)
@@ -909,7 +911,7 @@ final class JarvisOverlayConversation: ObservableObject {
             // Text chat stays silent. Voice turns still use the existing TTS.
             // 뭔가를 켠 차례도 조용히: 말하지 않고 바로 다음 말을 듣는다.
             let silentOpen = openedSomethingThisTurn
-            if typed && casualChatMode {
+            if typed && (casualChatMode || textChatSilent) {
                 status = "일상 채팅 · 다음 이야기를 입력해 주세요"
                 isSpeaking = false
                 soundOutputActive = false

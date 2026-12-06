@@ -185,7 +185,7 @@ final class JarvisAppLifecycle: NSObject, NSApplicationDelegate {
     private let localModelWarmup = JarvisLocalModelWarmup()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // 2026-12-06 DECHIVE: 어디서나 ⌥⌘K → Claude Code 채팅창
+        // 2026-12-06 DECHIVE: 어디서나 ⌥⌘K → 이디스 안 채팅창
         EidisCodeChat.shared.installHotkey()
         EidisCodeChat.shared.eidisVisible = { [weak self] in self?.fullscreen.isPresented ?? false }
         EidisCodeChat.shared.openEidis = { [weak self] in self?.fullscreen.show() }

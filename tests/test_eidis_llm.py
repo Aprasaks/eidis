@@ -71,16 +71,15 @@ class PhoneWithoutMac(unittest.TestCase):
         self.assertNotIn("apiKey", chat.split("static func contextPack")[1].split("static func syncOffline")[0])
 
 
-class CodeChatAnywhere(unittest.TestCase):
-    """2026-12-06 DECHIVE: "음성 안 해도 채팅창만으로 작업" — ⌥⌘K 어디서나 Claude Code 채팅창."""
+class ChatInsideEidis(unittest.TestCase):
+    """2026-12-06 DECHIVE: "이디스 안에 채팅창 — 말 안 하고 채팅으로 '작업실 열어줘'라고 쳐도 이해하는" (Claude Code 아님)."""
 
     def test_wiring(self):
         src = read("EidisCodeChat.swift")
         self.assertIn("RegisterEventHotKey(UInt32(kVK_ANSI_K), UInt32(cmdKey | optionKey)", src)
-        self.assertIn('"--permission-mode", "acceptEdits"', src)
-        self.assertIn('args += ["--resume", sessionID]', src)
-        self.assertIn("if eidisVisible() { roomOpen.toggle() } else { openEidis(); roomOpen = true }", src)
-        self.assertIn('"-TERM", "-P", String(pid)', src)
-        self.assertIn("EidisCodeChatView(chat: codeChat)", read("JarvisFullscreenOverlay.swift"))
-        self.assertIn('env.removeValue(forKey: "ANTHROPIC_API_KEY")', src)
+        self.assertIn("dialogue.submitTyped(text)", src)                 # 음성과 같은 길
+        self.assertNotIn("claude -p", src.split("@MainActor")[1])
+        self.assertIn("EidisChatPanel(dialogue: dialogue, chat: codeChat)", read("JarvisFullscreenOverlay.swift"))
+        conv = read("JarvisOverlayConversation.swift")
+        self.assertIn("if typed && (casualChatMode || textChatSilent) {", conv)
         self.assertIn("EidisCodeChat.shared.installHotkey()", read("JarvisBundledServer.swift"))
