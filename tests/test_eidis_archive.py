@@ -159,3 +159,12 @@ class MonitorOpensWorkroom(unittest.TestCase):
         self.assertIn("eidis.hit(%.1f, %.1f)", room)
         self.assertIn('if what == "monitor" { onMonitor() }', room)
         self.assertIn("_ = await board.open(.workroom)", overlay.split("onMonitor:")[1][:600])
+
+
+class CodexProbeNeedsExactOk(unittest.TestCase):
+    """2026-12-06 DECHIVE: "코덱스 결제를 못해서" — 오류 출력의 "tokens used"를 ok로 읽어 한도를 지우면 안 된다."""
+
+    def test_exact_ok_line(self):
+        src = (ROOT / "macos/Sources/EidisMac/EidisCodexLimit.swift").read_text(encoding="utf-8")
+        self.assertIn('$0.trimmingCharacters(in: .whitespaces).lowercased() == "ok"', src)
+        self.assertNotIn('!out.lowercased().contains("ok")', src)

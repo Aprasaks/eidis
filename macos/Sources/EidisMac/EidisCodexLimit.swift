@@ -83,7 +83,9 @@ enum EidisCodexLimit {
         }
         let until = parse(out)
         // 한도 문구는 있는데 시각을 못 읽었거나, 아무 답도 못 받았으면 적어 둔 것을 그대로 둔다 (한도를 잘못 지우지 않게)
-        if until == nil, out.contains("usage limit") || !out.lowercased().contains("ok") { return }
+        // 2026-12-06: 결제 실패 같은 오류에도 "tokens used"의 "ok"가 들어 있어 한도를 지워 버렸다 → 답 줄이 정확히 "ok"일 때만 풀린 걸로 본다
+        let okReply = out.split(whereSeparator: \.isNewline).contains { $0.trimmingCharacters(in: .whitespaces).lowercased() == "ok" }
+        if until == nil, out.contains("usage limit") || !okReply { return }
         record(until: until, raw: until == nil ? "ok" : out)
         NSLog("EIDIS Codex limit probe: %@", until.map { "limited until \($0)" } ?? "ok")
     }
