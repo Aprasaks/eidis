@@ -23,7 +23,7 @@ struct JARVISVoiceSettingsView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
-                    Text("아이폰 이디스는 자비스라고 부릅니다. 맥 자비스의 호칭과 목소리 설정은 변경하지 않아요.")
+                    Text("아이폰 이디스는 주인님이라고 부릅니다. 맥 자비스의 호칭과 목소리 설정은 변경하지 않아요.")
                         .font(.footnote)
                 }
 

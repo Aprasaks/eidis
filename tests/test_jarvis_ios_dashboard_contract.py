@@ -40,7 +40,7 @@ class MobileDashboardContractTests(unittest.TestCase):
         self.assertEqual(xcode.count('INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription'), 0)
 
     def test_iphone_only_and_mac_address_not_modified(self):
-        self.assertIn('"자비스, ', (IOS / 'JARVISCommand.swift').read_text())  # 2026-12-06 폰 호칭 = 자비스
+        self.assertIn('"주인님, ', (IOS / 'JARVISCommand.swift').read_text())  # 2026-12-06 폰 호칭 = 주인님
         self.assertIn('JarvisConversationLanguage.summonGreeting',
                       (ROOT / 'macos/Sources/EidisMac/ElevenLabsVoiceService.swift').read_text())
 

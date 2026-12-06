@@ -12,7 +12,7 @@ struct JARVISAlarmRecord: Codable, Identifiable, Equatable {
     var isEnabled: Bool
     var createdAt: Date
 
-    init(id: UUID = UUID(), title: String = "좋은 아침이에요, 자비스",
+    init(id: UUID = UUID(), title: String = "좋은 아침이에요, 주인님",
          hour: Int = 7, minute: Int = 0, weekdays: [Int] = [],
          isEnabled: Bool = true, createdAt: Date = Date()) {
         self.id = id

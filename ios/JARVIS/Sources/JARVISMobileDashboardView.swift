@@ -170,15 +170,15 @@ enum JARVISMobilePage: String, CaseIterable, Identifiable {
 
     var spokenStatus: String {
         switch self {
-        case .core: return "자비스, 코어 화면으로 돌아왔어요."
-        case .dashboard: return "자비스, 전체 현황 화면을 열었어요. 맥에서 가져오는 정보는 아직 연결 전이에요."
-        case .projects: return "자비스, 프로젝트 화면을 열었어요. 확인 가능한 기록을 불러올게요."
-        case .calendar: return "자비스, 이디스 캘린더를 열었어요. 저장된 일정과 새 일정을 확인할 수 있어요."
-        case .alarm: return "자비스, 이디스 알람을 열었어요. 원하는 시각을 설정하고 저장해 주세요."
-        case .letter: return "자비스, 레터 화면을 열었어요. 맥 이디스에서 구독자와 오늘 자동 편집 현황을 받아올게요."
-        case .approval: return "자비스, 승인 화면을 열었어요. 맥 이디스가 만든 게시물을 확인할게요."
-        case .social: return "자비스, SNS 화면을 열었어요. 맥 이디스가 만든 캐러셀을 확인할게요."
-        default: return "자비스, \(title) 화면을 열었어요. 맥 이디스가 아직 연결되지 않아 실제 데이터는 표시하지 않았어요."
+        case .core: return "주인님, 코어 화면으로 돌아왔어요."
+        case .dashboard: return "주인님, 전체 현황 화면을 열었어요. 맥에서 가져오는 정보는 아직 연결 전이에요."
+        case .projects: return "주인님, 프로젝트 화면을 열었어요. 확인 가능한 기록을 불러올게요."
+        case .calendar: return "주인님, 이디스 캘린더를 열었어요. 저장된 일정과 새 일정을 확인할 수 있어요."
+        case .alarm: return "주인님, 이디스 알람을 열었어요. 원하는 시각을 설정하고 저장해 주세요."
+        case .letter: return "주인님, 레터 화면을 열었어요. 맥 이디스에서 구독자와 오늘 자동 편집 현황을 받아올게요."
+        case .approval: return "주인님, 승인 화면을 열었어요. 맥 이디스가 만든 게시물을 확인할게요."
+        case .social: return "주인님, SNS 화면을 열었어요. 맥 이디스가 만든 캐러셀을 확인할게요."
+        default: return "주인님, \(title) 화면을 열었어요. 맥 이디스가 아직 연결되지 않아 실제 데이터는 표시하지 않았어요."
         }
     }
 }

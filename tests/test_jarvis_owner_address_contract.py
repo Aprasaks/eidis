@@ -12,6 +12,9 @@ class OwnerAddressContract(unittest.TestCase):
             for path in (ROOT / directory).rglob('*'):
                 if not path.is_file() or path.suffix not in ('.swift', '.py', '.html', '.js'):
                     continue
+                # 2026-12-06 DECHIVE: 아이폰 대화에서는 '주인님'이라고 불러 달라고 직접 정함 (폰 대화 파일만 예외)
+                if path.name == 'JarvisPhoneChat.swift':
+                    continue
                 with self.subTest(file=str(path.relative_to(ROOT))):
                     self.assertNotIn('주인님', path.read_text(encoding='utf-8'))
 

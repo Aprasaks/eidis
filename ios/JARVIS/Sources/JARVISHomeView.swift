@@ -200,7 +200,7 @@ struct JARVISHomeView: View {
 
     private var greeting: some View {
         VStack(spacing: 10) {
-            Text("안녕하세요 자비스")
+            Text("안녕하세요 주인님")
                 .font(JARVISRoom.hand(46))
                 .multilineTextAlignment(.center)
                 .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
@@ -337,7 +337,7 @@ struct JARVISHomeView: View {
                 HStack {
                     if line.fromOwner { Spacer(minLength: 40) }
                     VStack(alignment: line.fromOwner ? .trailing : .leading, spacing: 3) {
-                        Text(line.fromOwner ? "자비스" : (line.engine.map { "EIDIS · \($0)" } ?? "EIDIS"))
+                        Text(line.fromOwner ? "주인님" : (line.engine.map { "EIDIS · \($0)" } ?? "EIDIS"))
                             .font(.system(size: 9, weight: .semibold, design: .monospaced))
                             .foregroundStyle(JARVISPalette.white.opacity(0.7))
                         if let data = line.image, let photo = UIImage(data: data) {
@@ -545,19 +545,19 @@ struct JARVISHomeView: View {
            (["맞춰", "설정", "추가", "등록", "깨워"].contains { compact.contains($0) }) {
             selectedPage = .alarm
             showingAlarmManualEntry = true
-            reply("자비스, 이디스 알람 작성 화면을 열었어요. 시간을 확인하고 저장을 눌러 주세요.", for: input)
+            reply("주인님, 이디스 알람 작성 화면을 열었어요. 시간을 확인하고 저장을 눌러 주세요.", for: input)
             return
         }
         if let proposal = JARVISCalendarSpeechParser.parse(input) {
             selectedPage = .calendar
             proposedEvent = proposal
-            reply("자비스, \(proposal.evidence)으로 이해했어요. 내용을 확인하고 저장을 눌러 주세요.", for: input)
+            reply("주인님, \(proposal.evidence)으로 이해했어요. 내용을 확인하고 저장을 눌러 주세요.", for: input)
             return
         }
         if JARVISCalendarSpeechParser.requestsCreation(input) {
             selectedPage = .calendar
             showingCalendarManualEntry = true
-            reply("자비스, 날짜나 오전·오후가 불분명해요. 일정 확인 화면에서 정확한 시간을 지정해 주세요.", for: input)
+            reply("주인님, 날짜나 오전·오후가 불분명해요. 일정 확인 화면에서 정확한 시간을 지정해 주세요.", for: input)
             return
         }
         if let page = JARVISMobilePage.requestedPage(for: input) {
