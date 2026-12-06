@@ -44,20 +44,42 @@ final class EidisCodeChat: ObservableObject {
 
 /// 이디스 채팅 패널: 음성 대화와 같은 기록(dialogueTurns)을 말풍선으로 보여 주고, 친 글은 이디스에게 그대로 말한 것처럼 보낸다.
 struct EidisChatPanel: View {
+    /// 저장해 둔 패널 위치
+    static func savedOffset() -> CGSize {
+        let v = UserDefaults.standard.array(forKey: "eidis.chat.panel.offset") as? [Double] ?? []
+        return v.count == 2 ? CGSize(width: v[0], height: v[1]) : .zero
+    }
+
     @ObservedObject var dialogue: JarvisOverlayConversation
     @ObservedObject var chat: EidisCodeChat
+    /// 이디스 화면 안에서 옮긴 거리 (머리줄을 끌어서 옮긴다)
+    @Binding var offset: CGSize
+    @State private var dragStart: CGSize?
     @State private var draft = ""
     @FocusState private var focused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
+                Image(systemName: "line.3.horizontal").font(.eidis(size: 16)).foregroundStyle(.secondary)
                 Text("이디스와 채팅").font(.eidis(size: 19, weight: .semibold))
                 Spacer()
                 if dialogue.isThinking { ProgressView().controlSize(.regular) }
                 Button { chat.roomOpen = false } label: { Image(systemName: "xmark").font(.eidis(size: 18)) }.buttonStyle(.plain)
             }
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
+            .contentShape(Rectangle())
+            // 2026-12-07 DECHIVE "움직일 수 있게 해줘 이디스 안에서": 머리줄을 끌면 패널이 따라온다
+            .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
+                .onChanged { v in
+                    let start = dragStart ?? offset
+                    if dragStart == nil { dragStart = offset }
+                    offset = CGSize(width: start.width + v.translation.width, height: start.height + v.translation.height)
+                }
+                .onEnded { _ in
+                    dragStart = nil
+                    UserDefaults.standard.set([offset.width, offset.height], forKey: "eidis.chat.panel.offset")
+                })
             Divider().opacity(0.3)
             ScrollViewReader { proxy in
                 ScrollView {
@@ -87,12 +109,12 @@ struct EidisChatPanel: View {
                     .onSubmit { submit() }
                     .onChange(of: focused) { _, f in dialogue.textInputFocused = f }
                 Button(action: submit) { Image(systemName: "arrow.up.circle.fill").font(.eidis(size: 30)) }
-                    .buttonStyle(.plain).disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || dialogue.isListening)
+                    .buttonStyle(.plain).disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             .padding(14)
         }
-        .onAppear { focused = true; dialogue.textChatSilent = true }
-        .onDisappear { dialogue.textChatSilent = false; dialogue.textInputFocused = false }
+        .onAppear { focused = true; dialogue.setChatPanelOpen(true) }
+        .onDisappear { dialogue.setChatPanelOpen(false); dialogue.textInputFocused = false }
     }
 
     private func submit() {

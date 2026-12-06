@@ -467,7 +467,26 @@ final class JarvisOverlayConversation: ObservableObject {
         status = "마이크 일시정지 · 대화 시작을 누르면 다시 듣습니다."
     }
 
+    /// 2026-12-07: 채팅창이 열려 있는 동안은 마이크로 듣지 않는다 (주변 소리가 채팅에 끼어들지 않게). 닫으면 원래대로.
+    private(set) var chatPanelOpen = false
+    private var activeBeforeChat = false
+    func setChatPanelOpen(_ open: Bool) {
+        guard open != chatPanelOpen else { return }
+        if open {
+            activeBeforeChat = isActive || isListening
+            chatPanelOpen = true
+            textChatSilent = true
+            if isListening || listeningTask != nil { pauseMicrophone() }
+            status = "채팅 중 · 마이크는 쉬어요"
+        } else {
+            chatPanelOpen = false
+            textChatSilent = false
+            if activeBeforeChat { isActive = true; activateListening() }
+        }
+    }
+
     func activateListening() {
+        guard !chatPanelOpen else { return }
         guard !isListening && !isThinking && !isSpeaking && listeningTask == nil else { return }
         speechCaptureNotice = ""
         let token = generation
@@ -628,7 +647,13 @@ final class JarvisOverlayConversation: ObservableObject {
     /// Text entry is optional accessibility/fallback input, not a separate chat window.
     func submitTyped(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty && !isListening else { return }
+        guard !trimmed.isEmpty else { return }
+        // 2026-12-07 DECHIVE "채팅창에 먹은건가 작동안해": 방송 소리 등으로 마이크가 듣는 중이면 친 글을 버리고 있었다 → 듣기를 끊고 친 글을 받는다
+        if isListening || listeningTask != nil {
+            interruptCurrentReply()
+            isListening = false
+            liveTranscript = ""
+        }
         onBeforeQuestion?()
         if isThinking || isSpeaking {
             interruptCurrentReply()

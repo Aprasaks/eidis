@@ -324,6 +324,13 @@ private struct JarvisSummonedView: View {
     @State private var showChatMemoryReview = false
     /// 2026-12-06 DECHIVE "이디스 안에 채팅창": 채팅 패널 (⌥⌘K · 오른쪽 아래 버튼)
     @ObservedObject private var codeChat = EidisCodeChat.shared
+    @State private var chatOffset = EidisChatPanel.savedOffset()
+    /// 끌어 옮긴 채팅 패널이 이디스 화면 밖으로 나가지 않게
+    private static func clampedChatOffset(_ o: CGSize, area: CGSize, width: CGFloat) -> CGSize {
+        let minX: CGFloat = -(area.width - width - 56)
+        let limitY: CGFloat = area.height * 0.09
+        return CGSize(width: min(0, max(minX, o.width)), height: min(limitY, max(-limitY, o.height)))
+    }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View { standardBody }
 
@@ -417,12 +424,14 @@ private struct JarvisSummonedView: View {
                 // 2026-12-06: 이디스 안의 채팅 (음성과 같은 머리·명령, 어느 화면 위에서도 맨 앞)
                 let chatWidth = min(area.size.width * 0.40, 720)
                 if codeChat.roomOpen {
-                    EidisChatPanel(dialogue: dialogue, chat: codeChat)
+                    EidisChatPanel(dialogue: dialogue, chat: codeChat, offset: $chatOffset)
                         .frame(width: chatWidth, height: area.size.height * 0.80)
                         .background(Color(red: 0.05, green: 0.045, blue: 0.08).opacity(0.97),
                                     in: RoundedRectangle(cornerRadius: 22))
                         .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.white.opacity(0.18), lineWidth: 1))
                         .position(x: area.size.width - chatWidth / 2 - 28, y: area.size.height * 0.5)
+                        // 끌어서 옮긴 만큼 (화면 밖으로는 못 나가게)
+                        .offset(Self.clampedChatOffset(chatOffset, area: area.size, width: chatWidth))
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                         .zIndex(20)
                 } else {

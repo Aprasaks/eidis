@@ -79,7 +79,19 @@ class ChatInsideEidis(unittest.TestCase):
         self.assertIn("RegisterEventHotKey(UInt32(kVK_ANSI_K), UInt32(cmdKey | optionKey)", src)
         self.assertIn("dialogue.submitTyped(text)", src)                 # 음성과 같은 길
         self.assertNotIn("claude -p", src.split("@MainActor")[1])
-        self.assertIn("EidisChatPanel(dialogue: dialogue, chat: codeChat)", read("JarvisFullscreenOverlay.swift"))
+        self.assertIn("EidisChatPanel(dialogue: dialogue, chat: codeChat, offset: $chatOffset)", read("JarvisFullscreenOverlay.swift"))
         conv = read("JarvisOverlayConversation.swift")
         self.assertIn("if typed && (casualChatMode || textChatSilent) {", conv)
         self.assertIn("EidisCodeChat.shared.installHotkey()", read("JarvisBundledServer.swift"))
+
+    def test_typed_wins_over_mic_and_panel_moves(self):
+        """2026-12-07: 마이크가 듣는 중이어도 친 글을 받고, 채팅 중엔 마이크를 쉬고, 머리줄로 패널을 옮긴다."""
+        conv = read("JarvisOverlayConversation.swift")
+        typed = conv.split("func submitTyped(")[1].split("dialogueTask = Task")[0]
+        self.assertNotIn("!isListening else { return }", typed)
+        self.assertIn("interruptCurrentReply()", typed)
+        self.assertIn("guard !chatPanelOpen else { return }", conv)
+        src = read("EidisCodeChat.swift")
+        self.assertIn("dialogue.setChatPanelOpen(true)", src)
+        self.assertIn("DragGesture(", src)
+        self.assertIn("eidis.chat.panel.offset", src)
