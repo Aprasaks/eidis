@@ -776,6 +776,15 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
             guard let data,
                   let reply = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
                   let answer = reply["text"] as? String else { completion(nil, false, nil); return }
+            // 2026-12-06: 이번 달 크레딧 사용량 → 채팅방 맨 위 (JARVISChatSpend)
+            if let spend = reply["spend"] as? [String: Any] {
+                let d = UserDefaults.standard
+                d.set(spend["usd"] as? Double ?? 0, forKey: "eidis.chat.spend.usd")
+                d.set(spend["calls"] as? Int ?? 0, forKey: "eidis.chat.spend.calls")
+                d.set(spend["model"] as? String ?? "", forKey: "eidis.chat.spend.model")
+                d.set(spend["month"] as? String ?? "", forKey: "eidis.chat.spend.month")
+                d.set(Date().timeIntervalSince1970, forKey: "eidis.chat.spend.at")
+            }
             completion(answer, reply["ok"] as? Bool ?? false, reply["engine"] as? String)
         }
     }

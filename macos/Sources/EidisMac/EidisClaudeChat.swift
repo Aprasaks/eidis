@@ -51,6 +51,14 @@ enum EidisClaudeChat {
         }
     }
 
+    /// 2026-12-06: 폰 채팅방 맨 위에 보여 줄 이번 달 사용량 (이디스 채팅이 쓴 몫만, 매달 크레딧 $100 기준)
+    static func spendSummary() -> [String: Any] {
+        let now = spentThisMonth()
+        let model = modelForNow()
+        return ["usd": (now.usd * 10_000).rounded() / 10_000, "calls": now.calls, "budget": 100,
+                "month": monthKey(), "model": model == nil ? "Qwen" : (model == sonnet ? "Sonnet" : "Opus")]
+    }
+
     /// 이번 달 쓴 돈에 따라 고른 모델 (nil = 이번 달은 API 쉼)
     static func modelForNow() -> String? {
         let spent = spentThisMonth().usd

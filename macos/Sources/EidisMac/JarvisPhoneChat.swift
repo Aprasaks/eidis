@@ -100,7 +100,8 @@ enum JarvisPhoneChat {
     /// kind "chatRequest" → "chatReply"
     static func reply(_ request: [String: Any], requestID: String) async -> [String: Any] {
         func answer(_ text: String, ok: Bool) -> [String: Any] {
-            ["kind": "chatReply", "requestID": requestID, "ok": ok, "text": text]
+            // 2026-12-06: 답마다 이번 달 크레딧 사용량을 같이 보낸다 (폰 채팅방 맨 위)
+            ["kind": "chatReply", "requestID": requestID, "ok": ok, "text": text, "spend": EidisClaudeChat.spendSummary()]
         }
         guard let raw = request["text"] as? String else { return answer("메시지를 읽지 못했어요.", ok: false) }
         // 2026-12-06: 폰에서 사진을 붙이면 JPEG base64로 온다 (원격 통로 한 번에 500KB 안).

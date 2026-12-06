@@ -59,6 +59,13 @@ class EidisClaudeChatTests(unittest.TestCase):
         self.assertIn(".defaultScrollAnchor(selectedPage == .core && chatOpen ? .bottom : .top)", home)
         self.assertIn('Text(line.fromOwner ? "주인님" :', home)
 
+    def test_spend_shown_atop_chat(self):
+        self.assertIn('"spend": EidisClaudeChat.spendSummary()', read(MAC / "JarvisPhoneChat.swift"))
+        home = read(IOS / "JARVISHomeView.swift")
+        self.assertIn("struct JARVISChatSpend: View", home)
+        self.assertIn("            JARVISChatSpend()", home)
+        self.assertIn('forKey: "eidis.chat.spend.usd"', read(IOS / "JARVISMobileNearbyCalendar.swift"))
+
 
 if __name__ == "__main__":
     unittest.main()

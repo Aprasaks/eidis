@@ -325,6 +325,7 @@ struct JARVISHomeView: View {
 
     private var chatSection: some View {
         VStack(alignment: .leading, spacing: 10) {
+            JARVISChatSpend()
             if messages.isEmpty {
                 Text("이디스에게 말을 걸어 보세요. 알람·일정을 말로 잡거나 화면을 열 수 있어요.")
                     .font(.system(size: 13))
@@ -686,5 +687,60 @@ enum JARVISChatPhoto {
 
     static func thumbnail(_ photo: UIImage) -> Data? {
         resized(photo, longest: 360).jpegData(compressionQuality: 0.6)
+    }
+}
+
+/// 2026-12-06 DECHIVE: 채팅방 맨 위 크레딧 사용량. 맥이 답할 때마다 같이 보내 준 이번 달 값 (이디스 채팅이 쓴 몫).
+struct JARVISChatSpend: View {
+    @AppStorage("eidis.chat.spend.usd") private var usd = 0.0
+    @AppStorage("eidis.chat.spend.calls") private var calls = 0
+    @AppStorage("eidis.chat.spend.model") private var model = ""
+    @AppStorage("eidis.chat.spend.month") private var month = ""
+    @AppStorage("eidis.chat.spend.at") private var at = 0.0
+    private let budget = 100.0
+
+    private var thisMonth: Bool {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM"
+        return month == f.string(from: Date())
+    }
+
+    var body: some View {
+        let spent = thisMonth ? usd : 0
+        let ratio = min(1, spent / budget)
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                Image(systemName: "creditcard")
+                    .font(.system(size: 11, weight: .semibold))
+                Text("이번 달 크레딧")
+                    .font(.system(size: 11, weight: .semibold))
+                Spacer()
+                Text(String(format: "$%.2f / $%.0f", spent, budget))
+                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+            }
+            .foregroundStyle(JARVISPalette.white.opacity(0.9))
+            GeometryReader { bar in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.12))
+                    Capsule().fill(ratio >= 0.8 ? Color.orange : Color(red: 1, green: 0.84, blue: 0.59))
+                        .frame(width: max(4, bar.size.width * ratio))
+                }
+            }
+            .frame(height: 5)
+            Text(detail(spent: spent))
+                .font(.system(size: 10))
+                .foregroundStyle(JARVISPalette.white.opacity(0.6))
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .roomGlass(RoundedRectangle(cornerRadius: 14))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(String(format: "이번 달 크레딧 %.2f달러 사용, 100달러 중", spent))
+    }
+
+    private func detail(spent: Double) -> String {
+        guard at > 0, thisMonth else { return "이디스에게 말을 걸면 맥이 이번 달 사용량을 알려 줘요" }
+        let time = Date(timeIntervalSince1970: at).formatted(date: .omitted, time: .shortened)
+        let head = model.isEmpty ? "" : "\(model) · "
+        return head + String(format: "남은 $%.2f · 대화 %d번 · %@ 기준", max(0, budget - spent), calls, time)
     }
 }
