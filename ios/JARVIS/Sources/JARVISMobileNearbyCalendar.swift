@@ -764,17 +764,19 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
     // MARK: 코어 탭 대화창 → 맥에 상주 중인 Qwen (Mac: JarvisPhoneChat.swift)
 
     /// 답을 받으면 (text, true), 맥이 답하지 못했으면 (안내 문구, false), 연결 실패면 (nil, false).
-    func sendChat(_ text: String, history: [[String: String]],
-                  completion: @escaping (String?, Bool) -> Void) {
-        guard connected || remembered else { completion(nil, false); return }
+    /// 2026-12-06: image = 붙인 사진 (JPEG base64, 460KB 안). 답한 머리(Opus·Sonnet·Qwen)도 같이 돌려준다.
+    func sendChat(_ text: String, history: [[String: String]], image: String? = nil,
+                  completion: @escaping (String?, Bool, String?) -> Void) {
+        guard connected || remembered else { completion(nil, false, nil); return }
         let id = UUID().uuidString
-        let object: [String: Any] = ["kind": "chatRequest", "requestID": id,
+        var object: [String: Any] = ["kind": "chatRequest", "requestID": id,
                                      "text": String(text.prefix(1500)), "history": Array(history.suffix(8))]
-        sendToMac(object, id: id, expect: "chatReply", timeout: 60) { data in
+        if let image { object["image"] = image }
+        sendToMac(object, id: id, expect: "chatReply", timeout: 90) { data in
             guard let data,
                   let reply = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-                  let answer = reply["text"] as? String else { completion(nil, false); return }
-            completion(answer, reply["ok"] as? Bool ?? false)
+                  let answer = reply["text"] as? String else { completion(nil, false, nil); return }
+            completion(answer, reply["ok"] as? Bool ?? false, reply["engine"] as? String)
         }
     }
 

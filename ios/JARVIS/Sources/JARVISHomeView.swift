@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 /// First native iPhone companion to the current macOS JARVIS.
 /// The primary Mac golden core video is real; Mac remote control is not yet paired.
@@ -29,6 +30,9 @@ struct JARVISHomeView: View {
     }
     @State private var selectedPage: JARVISMobilePage = JARVISMobilePage.initialPageForVerification
     @State private var prompt = ""
+    /// 2026-12-06: 대화창에 붙일 사진 (보내면 비운다)
+    @State private var photoItem: PhotosPickerItem?
+    @State private var attachedPhoto: UIImage?
     @State private var messages: [JARVISChatLine] = JARVISChatLine.load()
     @State private var showingPairing = false
     /// 마지막 입력이 마이크였을 때만 답을 소리 내어 읽는다.
@@ -331,9 +335,18 @@ struct JARVISHomeView: View {
                 HStack {
                     if line.fromOwner { Spacer(minLength: 40) }
                     VStack(alignment: line.fromOwner ? .trailing : .leading, spacing: 3) {
-                        Text(line.fromOwner ? "DECHIVE" : "EIDIS")
+                        Text(line.fromOwner ? "DECHIVE" : (line.engine.map { "EIDIS · \($0)" } ?? "EIDIS"))
                             .font(.system(size: 9, weight: .semibold, design: .monospaced))
                             .foregroundStyle(JARVISPalette.white.opacity(0.7))
+                        if let data = line.image, let photo = UIImage(data: data) {
+                            Image(uiImage: photo)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 168, height: 168)
+                                .clipShape(RoundedRectangle(cornerRadius: 14))
+                                .accessibilityLabel("보낸 사진")
+                        }
+                        if !line.text.isEmpty {
                         Text(line.text)
                             .font(.system(size: 14))
                             .foregroundStyle(line.pending ? JARVISPalette.muted : JARVISPalette.white)
@@ -341,6 +354,7 @@ struct JARVISHomeView: View {
                             .padding(.vertical, 9)
                             .roomGlass(RoundedRectangle(cornerRadius: 16),
                                        tint: line.fromOwner ? Color(red: 1, green: 0.84, blue: 0.59) : .white)
+                        }
                     }
                     if !line.fromOwner { Spacer(minLength: 40) }
                 }
@@ -385,7 +399,48 @@ struct JARVISHomeView: View {
     }
 
     private var composer: some View {
+        VStack(alignment: .leading, spacing: 8) {
+        if let photo = attachedPhoto {
+            HStack(spacing: 10) {
+                Image(uiImage: photo)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 56, height: 56)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                Text("사진을 같이 보내요")
+                    .font(.system(size: 12))
+                    .foregroundStyle(JARVISPalette.white.opacity(0.8))
+                Spacer()
+                Button {
+                    attachedPhoto = nil
+                    photoItem = nil
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 22))
+                        .foregroundStyle(JARVISPalette.white.opacity(0.7))
+                }
+                .accessibilityLabel("사진 빼기")
+            }
+            .padding(8)
+            .roomGlass(RoundedRectangle(cornerRadius: 16))
+        }
         HStack(spacing: 10) {
+            PhotosPicker(selection: $photoItem, matching: .images) {
+                Image(systemName: "photo")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(JARVISPalette.white.opacity(0.9))
+                    .frame(width: 44, height: 48)
+                    .roomGlass(Capsule())
+            }
+            .accessibilityLabel("사진 붙이기")
+            .onChange(of: photoItem) { _, item in
+                guard let item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self), let photo = UIImage(data: data) {
+                        attachedPhoto = photo
+                    }
+                }
+            }
             TextField("이디스에게 말하기…", text: $prompt)
                 .font(.system(size: 14))
                 .submitLabel(.send)
@@ -396,7 +451,7 @@ struct JARVISHomeView: View {
                 .roomGlass(Capsule())
                 .accessibilityLabel("이디스 텍스트 명령")
 
-            if !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || attachedPhoto != nil {
                 Button(action: submitPrompt) {
                     Image(systemName: "arrow.up.circle.fill")
                         .font(.system(size: 39))
@@ -419,6 +474,7 @@ struct JARVISHomeView: View {
                 .disabled(voice.busy)
                 .accessibilityLabel(voice.isListening ? "음성 인식 완료" : "음성 인식 시작")
             }
+        }
         }
         .padding(.horizontal, 18)
         .padding(.top, 8)
@@ -450,6 +506,15 @@ struct JARVISHomeView: View {
 
     private func submitPrompt() {
         let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let photo = attachedPhoto {
+            // 사진이 붙으면 화면 이동·알람 해석 없이 바로 이디스에게 묻는다
+            prompt = ""
+            inputFocused = false
+            attachedPhoto = nil
+            photoItem = nil
+            sendPhoto(photo, text: text)
+            return
+        }
         guard !text.isEmpty else { return }
         prompt = ""
         inputFocused = false
@@ -458,8 +523,8 @@ struct JARVISHomeView: View {
 
     /// 대화 기록에 남기고 말한다 (코어 탭 대화창).
     /// 글자로 친 대화는 조용히, 마이크로 말한 대화만 소리 내어 답한다 (맥과 같은 규칙).
-    private func reply(_ answer: String, for input: String) {
-        messages.append(JARVISChatLine(fromOwner: false, text: answer))
+    private func reply(_ answer: String, for input: String, engine: String? = nil) {
+        messages.append(JARVISChatLine(fromOwner: false, text: answer, engine: engine))
         if messages.count > 40 { messages.removeFirst(messages.count - 40) }
         if speakReplies { voice.speak(answer, for: input) }
     }
@@ -498,7 +563,19 @@ struct JARVISHomeView: View {
 
     /// 화면 이동·알람·일정이 아닌 말은 맥에 상주 중인 Qwen에게 보낸다 (기획서 P7 M1).
     /// 맥이 연결되지 않았으면 폰 안의 간단한 응답으로 대신한다.
-    private func askQwen(_ input: String) {
+    /// 2026-12-06: 사진 + 글 → 맥 (Claude가 사진을 본다)
+    private func sendPhoto(_ photo: UIImage, text: String) {
+        if selectedPage == .core { withAnimation(.easeOut(duration: 0.3)) { chatOpen = true } }
+        speakReplies = false
+        messages.append(JARVISChatLine(fromOwner: true, text: text, image: JARVISChatPhoto.thumbnail(photo)))
+        guard nearby.macLink != .unpaired, let encoded = JARVISChatPhoto.encode(photo) else {
+            reply("사진을 맥으로 보내지 못했어요. 맥북 연결을 먼저 확인해 주세요.", for: text)
+            return
+        }
+        askQwen(text, image: encoded)
+    }
+
+    private func askQwen(_ input: String, image: String? = nil) {
         guard nearby.macLink != .unpaired else {
             reply(JARVISCommand.response(to: input), for: input)
             return
@@ -509,10 +586,10 @@ struct JARVISHomeView: View {
         }
         let pendingID = UUID()
         messages.append(JARVISChatLine(id: pendingID, fromOwner: false, text: "생각 중…", pending: true))
-        nearby.sendChat(input, history: history) { answer, _ in
+        nearby.sendChat(input, history: history, image: image) { answer, _, engine in
             messages.removeAll { $0.id == pendingID }
             if let answer {
-                reply(answer, for: input)
+                reply(answer, for: input, engine: engine)
             } else {
                 reply("맥북이 지금 답하지 않아서 Qwen한테 전하지 못했어요. 맥이 자고 있거나 꺼져 있을 수 있어요. 깨운 뒤 다시 보내 주세요.", for: input)
             }
@@ -544,6 +621,9 @@ struct JARVISChatLine: Identifiable, Codable {
     let text: String
     /// 맥 Qwen의 답을 기다리는 동안 보여주는 임시 말풍선
     var pending = false
+    /// 2026-12-06: 보낸 사진 썸네일(작은 JPEG, 이 아이폰 안에만), 답한 머리(Opus·Sonnet·Qwen)
+    var image: Data? = nil
+    var engine: String? = nil
 
     /// 앱을 껐다 켜도 최근 대화 40개는 이 아이폰 안에 남긴다 (어디로도 보내지 않음).
     private static let storeKey = "eidis.chat.history.v1"
@@ -569,5 +649,35 @@ struct JARVISPressStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.93 : 1)
             .opacity(configuration.isPressed ? 0.85 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+    }
+}
+
+/// 2026-12-06: 대화창 사진. 맥으로 보낼 때는 긴 변 1280px JPEG (원격 통로 500KB 안),
+/// 말풍선에 남길 때는 긴 변 360px 썸네일.
+enum JARVISChatPhoto {
+    static func resized(_ photo: UIImage, longest: CGFloat) -> UIImage {
+        let size = photo.size
+        let scale = min(1, longest / max(size.width, size.height))
+        let target = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: target, format: format).image { _ in
+            photo.draw(in: CGRect(origin: .zero, size: target))
+        }
+    }
+
+    /// base64가 340KB를 넘지 않게 화질을 낮춰 가며 만든다.
+    static func encode(_ photo: UIImage) -> String? {
+        for (longest, quality) in [(1280.0, 0.72), (1024.0, 0.6), (800.0, 0.5)] {
+            if let data = resized(photo, longest: longest).jpegData(compressionQuality: quality) {
+                let text = data.base64EncodedString()
+                if text.count <= 340_000 { return text }
+            }
+        }
+        return nil
+    }
+
+    static func thumbnail(_ photo: UIImage) -> Data? {
+        resized(photo, longest: 360).jpegData(compressionQuality: 0.6)
     }
 }
