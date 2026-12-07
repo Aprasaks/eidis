@@ -26,14 +26,16 @@ class Candidates(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.radio = self.tmp / "radio"
         self.carousel = self.tmp / "carousel"
+        self.ig = self.tmp / "eidis-instagram"
         self.sources = [
             ("라디오 작업", self.radio, "dirs:work_", archive.always_done, ()),
             ("라디오 완성본", self.radio, "files", archive.always_done, ()),
             ("캐러셀", self.carousel, "dirs", archive.carousel_done, ()),
         ]
+        self.since = 0
 
     def pick(self):
-        with mock.patch.object(archive, "SOURCES", self.sources):
+        with mock.patch.object(archive, "SOURCES", self.sources), mock.patch.object(archive, "SINCE", self.since):
             return {c["name"]: c for c in archive.candidates()}
 
     def test_old_finished_media_only(self):
@@ -55,6 +57,41 @@ class Candidates(unittest.TestCase):
             if threads:
                 touch(self.carousel / name / "threads-publish.json", b"{}")
         self.assertEqual(set(self.pick()), {"a", "d"})
+
+
+    def test_only_since_cutoff(self):
+        # 2026-12-07: 정한 날짜보다 먼저 만든 것은 올리지 않는다
+        touch(self.radio / "EP_old.mp4", age_days=10)
+        touch(self.radio / "EP_new.mp4", age_days=4)
+        self.since = time.time() - 6 * 86400
+        self.assertEqual(set(self.pick()), {"EP_new.mp4"})
+        touch(self.carousel / "20261101-000000-aaaa/slide-01.png", age_days=4)   # 이름 날짜가 기준보다 앞
+        touch(self.carousel / "20261101-000000-aaaa/meta.json", b'{"status": "rejected"}', age_days=4)
+        self.assertNotIn("20261101-000000-aaaa", self.pick())
+
+    def test_finals_only(self):
+        self.sources = [
+            ("라디오 완성본", self.radio, "files:final", archive.always_done, ()),
+            ("eidis.ai 인스타", self.ig, "upload-dirs", archive.ig_post_done, ("ig", "threads")),
+            ("eidis.ai 스레드", self.ig / "threads/img", "files", archive.threads_posted, ()),
+        ]
+        touch(self.radio / "EP1.mp4")
+        touch(self.radio / "EP1_thumb.jpg")
+        touch(self.radio / "EP1_음성_원본.mp3")                        # 음성 원본은 완성본이 아님
+        touch(self.radio / "EP1_밝기_확인.jpg")                         # 확인용 그림
+        touch(self.radio / "ident_미리보기.mp4")
+        touch(self.ig / "03-free-ai-certs/upload/slide-01.jpg")
+        touch(self.ig / "03-free-ai-certs/slide-01.png")              # upload/ 밖 시안은 안 올림
+        touch(self.ig / "ig/posted/2026-12-04-brief01-free-ai-certs.md", b"x")
+        touch(self.ig / "05-deadlines/upload/slide-01.jpg")
+        touch(self.ig / "ig/queue/05-deadlines.md", b"x")              # 아직 대기열
+        touch(self.ig / "T01-test/motion.mp4")                         # 테스트 폴더
+        touch(self.ig / "threads/img/001-kokoro.png")
+        touch(self.ig / "threads/posted/001-kokoro.md", b"x")
+        touch(self.ig / "threads/img/004-wait.png")                    # 게시 전
+        got = self.pick()
+        self.assertEqual(set(got), {"EP1.mp4", "EP1_thumb.jpg", "03-free-ai-certs", "001-kokoro.png"})
+        self.assertTrue(got["03-free-ai-certs"]["path"].endswith("03-free-ai-certs/upload"))
 
 
 class ArchiveOne(unittest.TestCase):

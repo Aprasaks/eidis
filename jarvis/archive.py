@@ -7,6 +7,9 @@
 - 올린 뒤 `rclone check --one-way`(드라이브 md5와 하나하나 대조)가 통과한 것만 맥에서 지운다.
   지우는 것은 그림·영상·소리 파일뿐 — md·json·txt 같은 글과 기록은 맥에 남긴다 (작업실·게시기·수리공이 읽는다).
 - 끝난 것만: 만든 지 3일이 지났고, 승인 대기·게시 전이 아닌 것. 대기열(queue)·코드·DB·모델은 절대 대상이 아니다.
+- 2026-12-07 DECHIVE: 올릴 것은 "완성본"만, 2026-12-06 이후 만든 것만 (SINCE).
+  라디오 완성 영상·표지, @eidis.ai 인스타 upload/ 슬라이드·스레드 게시 그림(게시된 것만), dechive.wiki 캐러셀, Knowledge·AI Update 그림.
+  작업 중간 재료(라디오 work_ 폴더, 인스타 시안·테스트 폴더, 음성 원본)·작업 일지·기억 DB 백업은 올리지 않는다.
 - 어떤 파일이 드라이브 어디에 있는지는 manifest.jsonl에 남는다 (나중에 다시 받아 올 때).
 - 작업실이 보는 것: status.json (지금 올리는/확인하는/지우는 파일, 몇 번째, 진행률, 오늘 올린 양·비운 양, 최근 줄).
 - 드라이브 연결(rclone config `gdrive`, scope=drive.file — rclone이 만든 파일만 보인다)은 DECHIVE가 브라우저에서 허용했다.
@@ -34,6 +37,9 @@ REMOTE = "gdrive:EIDIS 보관함"
 START_MINUTE = 8 * 60 + 15
 END_MINUTE = 23 * 60 + 30          # 밤 사슬(23:55~) 전에는 끝낸다 — 새 항목을 시작하지 않는다
 MIN_AGE_DAYS = 3
+SINCE = datetime(2026, 12, 6, tzinfo=KST).timestamp()   # 이보다 먼저 만든 것은 보관 대상이 아니다
+NOT_FINAL = re.compile(r"확인|미리보기|시안|테스트|_src|src\.|test|draft|preview", re.I)   # 완성본 폴더에 섞인 확인용·재료 파일
+FINAL = {".mp4", ".mov", ".m4v", ".webm", ".png", ".jpg", ".jpeg", ".webp"}   # 라디오 폴더 바로 아래의 완성본 (음성 원본 mp3·wav는 빼고)
 MEDIA = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".heic", ".mp4", ".mov", ".m4v", ".webm", ".mkv",
          ".wav", ".mp3", ".m4a", ".aac", ".flac", ".aiff", ".zip"}
 EXCLUDE = ["node_modules/**", ".git/**", ".venv/**", "venv/**", "__pycache__/**", ".DS_Store"]
@@ -134,11 +140,27 @@ def ai_update_done(folder: Path, age_days: float) -> bool:
     return age_days >= 7
 
 
+def ig_post_done(folder: Path, age_days: float) -> bool:
+    """@eidis.ai 인스타 글 폴더의 upload/: ig/posted에 같은 이름(번호 뺀 부분)이 있고, 대기열에 없을 때."""
+    post = folder.parent
+    base = post.parent / "ig"
+    slug = re.sub(r"^\d+-", "", post.name)
+    if (base / "queue" / f"{post.name}.md").exists():
+        return False
+    return any(p.stem.endswith(slug) for p in (base / "posted").glob("*.md"))
+
+
+def threads_posted(folder: Path, age_days: float) -> bool:
+    """@eidis.ai 스레드 그림: threads/posted/<같은 이름>.md가 있을 때만."""
+    return (folder.parent.parent / "posted" / f"{folder.stem}.md").exists()
+
+
 SOURCES = [
-    # (종류 이름, 맥 폴더, 고를 것: dirs|files|dirs:<접두사>, 끝났는지, 제외할 이름)
-    ("라디오 작업", HOME / "Desktop/dechive-radio", "dirs:work_", always_done, ()),
-    ("라디오 완성본", HOME / "Desktop/dechive-radio", "files", always_done, ()),
-    ("eidis.ai 작업", HOME / "Desktop/eidis-instagram", "dirs", always_done, ("00-format", "threads", "ig", "brand")),
+    # (종류 이름, 맥 폴더, 고를 것, 끝났는지, 제외할 이름)
+    # 고를 것: dirs | dirs:<접두사> | files | files:final (FINAL 확장자만) | upload-dirs (글 폴더 안 upload/만)
+    ("라디오 완성본", HOME / "Desktop/dechive-radio", "files:final", always_done, ()),
+    ("eidis.ai 인스타", HOME / "Desktop/eidis-instagram", "upload-dirs", ig_post_done, ("00-format", "threads", "ig", "brand")),
+    ("eidis.ai 스레드", HOME / "Desktop/eidis-instagram/threads/img", "files", threads_posted, ()),
     ("dechive.wiki 캐러셀", LAB / "sns-carousel/runs", "dirs", carousel_done, ()),
     ("Knowledge", LAB / "knowledge-pilot/runs", "dirs", knowledge_done, ()),
     ("AI Update", LAB / "ai-update/runs", "dirs", ai_update_done, ()),
@@ -157,16 +179,26 @@ def candidates(now: float | None = None, done: dict | None = None) -> list[dict]
             name = entry.name
             if name.startswith(".") or name in skip or entry.is_symlink():
                 continue
-            if pick == "files":
-                if not entry.is_file() or entry.suffix.lower() not in MEDIA:
+            if pick.startswith("files"):
+                allowed = FINAL if pick == "files:final" else MEDIA
+                if not entry.is_file() or entry.suffix.lower() not in allowed:
                     continue
+                if pick == "files:final" and NOT_FINAL.search(entry.stem):
+                    continue
+            elif pick == "upload-dirs":
+                if not entry.is_dir() or not (entry / "upload").is_dir():
+                    continue
+                entry = entry / "upload"
             elif pick.startswith("dirs"):
                 prefix = pick.partition(":")[2]
                 if not entry.is_dir() or not name.startswith(prefix):
                     continue
             mtime = newest_mtime(entry)
             age = (now - mtime) / 86400
-            if age < MIN_AGE_DAYS or not finished(entry, age):
+            # 이름이 날짜로 시작하면(캐러셀 20261204-…) 그 날짜로 만든 날을 본다 — 나중에 기록 파일만 바뀐 옛 작업은 빼려고
+            stamp = re.match(r"(20\d{6})", name)
+            made = datetime.strptime(stamp.group(1), "%Y%m%d").replace(tzinfo=KST).timestamp() if stamp else mtime
+            if made < SINCE or mtime < SINCE or age < MIN_AGE_DAYS or not finished(entry, age):
                 continue
             files = media_files(entry)
             if not files:
