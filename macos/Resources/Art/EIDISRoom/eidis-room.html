@@ -617,6 +617,12 @@
   #crev ol li { margin: 3px 0; color: rgba(225, 210, 255, .95); }
   #crev ol li::after { content: attr(data-v); margin-left: 8px; font-weight: 700; font-size: 12px; }
   #crev ol li.pass::after { color: #8ff0b0; } #crev ol li.hold::after { color: #ffcf7a; } #crev ol li.reject::after { color: #ff8f8f; }
+  .fcard.propose { background: rgba(110, 78, 20, .62); border-color: rgba(255, 214, 120, .85); }
+  .fcard.propose i { color: #ffd98a; }
+  .tray.empty { border-style: dashed; animation: cempty 1.6s ease-in-out infinite; }
+  @keyframes cempty { 50% { border-color: rgba(255, 214, 120, .8); } }
+  #crev ul.why { grid-template-columns: 1fr; color: rgba(235, 240, 255, .92); }
+  #crev ul.why small { color: rgba(170, 215, 255, .75); }
   .tray.drop { background: rgba(255, 255, 255, .06); border-color: rgba(200, 200, 210, .35); }
   #cstat { position: absolute; left: 70px; width: 1297px; top: 598px; text-align: center; font-size: 18px; color: #f2f8ff; letter-spacing: .5px;
            text-shadow: 0 0 10px rgba(120, 190, 255, .9), 0 1px 3px rgba(0, 0, 0, .7); }
@@ -2037,7 +2043,15 @@ void main() {
     if (!await until(() => P2.items || P2.error, me, 60)) return finishScene(me, "수집 결과를 못 받았어요");
     if (P2.error && !P2.items) return finishScene(me, "거르기 실패");
     const items = P2.items;
-    if (!items.length) { status("새 후보 없음 — 거를 것 없음"); show("wave"); await wait(3); return finishScene(me, "오늘은 새 소식 없음"); }
+    // 2026-12-07 DECHIVE "쓰레기라면 걸러야지": 페이지 이름·메뉴는 수집 단계에서 이미 걸렀다
+    if (P2.junk) { status(`페이지 이름 ${P2.junk}건은 쓰레기라 걸러냈어요`); show("grumble"); await wait(2.2); if (me !== runId) return; show("idle"); }
+    if (!items.length) {
+      status("새 후보 없음"); show("wave");
+      await walkTo(1505, 870, 120); if (me !== runId) return;
+      $("cfront").innerHTML = ""; for (const k of LKEYS) inTray[k] = [];
+      trays(); await wait(1);
+      return proposals(me, null);
+    }
     await walkTo(1505, 870, 120); if (me !== runId) return;
     show("wave");
     // 1) 화면 앞에 싹 펼치기
@@ -2121,12 +2135,60 @@ void main() {
     rev.className = "";
     status(`통과 ${counts.pass} · 확인 필요 ${counts.hold} · 반려 ${counts.reject}`);
     await until(() => P2.distributed, me, 20);
-    show(counts.pass ? "jump" : "wave");
+    await wait(1.5); if (me !== runId) return;
+    return proposals(me, counts);
+  }
+  // 2026-12-07 DECHIVE "칸에 넣을 게 없으면 이디스가 생각해서 하나 적는거": 빈 칸마다 오늘 본 자료에서 하나 골라 제안 → 따로 검수
+  async function proposals(me, counts) {
+    const empty = LKEYS.filter((k) => k !== "drop" && !(inTray[k] || []).length);
+    const sum = counts ? `통과 ${counts.pass} · 확인 필요 ${counts.hold} · 반려 ${counts.reject}` : "새 후보 없음";
+    if (empty.length) {
+      empty.forEach((k) => $("tr_" + k)?.classList.add("empty"));
+      status(`빈 칸 ${empty.length}개 — 이디스가 생각하는 중…`);
+      show("typeSide");
+      const ok = await until(() => P2.proposed || P2.error?.stage === "propose", me, 240);
+      if (me !== runId) return;
+      const ideas = (ok && P2.proposed?.results) || [];
+      const rev = $("crev"), pc = { pass: 0, hold: 0, reject: 0 };
+      for (const x of ideas) {
+        if (me !== runId) return;
+        const id = "fp_" + x.lane, c = document.createElement("div");
+        c.className = "fcard propose lift"; c.id = id;
+        c.innerHTML = `<i>이디스 제안 · ${LANE[x.lane]}</i><p>${esc(x.title)}</p><em></em>`;
+        Object.assign(c.style, { left: "1160px", top: "520px", width: "230px", height: "84px" });
+        $("cfront").appendChild(c);
+        c.animate([{ opacity: 0, transform: "scale(.3)" }, { opacity: 1, transform: "none" }], { duration: 500, easing: "cubic-bezier(.2,.8,.3,1)" });
+        show("idle");
+        rev.innerHTML = `<i>이디스 제안 · ${LANE[x.lane]} 칸이 비어서</i><h4>${esc(x.title)}</h4>`
+          + `<ul class="why"><li>근거 · ${esc(x.ref_title)} <small>(${esc(x.source)}${x.date ? " · " + esc(x.date) : ""})</small></li><li>${esc(x.why)}</li></ul>`
+          + `<div class="stamp"></div><p></p>`;
+        rev.className = "on";
+        await wait(1.6); if (me !== runId) return;
+        const [word, cls] = VERD[x.verdict] || VERD.hold;
+        rev.querySelector(".stamp").textContent = word;
+        rev.querySelector(".stamp").className = "stamp " + cls;
+        rev.querySelector("p").textContent = x.note;
+        pc[x.verdict] = (pc[x.verdict] || 0) + 1;
+        await wait(1.6); if (me !== runId) return;
+        c.classList.remove("lift"); c.classList.add("mini", cls); c.style.height = "24px";
+        c.querySelector("p").textContent = "제안 · " + x.title;
+        $("tr_" + x.lane)?.classList.remove("empty");
+        const s = putIn(id, x.lane);
+        await fly(c, s.x, s.y, W_MINI, 480);
+      }
+      rev.className = "";
+      const left = empty.length - ideas.length;
+      status(sum + ` · 이디스 제안 ${ideas.length}건` + (left > 0 ? ` (근거 없어 비운 칸 ${left})` : ""));
+      show(ideas.length || counts?.pass ? "jump" : "wave");
+    } else {
+      status(sum); show(counts?.pass ? "jump" : "wave");
+    }
     await wait(3.5); if (me !== runId) return;
     show("idle");
     await wait(10); if (me !== runId) return;
     leave();
   }
+  const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
   async function finishScene(me, msg) {
     status(msg); show("wave");
     await wait(6); if (me === runId) leave();
@@ -2180,7 +2242,8 @@ void main() {
     if (ev.event === "done") queue.push(ev);
     if (ev.event === "finish") { finished = ev; if (ev.next) $("cnext").textContent = ev.next; }
     if (ev.event === "fail") { finished = finished || { candidates: [] }; P2.error = P2.error || { message: "수집기가 멈췄어요" }; }
-    if (ev.event === "items") P2.items = ev.items;
+    if (ev.event === "items") { P2.items = ev.items; P2.junk = ev.junk || 0; }
+    if (ev.event === "proposed") P2.proposed = ev;
     if (ev.event === "sorted") P2.sorted = ev.results;
     if (ev.event === "checked") P2.checks[ev.id] = ev.checks;
     if (ev.event === "reviewed") P2.reviewed = ev.results;
@@ -2194,12 +2257,13 @@ void main() {
     sources.forEach((s, i) => setTimeout(() => event({ event: "done", id: s.id, status: "ok", count: 10 + i }), 300 + i * 150));
     const its = [["s1", "GPT-6 단백질 설계 능력 공개"], ["s7", "Siri AI 개발자 전면 개방"], ["s3", "갤럭시 AI 지우개의 비밀"], ["s9", "엔지니어링 팀 소개 페이지"], ["s12", "ChatGPT 구독 요금 ₩29,000"]];
     setTimeout(() => event({ event: "finish", ok: 36, total: 36, candidates: its.map(([s, t]) => ({ source: s, title: t })) }), 6000);
-    setTimeout(() => event({ event: "items", items: its.map(([s, t], i) => ({ id: "c" + i, title: t, source: s, name: "수집처 " + s.slice(1), category: "" })) }), 6500);
+    setTimeout(() => event({ event: "items", items: its.map(([s, t], i) => ({ id: "c" + i, title: t, source: s, name: "수집처 " + s.slice(1), category: "" })), junk: 4 }), 6500);
     const lanes = ["ai_update", "ai_update", "blog", "drop", "impact"];
     setTimeout(() => event({ event: "sorted", results: its.map((_, i) => ({ id: "c" + i, lane: lanes[i], why: "", knowledge: i === 0 ? "단백질 설계 AI란" : null, radio: i < 2 ? "내 폰 비서가 바뀐다" : null })) }), 9000);
     its.forEach((_, i) => setTimeout(() => event({ event: "checked", id: "c" + i, checks: { link: 200, official: i !== 3, dated: i !== 3, fresh: true } }), 9500));
     setTimeout(() => event({ event: "reviewed", results: its.map((_, i) => ({ id: "c" + i, verdict: ["pass", "pass", "hold", "pass", "reject"][i], lane: i === 4 ? "ai_update" : lanes[i], note: "시험 판정 문장", knowledge: i === 0 ? "pass" : null, radio: i < 2 ? (i ? "hold" : "pass") : null })) }), 12000);
     setTimeout(() => event({ event: "distributed", lanes: {}, verdicts: {}, file: "" }), 12100);
+    setTimeout(() => event({ event: "proposed", empty: ["impact"], results: [{ lane: "impact", title: "Claude Code v2.1.332 — 우리 작업실 도구 업데이트", why: "매일 쓰는 도구라 바뀐 점을 봐야 함", ref_title: "v2.1.332", source: "claude-code-releases", date: "2026-12-06", verdict: "pass", note: "공식 릴리스 노트가 근거" }] }), 26000);
   }
   const hook = () => {
     if (!window.eidis) return setTimeout(hook, 200);

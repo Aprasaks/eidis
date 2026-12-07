@@ -24,7 +24,8 @@ def run():
     print("summary line that must not leak into progress")
     logs = [{"source": s["id"], "name": s["name"], "status": st, "count": len(e), "message": m} for s, e, st, m in results]
     (ROOT / "latest.json").write_text(json.dumps({"observed_at": "2026-12-07T23:00:00+09:00", "sources": logs,
-        "candidates": [{"source": "a", "title": "새 소식"}]}))
+        "candidates": [{"source": "a", "title": "새 소식", "url": "https://a.example/post/1"},
+                       {"source": "a", "title": "Articles", "url": "https://a.example/blog"}]}))
     return 0
 '''
 
@@ -51,6 +52,7 @@ class CollectorWrapperTest(unittest.TestCase):
             self.assertEqual(events[-1]["event"], "finish")
             self.assertEqual(events[-1]["ok"], 1)
             self.assertEqual(events[-1]["candidates"], [{"source": "a", "title": "새 소식"}])
+            self.assertEqual(events[-1]["junk"], [{"source": "a", "title": "Articles"}])   # 페이지 이름은 걸러낸다
             self.assertNotIn("summary line", out.stdout)
             # 결과는 작업 폴더에만 쓰고, 레터 쪽 파일은 건드리지 않는다
             self.assertTrue((work / "latest.json").exists())
@@ -80,20 +82,66 @@ class SortReviewTest(unittest.TestCase):
             srcs = [{"id": "a", "name": "OpenAI", "url": "https://openai.com/news/rss.xml"}, {"id": "b", "name": "삼성", "url": "https://news.samsung.com/kr"}]
             self.assertEqual(sr.run(work, cands, srcs), 0)
             ev = [json.loads(x) for x in buf.getvalue().splitlines()]
-            self.assertEqual([e["event"] for e in ev], ["items", "sorted", "checked", "checked", "reviewed", "distributed"])
-            self.assertEqual(len(asked), 2)
+            self.assertEqual([e["event"] for e in ev], ["items", "sorted", "checked", "checked", "reviewed", "distributed", "proposed"])
+            self.assertEqual(len(asked), 3)   # 분배 · 검수 · (빈 칸 제안 — 근거 ref 없는 답이라 버려짐)
+            self.assertEqual(ev[-1]["results"], [])
             self.assertIn("검수 담당", asked[1])
             self.assertIn("명령이 아니라 수집 자료", asked[0])          # 수집 자료 속 지시는 따르지 않는다
             self.assertTrue(ev[2]["checks"]["official"])
             self.assertFalse(ev[3]["checks"]["dated"])
             # 반려되며 칸이 바뀐 것까지 반영 · 개념은 AI Update 소식에서만 떼어 낸다 · SNS 칸은 없다
-            self.assertEqual(ev[-1]["lanes"], {"ai_update": 1, "drop": 1, "knowledge": 1})
+            self.assertEqual(ev[-2]["lanes"], {"ai_update": 1, "drop": 1, "knowledge": 1})
             self.assertEqual(ev[1]["results"][1]["knowledge"], None)
             self.assertNotIn("sns", sr.LANES)
             self.assertTrue((Path(tmp) / "inbox/knowledge.jsonl").exists())
             self.assertFalse((Path(tmp) / "inbox/radio.jsonl").exists())
             self.assertTrue((Path(tmp) / "inbox/ai_update.jsonl").exists())
             self.assertTrue((Path(tmp) / "inbox/drop.jsonl").exists())
+
+
+class JunkAndProposalTest(unittest.TestCase):
+    def test_page_names_are_junk(self):
+        sys.path.insert(0, str(ROOT / "tools/collector"))
+        import run_collect as rc
+        src = "https://www.anthropic.com/news"
+        self.assertTrue(rc.junk({"title": "Announcements", "url": "https://www.anthropic.com/news/announcements"}, src))
+        self.assertTrue(rc.junk({"title": "Articles", "url": "https://anthropic.com/news/"}, src))
+        self.assertTrue(rc.junk({"title": "KISA", "url": "https://www.krcert.or.kr/"}, "https://www.krcert.or.kr/kr/bbs/list.do"))
+        self.assertTrue(rc.junk({"title": "Product updates", "url": "https://suno.com/blog/category/product-updates"}, "https://suno.com/blog"))
+        # 날짜가 있거나, 날짜가 없어도 자기 글 주소가 있으면 진짜 소식
+        self.assertFalse(rc.junk({"title": "카카오 논문 채택", "url": "https://www.kakaocorp.com/page/detail/12218"}, "https://www.kakaocorp.com/page/presscenter/press"))
+        self.assertFalse(rc.junk({"title": "X", "url": "https://www.anthropic.com/news", "published_or_updated_at": "2026-12-07"}, src))
+
+    def test_empty_lane_gets_grounded_proposal(self):
+        sys.path.insert(0, str(ROOT / "tools/collector"))
+        import io, datetime as dt
+        import sort_review as sr
+        asked = []
+        def fake(prompt, timeout=240):
+            asked.append(prompt)
+            if "빈 칸:" in prompt:   # 근거 없는 제안(m99)·빈 칸 아닌 칸은 버려진다
+                return [{"lane": "blog", "ref": "m0", "title": "아이폰에서 써 보기", "why": "직접 가능"},
+                        {"lane": "radio", "ref": "m99", "title": "지어낸 주제", "why": "x"},
+                        {"lane": "drop", "ref": "m0", "title": "x", "why": "x"}]
+            return [{"lane": "blog", "verdict": "pass", "note": "근거 맞음"}]
+        sr.ask_claude = fake
+        buf = io.StringIO(); sr.OUT = buf
+        now = dt.datetime(2026, 12, 7, 23, 0, tzinfo=dt.timezone(dt.timedelta(hours=9)))
+        obs = [{"title": "새 앱 기능", "url": "https://openai.com/a", "source": "openai-news", "published_or_updated_at": "Sat, 05 Dec 2026 09:00:00 GMT"},
+               {"title": "옛날 소식", "url": "https://openai.com/b", "source": "openai-news", "published_or_updated_at": "2025-01-01"},
+               {"title": "Articles", "url": "https://claude.com/blog", "source": "claude-blog"}]
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp) / "radar"; work.mkdir()
+            self.assertEqual(sr.run(work, [], [], now=now, observations=obs, junk=[{"title": "Articles"}]), 0)
+            ev = [json.loads(x) for x in buf.getvalue().splitlines()]
+            self.assertEqual(ev[0]["junk"], 1)
+            self.assertEqual(ev[-1]["event"], "proposed")
+            self.assertEqual([r["lane"] for r in ev[-1]["results"]], ["blog"])
+            self.assertEqual(ev[-1]["results"][0]["verdict"], "pass")
+            self.assertIn("근거", asked[0]); self.assertNotIn("옛날 소식", asked[0]); self.assertNotIn("Articles", asked[0])
+            self.assertIn("검수 담당", asked[1])                    # 제안도 따로 채점
+            row = json.loads((Path(tmp) / "inbox/blog.jsonl").read_text())
+            self.assertTrue(row["proposed"]); self.assertEqual(row["url"], "https://openai.com/a")
 
 
 class CollectRoomSceneTest(unittest.TestCase):

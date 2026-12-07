@@ -12,7 +12,11 @@
   {"event":"checked","id",...,"checks":{"link","official","dated","fresh"}}
   {"event":"reviewed","results":[{"id","verdict","note","lane","knowledge","radio"}...]}
   {"event":"distributed","lanes":{lane:count},"verdicts":{...},"file":...}
+  {"event":"proposed","results":[{"lane","title","why","url","source","verdict","note"}...]}
+     — 빈 칸이면 이디스가 오늘 본 자료(관측 전체)에서 하나 골라 제안한다 (2026-12-07 DECHIVE "칸에 넣을 게 없으면 이디스가 생각해서 하나")
+       제안도 따로 검수한다. 자료에 없는 걸 지어내지 않는다 — 근거 자료(ref)가 없으면 그 칸은 비워 둔다.
 """
+import email.utils
 import concurrent.futures as cf
 import datetime as dt
 import json
@@ -113,6 +117,101 @@ REVIEW_RULES = f"""너는 EIDIS의 검수 담당(형법당)이다. 분배한 쪽
         "knowledge": "pass|hold|reject 또는 null", "radio": "pass|hold|reject 또는 null"}}]"""
 
 
+PROPOSE_LANES = ("ai_update", "knowledge", "radio", "blog", "impact")   # 빈 칸이면 제안 (제외 칸은 빼고)
+
+PROPOSE_RULES = f"""너는 EIDIS다. 오늘 나눈 결과에서 아래 칸이 비었다. 칸마다 하나씩, 네가 생각해서 채울 거리를 제안한다.
+반드시 아래 '자료' 중 하나에 근거한다 (ref에 자료 id). 자료에 없는 사실은 지어내지 않는다. 근거가 마땅치 않으면 그 칸은 빼라.
+
+칸 뜻:
+- ai_update: 일반인이 알면 좋은 AI 소식 한 건. 최근 며칠 안의 것으로.
+- knowledge: 최근 소식 밑에 깔린 기본 개념 하나 (title에 개념 이름, 예: "MoE란"). 자료 속 소식을 근거로.
+- radio: 일반인 청취자에게 이야기할 만한 주제 하나 (title=주제, why=왜 지금 들을 만한지).
+- blog: DECHIVE가 자기 장비·구독({GEAR})으로 직접 해볼 수 있는 것 하나. 못 해 보면 내지 마라.
+- impact: DECHIVE 시스템(Claude Code·Codex·Vercel·Supabase·쓰는 모델 요금 등)에 닿는 소식 하나.
+
+{COMMON}
+형식: [{{"lane": "칸", "ref": "자료 id", "title": "제안 제목 (한국어, 짧게)", "why": "왜 이걸 골랐는지 한 문장"}}]"""
+
+PROPOSE_REVIEW = f"""너는 EIDIS의 검수 담당(형법당)이다. 빈 칸을 채우려고 EIDIS가 낸 제안을, 낸 쪽과 따로 채점한다.
+군령: 근거 자료가 실제로 그 제안을 받쳐 주나 · 칸 뜻에 맞나 · 지어낸 내용이 없나.
+blog 제안은 장비·구독({GEAR})으로 직접 해볼 수 있어야 한다. 가격 이야기면 누가 내는 돈인지 밝혀야 한다.
+판정: pass(통과) / hold(확인 필요) / reject(반려).
+{COMMON}
+형식: [{{"lane": "칸", "verdict": "pass|hold|reject", "note": "근거 한 문장"}}]"""
+
+
+def when(v):
+    v = (v or "").strip()
+    if not v:
+        return None
+    try:
+        d = email.utils.parsedate_to_datetime(v)
+    except (TypeError, ValueError):
+        try:
+            d = dt.datetime.fromisoformat(v.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    return d if d.tzinfo else d.replace(tzinfo=dt.timezone.utc)
+
+
+def materials(observations, now, inbox, days=10, cap=60):
+    """제안 근거 자료: 최근 날짜가 박힌 관측 + 최근 AI Update 수신함 (날짜 없는 페이지 이름은 자료가 못 된다)"""
+    rows, seen = [], set()
+    if (inbox / "ai_update.jsonl").exists():
+        for line in (inbox / "ai_update.jsonl").read_text().splitlines()[-10:]:
+            try:
+                r = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if r.get("title") and r["title"] not in seen:
+                seen.add(r["title"])
+                rows.append({"title": r["title"], "url": r.get("url", ""), "source": r.get("name", r.get("source", "")),
+                             "date": r.get("date", ""), "from": "ai_update 수신함"})
+    dated = []
+    for o in observations:
+        d = when(o.get("published_or_updated_at"))
+        if d and now - dt.timedelta(days=days) <= d <= now + dt.timedelta(days=1) and o.get("title") and o["title"] not in seen:
+            seen.add(o["title"])
+            dated.append((d, {"title": o["title"], "url": o.get("url", ""), "source": o.get("source", ""),
+                              "date": d.date().isoformat(), "category": o.get("category", ""), "note": (o.get("note") or "")[:160]}))
+    dated.sort(key=lambda x: x[0], reverse=True)
+    rows += [r for _, r in dated[:cap]]
+    return [{"id": f"m{i}", **r} for i, r in enumerate(rows)]
+
+
+def propose(empty, observations, now, inbox):
+    mats = materials(observations, now, inbox)
+    if not empty or not mats:
+        return []
+    by = {m["id"]: m for m in mats}
+    try:
+        ideas = ask_claude(PROPOSE_RULES + "\n\n빈 칸: " + ", ".join(empty) + "\n\n자료:\n" + json.dumps(mats, ensure_ascii=False))
+    except Exception as e:
+        say(event="error", stage="propose", message=str(e)[:300])
+        return []
+    picked = {}
+    for x in ideas:   # 빈 칸 하나에 하나, 자료에 근거한 것만
+        if isinstance(x, dict) and x.get("lane") in empty and x.get("lane") not in picked and x.get("ref") in by and (x.get("title") or "").strip():
+            m = by[x["ref"]]
+            picked[x["lane"]] = {"lane": x["lane"], "title": x["title"].strip()[:80], "why": (x.get("why") or "")[:200],
+                                 "ref_title": m["title"], "url": m["url"], "source": m["source"], "date": m.get("date", "")}
+    if not picked:
+        return []
+    try:
+        rv = ask_claude(PROPOSE_REVIEW + "\n\n제안과 근거 자료:\n" + json.dumps(list(picked.values()), ensure_ascii=False))
+        rv = {r.get("lane"): r for r in rv if isinstance(r, dict)}
+    except Exception as e:
+        say(event="error", stage="propose_review", message=str(e)[:300])
+        rv = {}
+    out = []
+    for lane in empty:
+        if lane in picked:
+            r = rv.get(lane, {})
+            v = r.get("verdict") if r.get("verdict") in ("pass", "hold", "reject") else "hold"
+            out.append({**picked[lane], "verdict": v, "note": r.get("note", "검수 답에 빠짐")})
+    return out
+
+
 def host(u):
     try:
         h = up.urlparse(u).hostname or ""
@@ -148,7 +247,7 @@ def check(item, source_url, seen_titles):
     return {"link": st, "official": official, "dated": bool(item.get("date")), "fresh": item["title"] not in seen_titles}
 
 
-def run(work: Path, candidates, sources, now=None):
+def run(work: Path, candidates, sources, now=None, observations=(), junk=()):
     now = now or dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
     src = {s["id"]: s for s in sources}
     items = []
@@ -157,12 +256,14 @@ def run(work: Path, candidates, sources, now=None):
         items.append({"id": f"c{i}", "title": c.get("title", ""), "source": c.get("source", ""), "name": s.get("name", c.get("source", "")),
                       "category": c.get("category", s.get("category", "")), "url": c.get("url", ""),
                       "date": c.get("published_or_updated_at", ""), "note": (c.get("note") or "")[:200]})
-    say(event="items", items=[{k: it[k] for k in ("id", "title", "source", "name", "category", "url")} for it in items])
+    say(event="items", items=[{k: it[k] for k in ("id", "title", "source", "name", "category", "url")} for it in items],
+        junk=len(junk))
+    inbox = work.parent / "inbox"
     if not items:
         say(event="distributed", lanes={}, verdicts={}, file="")
+        offer(work, inbox, now, observations, {})
         return 0
 
-    inbox = work.parent / "inbox"
     seen_titles = set()
     if inbox.exists():
         for f in inbox.glob("*.jsonl"):
@@ -248,7 +349,21 @@ def run(work: Path, candidates, sources, now=None):
             if f.get(k):
                 lanes[k] = lanes.get(k, 0) + 1
     say(event="distributed", lanes=lanes, verdicts=verdicts, file=str(out))
+    offer(work, inbox, now, observations, lanes)
     return 0
+
+
+def offer(work, inbox, now, observations, lanes):
+    """빈 칸이면 이디스가 하나 제안 → 따로 검수 → 수신함에 '이디스 제안'으로 넣는다 (게시 없음)"""
+    empty = [k for k in PROPOSE_LANES if not lanes.get(k)]
+    ideas = propose(empty, observations, now, inbox) if empty else []
+    stamp = now.isoformat(timespec="seconds")
+    if ideas:
+        inbox.mkdir(parents=True, exist_ok=True)
+        for x in ideas:
+            with open(inbox / f"{x['lane']}.jsonl", "a", encoding="utf-8") as fh:
+                fh.write(json.dumps({**x, "proposed": True, "by": "EIDIS", "at": stamp}, ensure_ascii=False) + "\n")
+    say(event="proposed", empty=empty, results=ideas)
 
 
 if __name__ == "__main__":

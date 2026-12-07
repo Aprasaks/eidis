@@ -23,6 +23,25 @@ WORK = Path(arg("--work", os.path.expanduser("~/.jarvis-lab/collector/radar")))
 
 OUT = sys.stdout                                          # 진행 줄은 언제나 원래 표준 출력으로
 
+LISTING = {"announcements", "news", "blog", "changelog", "articles", "overview", "updates", "product-updates", "press",
+           "newsroom", "release-notes", "engineering", "category", "categories", "docs", ""}
+
+
+def junk(c, source_url):
+    """소식이 아니라 페이지 이름·메뉴인 후보 (2026-12-07 DECHIVE "쓰레기라면 걸러야지").
+    날짜가 없고, 링크가 수집 페이지 자체·사이트 첫 화면·목록 페이지면 쓰레기다.
+    (날짜가 없어도 자기 글 주소가 따로 있는 진짜 소식 — 예: 카카오 보도자료 — 은 남는다)"""
+    if (c.get("published_or_updated_at") or "").strip():
+        return False
+    norm = lambda u: (u or "").split("#")[0].split("?")[0].rstrip("/").replace("://www.", "://")
+    url = norm(c.get("url"))
+    if not url or url == norm(source_url):
+        return True
+    path = url.split("://", 1)[-1].partition("/")[2]
+    segs = [x for x in path.lower().split("/") if x]
+    return not segs or "category" in segs or segs[-1] in LISTING
+
+
 def say(**kw):
     print(json.dumps(kw, ensure_ascii=False), file=OUT, flush=True)
 
@@ -66,9 +85,16 @@ def main():
         sys.stdout = real
     latest = json.loads((WORK / "latest.json").read_text())
     logs = latest.get("sources", [])
+    src_url = {s["id"]: s.get("url", "") for s in sources}
+    keep, trash = [], []
+    for c in latest.get("candidates", []):
+        (trash if junk(c, src_url.get(c.get("source"), "")) else keep).append(c)
     say(event="finish", ok=sum(x["status"] in ("ok", "partial") for x in logs), total=len(logs),
-        candidates=[{"source": c.get("source"), "title": c.get("title")} for c in latest.get("candidates", [])],
+        candidates=[{"source": c.get("source"), "title": c.get("title")} for c in keep],
+        junk=[{"source": c.get("source"), "title": c.get("title")} for c in trash],
         seconds=round(time.time() - t0, 1), observed_at=latest.get("observed_at"))
+    runs = sorted((WORK / "runs").glob("*/*.json"), key=lambda f: f.stat().st_mtime)
+    observations = json.loads(runs[-1].read_text()).get("observations", []) if runs else []
     if "--no-sort" in sys.argv:
         return code
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -76,7 +102,7 @@ def main():
     sort_review.OUT = OUT
     sys.stdout = sys.stderr
     try:
-        return sort_review.run(WORK, latest.get("candidates", []), sources) or code
+        return sort_review.run(WORK, keep, sources, observations=observations, junk=trash) or code
     finally:
         sys.stdout = real
 
