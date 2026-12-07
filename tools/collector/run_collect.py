@@ -8,7 +8,9 @@ LETTER 저장소(레터 전용 복사본)의 collect.py·sources.json은 고치�
   {"event":"start","id":...}
   {"event":"done","id":...,"status":"ok","count":40,"ms":812}
   {"event":"finish","ok":36,"total":36,"candidates":[{"source","title"}...],"seconds":41.2,"observed_at":...}
-사용: python3 run_collect.py [--letter DIR] [--work DIR]
+이어서 sort_review.py로 거르기 → 분배 → 검수까지 같은 줄로 알린다 (--no-sort면 수집만).
+사용: python3 run_collect.py [--letter DIR] [--work DIR] [--no-sort] [--forget N]
+  --forget N: 시험용. 지난 기록에서 수집처 N곳의 항목 하나씩을 잊어서 새 후보처럼 다시 나오게 한다.
 """
 import importlib.util, json, os, shutil, sys, time
 from pathlib import Path
@@ -32,6 +34,16 @@ def main():
     if not seen.exists() and (LETTER / "state" / "seen.json").exists():   # 처음 한 번만: 이미 본 항목 기준을 이어받는다
         seen.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(LETTER / "state" / "seen.json", seen)
+    forget = int(arg("--forget", "0"))
+    if forget and seen.exists():
+        state = json.loads(seen.read_text())
+        ids = [s["id"] for s in json.loads((WORK / "sources.json").read_text())]
+        picked = ids[::max(1, len(ids) // forget)][:forget]
+        for sid in picked:
+            key = next((k for k in state if k.startswith(sid + "|")), None)
+            if key:
+                del state[key]
+        seen.write_text(json.dumps(state, ensure_ascii=False))
     spec = importlib.util.spec_from_file_location("eidis_radar_collect", WORK / "collect.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -57,7 +69,16 @@ def main():
     say(event="finish", ok=sum(x["status"] in ("ok", "partial") for x in logs), total=len(logs),
         candidates=[{"source": c.get("source"), "title": c.get("title")} for c in latest.get("candidates", [])],
         seconds=round(time.time() - t0, 1), observed_at=latest.get("observed_at"))
-    return code
+    if "--no-sort" in sys.argv:
+        return code
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import sort_review
+    sort_review.OUT = OUT
+    sys.stdout = sys.stderr
+    try:
+        return sort_review.run(WORK, latest.get("candidates", []), sources) or code
+    finally:
+        sys.stdout = real
 
 if __name__ == "__main__":
     sys.exit(main())

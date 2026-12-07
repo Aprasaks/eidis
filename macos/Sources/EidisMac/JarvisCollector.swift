@@ -3,7 +3,7 @@ import Foundation
 /// 2026-12-07 DECHIVE: 수집실 — "여기서 맥에서 직접 돌아가는 걸 다 보여줄거야".
 /// LETTER 레이더 수집기(36곳)를 이 Mac에서 직접 돌리고, 한 곳 끝날 때마다 방 장면(eidis.collect.event)에 넘긴다.
 /// 방은 그 줄을 받아 E가 수집실로 걸어 들어가 한 곳씩 확인하는 모습을 보여준다.
-///  - 실행: Resources/run_collect.py (원본 tools/collector/run_collect.py)
+///  - 실행: Resources/run_collect.py → 이어서 sort_review.py (거르기·분배·검수, claude -p 두 번: 분배와 채점을 따로)
 ///  - 수집 결과: ~/.jarvis-lab/collector/radar (레터 복사본은 읽기만 — GitHub 수집과 파일이 부딪히지 않게)
 ///  - 기록: ~/.jarvis-lab/collector/last-run.json
 ///  - 부르기: 말 "수집 시작" · jarvis-mac://collect
@@ -36,7 +36,7 @@ final class JarvisCollector {
 
     /// 수집을 시작한다. 이미 돌고 있으면 false.
     @discardableResult
-    func start(reason: String) -> Bool {
+    func start(reason: String, forget: Int = 0) -> Bool {
         guard !running, let script else {
             if script == nil { NSLog("EIDIS collector: run_collect.py not found") }
             return false
@@ -45,7 +45,8 @@ final class JarvisCollector {
         NSLog("EIDIS collector: start (%@)", reason)
         let p = Process()
         p.executableURL = URL(fileURLWithPath: python)
-        p.arguments = ["-u", script.path]
+        // forget: 시험용 — 지난 기록에서 몇 곳의 항목을 잊어 새 후보처럼 다시 나오게 한다 (jarvis-mac://collect?forget=8)
+        p.arguments = ["-u", script.path] + (forget > 0 ? ["--forget", String(forget)] : [])
         var env = ProcessInfo.processInfo.environment
         env["PYTHONIOENCODING"] = "utf-8"
         env.removeValue(forKey: "GITHUB_TOKEN")

@@ -220,7 +220,9 @@ final class JarvisAppLifecycle: NSObject, NSApplicationDelegate {
         }
         // 2026-12-07 수집실: jarvis-mac://collect — 이 Mac에서 수집기를 돌리고 방에서 수집실로 들어간다
         for url in urls where url.scheme == "jarvis-mac" && url.host == "collect" {
-            fullscreen.startCollection(reason: "url")
+            let forget = Int(URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "forget" })?.value ?? "") ?? 0
+            fullscreen.startCollection(reason: "url", forget: min(max(forget, 0), 36))
         }
         // 위키 야간 작업 시험 실행: jarvis-mac://wiki-dry-run?topic=… (test- 초안 · 승인·발행 불가)
         for url in urls where url.scheme == "jarvis-mac" && url.host == "wiki-dry-run" {

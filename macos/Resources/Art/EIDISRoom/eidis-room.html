@@ -547,7 +547,7 @@
   #cview { position: absolute; inset: 0; transform-origin: 0 0; }
   #cview img { position: absolute; inset: 0; width: 100%; height: 100%; }
   #cwall { position: absolute; inset: 0; mix-blend-mode: screen; }
-  .cpane { position: absolute; top: 166px; height: 378px; box-sizing: border-box; padding: 8px 9px; color: rgba(225, 240, 255, .92); text-align: center; }
+  .cpane { position: absolute; top: 194px; height: 350px; box-sizing: border-box; padding: 8px 9px; color: rgba(225, 240, 255, .92); text-align: center; }
   .cpane h3 { margin: 0 0 7px; font-size: 12.5px; font-weight: 600; letter-spacing: .5px; color: rgba(190, 225, 255, .85);
               text-shadow: 0 0 6px rgba(120, 190, 255, .7); border-bottom: 1px solid rgba(150, 205, 255, .25); padding-bottom: 5px; white-space: nowrap; }
   .cpane .lbl { font-size: 11px; color: rgba(190, 225, 255, .75); margin-top: 10px; letter-spacing: .5px; }
@@ -555,7 +555,8 @@
   .cpane .mid { font-size: 13px; color: rgba(230, 242, 255, .9); font-variant-numeric: tabular-nums; }
   .cpane .bar { height: 3px; margin: 8px 6px 0; background: rgba(150, 200, 255, .15); border-radius: 2px; overflow: hidden; }
   .cpane .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #8fe0ff, #ffcf7a); transition: width .3s; }
-  #cnewList { margin-top: 8px; text-align: left; font-size: 10.5px; line-height: 1.35; }
+  #cnewList { margin-top: 8px; text-align: left; font-size: 10.5px; line-height: 1.35; max-height: 236px; overflow: hidden; }
+  #cnewList div { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   #cnewList div { opacity: 0; transform: translateY(6px); transition: opacity .5s, transform .5s; margin-bottom: 6px; color: #ffe6c8; }
   #cnewList div.on { opacity: 1; transform: none; }
   #cnewBig.pop { animation: cpop .6s; }
@@ -588,6 +589,45 @@
   #csh { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(40, 25, 10, .35), rgba(40, 25, 10, 0)); }
   #cbloom { position: absolute; border-radius: 50%; opacity: 0; mix-blend-mode: screen;
             background: radial-gradient(closest-side, rgba(170, 225, 255, .9), rgba(120, 200, 255, .25) 55%, rgba(120, 200, 255, 0)); }
+  /* 2단계: 화면 앞 카드 · 칸별 쟁반 · 검수 창 */
+  #cfront, #ctrays { position: absolute; inset: 0; }
+  .fcard { position: absolute; box-sizing: border-box; padding: 9px 11px; border-radius: 10px; background: rgba(20, 30, 50, .58);
+           -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border: 1px solid rgba(170, 215, 255, .5); color: #eef6ff; overflow: hidden;
+           box-shadow: 0 8px 24px rgba(0, 0, 0, .35), 0 0 18px rgba(110, 190, 255, .3); animation: ffloat 3.2s ease-in-out infinite alternate;
+           transition: border-color .3s, box-shadow .3s, background .3s, opacity .3s; }
+  .fcard i { display: block; font-style: normal; font-size: 10.5px; color: rgba(170, 215, 255, .85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fcard p { margin: 4px 0 0; font-size: 13px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .fcard em { display: none; }
+  @keyframes ffloat { from { translate: 0 -3px; } to { translate: 0 3px; } }
+  .fcard.mini { animation: none; padding: 4px 8px; border-radius: 6px; }
+  .fcard.mini i { display: none; }
+  .fcard.mini p { font-size: 11px; margin: 0; display: block; white-space: nowrap; text-overflow: ellipsis; }
+  .fcard.lift { box-shadow: 0 0 0 2px #8fe0ff, 0 0 24px #8fe0ff; background: rgba(60, 110, 170, .6); }
+  .fcard.pass { border-color: rgba(140, 230, 170, .95); box-shadow: 0 0 12px rgba(120, 220, 150, .55); }
+  .fcard.hold { border-color: rgba(255, 207, 122, .95); box-shadow: 0 0 12px rgba(255, 190, 100, .55); }
+  .fcard.reject { border-color: rgba(255, 120, 120, .95); opacity: .7; }
+  .tray { position: absolute; width: 174px; height: 150px; box-sizing: border-box; border-radius: 12px;
+          background: linear-gradient(180deg, rgba(150, 200, 255, .18), rgba(150, 200, 255, .05)); border: 1px solid rgba(170, 215, 255, .45);
+          box-shadow: 0 10px 30px rgba(0, 0, 0, .25), inset 0 0 18px rgba(150, 210, 255, .12); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .tray b { position: absolute; left: 10px; top: 7px; font-size: 12.5px; color: #eaf5ff; font-weight: 600; text-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
+  .tray span { position: absolute; right: 10px; top: 6px; font-size: 13px; color: #ffcf7a; font-variant-numeric: tabular-nums; }
+  .tray.drop { background: rgba(255, 255, 255, .06); border-color: rgba(200, 200, 210, .35); }
+  #cstat { position: absolute; left: 70px; width: 1297px; top: 598px; text-align: center; font-size: 18px; color: #f2f8ff; letter-spacing: .5px;
+           text-shadow: 0 0 10px rgba(120, 190, 255, .9), 0 1px 3px rgba(0, 0, 0, .7); }
+  #crev { position: absolute; left: 566px; top: 186px; width: 540px; box-sizing: border-box; padding: 20px 26px; border-radius: 16px; background: rgba(14, 22, 40, .8);
+          -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid rgba(170, 215, 255, .55); color: #eef6ff;
+          box-shadow: 0 20px 50px rgba(0, 0, 0, .45), 0 0 30px rgba(110, 190, 255, .3); opacity: 0; transform: scale(.92); transition: opacity .3s, transform .3s; }
+  #crev.on { opacity: 1; transform: none; }
+  #crev i { font-style: normal; font-size: 12px; color: rgba(170, 215, 255, .9); }
+  #crev h4 { margin: 6px 0 12px; font-size: 21px; line-height: 1.35; font-weight: 600; }
+  #crev ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; font-size: 14px; }
+  #crev li.y { color: #bff0cf; } #crev li.n { color: #ffb3a8; }
+  #crev .stamp { margin-top: 14px; display: inline-block; font-size: 22px; font-weight: 800; padding: 4px 14px; border-radius: 8px; border: 3px solid transparent; transform: rotate(-4deg); opacity: 0; }
+  #crev .stamp.pass { color: #8ff0b0; border-color: #8ff0b0; opacity: 1; animation: cstamp .35s; }
+  #crev .stamp.hold { color: #ffcf7a; border-color: #ffcf7a; opacity: 1; animation: cstamp .35s; }
+  #crev .stamp.reject { color: #ff8f8f; border-color: #ff8f8f; opacity: 1; animation: cstamp .35s; }
+  @keyframes cstamp { from { transform: rotate(-4deg) scale(1.8); opacity: 0; } }
+  #crev p { margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: rgba(235, 242, 255, .9); }
 </style>
 <canvas id="c"></canvas>
 <div id="stage"><div id="ebot"><div class="esh"></div></div><div id="monglow"></div><div id="board"></div><div id="focus" hidden></div></div>
@@ -602,7 +642,9 @@
     <div class="cpane" style="left:1266px;width:104px"><h3>새 후보</h3><div class="big" id="cnewBig">0</div><div id="cnewList"></div></div>
     <div id="cdeck"></div><div id="cdots"></div>
   </div>
+  <div id="ctrays"></div><div id="cfront"></div><div id="cstat"></div>
   <div id="csh"></div><div id="cbloom"></div><div id="cbot"></div>
+  <div id="crev"></div>
 </div></div></div>
 <div id="dash" hidden></div>
 <div id="voice" data-s="idle"><div class="said"></div><canvas id="wave" width="1240" height="128"></canvas><div class="who"></div></div>
@@ -1825,7 +1867,7 @@ void main() {
   setInterval(() => { if (coll.classList.contains("in")) light(); }, 30000);
 
   // ── 수집실의 E ──
-  const CLIPS = ["idle", "walk", "walkL", "typeSide", "jump", "wave"];
+  const CLIPS = ["idle", "walk", "walkL", "typeSide", "jump", "wave", "grumble"];
   const ANCHOR = { typeSide: [.636, .842] };                 // 책상이 들어가게 자른 클립은 발밑 자리가 다르다
   const hevc = document.createElement("video").canPlayType('video/mp4; codecs="hvc1"') !== "";
   const V = {};
@@ -1926,20 +1968,139 @@ void main() {
     try {
       while (me === runId && state === "work") {
         if (queue.length) { await card(queue.shift(), me); continue; }
-        if (finished) { await ending(me); break; }
+        if (finished) { await phase2(me); break; }
         await wait(.1);
       }
     } finally { showing = false; }
   }
-  async function ending(me) {
+  // ── 2단계: 거르기 → 분배 → 검수 (2026-12-07 DECHIVE "카드를 다 확인했으면 이제 그걸 걸러야지") ──
+  // 새 후보를 화면 앞에 카드로 싹 펼치고 → 칸(프로젝트)별 쟁반으로 날려 보내고 → 한 장씩 검수 도장을 찍는다
+  const LANE = { ai_update: "AI Update", knowledge: "Knowledge", blog: "블로그 재료", sns: "스레드·인스타", youtube: "유튜브·라디오", impact: "우리 쪽 영향", drop: "제외" };
+  const LKEYS = Object.keys(LANE);
+  const VERD = { pass: ["통과", "pass"], hold: ["확인 필요", "hold"], reject: ["반려", "reject"] };
+  let P2 = {};
+  const until = async (f, me, limit = 600) => { for (let i = 0; i < limit * 10; i++) { if (me !== runId) return false; if (f()) return true; await wait(.1); } return false; };
+  const status = (t) => { $("cstat").textContent = t; };
+  const TRAY = (i) => ({ x: 70 + i * 187, y: 636 });
+  function trays() {
+    const L = $("ctrays"); L.innerHTML = "";
+    LKEYS.forEach((k, i) => {
+      const t = document.createElement("div"); t.className = "tray" + (k === "drop" ? " drop" : ""); t.id = "tr_" + k;
+      Object.assign(t.style, { left: TRAY(i).x + "px", top: TRAY(i).y + "px" });
+      t.innerHTML = `<b>${LANE[k]}</b><span>0</span>`;
+      L.appendChild(t);
+      t.animate([{ opacity: 0, transform: "translateY(30px)" }, { opacity: 1, transform: "none" }], { duration: 500, delay: i * 70, easing: "ease-out", fill: "backwards" });
+    });
+  }
+  const inTray = {};   // 칸 → [카드 id]
+  function slot(lane, k) { const i = LKEYS.indexOf(lane), t = TRAY(i); return { x: t.x + 8, y: t.y + 30 + Math.min(k, 3) * 27 + Math.max(0, k - 3) * 3 }; }
+  function fly(el, x, y, w, ms = 450) {
+    const r = { x: parseFloat(el.style.left), y: parseFloat(el.style.top), w: parseFloat(el.style.width) };
+    el.animate([{ left: r.x + "px", top: r.y + "px", width: r.w + "px" }, { left: x + "px", top: y + "px", width: w + "px" }],
+               { duration: ms, easing: "cubic-bezier(.5,0,.2,1)" });
+    Object.assign(el.style, { left: x + "px", top: y + "px", width: w + "px" });
+    return wait(ms / 1000);
+  }
+  function putIn(id, lane) {
+    for (const k of LKEYS) inTray[k] = (inTray[k] || []).filter((x) => x !== id);
+    (inTray[lane] = inTray[lane] || []).push(id);
+    for (const k of LKEYS) { const c = $("tr_" + k)?.querySelector("span"); if (c) c.textContent = (inTray[k] || []).length; }
+    return slot(lane, inTray[lane].length - 1);
+  }
+  async function phase2(me) {
     if (prevCard) move(prevCard, "center", "left", 1, .28, 320);
     const d = new Date(); $("clast").textContent = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-    await wait(1.5); if (me !== runId) return;
-    await bloom(); show(newN ? "jump" : "wave");
+    status("거를 거리 모으는 중…");
+    await wait(.8); if (me !== runId) return;
+    // 유리벽 카드는 접는다
+    [...$("cdeck").children].forEach((c) => c.animate([{ opacity: getComputedStyle(c).opacity }, { opacity: 0 }], { duration: 500, fill: "forwards" }));
+    await bloom(); show("idle");
+    if (!await until(() => P2.items || P2.error, me, 60)) return finishScene(me, "수집 결과를 못 받았어요");
+    if (P2.error && !P2.items) return finishScene(me, "거르기 실패");
+    const items = P2.items;
+    if (!items.length) { status("새 후보 없음 — 거를 것 없음"); show("wave"); await wait(3); return finishScene(me, "오늘은 새 소식 없음"); }
+    await walkTo(1505, 870, 120); if (me !== runId) return;
+    show("wave");
+    // 1) 화면 앞에 싹 펼치기
+    status(`새 후보 ${items.length}건 펼치는 중`);
+    const F = $("cfront"); F.innerHTML = "";
+    const n = items.length, cols = Math.min(6, Math.max(2, Math.ceil(Math.sqrt(n * 1.7)))), rows = Math.ceil(n / cols);
+    const cw = Math.min(190, 1000 / cols - 12), ch = Math.min(100, 360 / rows - 10);
+    const x0 = 836 - (cols * (cw + 12) - 12) / 2, y0 = 380 - (rows * (ch + 10) - 10) / 2;
+    items.forEach((it, i) => {
+      const c = document.createElement("div"); c.className = "fcard"; c.id = "fc_" + it.id;
+      c.innerHTML = `<i>${it.name}</i><p>${it.title}</p><em></em>`;
+      const x = x0 + (i % cols) * (cw + 12), y = y0 + Math.floor(i / cols) * (ch + 10);
+      Object.assign(c.style, { left: x + "px", top: y + "px", width: cw + "px", height: ch + "px", animationDelay: (i * .17 % 2) + "s" });
+      F.appendChild(c);
+      c.animate([{ opacity: 0, transform: "translate(" + (836 - x - cw / 2) + "px," + (330 - y) + "px) scale(.3)" }, { opacity: 1, transform: "none" }],
+                { duration: 600, delay: i * 70, easing: "cubic-bezier(.2,.8,.3,1)", fill: "backwards" });
+    });
+    await wait(.8 + n * .07); if (me !== runId) return;
+    show("idle");
+    trays();
+    status("분배 중… (군사)");
+    let think = setInterval(() => { if (clip === "idle") show("grumble"); else if (clip === "grumble") show("idle"); }, 4000);
+    const ok = await until(() => P2.sorted || P2.error, me, 300);
+    clearInterval(think); if (!ok || me !== runId) return finishScene(me, "분배 시간 초과");
+    if (!P2.sorted) return finishScene(me, "분배 실패 — " + (P2.error?.message || ""));
+    // 2) 칸별 쟁반으로 날려 보내기
+    show("jump");
+    status("칸별로 나누는 중");
+    for (const r of P2.sorted) {
+      if (me !== runId) return;
+      const c = $("fc_" + r.id); if (!c) continue;
+      c.classList.add("mini"); c.style.height = "24px";
+      const s = putIn(r.id, r.lane);
+      c.querySelector("em").textContent = "";
+      await fly(c, s.x, s.y, 158, 420);
+      await wait(.08);
+    }
+    show("idle");
+    status("검수 중… (형법당)");
+    think = setInterval(() => { if (clip === "idle") show("grumble"); else if (clip === "grumble") show("idle"); }, 4000);
+    const ok2 = await until(() => P2.reviewed || P2.error, me, 300);
+    clearInterval(think); if (!ok2 || me !== runId) return finishScene(me, "검수 시간 초과");
+    if (!P2.reviewed) return finishScene(me, "검수 실패 — " + (P2.error?.message || ""));
+    show("idle");
+    // 3) 한 장씩 들어 올려 검수 도장
+    const rev = $("crev"), per = items.length > 15 ? 1.3 : 2.4;
+    const counts = { pass: 0, hold: 0, reject: 0 };
+    for (const r of P2.reviewed) {
+      if (me !== runId) return;
+      const it = items.find((x) => x.id === r.id), c = $("fc_" + r.id), ch = P2.checks[r.id] || {}, from = (P2.sorted.find((x) => x.id === r.id) || {}).lane;
+      if (!it || !c) continue;
+      c.classList.add("lift");
+      const row = (ok, t) => `<li class="${ok ? "y" : "n"}">${ok ? "✓" : "✕"} ${t}</li>`;
+      rev.innerHTML = `<i>${it.name} · ${LANE[from] || from}</i><h4>${it.title}</h4><ul>`
+        + row(ch.link >= 200 && ch.link < 400, `링크 열림 ${ch.link || "-"}`) + row(ch.official, "공식 출처 도메인")
+        + row(ch.dated, "날짜 있음") + row(ch.fresh !== false, "처음 나누는 소식") + `</ul><div class="stamp"></div><p></p>`;
+      rev.className = "on";
+      await wait(per * .5); if (me !== runId) return;
+      const [word, cls] = VERD[r.verdict] || VERD.hold;
+      rev.querySelector(".stamp").textContent = word + (r.lane !== from ? ` → ${LANE[r.lane]}` : "");
+      rev.querySelector(".stamp").className = "stamp " + cls;
+      rev.querySelector("p").textContent = r.note;
+      counts[r.verdict] = (counts[r.verdict] || 0) + 1;
+      if (r.verdict === "reject") show("grumble");
+      await wait(per * .5); if (me !== runId) return;
+      c.classList.remove("lift"); c.classList.add(cls);
+      if (r.lane !== from) { const s = putIn(r.id, r.lane); await fly(c, s.x, s.y, 158, 420); }
+      if (clip !== "idle") show("idle");
+      status(`검수 ${counts.pass + counts.hold + counts.reject} / ${items.length}`);
+    }
+    rev.className = "";
+    status(`통과 ${counts.pass} · 확인 필요 ${counts.hold} · 반려 ${counts.reject}`);
+    await until(() => P2.distributed, me, 20);
+    show(counts.pass ? "jump" : "wave");
     await wait(3.5); if (me !== runId) return;
     show("idle");
-    await wait(8); if (me !== runId) return;
+    await wait(10); if (me !== runId) return;
     leave();
+  }
+  async function finishScene(me, msg) {
+    status(msg); show("wave");
+    await wait(6); if (me === runId) leave();
   }
 
   // ── 방 ↔ 수집실 ──
@@ -1977,6 +2138,8 @@ void main() {
     const me = ++runId; state = "work";
     resetWall(ev.sources || []);
     $("cnext").textContent = ev.next || "—";
+    P2 = { checks: {} }; for (const k of Object.keys(inTray)) delete inTray[k];
+    $("cfront").innerHTML = ""; $("ctrays").innerHTML = ""; $("crev").className = ""; status("");
     await enter(me);
     if (me === runId) drain(me);
   }
@@ -1987,14 +2150,27 @@ void main() {
     if (state !== "work") return;
     if (ev.event === "done") queue.push(ev);
     if (ev.event === "finish") { finished = ev; if (ev.next) $("cnext").textContent = ev.next; }
-    if (ev.event === "fail") { finished = { candidates: [] }; }
+    if (ev.event === "fail") { finished = finished || { candidates: [] }; P2.error = P2.error || { message: "수집기가 멈췄어요" }; }
+    if (ev.event === "items") P2.items = ev.items;
+    if (ev.event === "sorted") P2.sorted = ev.results;
+    if (ev.event === "checked") P2.checks[ev.id] = ev.checks;
+    if (ev.event === "reviewed") P2.reviewed = ev.results;
+    if (ev.event === "distributed") P2.distributed = ev;
+    if (ev.event === "error") P2.error = ev;
   }
   function demo() {
     const cats = ["일반인 AI 소식", "우리 쪽 영향", "배우기", "일반인 요금", "한국·내 기기"], sources = [];
     for (let i = 0; i < 36; i++) sources.push({ id: "s" + i, name: "수집처 " + (i + 1), category: cats[i % 5], kind: "feed" });
     event({ event: "begin", total: 36, sources, next: "00:00" });
     sources.forEach((s, i) => setTimeout(() => event({ event: "done", id: s.id, status: "ok", count: 10 + i }), 300 + i * 150));
-    setTimeout(() => event({ event: "finish", ok: 36, total: 36, candidates: [{ source: "s7", title: "시험 후보: 새 소식" }] }), 6000);
+    const its = [["s1", "GPT-6 단백질 설계 능력 공개"], ["s7", "Siri AI 개발자 전면 개방"], ["s3", "갤럭시 AI 지우개의 비밀"], ["s9", "엔지니어링 팀 소개 페이지"], ["s12", "ChatGPT 구독 요금 ₩29,000"]];
+    setTimeout(() => event({ event: "finish", ok: 36, total: 36, candidates: its.map(([s, t]) => ({ source: s, title: t })) }), 6000);
+    setTimeout(() => event({ event: "items", items: its.map(([s, t], i) => ({ id: "c" + i, title: t, source: s, name: "수집처 " + s.slice(1), category: "" })) }), 6500);
+    const lanes = ["ai_update", "ai_update", "knowledge", "drop", "impact"];
+    setTimeout(() => event({ event: "sorted", results: its.map((_, i) => ({ id: "c" + i, lane: lanes[i], why: "" })) }), 9000);
+    its.forEach((_, i) => setTimeout(() => event({ event: "checked", id: "c" + i, checks: { link: 200, official: i !== 3, dated: i !== 3, fresh: true } }), 9500));
+    setTimeout(() => event({ event: "reviewed", results: its.map((_, i) => ({ id: "c" + i, verdict: ["pass", "pass", "hold", "pass", "reject"][i], lane: i === 4 ? "ai_update" : lanes[i], note: "시험 판정 문장" })) }), 12000);
+    setTimeout(() => event({ event: "distributed", lanes: {}, verdicts: {}, file: "" }), 12100);
   }
   const hook = () => {
     if (!window.eidis) return setTimeout(hook, 200);
