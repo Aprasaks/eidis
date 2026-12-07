@@ -34,6 +34,11 @@ extension JarvisProjectBoard {
         var errors: [String] = []
         var raw: [String: Any] = [:]      // 스냅샷 원본 (상세 대시보드 재료)
         var root: URL? = nil
+        // 2026-12-07 실시간: live.json(Data API, 화면이 떠 있는 동안 1분마다)에서 덮어쓴 값
+        var liveAt: Date? = nil
+        var todayViews: Int? = nil        // KST 00시 기준점부터 늘어난 조회수 (모든 영상 합)
+        var todaySubs: Int? = nil
+        var baselineAt: Date? = nil
 
         /// 최근 롱폼 8편의 30초 유지율 평균
         var longAt30: (value: Double, count: Int)? {
@@ -108,7 +113,31 @@ extension JarvisProjectBoard {
         // 수집기 오류 키 → 화면에 쓸 말 (댓글은 force-ssl 권한이 생기기 전까지 못 읽는다)
         let errorNames = ["comments": "댓글(권한 필요)", "lifetime": "영상별 분석", "detail": "28일 상세", "retention": "이탈 그래프"]
         y.errors = ((snap["errors"] as? [String: Any]) ?? [:]).keys.sorted().map { errorNames[$0] ?? $0 }
+        applyLive(&y, root: root, now: now)
         return y
+    }
+
+    /// live.json이 15분 안의 것이면 구독자·영상별 조회수를 지금 숫자로 바꾸고 '오늘' 숫자를 붙인다.
+    nonisolated static func applyLive(_ y: inout YouTubeFacts, root: URL, now: Date = Date()) {
+        guard let live = ytJSON(root.appendingPathComponent("live.json")),
+              let atText = live["at"] as? String, let at = ytISO(atText),
+              now.timeIntervalSince(at) < 15 * 60 else { return }
+        y.liveAt = at
+        if let subs = ytNumber(live["subscribers"]) { y.subscribers = Int(subs) }
+        let views = live["videos"] as? [String: Any] ?? [:]
+        y.videos = y.videos.map { v in
+            guard let n = ytNumber(views[v.id]) else { return v }
+            return YouTubeVideo(id: v.id, title: v.title, published: v.published, short: v.short,
+                                views: Int(n), at30: v.at30, avgPercent: v.avgPercent)
+        }
+        y.todayViews = ytNumber(live["today_views"]).map { Int($0) }
+        y.todaySubs = ytNumber(live["today_subscribers"]).map { Int($0) }
+        y.baselineAt = (live["baseline_at"] as? String).flatMap(ytISO)
+    }
+
+    nonisolated private static func ytISO(_ s: String) -> Date? {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f.date(from: s) ?? ISO8601DateFormatter().date(from: s)
     }
 
     nonisolated static func ytCount(_ n: Int?) -> String {
@@ -308,16 +337,29 @@ extension JarvisProjectBoard {
                 return [age + " " + sex, ytNumber(r["viewerPercentage"]) ?? 0]
             }
         return [
-            "kind": "youtube", "title": "DECHIVE YOUTUBE", "when": t.string(from: Date()),
-            "kpis": [["구독자", ytCount(y.subscribers), y.net28.map { "28일 " + ytSigned($0) } ?? "", (y.net28 ?? 0) > 0 ? "up" : ""],
-                     ["28일 조회수", ytCount(y.views28), "쇼츠 \(ytCount(y.shortsViews))", ""],
-                     ["시청 시간", "\(Int((minutes / 60).rounded()))시간", "28일", ""],
-                     ["롱폼 30초", at30.map { "\(Int(($0.value * 100).rounded()))%" } ?? "–", "까지 남음",
-                      (at30?.value ?? 1) < 0.6 ? "down" : "up"]],
+            "kind": "youtube", "title": "DECHIVE YOUTUBE",
+            "when": y.liveAt.map { "실시간 " + t.string(from: $0) } ?? t.string(from: Date()),
+            "kpis": ytKPIs(y, minutes: minutes, at30: at30),
             "daily": daily, "traffic": traffic, "videos": videos, "retention": retention,
             "countries": countries, "audience": audience, "collected": y.date,
             "errors": y.errors,
         ]
+    }
+
+    /// 상세 맨 위 숫자 칸. 실시간(live.json)이 있으면 '오늘 조회수' 칸이 하나 더 붙는다.
+    nonisolated static func ytKPIs(_ y: YouTubeFacts, minutes: Double, at30: (value: Double, count: Int)?) -> [[String]] {
+        let subsSub: [String] = [y.todaySubs.map { "오늘 " + ytSigned($0) }, y.net28.map { "28일 " + ytSigned($0) }].compactMap { $0 }
+        var out: [[String]] = [["구독자", ytCount(y.subscribers), subsSub.joined(separator: " · "), (y.net28 ?? 0) > 0 ? "up" : ""]]
+        if let n = y.todayViews {
+            let h = DateFormatter(); h.timeZone = TimeZone(identifier: "Asia/Seoul"); h.dateFormat = "HH:mm"
+            let from = y.baselineAt.map { h.string(from: $0) } ?? "00:00"
+            out.append(["오늘 조회수", "+" + ytCount(n), from + "부터", n > 0 ? "up" : ""])
+        }
+        out.append(["28일 조회수", ytCount(y.views28), "쇼츠 \(ytCount(y.shortsViews))", ""])
+        out.append(["시청 시간", "\(Int((minutes / 60).rounded()))시간", "28일", ""])
+        let pct = at30.map { "\(Int(($0.value * 100).rounded()))%" } ?? "–"
+        out.append(["롱폼 30초", pct, "까지 남음", (at30?.value ?? 1) < 0.6 ? "down" : "up"])
+        return out
     }
 
     /// 상세 대시보드를 열 때 이디스가 하는 말

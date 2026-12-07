@@ -24,7 +24,7 @@ class WorkroomLive(unittest.TestCase):
 
     def test_live_refresh_every_3s_only_while_open(self):
         self.assertIn("Task.sleep(for: .seconds(3))", BOARD)
-        self.assertIn("self.project == .workroom", BOARD)
+        self.assertIn("p == .workroom || p == .youtube", BOARD)  # 2026-12-07 유튜브도 1분마다
         self.assertIn("live?.cancel(); live = nil", BOARD)
 
     def test_plain_word_opens_with_detail(self):

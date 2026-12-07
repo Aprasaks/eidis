@@ -30,6 +30,7 @@ RETRY_AFTER_FAILURE = 1800
 RETENTION_REFRESH_DAYS = 7
 RETENTION_MAX_AGE_DAYS = 60
 RETENTION_PER_RUN = 25
+LIVE_CACHE_SECONDS = 60
 COMMENT_PAGES = 3
 DATA = "https://youtube.googleapis.com/youtube/v3/"
 
@@ -130,6 +131,10 @@ class YouTubeCollector:
         if time.time() - failed_at < RETRY_AFTER_FAILURE:
             return None
         if time.time() - state.get("last_light_epoch", 0) >= LIGHT_INTERVAL:
+            return "light"
+        # 2026-12-07: '오늘 조회수' 기준점 — KST 자정 뒤 첫 기록이 없으면 바로 하나 남긴다
+        midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        if state.get("last_light_epoch", 0) < midnight.timestamp():
             return "light"
         return None
 
@@ -414,6 +419,53 @@ class YouTubeCollector:
         except ValueError:
             return None, {}
         return entry.get("at"), {k: v[0] for k, v in entry.get("videos", {}).items() if isinstance(v, list) and v}
+
+    def baseline(self, now: datetime | None = None) -> dict | None:
+        """오늘(KST 자정) 기준 기록: 자정 뒤 첫 기록, 없으면 자정 전 마지막 기록."""
+        now = now or _now_kst()
+        midnight = now.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+        before = after = None
+        try:
+            with open(self.stats_log, encoding="utf-8") as fh:
+                for line in fh:
+                    try:
+                        entry = json.loads(line)
+                        at = datetime.fromisoformat(entry["at"])
+                    except (ValueError, KeyError, TypeError):
+                        continue
+                    if at < midnight:
+                        before = entry
+                    elif after is None:
+                        after = entry
+        except FileNotFoundError:
+            return None
+        return after or before
+
+    def live(self, now: datetime | None = None) -> dict:
+        """2026-12-07 DECHIVE "실시간을 보여줘야": Data API로 지금 구독자·영상별 조회수 + 오늘(00시부터) 늘어난 수.
+        화면이 떠 있는 동안 1분마다 불린다 — 60초 캐시 (한 번에 약 4 units, 하루 한도 10,000)."""
+        with self.lock:
+            cached = getattr(self, "_live", None)
+            if cached and time.monotonic() - getattr(self, "_live_at", 0) < LIVE_CACHE_SECONDS:
+                return cached
+        access = self.yt._access()
+        channel = self._channel(access)
+        ids = self._upload_ids(access, channel["uploads"]) if channel.get("uploads") else []
+        views = {v["id"]: v["views"] for v in self._video_stats(access, ids) if v.get("views") is not None}
+        out = {"at": datetime.now(timezone.utc).isoformat(), "subscribers": channel.get("subscribers"),
+               "channel_views": channel.get("views"), "videos": views,
+               "today_views": None, "today_subscribers": None, "baseline_at": None}
+        base = self.baseline(now)
+        if base:
+            old = {k: v[0] for k, v in (base.get("videos") or {}).items() if isinstance(v, list) and v}
+            out["today_views"] = sum(max(0, n - old.get(k, 0)) for k, n in views.items())
+            if isinstance(base.get("subscribers"), int) and isinstance(channel.get("subscribers"), int):
+                out["today_subscribers"] = channel["subscribers"] - base["subscribers"]
+            out["baseline_at"] = base.get("at")
+        _write_json(self.root / "live.json", out)
+        with self.lock:
+            self._live, self._live_at = out, time.monotonic()
+        return out
 
     def views_log(self) -> list[tuple[str, dict]]:
         """6시간 조회수 기록 전부: [(시각, {영상: 조회수})] — 제목 실험의 '안 바꾼 영상' 비교에 쓴다."""

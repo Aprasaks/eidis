@@ -168,9 +168,15 @@ final class JarvisProjectBoard: ObservableObject {
     private func startLive() {
         live?.cancel()
         live = Task { [weak self] in
+            var tick = 0
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(3)) } catch { return }
-                guard let self, self.project == .workroom else { return }
+                guard let self, let p = self.project, p == .workroom || p == .youtube else { return }
+                if p == .youtube {   // 유튜브는 1분마다 (Data API 한도 아끼기)
+                    tick += 1
+                    guard tick % 20 == 0 else { continue }
+                    guard self.ytExp == nil else { continue }   // 제목 실험실 화면일 땐 안 읽는다
+                }
                 await self.reload()
             }
         }
@@ -187,7 +193,7 @@ final class JarvisProjectBoard: ObservableObject {
         let snap = await Self.collect(p)
         guard project == p else { return "" }
         snapshot = snap
-        if p == .workroom { startLive() } else { live?.cancel(); live = nil }
+        if p == .workroom || p == .youtube { startLive() } else { live?.cancel(); live = nil }
         return snap.spoken
     }
 
@@ -201,6 +207,14 @@ final class JarvisProjectBoard: ObservableObject {
 
     // MARK: 모으기 + 분석
 
+    /// 유튜브 화면을 열 때·떠 있는 동안 1분마다: 로컬 서버가 Data API로 지금 숫자를 받아 live.json에 쓴다
+    /// (유튜브 보드 파일은 로컬 파일만 읽는다 — 네트워크는 여기서만).
+    nonisolated static func refreshYouTubeLive() async {
+        guard let url = URL(string: "http://127.0.0.1:8765/api/youtube/live") else { return }
+        var req = URLRequest(url: url); req.timeoutInterval = 10
+        _ = try? await URLSession.shared.data(for: req)
+    }
+
     nonisolated static func collect(_ p: JarvisProject) async -> Snapshot {
         async let site = JarvisSitePulse.checkSite(p.url)
         async let commit = lastCommit(p.repo)
@@ -211,7 +225,7 @@ final class JarvisProjectBoard: ObservableObject {
         case .gunsan: s = await gunsan(commit: await commit)
         case .tableTennis: s = await tableTennis()
         case .wiki: s = wiki()
-        case .youtube: s = youtube()
+        case .youtube: await refreshYouTubeLive(); s = youtube()   // 2026-12-07 실시간 숫자 먼저
         case .radio: s = await radio()
         case .workroom: s = await workroom()
         case .sns: s = await sns()

@@ -87,6 +87,12 @@ class JarvisHandler(BaseHTTPRequestHandler):
         if path == "/api/naver-blog/status":
             # 네이버 블로그 방문자 기록 (로컬 파일만 읽음)
             return self._json(200, self.server.naver_blog.status())
+        if path == "/api/youtube/live":
+            # 상세 화면 실시간 숫자 (구독자·영상별 조회수·오늘 00시부터) — 읽기 전용, 60초 캐시
+            try:
+                return self._json(200, {"connected": True, "data": self.server.youtube_collector.live()})
+            except YouTubeConnectionError as exc:
+                return self._json(200, {"connected": False, "error": str(exc)})
         if path == "/api/youtube/collector":
             # EIDIS YouTube 수집기 상태 (로컬 파일만 읽음, 네트워크 없음)
             return self._json(200, self.server.youtube_collector.status())

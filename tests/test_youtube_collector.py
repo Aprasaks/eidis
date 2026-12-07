@@ -86,6 +86,32 @@ class CollectorContract(unittest.TestCase):
         for word in ("youtube.upload", "videos.update", "method=\"PUT\"", "force-ssl\""):
             self.assertNotIn(word, src)
 
+    def test_live_counts_today_from_midnight_baseline(self):
+        """2026-12-07 실시간: 자정 뒤 첫 기록을 기준으로 '오늘 조회수·구독' + live.json"""
+        now = yc._now_kst()
+        midnight = now.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+        self.root.mkdir(parents=True, exist_ok=True)
+        with open(self.c.stats_log, "w", encoding="utf-8") as fh:
+            for at, subs, v1 in ((midnight - timedelta(hours=3), 130, 10), (midnight + timedelta(minutes=5), 139, 60)):
+                fh.write(json.dumps({"at": at.isoformat(), "subscribers": subs,
+                                     "videos": {"v1": [v1, 0, 0]}}) + "\n")
+        with patch.object(yc, "_request_json", side_effect=fake_request):
+            live = self.c.live(now)
+        self.assertEqual(live["subscribers"], 141)
+        self.assertEqual(live["videos"], {"v1": 100, "v2": 50})
+        self.assertEqual(live["today_views"], (100 - 60) + 50)   # 새 영상(v2)은 통째로
+        self.assertEqual(live["today_subscribers"], 2)
+        self.assertTrue((self.root / "live.json").exists())
+        # 60초 캐시: 두 번째는 API를 다시 부르지 않는다
+        with patch.object(yc, "_request_json", side_effect=AssertionError("no call")):
+            self.assertEqual(self.c.live(now)["today_views"], 90)
+
+    def test_light_snapshot_right_after_midnight(self):
+        now = yc._now_kst().replace(hour=0, minute=5)
+        self.c._save_state(last_light_epoch=(now - timedelta(hours=1)).timestamp())
+        with patch.object(yc.time, "time", return_value=now.timestamp()):
+            self.assertEqual(self.c.due(now), "light")
+
     def test_daily_run_writes_private_snapshot(self):
         with patch.object(yc, "_request_json", side_effect=fake_request):
             result = self.c.run_daily()

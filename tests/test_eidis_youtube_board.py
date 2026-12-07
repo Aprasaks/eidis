@@ -12,7 +12,7 @@ class YouTubeBoard(unittest.TestCase):
     def test_project_case_and_voice_words(self):
         self.assertIn("case dev, letter, gunsan, tableTennis, wiki, youtube", BOARD)
         self.assertIn('["유튜브", "유투브", "youtube"].contains(where: t.contains) { return .youtube }', BOARD)
-        self.assertIn("case .youtube: s = youtube()", BOARD)
+        self.assertIn("case .youtube: await refreshYouTubeLive(); s = youtube()", BOARD)
         self.assertIn('"https://www.youtube.com/@dechive"', BOARD)
 
     def test_no_commit_row_or_github_call_for_youtube(self):
@@ -24,6 +24,14 @@ class YouTubeBoard(unittest.TestCase):
         self.assertIn('appendingPathComponent("snapshots")', YT)
         for word in ("URLSession", "URLRequest", "httpMethod", "googleapis", "write(to"):
             self.assertNotIn(word, YT)
+
+    def test_live_numbers_overlay(self):
+        """2026-12-07 실시간: 서버 /api/youtube/live → live.json(15분 안) → 구독자·영상 조회수·오늘 조회수"""
+        self.assertIn('appendingPathComponent("live.json")', YT)
+        self.assertIn("now.timeIntervalSince(at) < 15 * 60", YT)
+        self.assertIn('"오늘 조회수"', YT)
+        self.assertIn('127.0.0.1:8765/api/youtube/live', BOARD)
+        self.assertIn("guard tick % 20 == 0 else { continue }", BOARD)
 
     def test_board_has_diagnosis_next_and_speech(self):
         body = YT[YT.index("nonisolated static func youtube()"):]
