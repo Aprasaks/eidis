@@ -17,7 +17,7 @@ FEEDS = (
     ("국제", "BBC", "https://feeds.bbci.co.uk/news/world/rss.xml", ("bbc.com","bbc.co.uk")),
     ("경제", "연합뉴스", "https://www.yna.co.kr/rss/economy.xml", ("yna.co.kr",)),
     ("AI·기술", "OpenAI 공식 발표", "https://openai.com/news/rss.xml", ("openai.com",)),
-    ("AI·기술", "Google 공식 AI 블로그", "https://blog.google/technology/ai/rss/", ("blog.google",)),
+    # 2026-12-07: Google AI 블로그는 뺐다 (DECHIVE가 나중에 새로 고른다)
 )
 CATEGORIES = ("국내·종합", "국제", "경제", "AI·기술")
 MAX_DAILY = 8
