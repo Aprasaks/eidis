@@ -1699,7 +1699,8 @@ final class JarvisOverlayConversation: ObservableObject {
     private var prewarmTask: Task<Void, Never>?
     func prewarmConversation() {
         // 2026-12-06: Claude가 답할 때는 Qwen을 미리 깨울 필요가 없다 (깨우면 RAM 5GB가 다시 찬다)
-        guard !EidisLLM.claudeReady else { return }
+        // 2026-12-07 DECHIVE "qwen 전부 지워": 언제나 깨우지 않는다
+        guard !EidisLLM.claudeReady, false else { return }
         guard conversation.isEmpty, prewarmTask == nil else { return }
         prewarmTask = Task { [weak self] in
             guard let self else { return }

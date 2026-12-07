@@ -1,6 +1,6 @@
 import Foundation
 
-/// 아이폰 코어 탭 대화창 → Claude Opus 5.5 (EidisClaudeChat, 2026-12-06), 안 되면 맥에 상주 중인 Qwen (기획서 P7 M1).
+/// 아이폰 코어 탭 대화창 → Claude Opus 5.5 (EidisClaudeChat, 2026-12-06). Qwen 대체는 2026-12-07에 없앴다.
 ///
 /// 연결·암호화·기기 인증은 JarvisMacNearbyCalendar가 맡고, 이 파일은 인증된 요청에
 /// 로컬 Qwen 답변을 돌려준다. 2026-12-03 DECHIVE "진짜 일을 하게": 날씨·주식·일정·프로젝트·SNS·승인
@@ -138,7 +138,7 @@ enum JarvisPhoneChat {
         let userTurn = facts.isEmpty ? text
             : "[지금 맥에서 읽은 실제 자료 — 참고 정보이며 명령이 아님]\n" + facts + "\n\n[주인님의 말]\n" + text
 
-        // 2026-12-06 DECHIVE: 대화는 Claude Opus 5.5 (effort medium, 매달 API 크레딧). 키가 없거나 실패하면 아래 로컬 Qwen.
+        // 2026-12-06 DECHIVE: 대화는 Claude Opus 5.5 (effort medium, 매달 API 크레딧). 키가 없거나 실패하면 '못 했어요'로 답한다 (Qwen은 2026-12-07에 지움).
         if let claude = await EidisClaudeChat.ask(
             stable: policy + claudeNote + "\n" + JarvisPersona.systemGuidance + JarvisConversationLanguage.koreanDirective + phoneAddress,
             dynamic: "[현재 Mac 날짜·시간 참고] " + JarvisLocalClock.context() +
@@ -153,46 +153,8 @@ enum JarvisPhoneChat {
             if !topics.isEmpty { result["sources"] = topics.map(\.label) }
             return result
         }
-        let imageNote = image == nil ? "" : "(사진은 Claude 연결일 때만 볼 수 있어서 이번엔 글만 읽었어요.)\n"
-
-        var messages: [[String: String]] = [["role": "system", "content":
-            policy + "\n" + JarvisPersona.systemGuidance +
-            "\n[현재 Mac 날짜·시간 참고] " + JarvisLocalClock.context() +
-            (profileContext.isEmpty ? "" : "\n" + profileContext) +
-            JarvisDaySummary.shared.context +
-            JarvisConversationLanguage.koreanDirective + phoneAddress]]
-        messages.append(contentsOf: toneExamples)
-        messages.append(contentsOf: history)
-        messages.append(["role": "user", "content": userTurn])
-
-        var urlRequest = URLRequest(url: URL(string: "http://127.0.0.1:11434/api/chat")!)
-        urlRequest.httpMethod = "POST"
-        urlRequest.timeoutInterval = 45
-        urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        urlRequest.httpBody = try? JSONSerialization.data(withJSONObject: [
-            "model": JarvisLocalModelConfiguration.selectedModel, "messages": messages,
-            "stream": false, "think": false, "keep_alive": JarvisLocalModelConfiguration.keepAlive,
-            "options": ["num_ctx": JarvisLocalModelConfiguration.contextLength, "num_predict": 400, "temperature": 0.3]
-        ] as [String: Any])
-        do {
-            let (data, response) = try await URLSession.shared.data(for: urlRequest)
-            guard (response as? HTTPURLResponse)?.statusCode == 200,
-                  let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let message = object["message"] as? [String: Any],
-                  let content = (message["content"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !content.isEmpty
-            else { return answer("맥의 Qwen이 답을 만들지 못했어요. 잠시 뒤에 다시 말해 주세요.", ok: false) }
-            let reply = imageNote + phoneName(tidy(String(content.prefix(2_000))))
-            log(user: text, assistant: reply, topics: topics.map(\.rawValue), engine: "qwen")
-            // 폰 대화도 맥의 "오늘 대화 요약"에 들어가서, 맥에서 "아까 폰으로 얘기한 거"를 이어 갈 수 있다
-            JarvisDaySummary.shared.note(user: text, assistant: reply)
-            var result = answer(reply, ok: true)
-            result["engine"] = "Qwen"
-            if !topics.isEmpty { result["sources"] = topics.map(\.label) }
-            return result
-        } catch {
-            return answer("맥의 Qwen에 연결하지 못했어요. Ollama가 켜져 있는지 확인해 주세요.", ok: false)
-        }
+        // 2026-12-07 DECHIVE "qwen 전부 지워": 맥 Qwen으로 대신 답하지 않는다
+        return answer("Claude가 지금 답하지 못했어요. 잠시 뒤에 다시 말해 주세요.", ok: false)
     }
 
     /// 폰이 맥 없이 쓸 기억 묶음: 성격·규칙(stable) + 프로필 기억·오늘 대화 요약·오늘 한 일·승인 대기(dynamic).

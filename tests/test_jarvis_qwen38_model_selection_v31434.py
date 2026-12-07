@@ -14,12 +14,10 @@ class SafeLocalQwen(unittest.TestCase):
 
     def test_every_ollama_caller_uses_same_default(self):
         for name in ("JarvisThinkingCore.swift", "JarvisOverlayConversation.swift",
-                     "JarvisWikiSocialStudio.swift", "JarvisLocalModelWarmup.swift",
+                     "JarvisWikiSocialStudio.swift",
                      "JarvisResearchVerification.swift", "JarvisLearningMemory.swift"):
             text = (BASE / name).read_text()
             self.assertIn('JarvisLocalModelConfiguration.selectedModel', text, name)
-        self.assertIn('object["model"] as? String == selectedModel',
-                      (BASE / "JarvisLocalModelWarmup.swift").read_text())
 
     def test_removed_model_not_selectable(self):
         self.assertIn('Qwen 3.5 9B', PANEL)

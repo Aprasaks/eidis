@@ -4,7 +4,8 @@ import Foundation
 /// - 대화(맥 음성·폰 채팅)와 밤 ⑦ 새 주제는 Opus 5.5 낮음, 나머지 잔일(요약·고르기·JSON 채우기)은 Haiku 5.5.
 /// - 기존 호출처는 Ollama /api/chat 요청을 그대로 만들고 여기로 넘긴다. 여기서 Claude 요청으로 바꿔 묻고,
 ///   답을 Ollama 모양({"message":{"content":…}})으로 돌려준다. 그래서 각 파일의 답 읽는 코드는 그대로다.
-/// - 키가 없거나, 이번 달 $97을 넘었거나, API가 실패하면 원래대로 Qwen에 묻는다 (부를 때만 올라오고 5분 쉬면 내려감).
+/// - 2026-12-07: Qwen은 지웠다. 키가 없거나 $97을 넘었거나 실패하면 그냥 실패로 돌려준다 (부르는 쪽이 '못 했어요'로 처리).
+///   백그라운드 잔일(tier .code)은 Claude Code(구독), 대화와 대화 안 잔일만 API.
 /// - 쓴 돈은 폰 채팅과 같은 장부(~/.jarvis-lab/phone-chat/api-spend.json)에 합친다.
 enum EidisLLM {
     /// haiku: 대화 안 잔일(폰 질문 분류·영어 명령·말 라우터·웹 요약) — 채팅이라 API
@@ -108,12 +109,13 @@ enum EidisLLM {
     /// Ollama /api/chat 요청 그대로 받아, Claude가 답하면 Ollama 모양 답을, 아니면 원래 Qwen 답을 돌려준다.
     nonisolated static func data(for ollama: URLRequest, session: URLSession = .shared,
                                  tier: Tier = .haiku) async throws -> (Data, URLResponse) {
+        // 2026-12-07 DECHIVE "qwen 전부 지워": 로컬 Qwen으로 대신 묻지 않는다. 안 되면 실패로 돌려준다.
         if tier == .code {
             if let reply = await claudeCode(ollama) { return reply }
-            return try await session.data(for: ollama)
+            throw URLError(.cannotConnectToHost)
         }
         if let reply = await claude(ollama, tier: tier) { return reply }
-        return try await session.data(for: ollama)
+        throw URLError(.cannotConnectToHost)
     }
 
     nonisolated private static func claude(_ ollama: URLRequest, tier: Tier) async -> (Data, URLResponse)? {

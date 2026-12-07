@@ -15,7 +15,8 @@ class EidisLLMRouting(unittest.TestCase):
         llm = read("EidisLLM.swift")
         self.assertIn('static let haiku = "claude-haiku-5-5"', llm)
         self.assertIn('"output_config": ["effort": "low"]', llm)
-        self.assertIn("return try await session.data(for: ollama)", llm)       # Claude가 안 되면 원래 Qwen
+        self.assertNotIn("return try await session.data(for: ollama)", llm)    # 2026-12-07 Qwen 대체 없음
+        self.assertIn("throw URLError(.cannotConnectToHost)", llm)
         self.assertIn("EidisClaudeChat.addSpend(", llm)                        # 같은 장부
         self.assertNotIn("print(key", llm)
 
@@ -40,9 +41,11 @@ class EidisLLMRouting(unittest.TestCase):
         self.assertIn("EidisLLM.stream(request, tier: .opusLow", read("JarvisOllamaTextStream.swift"))
 
     def test_qwen_not_resident(self):
-        self.assertIn("if EidisLLM.claudeReady { return }", read("JarvisLocalModelWarmup.swift"))
-        self.assertIn('static let keepAlive = "5m"', read("JarvisLocalModelConfiguration.swift"))
-        self.assertIn("guard !EidisLLM.claudeReady else { return }", read("JarvisOverlayConversation.swift"))
+        warm = read("JarvisLocalModelWarmup.swift")             # 2026-12-07 Qwen 지움: 예열은 빈 껍데기
+        self.assertNotIn("11434", warm)
+        self.assertIn("func start() {}", warm)
+        self.assertIn("guard !EidisLLM.claudeReady, false else { return }", read("JarvisOverlayConversation.swift"))
+        self.assertNotIn("session.bytes(for:request)", read("JarvisOllamaTextStream.swift"))
 
     def test_haiku_price_in_ledger(self):
         chat = read("EidisClaudeChat.swift")

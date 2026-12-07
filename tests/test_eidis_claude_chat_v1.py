@@ -30,11 +30,11 @@ class EidisClaudeChatTests(unittest.TestCase):
             if "NSLog" in line:
                 self.assertNotIn("key", line.replace("x-api-key", ""))
 
-    def test_phone_chat_tries_claude_then_qwen(self):
+    def test_phone_chat_is_claude_only(self):
+        # 2026-12-07 DECHIVE "qwen 전부 지워": 맥 Qwen 대체 없음
         src = read(MAC / "JarvisPhoneChat.swift")
-        claude = src.index("EidisClaudeChat.ask(")
-        qwen = src.index("127.0.0.1:11434/api/chat")
-        self.assertLess(claude, qwen)
+        self.assertIn("EidisClaudeChat.ask(", src)
+        self.assertNotIn("127.0.0.1:11434", src)
         self.assertIn('request["image"] as? String', src)
         self.assertIn('result["engine"]', src)
 

@@ -60,7 +60,7 @@ class CasualConversationContract(unittest.TestCase):
         self.assertNotIn('execute(', casual)
         self.assertNotIn('notYetConnectedResponse', casual)
         self.assertNotIn('conversation.removeAll()', casual)
-        self.assertIn('return String(final.prefix(max(1, min(maxReplyChars, 1200))))', STREAM)
+        self.assertIn('maxChars: max(1, min(maxReplyChars, 1200))', STREAM)
 
     def test_learning_from_casual_chat_is_opt_in_and_reviewed(self):
         for marker in (

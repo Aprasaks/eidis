@@ -166,7 +166,6 @@ private struct LiveStatusReply: Decodable {
     let profileCount: Int
     let memoryCount: Int
 }
-private struct LiveOllamaReply: Decodable { let version: String }
 
 struct LiveYouTubeAnalytics: Decodable {
     let views: Int
@@ -388,16 +387,8 @@ final class JarvisLiveDashboard: ObservableObject {
                 profileCount = nil
                 recordCheck("SQLite 진단", success: false, detail: "연결 실패")
             }
-            do {
-                let ollama: LiveOllamaReply = try await fetch("/api/version", port: 11434)
-                guard isVisible && revision == id && !Task.isCancelled else { return false }
-                ollamaVersion = ollama.version
-                recordCheck("Ollama", success: true, detail: "v\(ollama.version)")
-            } catch {
-                guard isVisible && revision == id && !Task.isCancelled else { return false }
-                ollamaVersion = nil // A disconnected Ollama is a real status, not invented data.
-                recordCheck("Ollama", success: false, detail: "연결 실패")
-            }
+            // 2026-12-07: Qwen·Ollama는 지웠다 → 확인하지 않는다
+            ollamaVersion = nil
             ollamaChecked = true
         }
         if selected == .overview {

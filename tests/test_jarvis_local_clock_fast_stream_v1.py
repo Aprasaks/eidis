@@ -34,11 +34,7 @@ class LiveClockAndSpeedTests(unittest.TestCase):
         self.assertIn('"tools": JarvisCommand.tools',CHAT)
         self.assertIn('"stream": false',CHAT)
         self.assertIn("JarvisOllamaTextStream.receive(",CHAT)
-        self.assertIn("session.bytes(for:request)",STREAM)
-        self.assertIn("try Task.checkCancellation()",STREAM)
-        self.assertIn("guard finished else",STREAM)
-        self.assertIn("chunk.message?.toolCalls?.isEmpty != false",STREAM)
-        self.assertIn("Date().timeIntervalSince(started)*1000",STREAM)
+        self.assertIn("EidisLLM.stream(request, tier: .opusLow",STREAM)   # 2026-12-07: Qwen 스트림 지움
         self.assertIn("streamingAnswer = \"\"",CHAT)
         self.assertIn("self.streamingAnswer = partial",CHAT)
         self.assertIn("token == self.generation",CHAT)
@@ -48,15 +44,9 @@ class LiveClockAndSpeedTests(unittest.TestCase):
         self.assertIn("JarvisLocalModelWarmup()",APP)
         self.assertIn("localModelWarmup.start()",APP)
         self.assertIn("localModelWarmup.stop()",APP)
-        self.assertIn("http://127.0.0.1:11434/api/generate",WARM)
-        self.assertIn('"keep_alive": JarvisLocalModelConfiguration.keepAlive',WARM)
-        self.assertIn('"num_ctx":JarvisLocalModelConfiguration.contextLength',WARM)
-        self.assertIn('"stream":false',WARM)
-        self.assertIn('object["model"] as? String',WARM)
-        self.assertNotIn('"prompt"',WARM)
+        self.assertNotIn("11434",WARM)                                  # 2026-12-07: Qwen 지움, 예열 없음
         self.assertNotIn("api.openai.com",WARM)
         self.assertNotIn("api.anthropic.com",WARM)
-        self.assertIn('NSLog("DECHIVE local Ollama preload unavailable")',WARM)
 
 if __name__=="__main__":
     unittest.main()
