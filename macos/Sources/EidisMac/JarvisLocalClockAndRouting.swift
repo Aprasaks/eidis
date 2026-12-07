@@ -72,7 +72,10 @@ enum JarvisLocalClock {
 enum JarvisDialogueInput {
     static func command(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: #"^(?:hey\s+)?(이디스|자비스|데카|jarvis|eidis|edith|eddis|edis|idis|aidis)(?=$|[\s,，.!！?？])[,，.!！?？\s]*"#,
+            // 2026-12-07: "헤이 이디스 …", "헤이 예스 …"처럼 받아 적힌 호출어도 앞에서 뗀다
+            .replacingOccurrences(of: #"^(?:헤이|해이|hey)(?=$|[\s,，.!！?？])[,，.!！?？\s]*(?:예스(?=$|[\s,，.!！?？])[,，.!！?？\s]*)?"#,
+                                  with: "", options: [.regularExpression,.caseInsensitive])
+            .replacingOccurrences(of: #"^(?:hey\s+)?(이디스|에이디스|에디스|아이디스|자비스|데카|jarvis|eidis|edith|eddis|edis|idis|aidis)(?=$|[\s,，.!！?？])[,，.!！?？\s]*"#,
                                   with: "", options: [.regularExpression,.caseInsensitive])
     }
     // Only an isolated personal wake phrase is a greeting. A following
@@ -87,6 +90,25 @@ enum JarvisDialogueInput {
         // 2026-12-07: 설정이 비어 있으면 영어로 인사하던 것을 대화 언어 설정과 맞춘다 ("en"일 때만 영어, 한글로 부르면 한국어)
         let english = JarvisConversationLanguage.english && !compact.contains("이디스") && !compact.contains("자비스")
         return (english ? "What can I help you with?" : "네, DECHIVE. 뭘 도와드릴까요?", false)
+    }
+    /// 2026-12-07 DECHIVE "헤이 이디스를 잘 못 받아적네": 호출 직후 받아쓰기에 호출어가 조각으로 남는다
+    /// ("헤이", "예스", "이디스", "헤이 예스"). 이런 조각만 있는 문장은 질문으로 받지 않고 다시 듣는다.
+    /// "예스"·이름만은 호출 직후(justWoken)에만 조각으로 본다 — 평소의 "예스"는 대답일 수 있다.
+    static func isWakeFragment(_ text: String, justWoken: Bool) -> Bool {
+        let words = text.lowercased()
+            .replacingOccurrences(of: #"[,，.!！?？~…]+"#, with: " ", options: .regularExpression)
+            .split(whereSeparator: \.isWhitespace).map(String.init)
+        guard !words.isEmpty, words.count <= 3 else { return false }
+        let hey: Set<String> = ["헤이", "해이", "hey", "hay", "에이"]
+        let names: Set<String> = ["이디스", "이디스야", "에이디스", "에디스", "아이디스", "헤이디스", "이디쓰",
+                                  "eidis", "edith", "eddis", "edis", "idis", "aidis"]
+        let tails: Set<String> = ["예스", "yes", "이스", "디스"]
+        let compact = words.joined()
+        if ["헤이이디스", "헤이에디스", "헤이디스", "헤이예스", "heyeidis", "heyedith", "heyyes"].contains(compact) { return true }
+        if words.allSatisfy({ hey.contains($0) }) { return true }
+        if hey.contains(words[0]), words.dropFirst().allSatisfy({ names.contains($0) || tails.contains($0) }) { return true }
+        if justWoken, words.allSatisfy({ names.contains($0) || tails.contains($0) || hey.contains($0) }) { return true }
+        return false
     }
     static func presenceOrEnd(_ text:String) -> (reply:String, end:Bool)? {
         let compact=command(text).filter{!$0.isWhitespace}.trimmingCharacters(in:CharacterSet(charactersIn:".!?？!！"))

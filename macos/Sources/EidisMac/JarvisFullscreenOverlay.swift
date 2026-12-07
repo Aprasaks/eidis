@@ -353,7 +353,7 @@ private struct JarvisSummonedView: View {
                     .ignoresSafeArea()
                 // 소환 연출: 코어 루프 자리에 생성 영상을 먼저 틀고, 끝나면 루프를 처음부터 이어 튼다
                 if roomMode {
-                    JarvisRoomBackdrop(wakeToken: dialogue.formReplay,
+                    JarvisRoomBackdrop(wakeToken: dialogue.formReplay, rewakeToken: dialogue.rewakeCount,
                                        engaged: roomGlass || dialogue.isListening || dialogue.isThinking || dialogue.isSpeaking,
                                        board: roomGlass ? JarvisRoomBoards.payload(calendar: calendar, weather: weatherCenter, stock: stockBoard,
                                                                                     focus: dialogue.roomFocus) : nil,
@@ -1049,6 +1049,7 @@ final class JarvisFullscreenOverlay: ObservableObject {
         // 대시보드가 이미 떠 있으면 내리고, 코어 생성 연출을 처음부터 다시 튼다.
         if let dialogue, dialogue.liveDashboard.isVisible { _ = dialogue.liveDashboard.hide() }
         dialogue?.formReplay += 1
+        dialogue?.lastWakeAt = Date()
         wakeTask = Task { @MainActor [weak self] in
             defer { self?.wakeTask = nil }
             // 생성 영상은 약 2초에 금빛으로 바뀐다. 그 순간에 맞춰 인사한다.

@@ -34,6 +34,9 @@ final class JarvisOverlayConversation: ObservableObject {
     @Published private(set) var status = "DECHIVE 인사 중…"
     /// "Hey JARVIS" 호출마다 1씩 올리면 코어 생성 연출(흰빛 → 금빛)을 처음부터 다시 튼다.
     @Published var formReplay = 0
+    /// 2026-12-07: 이미 켜져 있을 때 다시 부른 횟수 (방의 E가 쳐다보고 손 흔들게) · 마지막 호출 시각 (호출어 조각 거르기)
+    @Published var rewakeCount = 0
+    var lastWakeAt = Date.distantPast
     /// 방의 창유리 보드에서 확대해 앞으로 당겨 온 항목 (0부터, JarvisRoomBoards)
     @Published var roomFocus: Int?
     @Published private(set) var question = ""
@@ -412,6 +415,8 @@ final class JarvisOverlayConversation: ObservableObject {
     /// 이미 켜져 있을 때 들어온 "Hey EIDIS" (2026-12-02 DECHIVE): 깨우기 연출과 인사를 다시 하지 않고 듣기 상태로만 간다.
     /// 대답 중이면 멈추고, 듣는 중이면 "Hey EIDIS"까지 받아 적은 말을 버리고 새로 듣는다.
     func listenAfterRewake() {
+        lastWakeAt = Date()
+        rewakeCount += 1
         if isListening || isThinking || isSpeaking || listeningTask != nil {
             interruptCurrentReply()
             isListening = false
@@ -621,6 +626,16 @@ final class JarvisOverlayConversation: ObservableObject {
                 } else {
                     self.finishMiniTurn()
                 }
+                return
+            }
+            // 2026-12-07: 호출어 조각("헤이", "예스", "이디스")만 받아 적혔으면 대답하지 않고 다시 듣는다.
+            if JarvisDialogueInput.isWakeFragment(questionText, justWoken: Date().timeIntervalSince(self.lastWakeAt) < 10) {
+                NSLog("EIDIS: dropped wake-word fragment transcript")
+                self.liveTranscript = ""
+                self.status = "호출어만 들려서 넘겼어요 · 말씀하세요"
+                do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+                guard token == self.generation, !Task.isCancelled else { return }
+                self.activateListening()
                 return
             }
             // 2026-12-01: 방금 이디스가 한 말이 스피커 → 마이크로 되돌아온 것이면 질문으로 받지 않는다 (무한 반복 방지).

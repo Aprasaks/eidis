@@ -54,6 +54,8 @@ enum JarvisRoom {
 struct JarvisRoomBackdrop: View {
     /// 부를 때마다 1씩 오른다 (JarvisOverlayConversation.formReplay)
     let wakeToken: Int
+    /// 이미 켜져 있을 때 다시 부르면 1씩 오른다 — 연출 없이 방의 E만 쳐다보고 손 흔든다 (2026-12-07)
+    var rewakeToken: Int = 0
     /// 듣기 · 생각 · 말하기 중이거나 보드가 열려 있으면 창 앞에 머문다
     let engaged: Bool
     /// 창유리에 띄울 보드 (JarvisRoomBoards.payload). nil이면 보드를 접고 별이 궤도로 돌아간다
@@ -111,6 +113,9 @@ struct JarvisRoomBackdrop: View {
             focused = true
             command = .init(js: "eidis.wake()")
             scheduleRelease()
+        }
+        .onChange(of: rewakeToken) { _, _ in
+            command = .init(js: "window.eidis && eidis.e && eidis.e.attend()")
         }
         .onChange(of: engaged) { _, _ in scheduleRelease() }
     }
