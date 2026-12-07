@@ -94,7 +94,15 @@ struct JarvisRoomBackdrop: View {
             Color.clear
                 .contentShape(Rectangle())
                 .onTapGesture(coordinateSpace: .local) { point in
-                    bridge.hit(point) { what in if what == "monitor" { onMonitor() } }
+                    bridge.hit(point) { what in
+                        if what == "monitor" { onMonitor() }
+                        // 2026-12-07 작업실 v5: 방 카드를 누르면 그 방을 펼치고 바로 다시 읽는다 (결과물 미리보기·동작 줄)
+                        if what.hasPrefix("card:") {
+                            let id = String(what.dropFirst(5))
+                            EidisWorkroom.selected = id.isEmpty ? nil : id
+                            Task { await JarvisProjectBoard.shared.reload() }
+                        }
+                    }
                 }
         }
         .accessibilityIdentifier("eidis-room")

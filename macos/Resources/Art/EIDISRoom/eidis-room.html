@@ -339,37 +339,55 @@
   #dash.workroom .head { flex: none; }
   #dash.workroom .say.v4 { font-size: 38px; }
   #dash.workroom .say.v4 .lsub { display: block; font-size: 21px; opacity: .72; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 1400px; }
-  #dash .wscroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 4px 6px 30px 0; margin-right: -14px; padding-right: 14px; }
-  #dash .wscroll::-webkit-scrollbar { width: 8px; }
-  #dash .wscroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,.28); border-radius: 4px; }
-  #dash .wscroll::-webkit-scrollbar-track { background: transparent; }
-  #dash .wzone { font-size: 20px; opacity: .6; margin: 22px 0 10px 4px; }
-  #dash .wgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-  #dash .wcard { display: flex; align-items: center; gap: 16px; padding: 24px 26px; border-radius: 22px; font-size: 29px; line-height: 1.1;
+  #dash .wbody { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 26px; padding-top: 16px; }
+  #dash .wleft, #dash .wright { min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 12px; padding-bottom: 24px; }
+  #dash .wleft::-webkit-scrollbar, #dash .wright::-webkit-scrollbar { width: 8px; }
+  #dash .wleft::-webkit-scrollbar-thumb, #dash .wright::-webkit-scrollbar-thumb { background: rgba(255,255,255,.28); border-radius: 4px; }
+  #dash .wzone { font-size: 17px; opacity: .55; margin: 14px 0 8px 4px; }
+  #dash .wzone:first-child { margin-top: 0; }
+  #dash .wcard { display: flex; align-items: center; gap: 14px; padding: 17px 20px; margin-bottom: 9px; border-radius: 18px; font-size: 25px; line-height: 1.1;
     background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); transition: background .3s ease, box-shadow .3s ease; }
   #dash .wcard .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #dash .wcard.sel { background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 2px rgba(255,255,255,.75); }
-  #dash .wdot { flex: none; width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,.35); }
-  #dash .wcard.done .wdot { background: rgb(var(--good)); }
-  #dash .wcard.run .wdot { background: rgb(120,190,255); box-shadow: 0 0 16px rgba(120,190,255,.9); animation: wkpulse 1.6s ease-in-out infinite; }
-  #dash .wcard.fail .wdot { background: rgb(255,150,100); box-shadow: 0 0 14px rgba(255,150,100,.8); }
-  #dash .wcard .tag { margin-left: auto; flex: none; font-size: 19px; opacity: .9; }
+  #dash .wcard.sel { background: rgba(255,255,255,.18); box-shadow: inset 0 0 0 2px rgba(255,255,255,.8); }
+  #dash .wdot { flex: none; width: 15px; height: 15px; border-radius: 50%; background: rgba(255,255,255,.35); }
+  #dash .wcard.done .wdot, #dash .wst.done .wdot, #dash .wst.fixed .wdot { background: rgb(var(--good)); }
+  #dash .wcard.run .wdot, #dash .wst.run .wdot { background: rgb(120,190,255); box-shadow: 0 0 16px rgba(120,190,255,.9); animation: wkpulse 1.6s ease-in-out infinite; }
+  #dash .wcard.fail .wdot, #dash .wst.fail .wdot { background: rgb(255,150,100); box-shadow: 0 0 14px rgba(255,150,100,.8); }
+  #dash .wcard .tag { margin-left: auto; flex: none; font-size: 16px; opacity: .9; }
   #dash .wcard.run .tag { color: rgb(150,205,255); }
   #dash .wcard.fail .tag { color: rgb(255,180,140); }
   #dash .wcard.fail { box-shadow: inset 0 0 0 1px rgba(255,150,100,.6); }
-  #dash .wdet { grid-column: 1 / -1; padding: 20px 26px 22px; border-radius: 22px; background: rgba(6,12,24,.42); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); animation: wkin .4s ease both; }
-  #dash .wdet h4 { margin: 0 0 10px; font-weight: normal; font-size: 26px; }
-  #dash .wdet h4 small { font-size: 18px; opacity: .6; margin-left: 10px; }
-  #dash .wdet .ln { font-size: 20px; line-height: 1.55; opacity: .88; word-break: keep-all; overflow-wrap: anywhere; }
-  #dash .wdet .ln.fail { color: rgb(255,185,150); opacity: 1; }
-  #dash .wdet .ln.run { color: rgb(160,210,255); opacity: 1; }
-  #dash .wdet .ln.ap { color: rgb(255,214,160); opacity: 1; }
-  #dash .wdet .term2 { margin-top: 12px; padding: 12px 16px; border-radius: 14px; background: rgba(0,0,0,.25); font-size: 18px; line-height: 1.5; }
-  #dash .wdet .term2 div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .7; }
-  #dash .wdet .term2 div:last-child { opacity: 1; }
-  #dash .wmore { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 18px; opacity: 0; transition: opacity .4s ease; pointer-events: none; }
-  #dash .wmore.on { opacity: .7; }
-  #dash .wlegend { font-size: 17px; opacity: .5; margin: 22px 0 0 4px; }
+  #dash .wflow { margin-bottom: 18px; padding: 16px 20px 14px; border-radius: 20px; background: rgba(6,12,24,.30); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+  #dash .wflow h4 { margin: 0 0 12px; font-weight: normal; font-size: 23px; }
+  #dash .wsts { display: flex; flex-wrap: wrap; gap: 8px 6px; align-items: center; }
+  #dash .wst { display: flex; align-items: center; gap: 8px; padding: 7px 12px 8px; border-radius: 14px; background: rgba(255,255,255,.07); font-size: 18px; white-space: nowrap; }
+  #dash .wst .tm { opacity: .55; font-size: 15px; }
+  #dash .wst.run { background: rgba(120,190,255,.18); box-shadow: inset 0 0 0 1px rgba(120,190,255,.6); }
+  #dash .wst.fail { background: rgba(255,150,100,.16); box-shadow: inset 0 0 0 1px rgba(255,150,100,.55); }
+  #dash .wst.skip, #dash .wst.wait { opacity: .6; }
+  #dash .wsep { opacity: .3; font-size: 16px; }
+  #dash .wnote { margin-top: 10px; font-size: 18px; line-height: 1.45; }
+  #dash .wnote div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #dash .wnote .run { color: rgb(160,210,255); } #dash .wnote .fail { color: rgb(255,185,150); }
+  #dash .wroom h3 { display: flex; justify-content: flex-start; align-items: baseline; gap: 14px; font-size: 30px; font-weight: normal; margin: 0 0 4px; }
+  #dash .wroom h3 .back { font-size: 18px; padding: 5px 12px; border-radius: 12px; background: rgba(255,255,255,.1); }
+  #dash .wroom h3 small { font-size: 18px; opacity: .6; }
+  #dash .wsec { font-size: 18px; opacity: .55; margin: 18px 0 8px; }
+  #dash .wits { display: flex; flex-direction: column; gap: 12px; }
+  #dash .wit { padding: 14px 16px; border-radius: 18px; background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); animation: wkin .5s ease both; }
+  #dash .wit .imgs { display: flex; gap: 8px; overflow: hidden; margin-bottom: 10px; }
+  #dash .wit .imgs img { height: 170px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+  #dash .wit .tt { font-size: 22px; display: flex; gap: 12px; align-items: baseline; }
+  #dash .wit .tt b { font-weight: normal; font-size: 16px; padding: 2px 10px 3px; border-radius: 10px; background: rgba(150,226,170,.18); color: rgb(var(--good)); white-space: nowrap; }
+  #dash .wit .tt b.q { background: rgba(255,214,160,.16); color: rgb(255,214,160); }
+  #dash .wit .tx { margin-top: 6px; font-size: 19px; line-height: 1.45; opacity: .82; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+  #dash .wterm { padding: 12px 16px; border-radius: 14px; background: rgba(0,0,0,.3); font-size: 18px; line-height: 1.5; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+  #dash .wterm.on { box-shadow: inset 0 0 0 1px rgba(120,190,255,.6); }
+  #dash .wterm div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .7; }
+  #dash .wterm div:last-child { opacity: 1; }
+  #dash .wterm.on div:last-child::after { content: "▍"; margin-left: 4px; color: rgb(120,190,255); animation: wkpulse 1s steps(2) infinite; }
+  #dash .wln { font-size: 18px; line-height: 1.55; opacity: .85; overflow-wrap: anywhere; }
+  #dash .wln.fail { color: rgb(255,185,150); opacity: 1; } #dash .wln.run { color: rgb(160,210,255); opacity: 1; } #dash .wln.ap { color: rgb(255,214,160); opacity: 1; }
   #wktoast { position: fixed; left: 50%; top: 34px; transform: translate(-50%, -20px); z-index: 50; padding: 14px 26px 15px; border-radius: 18px; max-width: 1100px;
     font: 26px "OnglippDaelong", sans-serif; color: #fff; background: rgba(120,50,0,.62); box-shadow: inset 0 0 0 1.5px rgba(255,180,100,.9), 0 10px 40px rgba(0,0,0,.35);
     backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); opacity: 0; transition: opacity .5s ease, transform .5s ease; pointer-events: none; }
@@ -1096,9 +1114,10 @@ void main() {
     });
   }
   // 2026-12-07 작업실 v4 — 방 카드. 고른 방(wkSel)과 스크롤 자리(wkScroll)는 새로 그려도 이어진다.
-  let wkSel = null, wkScroll = 0, wkLast = null;
+  let wkSel = null, wkScroll = {}, wkLast = null, wkLastSel = null;
   function renderWorkroomDash(d) {
     wkLast = d;
+    if (d.selected !== undefined && d.selected !== wkLastSel) { wkLastSel = d.selected; wkSel = d.selected || null; }
     const lv = d.live || {};
     const rooms = d.rooms || [];
     dashEl.classList.toggle("retrying", lv.tone === "retry");
@@ -1106,31 +1125,57 @@ void main() {
     const say = run || bad ? [run ? `${run}곳이 일하는 중` : "", bad ? `${bad}곳 확인 필요` : ""].filter(Boolean).join(" · ") : "모두 조용해요";
     const sub = lv.head && (lv.tone === "run" || lv.tone === "retry" || lv.tone === "repair" || lv.tone === "archive") ? lv.head : "";
     let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)}</div><div class="say v4">${esc(say)}${sub ? `<span class="lsub">${esc(sub)}</span>` : ""}</div></div></div>`;
-    h += `<div class="wscroll">`;
+    const lineTone = (l) => l.startsWith("!") ? "fail" : l.startsWith("●") ? "run" : l.startsWith("✎") ? "ap" : "";
+    const sel = rooms.find((r) => r.id === wkSel);
+    h += `<div class="wbody"><div class="wleft">`;
+    if (sel) {
+      // 고른 방: 만들어진 것(미리보기) · 실시간 동작 · 기록
+      const pv = sel.preview || {};
+      h += `<div class="wroom"><h3><span class="back" id="wback">← 전체 흐름</span>${esc(sel.name)}<small>${esc(d.when || "")}</small></h3>`;
+      if ((pv.live || []).length) {
+        h += `<div class="wsec">${esc(pv.liveTitle || "실시간 동작")}</div><div class="wterm${pv.running ? " on" : ""}">${pv.live.map((l) => `<div>${esc(l)}</div>`).join("")}</div>`;
+      }
+      const items = pv.items || [];
+      if (items.length) {
+        h += `<div class="wsec">만들어진 것</div><div class="wits">` + items.map((it) => {
+          const imgs = (it.imgs || []).filter(Boolean);
+          const q = /대기|작업 중|쓰는 중|만드는 중/.test(it.label || "");
+          return `<div class="wit">${imgs.length ? `<div class="imgs">${imgs.map((src) => `<img src="${src}" alt="">`).join("")}</div>` : ""}`
+            + `<div class="tt">${esc(it.title || "")}${it.label ? `<b class="${q ? "q" : ""}">${esc(it.label)}</b>` : ""}</div>`
+            + (it.text ? `<div class="tx">${esc(it.text)}</div>` : "") + `</div>`;
+        }).join("") + `</div>`;
+      } else if (!pv.live) h += `<div class="wsec">미리보기를 불러오는 중…</div>`;
+      h += `<div class="wsec">기록</div>` + (sel.lines || []).map((l) => `<div class="wln ${lineTone(l)}">${esc(l)}</div>`).join("") + `</div>`;
+    } else {
+      // 전체 워크플로우: 줄마다 역(상태 점 · 이름 · 시각), 도는 것·안 된 것은 아래에 한 줄씩
+      (d.flows || []).forEach((f) => {
+        const st = f.steps || [];
+        if (!st.length) return;
+        h += `<div class="wflow"><h4>${esc(f.name)}</h4><div class="wsts">` + st.map((x, k) =>
+          `${k ? `<span class="wsep">›</span>` : ""}<span class="wst ${esc(x.tone)}"><span class="wdot"></span>${esc(x.label)}${x.time ? `<span class="tm">${esc(x.time)}</span>` : ""}</span>`).join("") + `</div>`;
+        const notes = st.filter((x) => x.tone === "run" || x.tone === "fail");
+        if (notes.length) h += `<div class="wnote">${notes.map((x) => `<div class="${x.tone}">${x.tone === "run" ? "●" : "!"} ${esc(x.label)} — ${esc(x.detail || "")}</div>`).join("")}</div>`;
+        h += `</div>`;
+      });
+    }
+    h += `</div><div class="wright">`;
     const zones = [];
     rooms.forEach((r) => { if (!zones.includes(r.zone)) zones.push(r.zone); });
-    const lineTone = (l) => l.startsWith("!") ? "fail" : l.startsWith("●") ? "run" : l.startsWith("✎") ? "ap" : "";
     zones.forEach((z) => {
-      const list = rooms.filter((r) => r.zone === z);
-      h += `<div class="wzone">${esc(z)}</div><div class="wgrid">`;
-      list.forEach((r) => {
+      h += `<div class="wzone">${esc(z)}</div>`;
+      rooms.filter((r) => r.zone === z).forEach((r) => {
         const tag = r.tone === "run" ? "일하는 중" : r.tone === "fail" ? "확인 필요" : (r.approve ? "승인 대기" : "");
         h += `<div class="wcard ${esc(r.tone)}${wkSel === r.id ? " sel" : ""}" data-id="${esc(r.id)}"><span class="wdot"></span><span class="nm">${esc(r.name)}</span>${tag ? `<span class="tag">${esc(tag)}</span>` : ""}</div>`;
       });
-      const sel = list.find((r) => r.id === wkSel);
-      if (sel) {
-        h += `<div class="wdet" id="wdet"><h4>${esc(sel.name)}<small>상세 · ${esc(d.when || "")}</small></h4>`
-          + (sel.lines || []).map((l) => `<div class="ln ${lineTone(l)}">${esc(l)}</div>`).join("")
-          + ((sel.log || []).length ? `<div class="term2"><div style="opacity:.55">지금 하는 동작 · ${esc(sel.logTitle || "")}</div>${sel.log.map((l) => `<div>${esc(l)}</div>`).join("")}</div>` : "")
-          + `</div>`;
-      }
-      h += `</div>`;
     });
-    h += `<div class="wlegend">초록 끝남 · 파랑 일하는 중 · 주황 확인 필요 · 회색 쉬는 중 — 카드를 누르거나 “드라이브 상세 띄워 줘”</div></div><div class="wmore">↓ 아래에 더 있어요</div>`;
+    h += `</div></div>`;
     const chain = d.chain || [];
+    const key = wkSel || "";
     dashEl.innerHTML = h;
-    const sc = dashEl.querySelector(".wscroll");
-    if (sc) { sc.scrollTop = wkScroll; sc.addEventListener("scroll", wkMore); wkMore(); }
+    // 스크롤 자리: 오른쪽 카드 줄은 늘 그대로, 왼쪽은 보던 화면(전체 흐름/그 방)마다 따로 기억한다
+    const L = dashEl.querySelector(".wleft"), R = dashEl.querySelector(".wright");
+    if (L) { L.scrollTop = wkScroll["L:" + key] || 0; L.addEventListener("scroll", () => { wkScroll["L:" + key] = L.scrollTop; }); }
+    if (R) { R.scrollTop = wkScroll.R || 0; R.addEventListener("scroll", () => { wkScroll.R = R.scrollTop; }); }
     // 새로 생긴 오류만 위에 알림 (처음 열 때는 말풍선만)
     const fails = chain.filter(([, , st]) => st === "fail").map(([, nm, , dt]) => nm + " — " + dt);
     if (wkFails) fails.filter((f) => !wkFails.includes(f)).forEach((f) => {
@@ -1143,27 +1188,15 @@ void main() {
     if (wkFixed) fixed.filter((f) => !wkFixed.includes(f)).forEach((nm) => wkToast(nm + " 고쳤어요", "오류였던 자리가 고침으로 바뀌었어요", true));
     wkFixed = fixed;
   }
-  function wkMore() {
-    const sc = dashEl.querySelector(".wscroll"), m = dashEl.querySelector(".wmore");
-    if (!sc || !m) return;
-    wkScroll = sc.scrollTop;
-    m.classList.toggle("on", sc.scrollHeight - sc.clientHeight - sc.scrollTop > 40);
-  }
   function wkScale() { const m = new DOMMatrix(getComputedStyle(dashEl).transform); return m.a || 1; }
-  function wkReveal() {
-    const sc = dashEl.querySelector(".wscroll"), det = dashEl.querySelector("#wdet");
-    if (!sc || !det) return;
-    const top = det.offsetTop - sc.offsetTop, bottom = top + det.offsetHeight;
-    if (bottom > sc.scrollTop + sc.clientHeight || top - 140 < sc.scrollTop) sc.scrollTo({ top: Math.max(0, top - 140), behavior: "smooth" });
-  }
+  function wkInside(el, x, y) { const r = el.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }
   function wkFocus(id) {
     if (!wkLast) return false;
     const rooms = wkLast.rooms || [];
-    if (id === null) wkSel = null;
-    else if (id === "") { const r = rooms.find((x) => x.tone === "fail") || rooms.find((x) => x.tone === "run") || rooms.find((x) => x.approve); wkSel = r ? r.id : null; if (!r) return false; }
-    else { if (!rooms.some((x) => x.id === id)) return false; wkSel = wkSel === id ? null : id; }
-    renderWorkroomDash(wkLast);
-    setTimeout(wkReveal, 60);
+    if (id === null || id === "") wkSel = null;
+    else { if (!rooms.some((x) => x.id === id)) return false; wkSel = id; }
+    wkLastSel = wkSel || "";
+    renderWorkroomDash({ ...wkLast, selected: undefined });
     return true;
   }
   // 2026-12-04 SNS 상세 (@dechive.wiki 인스타·스레드)
@@ -1357,10 +1390,12 @@ void main() {
     },
     altitude: () => sunAltitude(clock()),
     // 2026-12-07: 앱이 휠·트랙패드 세로 움직임을 넘겨준다 (유리는 마우스를 받지 않는다) · 말로 방 상세 열기
-    scrollDash(dy) {
-      const sc = !dashEl.hidden && dashEl.querySelector(".wscroll");
-      if (!sc) return false;
-      sc.scrollTop -= dy / wkScale(); wkMore();
+    scrollDash(dy, x, y) {
+      if (dashEl.hidden) return false;
+      const R = dashEl.querySelector(".wright"), L = dashEl.querySelector(".wleft");
+      const el = (R && x !== undefined && wkInside(R, x, y)) ? R : L;
+      if (!el) return false;
+      el.scrollTop -= dy / wkScale();
       return true;
     },
     workroomFocus: (id) => wkFocus(id),
@@ -1368,8 +1403,10 @@ void main() {
     hit(x, y) {
       // 2026-12-07 작업실 v4: 상세 창이 떠 있으면 방 카드를 눌렀는지 본다 (누르면 그 방 상세가 열리고, 다시 누르면 닫힌다)
       if (!dashEl.hidden && dashEl.classList.contains("workroom")) {
-        const c = [...dashEl.querySelectorAll(".wcard")].find((el) => { const r = el.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
-        if (c) { wkFocus(c.dataset.id); return "card"; }
+        const back = dashEl.querySelector("#wback");
+        if (back && wkInside(back, x, y)) { wkFocus(null); return "card:"; }
+        const c = [...dashEl.querySelectorAll(".wcard")].find((el) => wkInside(el, x, y));
+        if (c) { const id = wkSel === c.dataset.id ? null : c.dataset.id; wkFocus(id); return "card:" + (id || ""); }
         return "";
       }
       if (!dashEl.hidden) return "";

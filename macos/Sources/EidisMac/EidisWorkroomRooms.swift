@@ -30,6 +30,9 @@ extension EidisWorkroom {
         Room(id: "server", zone: "관리", name: "로컬 서버", words: ["서버", "영상작업"]),
     ]
 
+    /// 지금 펼친 방 (카드를 누르거나 말로 고른 것). 그 방만 결과물 미리보기·동작 줄을 실어 보낸다 (그림이 무거워서).
+    static var selected: String?
+
     /// 줄 이름 → 방. 순서가 중요하다 (더 좁은 이름 먼저).
     nonisolated static func roomID(for name: String) -> String? {
         let n = name
@@ -99,6 +102,7 @@ extension EidisWorkroom {
                                       "lines": lines.isEmpty ? ["기록이 아직 없어요"] : lines]
             if logRoom == room.id { out["log"] = r.log; out["logTitle"] = r.logTitle }
             if let c = approve[room.id] { out["approve"] = c }
+            if selected == room.id { out["preview"] = roomPreview(room.id, r: r) }
             return out
         }
     }

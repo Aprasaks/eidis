@@ -1180,7 +1180,10 @@ final class JarvisOverlayConversation: ObservableObject {
             runTestPhrase(name, Self.testPhrases[name]!)
         case "workroom":                                            // 2026-12-07 작업실 v4 시험 (모니터를 누른 것과 같다)
             showOnly(.project); Task { _ = await projectBoard.open(.workroom); if projectBoard.project == .workroom { projectBoard.detailOpen = true } }
-        case "wkDrive": JarvisRoomScene.Bridge.run("eidis.workroomFocus(\"drive\")")   // 드라이브 방 상세 열기 시험
+        case "wkDrive", "wkThreads", "wkInsta":                     // 방 상세 열기 시험
+            let id = ["wkDrive": "drive", "wkThreads": "threads", "wkInsta": "insta"][name] ?? ""
+            EidisWorkroom.selected = id; Task { await projectBoard.reload() }
+            JarvisRoomScene.Bridge.run("eidis.workroomFocus(\"\(id)\")")
         case "wkDown": JarvisRoomScene.Bridge.run("eidis.scrollDash(-400)")              // 스크롤 시험
         case "dash": _ = openProjectDashboard()                    // 투명 상세 대시보드 시험
         case "dashClose": _ = closeProjectDashboard()
@@ -1529,6 +1532,7 @@ final class JarvisOverlayConversation: ObservableObject {
             // 2026-12-07 작업실 v4: "드라이브 상세 띄워 줘" → 그 방 카드 상세 · "상세정보 띄워 줘" → 일하는 중·확인 필요한 방 · "상세 닫아" · "스크롤 내려 줘"
             if projectBoard.project == .workroom, projectBoard.detailOpen {
                 if t.contains("상세") && (t.contains("닫") || t.contains("접")) {
+                    EidisWorkroom.selected = nil
                     JarvisRoomScene.Bridge.run("eidis.workroomFocus(null)")
                     return "DECHIVE, 상세를 접었어요."
                 }
@@ -1536,8 +1540,15 @@ final class JarvisOverlayConversation: ObservableObject {
                     JarvisRoomScene.Bridge.run(step == Int.min ? "eidis.scrollDash(100000)" : "eidis.scrollDash(\(-step * 420))")
                     return step == Int.min ? "DECHIVE, 맨 위로 올렸어요." : (step > 0 ? "DECHIVE, 내렸어요." : "DECHIVE, 올렸어요.")
                 }
-                if let id = EidisWorkroom.roomFocus(prompt) {
+                if var id = EidisWorkroom.roomFocus(prompt) {
+                    if id.isEmpty, let snap = projectBoard.snapshot?.workroom, let rooms = snap["rooms"] as? [[String: Any]] {
+                        // "상세정보 띄워 줘": 확인 필요 → 일하는 중 → 승인 대기 순으로 한 방
+                        id = (rooms.first { $0["tone"] as? String == "fail" } ?? rooms.first { $0["tone"] as? String == "run" }
+                              ?? rooms.first { $0["approve"] != nil })?["id"] as? String ?? ""
+                    }
                     let name = EidisWorkroom.rooms.first { $0.id == id }?.name
+                    EidisWorkroom.selected = id.isEmpty ? nil : id
+                    Task { await projectBoard.reload() }
                     JarvisRoomScene.Bridge.run("eidis.workroomFocus(\"\(id)\")")
                     return name.map { "DECHIVE, \($0) 상세를 띄웠어요." } ?? "DECHIVE, 일하는 중이거나 확인이 필요한 방 상세를 띄웠어요."
                 }

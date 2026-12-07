@@ -173,7 +173,7 @@ enum EidisWorkroom {
                 "now": r.now.map(\.array), "chain": r.chain.map(\.array), "tonight": r.tonight.map(\.array),
                 "approvals": r.approvals, "workers": r.workers.map(\.array), "sns": r.sns.map(\.array), "problems": r.problems.map(\.array), "fixed": r.fixed.map(\.array),
                 "next": r.nextLine, "chainTitle": dayLabel + " 밤 사슬",
-                "log": r.log, "logTitle": r.logTitle, "live": livePayload(r, now: now), "rooms": roomsPayload(r)]
+                "log": r.log, "logTitle": r.logTitle, "live": livePayload(r, now: now), "rooms": roomsPayload(r), "flows": flowsPayload(r, now: now), "selected": selected ?? ""]
     }
 
     // MARK: 실시간 작업 줄 (2026-12-04 DECHIVE: "실시간으로 작업 돌아가는 게 보이게")
@@ -514,7 +514,7 @@ enum EidisWorkroom {
         return SNSOps(today: today, history: history)
     }
 
-    private static func snsName(_ job: [String: Any]) -> String {
+    static func snsName(_ job: [String: Any]) -> String {
         let channel = job["channel"] as? String ?? ""
         let slot = snsSlots.first { $0.0 == channel && $0.1 == job["slot"] as? String }
         return (channel == "threads" ? "스레드" : "인스타") + (slot.map { " " + clock($0.2) } ?? "")
@@ -718,7 +718,7 @@ enum EidisWorkroom {
         return f.string(from: d)
     }
 
-    private static func clock(_ minute: Int) -> String { String(format: "%02d:%02d", minute / 60, minute % 60) }
+    static func clock(_ minute: Int) -> String { String(format: "%02d:%02d", minute / 60, minute % 60) }
 
     static func ago(_ d: Date, _ now: Date) -> String {
         let s = max(0, Int(now.timeIntervalSince(d)))

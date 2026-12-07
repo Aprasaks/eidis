@@ -61,15 +61,25 @@ class WorkroomLive(unittest.TestCase):
         self.assertIn("dialogue.map(resetToHome)", overlay)
         self.assertIn("JarvisProjectBoard.shared.hide()", overlay)
 
-    def test_workroom_v4_cards_scroll_and_detail(self):
-        # 2026-12-07 DECHIVE: 첫 화면엔 이름·상태만, 누르거나 말하면 상세, 길면 스크롤
-        self.assertIn('class="wscroll"', HTML)
-        self.assertIn("overflow-y: auto", HTML)
-        self.assertIn("scrollDash(dy)", HTML)
+    def test_workroom_v5_flows_cards_and_previews(self):
+        # 2026-12-07 DECHIVE: 한쪽엔 돌아가는 워크플로우, 한쪽엔 카드 세로 줄, 누르거나 말하면 실시간 동작·결과물 미리보기
+        self.assertIn('class="wleft"', HTML)
+        self.assertIn('class="wright"', HTML)
+        self.assertIn("d.flows", HTML)
+        self.assertIn("만들어진 것", HTML)
+        self.assertIn("scrollDash(dy, x, y)", HTML)
         self.assertIn("workroomFocus: (id) => wkFocus(id)", HTML)
-        self.assertIn('querySelectorAll(".wcard")', HTML)
+        self.assertIn('return "card:" + (id || "")', HTML)
+        prev = (ROOT / "macos/Sources/EidisMac/EidisWorkroomPreview.swift").read_text(encoding="utf-8")
+        self.assertIn("private static func threadsPreview()", prev)
+        self.assertIn("private static func instaPreview()", prev)
+        self.assertIn('runs/\\(id)/stream.jsonl', prev)
+        rooms = (ROOT / "macos/Sources/EidisMac/EidisWorkroomRooms.swift").read_text(encoding="utf-8")
+        self.assertIn('if selected == room.id { out["preview"] = roomPreview(room.id, r: r) }', rooms)
+        room = (ROOT / "macos/Sources/EidisMac/JarvisRoom.swift").read_text(encoding="utf-8")
+        self.assertIn('what.hasPrefix("card:")', room)
         overlay = (ROOT / "macos/Sources/EidisMac/JarvisFullscreenOverlay.swift").read_text(encoding="utf-8")
-        self.assertIn("eidis.scrollDash(", overlay)
+        self.assertIn("eidis.scrollDash(%.1f, %.1f, %.1f)", overlay)
         conv = (ROOT / "macos/Sources/EidisMac/JarvisOverlayConversation.swift").read_text(encoding="utf-8")
         self.assertIn("EidisWorkroom.roomFocus(prompt)", conv)
 
