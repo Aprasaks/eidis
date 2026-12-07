@@ -1037,41 +1037,22 @@ final class JarvisFullscreenOverlay: ObservableObject {
         guard wakeTask == nil else { return }
         // 이미 켜져 있으면 (2026-12-02 DECHIVE): 처음부터 다시 움직이지 않는다 — 연출 · 인사 없이 듣기 상태로만
         if let dialogue, panel?.isVisible == true {
-            NSLog("EIDIS: wake word while on → listen only")
+            NSLog("EIDIS: wake word while on → room E wakes → listen")
             NSApp.activate(ignoringOtherApps: true)
             dialogue.listenAfterRewake()
             return
         }
-        NSLog("JARVIS: wake word → core form → dashboard")
-        let started = Date()
+        // 2026-12-07 DECHIVE: "헤이 이디스로 방이 켜지는 걸 없애고, 헤이 이디스로 캐릭터 이디스를 깨우는 걸로 해."
+        // 코어 소환·Welcome home 인사·시선 확대 연출 없이, 꺼져 있던 방은 조용히 띄우고
+        // 방의 E가 깨어나 쳐다보고 손 흔든 뒤(eidis.e.attend) 바로 듣는다.
+        NSLog("EIDIS: wake word → room E wakes → listen")
         show()
         NSApp.activate(ignoringOtherApps: true)
-        // 대시보드가 이미 떠 있으면 내리고, 코어 생성 연출을 처음부터 다시 튼다.
         if let dialogue, dialogue.liveDashboard.isVisible { _ = dialogue.liveDashboard.hide() }
-        dialogue?.formReplay += 1
-        dialogue?.lastWakeAt = Date()
         wakeTask = Task { @MainActor [weak self] in
             defer { self?.wakeTask = nil }
-            // 생성 영상은 약 2초에 금빛으로 바뀐다. 그 순간에 맞춰 인사한다.
-            try? await Task.sleep(for: .milliseconds(1_700))
-            let line = JarvisConversationLanguage.homeGreeting
-            let voice = self?.wakeVoice
-            if JarvisConversationLanguage.english, await JarvisKokoroVoice.shared.speak(line) {
-            } else {
-                voice?.speak(line)
-            }
-            // 이디스가 말을 끝낸 뒤에 대시보드를 연다 — 대시보드 받아쓰기가 이디스 목소리를 듣지 않도록
-            try? await Task.sleep(for: .milliseconds(150))
-            for _ in 0..<60 where voice?.isSpeaking == true {
-                try? await Task.sleep(for: .milliseconds(100))
-            }
-            // 2026-12-02 DECHIVE 결정: 호출하면 전체 대시보드를 열지 않는다 (전체 현황은 CPU ~28%이고, 이제 거의 쓰지 않음).
-            // 인사 뒤 바로 듣고, 필요한 보드만 말로 연다. (전체 현황은 2026-12-03에 지웠다.)
-            let shown = Date().timeIntervalSince(started)
-            if shown < 3.6 { try? await Task.sleep(for: .milliseconds(Int((3.6 - shown) * 1000))) }
-            guard let dialogue = self?.dialogue else { return }
-            try? await Task.sleep(for: .milliseconds(350))
-            dialogue.activateListening()
+            try? await Task.sleep(for: .milliseconds(1_200))   // 방 장면이 뜰 시간 (그 전에 신호를 보내면 E가 못 받는다)
+            self?.dialogue?.listenAfterRewake()
         }
     }
 

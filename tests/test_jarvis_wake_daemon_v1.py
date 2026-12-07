@@ -21,12 +21,10 @@ class WakeDaemon(unittest.TestCase):
         server = (MAC / "JarvisBundledServer.swift").read_text(encoding="utf-8")
         self.assertIn('url.scheme == "jarvis-mac" && url.host == "wake-dashboard"', server)
         overlay = (MAC / "JarvisFullscreenOverlay.swift").read_text(encoding="utf-8")
-        # 2026-11-28: 흰빛→금빛 생성 연출을 다시 틀고, 금빛일 때 "Welcome home, DECHIVE." 후 대시보드
-        self.assertIn("dialogue?.formReplay += 1", overlay)
-        self.assertIn("JarvisConversationLanguage.homeGreeting", overlay)
-        lang = (MAC / "JarvisConversationLanguage.swift").read_text(encoding="utf-8")
-        self.assertIn('"Welcome home, DECHIVE."', lang)
-        self.assertIn("where voice?.isSpeaking == true", overlay)
+        # 2026-12-07 DECHIVE: 호출하면 코어 소환·Welcome home 대신 방의 캐릭터 E가 깨어나고 바로 듣는다
+        self.assertIn("func wakeToDashboard() {", overlay)
+        self.assertIn('NSLog("EIDIS: wake word → room E wakes → listen")', overlay)
+        self.assertIn("where voice?.isSpeaking == true", overlay)   # "이디스" 이름 호출(wakeToListen)은 그대로
         app = (MAC / "EidisMacApp.swift").read_text(encoding="utf-8")
         self.assertEqual(app.count(".handlesExternalEvents(matching: [])"), 3)  # 2026-12-07 목소리 복제 창 삭제
 

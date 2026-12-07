@@ -1678,8 +1678,11 @@ void main() {
       else { show("grumble"); if (!await sleep(4, t)) return; }
     }
   }
+  // 부른 뒤 대화가 끝나고 조용해지면(20초) 다시 혼자 논다
+  let calmTimer = 0;
+  const calmLater = (s = 20) => { clearTimeout(calmTimer); calmTimer = setTimeout(() => { if (mode === "attend") auto(); }, s * 1000); };
   async function attend() {
-    const t = ++token; mode = "attend"; lastWake = Date.now(); light();
+    const t = ++token; mode = "attend"; lastWake = Date.now(); light(); calmLater(25);
     show("surprise", .55);
     if (!await sleep(1.9, t)) return;
     show("wave");
@@ -1703,6 +1706,11 @@ void main() {
     wrap("wake", () => attend());
     wrap("release", () => setTimeout(() => { if (mode === "attend") auto(); }, 1500));
     wrap("showBoard", () => hop());
+    wrap("voice", (v) => {   // 듣기·생각·말하는 동안은 계속 쳐다보고, 끝나면 20초 뒤 다시 논다
+      if (typeof v === "string") { try { v = JSON.parse(v); } catch (_) { v = {}; } }
+      if (mode !== "attend") return;
+      if ((v?.state || "idle") === "idle") calmLater(20); else clearTimeout(calmTimer);
+    });
     e.e = { act: (c) => { ++token; mode = "test"; show(c); }, go: (x, y) => walkTo(x, y, ++token), auto, attend };
   };
   place(); light(); hook();

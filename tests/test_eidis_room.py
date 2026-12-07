@@ -116,9 +116,13 @@ class EidisRewakeWhileOn(unittest.TestCase):
     def test_rewake_only_listens(self):
         overlay = (SRC / "JarvisFullscreenOverlay.swift").read_text()
         conv = (SRC / "JarvisOverlayConversation.swift").read_text()
-        body = overlay[overlay.index("func wakeToDashboard() {"):overlay.index("dialogue?.formReplay += 1")]
+        body = overlay[overlay.index("func wakeToDashboard() {"):overlay.index("/// 보드 열기 시험용")]
         self.assertIn("if let dialogue, panel?.isVisible == true {", body)
         self.assertIn("dialogue.listenAfterRewake()\n            return", body)
+        # 2026-12-07 DECHIVE: "헤이 이디스로 방이 켜지는 걸 없애고 캐릭터 이디스를 깨우는 걸로" — 연출·인사 없이 E가 깨어나 듣는다
+        self.assertNotIn("formReplay += 1", body)
+        self.assertNotIn("homeGreeting", body)
+        self.assertIn("self?.dialogue?.listenAfterRewake()", body)
         self.assertIn("func listenAfterRewake() {", conv)
 
 
