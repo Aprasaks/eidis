@@ -23,7 +23,7 @@ final class JarvisThreadsPublisher: ObservableObject {
         task = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.publishIfDue()
-                await JarvisThreadsFix.sweep()   // 너무 긴 승인 글 → 줄인 글 미리 만들어 승인 요청
+                if !EidisHold.active() { await JarvisThreadsFix.sweep() }   // 너무 긴 승인 글 → 줄인 글 미리 만들어 승인 요청
                 do { try await Task.sleep(for: .seconds(60)) } catch { return }
             }
         }
@@ -46,6 +46,7 @@ final class JarvisThreadsPublisher: ObservableObject {
     }
 
     private func publishIfDue() async {
+        guard !EidisHold.active() else { return }   // 2026-12-07 일시 정지
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Seoul")!
         let now = Date()

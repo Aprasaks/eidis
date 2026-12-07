@@ -61,6 +61,7 @@ final class JarvisWikiNightShift: ObservableObject {
     }
 
     private func tick() async {
+        guard !EidisHold.active() else { return }   // 2026-12-07 일시 정지
         let minutes = Self.minutes()
         if EidisNightChain.mayStart(.wikiDraft, minute: minutes) { startDraftIfDue() }
         if Self.publishWindow.contains(minutes) { await publishApprovedIfDue() }

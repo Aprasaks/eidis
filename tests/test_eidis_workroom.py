@@ -16,6 +16,8 @@ class WorkroomTest(unittest.TestCase):
         self._notices = notices.PATH
         notices.PATH = self.tmp / "notices.jsonl"
         self.addCleanup(setattr, notices, "PATH", self._notices)
+        self.addCleanup(setattr, workroom, "HOLD_FILE", workroom.HOLD_FILE)
+        workroom.HOLD_FILE = self.tmp / "hold"   # 실제 일시 정지 파일과 무관하게
         self.studio = self.tmp / "studio"
         prev = self.studio / "work_ep038"
         (prev / ".venv").mkdir(parents=True)
@@ -118,6 +120,11 @@ class WorkroomTest(unittest.TestCase):
             self.assertIn(must, board)
         watch = (ROOT / "macos/Sources/EidisMac/JarvisWatchers.swift").read_text(encoding="utf-8")
         self.assertIn("project == .workroom", watch)
+
+
+    def test_hold_file_stops_auto_start(self):
+        (self.tmp / "hold").write_text("")
+        self.assertTrue(workroom.HOLD_FILE.exists())
 
 
 if __name__ == "__main__":

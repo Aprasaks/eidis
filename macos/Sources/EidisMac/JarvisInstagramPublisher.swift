@@ -46,6 +46,7 @@ final class JarvisInstagramPublisher: ObservableObject {
     }
 
     private func publishIfDue() async {
+        guard !EidisHold.active() else { return }   // 2026-12-07 일시 정지
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = Self.seoul
         let now = Date()

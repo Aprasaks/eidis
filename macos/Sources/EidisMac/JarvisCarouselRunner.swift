@@ -87,8 +87,10 @@ final class JarvisCarouselRunner: ObservableObject {
         scheduleTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.recoverInterruptedRuns()
-                await self?.runIfDue()
-                await self?.runSNSIfDue()
+                if !EidisHold.active() {   // 2026-12-07 일시 정지
+                    await self?.runIfDue()
+                    await self?.runSNSIfDue()
+                }
                 do { try await Task.sleep(for: .seconds(60)) } catch { return }
             }
         }

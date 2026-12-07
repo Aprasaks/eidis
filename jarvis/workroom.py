@@ -166,6 +166,9 @@ ID 위에 인사말, ID 제목은 '{k} 번째'를 말하는 순간에 뜬다 →
 """
 
 
+# 2026-12-07 일시 정지 스위치 (맥 EidisHold와 같은 파일)
+HOLD_FILE = Path.home() / ".jarvis-lab" / "hold"
+
 class Workroom:
     def __init__(self, root: Path | None = None, studio: Path | None = None):
         self.root, self.studio = root or ROOT, studio or STUDIO
@@ -355,7 +358,7 @@ class Workroom:
         if self.current or not next_ep or time.monotonic() < self._next_check:
             return
         self._next_check = time.monotonic() + 60
-        if os.environ.get("EIDIS_WORKROOM_AUTO", "1") == "0":
+        if os.environ.get("EIDIS_WORKROOM_AUTO", "1") == "0" or HOLD_FILE.exists():
             return
         mp3 = voice_mp3(self.studio / f"work_ep{next_ep:03d}")
         mine = self.studio / f"work_ep{next_ep:03d}_eidis"

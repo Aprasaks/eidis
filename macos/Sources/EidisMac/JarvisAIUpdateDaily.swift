@@ -96,7 +96,7 @@ final class JarvisAIUpdateDaily {
     }
 
     private func tick() async {
-        guard !running else { return }
+        guard !running, !EidisHold.active() else { return }
         let day = Self.dayKey()
         guard Self.shouldStart(record: Self.record(day), minute: Self.minutes(),
                                hasBriefs: Self.briefsFile(day) != nil,

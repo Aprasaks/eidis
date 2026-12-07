@@ -75,6 +75,7 @@ final class EidisNightChain {
     }
 
     private func tick() async {
+        guard !EidisHold.active() else { holdAwake(false); return }   // 2026-12-07 일시 정지
         let m = JarvisWikiNightShift.minutes()
         holdAwake(m >= Self.awakeFrom || m < Self.chainWindow.upperBound)
         await wakePhoneIfDue(m)
@@ -115,7 +116,7 @@ final class EidisNightChain {
 
     /// 이 단계가 지금 시작해도 되나: 사슬 시간 안 · 앞 단계가 모두 끝났거나 마감이 지났고 · 다른 단계가 돌고 있지 않다.
     static func mayStart(_ step: Step, minute: Int = JarvisWikiNightShift.minutes()) -> Bool {
-        guard chainWindow.contains(minute) else { return false }
+        guard chainWindow.contains(minute), !EidisHold.active() else { return false }
         if EidisRepair.repairRunning() { return false }      // 2026-12-05: 수리하는 동안은 기다린다
         // 2026-12-05 Codex 한도: ①·②는 풀릴 때까지 시작하지 않고(오늘 못 풀리면 건너뜀), 나머지는 기다리지 않고 먼저 돈다.
         if step.usesCodex, EidisCodexLimit.active() || EidisCodexLimit.skipTonight() { return false }
