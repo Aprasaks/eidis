@@ -1665,9 +1665,10 @@ void main() {
   async function auto() {
     const t = ++token; mode = "auto";
     while (t === token) {
-      const W = light(), night = W[3] > .5, quiet = Date.now() - lastWake > 10 * 60 * 1000;
+      // 2026-12-07 DECHIVE "이디스 자꾸 잠 ㅋㅋ": 졸기는 가끔만 — 밤 0~6시 또는 30분 넘게 조용할 때, 그때도 네 번에 한 번, 10~16초
+      const W = light(), h = new Date().getHours(), late = W[3] > .5 && h < 6, quiet = Date.now() - lastWake > 30 * 60 * 1000;
       const r = Math.random();
-      if ((night || quiet) && r < .6) { show("doze"); if (!await sleep(16 + Math.random() * 14, t)) return; continue; }
+      if ((late || quiet) && r < .25) { show("doze"); if (!await sleep(10 + Math.random() * 6, t)) return; continue; }
       if (r < .5) { show("idle"); if (!await sleep(6 + Math.random() * 6, t)) return; }
       else if (r < .78) {
         const near = SPOTS.filter(([x, y]) => Math.hypot(x - pos.x, y - pos.y) > 60);
