@@ -286,8 +286,9 @@ final class EidisNightChain {
         guard Date().timeIntervalSince(lastWake) > 20 * 60 else { return }
         lastWake = Date()
         var result = await JarvisPushNotifier.shared.sendWake()
-        // 12/04 09:35: 맥이 막 깨어나 네트워크가 아직 없어 "실패(0)" → 15초 간격으로 두 번 더 해 본다.
-        for _ in 0..<2 where result.hasPrefix("실패") {
+        // 12/04 09:35: 맥이 막 깨어나 네트워크가 아직 없어 "실패(0)" → 15초 간격으로 재시도.
+        // 2026-12-07: 두 번으론 부족한 경우 확인 → 네 번으로 늘리고, 여러 기기 중 하나만 실패해도 재시도하게 고침(hasPrefix→contains).
+        for _ in 0..<4 where result.contains("실패") {
             try? await Task.sleep(for: .seconds(15))
             result = await JarvisPushNotifier.shared.sendWake()
         }
