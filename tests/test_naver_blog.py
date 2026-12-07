@@ -80,6 +80,32 @@ class NaverBlogLogTest(unittest.TestCase):
         self.assertEqual(self.log.state()["last_error"], "OSError")
         self.assertFalse(self.log.due())
 
+    def test_fetch_retries_transient_url_error(self):
+        """2026-12-07: 잠깐 끊긴 연결(URLError)은 다시 받아 본다, 404 같은 건 바로 실패"""
+        from unittest import mock
+        import urllib.error
+
+        class Resp:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self): return VIS.encode()
+
+        calls, waits = [], []
+        def flaky(req, timeout):
+            calls.append(1)
+            if len(calls) < 3:
+                raise urllib.error.URLError("offline")
+            return Resp()
+        with mock.patch("urllib.request.urlopen", flaky):
+            self.assertIn("visitorcnt", nb._fetch(nb.VISITOR_URL, sleep=waits.append))
+        self.assertEqual(waits, list(nb.FETCH_RETRY_DELAYS))
+
+        def notfound(req, timeout):
+            raise urllib.error.HTTPError(req.full_url, 404, "nf", {}, None)
+        with mock.patch("urllib.request.urlopen", notfound):
+            with self.assertRaises(urllib.error.HTTPError):
+                nb._fetch(nb.VISITOR_URL, sleep=lambda s: self.fail("no retry on 404"))
+
     def test_empty_feed_not_error(self):
         """204 No Content(빈 피드)는 오류 아님—last_error 없이 성공 처리"""
         self.feeds[nb.VISITOR_URL] = ''

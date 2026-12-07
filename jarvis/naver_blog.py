@@ -18,6 +18,7 @@ from pathlib import Path
 import re
 import threading
 import time
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -56,10 +57,27 @@ def _write_json(path: Path, payload) -> None:
     os.replace(tmp, path)
 
 
-def _fetch(url: str) -> str:
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        return resp.read().decode("utf-8", errors="replace")
+FETCH_RETRY_DELAYS = (5, 20)
+
+
+def _transient(exc: Exception) -> bool:
+    if isinstance(exc, urllib.error.HTTPError):
+        return exc.code >= 500 or exc.code == 429
+    return isinstance(exc, (urllib.error.URLError, TimeoutError, ConnectionError))
+
+
+def _fetch(url: str, sleep=time.sleep) -> str:
+    # 2026-12-07: 12/7 15:12 일시적 연결 끊김(URLError) 한 번에 작업실이 '오류'로 떴다 — 잠깐 끊김은 5초·20초 뒤 다시 받아 본다
+    for attempt in range(len(FETCH_RETRY_DELAYS) + 1):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                return resp.read().decode("utf-8", errors="replace")
+        except Exception as exc:
+            if attempt >= len(FETCH_RETRY_DELAYS) or not _transient(exc):
+                raise
+            sleep(FETCH_RETRY_DELAYS[attempt])
+    raise RuntimeError("unreachable")
 
 
 def parse_visitors(xml_text: str) -> dict[str, int]:
