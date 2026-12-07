@@ -26,7 +26,10 @@ class EidisLLMRouting(unittest.TestCase):
                  "JarvisWikiSocialStudio.swift"]
         for name in haiku:
             self.assertIn("tier: .haiku", read(name), name)
-        self.assertIn("tier: .opusLow", read("JarvisKnowledgeStats.swift"))     # 밤 새 주제
+        # 2026-12-07 "API는 채팅창에서만": 밤 새 주제는 Claude Code(구독)로
+        self.assertNotIn("EidisLLM.data", read("JarvisKnowledgeStats.swift"))
+        self.assertIn("await EidisClaudeCode.ask(", read("JarvisKnowledgeStats.swift"))
+        self.assertIn('"ANTHROPIC_API_KEY"', read("EidisClaudeCode.swift"))
         self.assertIn("tier: .opusLow", read("JarvisOverlayConversation.swift"))
         self.assertIn("EidisLLM.stream(request, tier: .opusLow", read("JarvisOllamaTextStream.swift"))
 

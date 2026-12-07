@@ -45,7 +45,7 @@ class TopicScout(unittest.TestCase):
     def test_runs_once_at_night_and_only_writes_candidates(self):
         self.assertIn("EidisNightChain.mayStart(.topicScout", STATS)   # 2026-12-04 밤 사슬 ⑥
         self.assertIn("JarvisTopicScout.shared.start()", RUNNER)
-        self.assertIn("JarvisLocalModelGate.acquire(gate)", STATS)
+        self.assertIn("await EidisClaudeCode.ask(", STATS)   # 2026-12-07: Qwen·API 대신 Claude Code
         run = STATS.split("func run(force: Bool = false)")[1].split("enum JarvisTopicApprovalIntent")[0]
         self.assertNotIn("additionsFile", run)          # 후보만 쓴다. 트리에는 "추가해"로만
         self.assertNotIn("topics.json", run)

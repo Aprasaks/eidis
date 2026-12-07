@@ -327,12 +327,10 @@ final class JarvisTopicScout {
         var day = Day(date: today, checkedAt: ISO8601DateFormatter().string(from: Date()),
                       sources: sources.map(\.title), candidates: [])
         guard !sources.isEmpty else { Self.save(day); return day }
-        let gate = UUID()
-        guard JarvisLocalModelGate.acquire(gate) else { return nil }   // 대화 중이면 다음 차례에
         running = true
-        defer { running = false; JarvisLocalModelGate.release(gate) }
+        defer { running = false }
 
-        // 기사마다 트리에서 가장 비슷한 제목 4개를 같이 보여 줘서, 이미 있는 개념인지 Qwen이 판단하게 한다
+        // 기사마다 트리에서 가장 비슷한 제목 4개를 같이 보여 줘서, 이미 있는 개념인지 Claude Code가 판단하게 한다
         let topicPairs = catalog.topics.map { ($0, Self.pairs(JarvisKnowledgeStats.short($0.title, 80))) }
         var brief = ""
         for (i, src) in sources.enumerated() {
@@ -353,22 +351,10 @@ final class JarvisTopicScout {
         JSON만 출력:
         {"checked":[{"source":기사번호,"concept":"개념","covered":true}],"candidates":[{"title":"","category":"","source":기사번호,"reason":"트리에 왜 필요한지 한 문장"}]}
         """
-        var request = URLRequest(url: URL(string: "http://127.0.0.1:11434/api/chat")!)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 240
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try? JSONSerialization.data(withJSONObject: [
-            "model": JarvisLocalModelConfiguration.selectedModel,
-            "messages": [["role": "system", "content": system], ["role": "user", "content": String(brief.prefix(4_500))]],
-            "stream": false, "think": false, "format": "json", "keep_alive": JarvisLocalModelConfiguration.keepAlive,
-            "options": ["num_ctx": JarvisLocalModelConfiguration.contextLength, "num_predict": 1200, "temperature": 0.2]
-        ] as [String: Any])
-        guard let (data, response) = try? await EidisLLM.data(for: request, tier: .opusLow),
-              (response as? HTTPURLResponse)?.statusCode == 200,
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let content = (object["message"] as? [String: Any])?["content"] as? String,
-              let parsed = (try? JSONSerialization.jsonObject(with: Data(content.utf8))) as? [String: Any] else {
-            NSLog("EIDIS topic scout: model reply unreadable")
+        // 2026-12-07 DECHIVE "클로드 코드로 돌려": API(Opus) 대신 Claude Code(구독 claude -p)로 판단한다
+        guard let reply = await EidisClaudeCode.ask(system + "\n\n" + String(brief.prefix(6_000)), effort: "low", timeout: 300),
+              let parsed = (try? JSONSerialization.jsonObject(with: Data(EidisLLM.jsonOnly(reply).utf8))) as? [String: Any] else {
+            NSLog("EIDIS topic scout: Claude Code reply unreadable")
             return nil
         }
         day.concepts = (parsed["checked"] as? [[String: Any]] ?? []).compactMap { c in
