@@ -155,13 +155,28 @@ def when(v):
 
 
 def materials(observations, now, inbox, days=10, cap=60):
-    """제안 근거 자료: 최근 날짜가 박힌 관측 + 최근 AI Update 수신함 (날짜 없는 페이지 이름은 자료가 못 된다)"""
+    """제안 근거 자료: 최근 날짜가 박힌 관측 + 최근 AI Update 수신함 (날짜 없는 페이지 이름은 자료가 못 된다)
+    2026-12-08: 이미 쓴 자료는 다시 내지 않는다 — 수신함 어딘가에 들어간 링크(관측) · 이미 개념·라디오·블로그·영향으로 쓴 링크(AI Update 줄)"""
+    used_any, used_derived = set(), set()
+    for f in inbox.glob("*.jsonl") if inbox.exists() else []:
+        for line in f.read_text().splitlines():
+            try:
+                r = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            u = r.get("url") or ""
+            used_any.add(u)
+            if f.stem != "ai_update" or r.get("proposed"):
+                used_derived.add(u)
+    used_any.discard(""); used_derived.discard("")
     rows, seen = [], set()
     if (inbox / "ai_update.jsonl").exists():
         for line in (inbox / "ai_update.jsonl").read_text().splitlines()[-10:]:
             try:
                 r = json.loads(line)
             except json.JSONDecodeError:
+                continue
+            if r.get("url") in used_derived:
                 continue
             if r.get("title") and r["title"] not in seen:
                 seen.add(r["title"])
@@ -170,6 +185,8 @@ def materials(observations, now, inbox, days=10, cap=60):
     dated = []
     for o in observations:
         d = when(o.get("published_or_updated_at"))
+        if (o.get("url") or "") in used_any:
+            continue
         if d and now - dt.timedelta(days=days) <= d <= now + dt.timedelta(days=1) and o.get("title") and o["title"] not in seen:
             seen.add(o["title"])
             dated.append((d, {"title": o["title"], "url": o.get("url", ""), "source": o.get("source", ""),

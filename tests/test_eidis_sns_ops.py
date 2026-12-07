@@ -112,18 +112,12 @@ class WorkroomShowsSnsOps(unittest.TestCase):
     def test_swift_reads_sns_ops_records(self):
         swift = (ROOT / "macos/Sources/EidisMac/EidisWorkroom.swift").read_text(encoding="utf-8")
         self.assertIn(".jarvis-lab/sns-ops", swift)
-        self.assertIn('"sns": r.sns.map(\\.array)', swift)
+        self.assertIn("var sns: [Row]", swift)                  # 기록은 남는다 (화면은 2026-12-08 폐기)
         self.assertIn("@eidis.ai 스레드", swift)
         # 시간표가 서버와 같아야 한다
         for _, slot, start in sns_ops.SLOTS:
             self.assertIn(f'"{slot}", {start})', swift)
 
-    def test_room_renders_section(self):
-        html = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
-        rooms = (ROOT / "macos/Sources/EidisMac/EidisWorkroomRooms.swift").read_text(encoding="utf-8")
-        self.assertIn('(r.sns, "운영")', rooms)                 # 2026-12-07 v4: 스레드·인스타 방 카드 상세로
-        self.assertIn('n.contains("@eidis.ai 스레드")', rooms)
-        self.assertIn("d.rooms", html)
 
 
 class ChromeReady(unittest.TestCase):

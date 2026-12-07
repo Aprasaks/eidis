@@ -1193,13 +1193,7 @@ final class JarvisOverlayConversation: ObservableObject {
         case "back": _ = closeProjectDetail()
         case _ where Self.testPhrases[name] != nil:                // 정해진 문장을 실제 질문 경로로 (아무 글이나 받지 않는다)
             runTestPhrase(name, Self.testPhrases[name]!)
-        case "workroom":                                            // 2026-12-07 작업실 v4 시험 (모니터를 누른 것과 같다)
-            showOnly(.project); Task { _ = await projectBoard.open(.workroom); if projectBoard.project == .workroom { projectBoard.detailOpen = true } }
-        case "wkDrive", "wkThreads", "wkInsta":                     // 방 상세 열기 시험
-            let id = ["wkDrive": "drive", "wkThreads": "threads", "wkInsta": "insta"][name] ?? ""
-            EidisWorkroom.selected = id; Task { await projectBoard.reload() }
-            JarvisRoomScene.Bridge.run("eidis.workroomFocus(\"\(id)\")")
-        case "wkDown": JarvisRoomScene.Bridge.run("eidis.scrollDash(-400)")              // 스크롤 시험
+        case "workroom": EidisStudio.shared.open(reason: "test")      // 2026-12-08 새 작업실 시험 (모니터를 누른 것과 같다)
         case "dash": _ = openProjectDashboard()                    // 투명 상세 대시보드 시험
         case "dashClose": _ = closeProjectDashboard()
         case "aiUpdateRun": Task { NSLog("EIDIS AI Update manual run: %@", await JarvisAIUpdateDaily.shared.runNow(force: true)) }   // AI Update 초안 시범 (검토 등록까지, 공개 안 함)
@@ -1249,33 +1243,7 @@ final class JarvisOverlayConversation: ObservableObject {
                                       "detailOpen": self.projectBoard.detailOpen, "roomDetail": self.browser.roomDetail,
                                       "hierarchyOpen": self.projectBoard.hierarchyOpen,
                                       "candidates": self.projectBoard.snapshot?.candidates.count ?? -1]
-            var out2 = out
-            if self.projectBoard.project == .workroom {   // 작업실 시험: 화면에 뜬 오류·고침 줄도 같이 남긴다
-                let r = EidisWorkroom.report(video: await JarvisYouTubeExperiments.request("/api/workroom").json)
-                out2["chain"] = r.chain.map(\.array)
-                out2["workers"] = r.workers.map(\.array)
-                out2["problems"] = r.problems.map(\.array)
-                // 2026-12-05 작업실 라이브: 한 줄·색·결과물 수·브리핑 카드 수 (썸네일 data URL은 빼고)
-                let lv = EidisWorkroom.livePayload(r)
-                let brief = lv["brief"] as? [String: Any]
-                func cards(_ key: String) -> [String] {
-                    let rows = (brief?[key] as? [[String: String]]) ?? []
-                    return rows.map { row -> String in
-                        let img = (row["img"] ?? "").isEmpty ? "" : " [img]"
-                        return (row["label"] ?? "") + ":" + (row["title"] ?? "") + img
-                    }
-                }
-                var liveOut: [String: Any] = [:]
-                liveOut["tone"] = lv["tone"] as? String ?? ""
-                liveOut["head"] = lv["head"] as? String ?? ""
-                liveOut["sub"] = lv["sub"] as? String ?? ""
-                liveOut["made"] = ((lv["made"] as? [[String: String]]) ?? []).count
-                liveOut["published"] = cards("published")
-                liveOut["approve"] = cards("approve")
-                out2["live"] = liveOut
-                out2["logTitle"] = r.logTitle
-                out2["log"] = r.log
-            }
+            let out2 = out
             let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".jarvis-lab/conversation/say-test.json")
             if let data = try? JSONSerialization.data(withJSONObject: out2, options: [.prettyPrinted]) { try? data.write(to: url) }
         }
@@ -1285,9 +1253,6 @@ final class JarvisOverlayConversation: ObservableObject {
     /// 2026-12-03 DECHIVE: 보드·상세·지식 계층 같은 걸 켰을 때 이디스는 말하지 않는다 (무엇을 말할지는 DECHIVE가 나중에 정한다).
     /// 이번 차례에 뭔가를 켰으면 true — 답은 기록만 하고 소리 · 말 자막은 내지 않는다.
     private var openedSomethingThisTurn = false
-
-    /// 다른 파일(영상 작업실)에서 프로젝트 보드를 열 때: 다른 패널은 닫고 보드만
-    func showProjectPanelOnly() { showOnly(.project) }
 
     private func showOnly(_ panel: SkillPanel) {
         openedSomethingThisTurn = true
@@ -1555,30 +1520,6 @@ final class JarvisOverlayConversation: ObservableObject {
                let exp = JarvisYouTubeExpIntent.parse(prompt, expOpen: projectBoard.ytExp != nil && projectBoard.detailOpen) {
                 return await answerYouTubeExperiment(exp)
             }
-            // 2026-12-07 작업실 v4: "드라이브 상세 띄워 줘" → 그 방 카드 상세 · "상세정보 띄워 줘" → 일하는 중·확인 필요한 방 · "상세 닫아" · "스크롤 내려 줘"
-            if projectBoard.project == .workroom, projectBoard.detailOpen {
-                if t.contains("상세") && (t.contains("닫") || t.contains("접")) {
-                    EidisWorkroom.selected = nil
-                    JarvisRoomScene.Bridge.run("eidis.workroomFocus(null)")
-                    return "DECHIVE, 상세를 접었어요."
-                }
-                if let step = JarvisProjectBoard.snsScrollStep(prompt) {
-                    JarvisRoomScene.Bridge.run(step == Int.min ? "eidis.scrollDash(100000)" : "eidis.scrollDash(\(-step * 420))")
-                    return step == Int.min ? "DECHIVE, 맨 위로 올렸어요." : (step > 0 ? "DECHIVE, 내렸어요." : "DECHIVE, 올렸어요.")
-                }
-                if var id = EidisWorkroom.roomFocus(prompt) {
-                    if id.isEmpty, let snap = projectBoard.snapshot?.workroom, let rooms = snap["rooms"] as? [[String: Any]] {
-                        // "상세정보 띄워 줘": 확인 필요 → 일하는 중 → 승인 대기 순으로 한 방
-                        id = (rooms.first { $0["tone"] as? String == "fail" } ?? rooms.first { $0["tone"] as? String == "run" }
-                              ?? rooms.first { $0["approve"] != nil })?["id"] as? String ?? ""
-                    }
-                    let name = EidisWorkroom.rooms.first { $0.id == id }?.name
-                    EidisWorkroom.selected = id.isEmpty ? nil : id
-                    Task { await projectBoard.reload() }
-                    JarvisRoomScene.Bridge.run("eidis.workroomFocus(\"\(id)\")")
-                    return name.map { "DECHIVE, \($0) 상세를 띄웠어요." } ?? "DECHIVE, 일하는 중이거나 확인이 필요한 방 상세를 띄웠어요."
-                }
-            }
             // 2026-12-04 SNS 상세: 유리가 마우스를 받지 않으니 "스크롤 내려 줘"·"위로 올려 줘"·"맨 위로"로 세 칸을 함께 넘긴다
             if projectBoard.project == .sns, projectBoard.detailOpen, let step = JarvisProjectBoard.snsScrollStep(prompt) {
                 let now = projectBoard.snsScroll
@@ -1647,7 +1588,7 @@ final class JarvisOverlayConversation: ObservableObject {
             || (projectBoard.project == .youtube && JarvisYouTubeExpIntent.parse(command, expOpen: projectBoard.ytExp != nil) != nil)
             || (projectBoard.project == .radio && JarvisRadioIntent.parse(command, radioOpen: true) != nil)
             || (projectBoard.project == .sns && projectBoard.detailOpen && JarvisProjectBoard.snsScrollStep(command) != nil)
-            || JarvisWorkroomIntent.parse(command) != nil
+            || EidisStudio.intent(command) != nil
             || JarvisTopicApprovalIntent.parse(command, pending: projectBoard.snapshot?.candidates.count ?? 0) != nil
             || JarvisRoomFocusIntent.parse(command) != nil || Self.isGenericPanelClose(command) { return nil }
         if let learned = JarvisSkillExamples.shared.canonical(for: command) { return learned }
@@ -1752,8 +1693,11 @@ final class JarvisOverlayConversation: ObservableObject {
         if let reply = handoffReply(prompt) { return reply }
         // 2026-12-03 "라디오 메모, …"는 어디서든 라디오 창고로 (다른 말 판별보다 먼저 — "유튜브"가 들어 있어도)
         if let memo = JarvisRadioIntent.memo(in: prompt) { return await answerRadio(.memo(memo)) }
-        // 2026-12-03 영상 작업실: "영상 작업실 보여 줘", "라디오 영상 만들어 줘", "작업 멈춰" (예전 "작업실"=관제실보다 먼저)
-        if let work = JarvisWorkroomIntent.parse(prompt) { return await answerWorkroom(work) }
+        // 2026-12-08 새 작업실: "작업실 가자", "작업실 보여 줘" → 수집실에서 정리된 자료를 칸별로 본다 (예전 작업실은 폐기)
+        if let s = EidisStudio.intent(prompt) {
+            if liveDashboard.isVisible { _ = liveDashboard.hide() }
+            return EidisStudio.shared.answer(s)
+        }
         // 2026-12-07 수집실: "수집 시작" → 이 Mac에서 수집기를 돌리고, 방의 E가 수집실로 들어가 한 곳씩 확인한다
         if JarvisCollector.isRunRequest(prompt) {
             if liveDashboard.isVisible { _ = liveDashboard.hide() }

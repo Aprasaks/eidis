@@ -1,7 +1,8 @@
 import Foundation
 
-/// EIDIS 작업실 (2026-12-04 DECHIVE: "작업실에서 보여줘야 하는 건 지금 이디스가 하는 일 전부야").
-/// 새벽에 "지금 뭐 해?"·"다 됐어?"를 묻지 않아도 되게, 이디스가 하는 일을 한 화면에 실시간으로 보여 준다.
+/// 이디스가 지금 하는 일 기록 (예전 "EIDIS 작업실" 화면의 재료).
+/// 2026-12-08 DECHIVE "기존 작업실 전부 폐기해": 화면(대시보드·방 카드·모니터·말 "작업실")은 걷어냈다. 작업실은 이제 EidisStudio(새 공간).
+/// 이 기록은 현 체제가 계속 쓴다 — 수리공(EidisRepair)이 오류를 찾고, 폰 작업 탭(EidisPhoneWork)이 읽는다.
 ///
 /// - 지금: 실제로 돌고 있는 일 (밤 사슬 단계 · 게시 중 · 영상 작업 · Knowledge 작업 줄)
 /// - 밤 사슬: 그날 00:00 발행 → ①~⑧ → 06:00 Threads·폰 알람. 끝났으면 결과 한 줄, 실패면 이유 한 줄
@@ -160,22 +161,6 @@ enum EidisWorkroom {
         return r
     }
 
-    // MARK: 화면에 보낼 것
-
-    static func detailPayload(_ r: Report, now: Date = Date()) -> [String: Any] {
-        let f = DateFormatter(); f.locale = Locale(identifier: "ko_KR"); f.timeZone = TimeZone(identifier: "Asia/Seoul"); f.dateFormat = "M월 d일 HH:mm"
-        let dayLabel: String = { let g = DateFormatter(); g.locale = Locale(identifier: "ko_KR"); g.timeZone = TimeZone(identifier: "Asia/Seoul"); g.dateFormat = "M월 d일"; return g.string(from: now) }()
-        return ["kind": "workroom", "title": "EIDIS 작업실", "when": f.string(from: now), "say": say(r),
-                "kpis": [["지금 하는 일", "\(r.now.count)", r.now.isEmpty ? "쉬는 중" : "개 도는 중", r.now.isEmpty ? "" : "up"],
-                         ["밤 사슬", "\(r.chainDone)/8", dayLabel + " 새벽", r.chainDone == 8 ? "up" : ""],
-                         ["승인 대기", "\(r.waiting)", "건", r.waiting > 0 ? "warn" : ""],
-                         ["문제", "\(r.problems.count)", r.problems.isEmpty ? (r.fixed.isEmpty ? "없음" : "고침 \(r.fixed.count)건") : "건" + (r.fixed.isEmpty ? "" : " · 고침 \(r.fixed.count)"), r.problems.isEmpty ? "up" : "down"]],
-                "now": r.now.map(\.array), "chain": r.chain.map(\.array), "tonight": r.tonight.map(\.array),
-                "approvals": r.approvals, "workers": r.workers.map(\.array), "sns": r.sns.map(\.array), "problems": r.problems.map(\.array), "fixed": r.fixed.map(\.array),
-                "next": r.nextLine, "chainTitle": dayLabel + " 밤 사슬",
-                "log": r.log, "logTitle": r.logTitle, "live": livePayload(r, now: now), "rooms": roomsPayload(r), "flows": flowsPayload(r, now: now), "selected": selected ?? ""]
-    }
-
     // MARK: 실시간 작업 줄 (2026-12-04 DECHIVE: "실시간으로 작업 돌아가는 게 보이게")
 
     /// 지금 도는 단계가 실제로 하고 있는 일 몇 줄 (오래된 것 → 새 것). 기록이 없으면 빈 배열.
@@ -269,24 +254,6 @@ enum EidisWorkroom {
     private static func clockTime(_ d: Date) -> String {
         let f = DateFormatter(); f.timeZone = TimeZone(identifier: "Asia/Seoul"); f.dateFormat = "HH:mm:ss"
         return f.string(from: d)
-    }
-
-    static func say(_ r: Report) -> String {
-        if let first = r.now.first {
-            return "지금 " + first.name + "을 하고 있어요" + (first.detail.isEmpty ? "." : " — " + short(first.detail, 40))
-        }
-        if let p = r.problems.first { return "지금은 쉬는 중이에요. " + p.name + "에서 문제가 하나 있어요." }
-        return "지금은 쉬는 중이에요. " + r.nextLine
-    }
-
-    static func spoken(_ r: Report) -> String {
-        var talk = "DECHIVE, 작업실이에요. "
-        if r.now.isEmpty { talk += "지금 도는 일은 없어요. " } else { talk += "지금 " + r.now.map(\.name).joined(separator: ", ") + "을 하고 있어요. " }
-        talk += "오늘 새벽 밤 사슬은 8단계 중 \(r.chainDone)단계 끝났어요."
-        if !r.problems.isEmpty { talk += " 문제는 " + r.problems.map(\.name).joined(separator: ", ") + "이에요." }
-        if !r.fixed.isEmpty { talk += " " + r.fixed.map(\.name).joined(separator: ", ") + " 오류는 고쳐졌어요." }
-        if r.waiting > 0 { talk += " 승인 기다리는 게 \(r.waiting)건 있어요." }
-        return talk
     }
 
     // MARK: 밤 사슬 한 줄씩

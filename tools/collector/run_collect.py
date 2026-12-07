@@ -67,7 +67,7 @@ def main():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     sources = json.loads((WORK / "sources.json").read_text())
-    say(event="begin", total=len(sources), sources=[{k: s.get(k) for k in ("id", "name", "category", "kind")} for s in sources])
+    say(event="begin", total=len(sources), next=arg("--next", ""), sources=[{k: s.get(k) for k in ("id", "name", "category", "kind")} for s in sources])
     inner = mod.safe_collect
     def watched(s):
         say(event="start", id=s["id"])

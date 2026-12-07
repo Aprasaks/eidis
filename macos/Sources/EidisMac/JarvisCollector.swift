@@ -7,11 +7,84 @@ import Foundation
 ///  - 수집 결과: ~/.jarvis-lab/collector/radar (레터 복사본은 읽기만 — GitHub 수집과 파일이 부딪히지 않게)
 ///  - 기록: ~/.jarvis-lab/collector/last-run.json
 ///  - 부르기: 말 "수집 시작" · jarvis-mac://collect
+///  - 2026-12-08 DECHIVE "기본적으로 하루 두 번 — 자정 12시 그리고 오후 12시": 정해진 시각(00:00 · 12:00)에 스스로 수집실로 간다.
+///    시각은 ~/.jarvis-lab/collector/schedule.json {"times": ["00:00","12:00"]}. 맥이 잠들어 놓쳤으면 3시간 안에만 따라잡는다.
+///    시각마다 하루 한 번 (schedule-done.json). 일시 정지(~/.jarvis-lab/hold) 중엔 안 돈다.
 @MainActor
 final class JarvisCollector {
     static let shared = JarvisCollector()
     private(set) var running = false
     private var process: Process?
+    private var ticker: Task<Void, Never>?
+    /// 정해진 시각이 되면 부른다 (앱이 방을 띄우고 start를 부른다)
+    var onDue: ((String) -> Void)?
+
+    nonisolated static let defaultTimes = ["00:00", "12:00"]
+    nonisolated static let catchUp: TimeInterval = 3 * 3600
+    nonisolated static var kst: Calendar {
+        var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Asia/Seoul")!; return c
+    }
+
+    nonisolated static func times() -> [String] {
+        let url = home.appendingPathComponent("schedule.json")
+        guard let d = try? Data(contentsOf: url), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+              let t = o["times"] as? [String] else { return defaultTimes }
+        let ok = t.filter { minutes($0) != nil }
+        return ok.isEmpty ? defaultTimes : ok.sorted()
+    }
+
+    nonisolated static func minutes(_ hhmm: String) -> Int? {
+        let p = hhmm.split(separator: ":").compactMap { Int($0) }
+        guard p.count == 2, (0..<24).contains(p[0]), (0..<60).contains(p[1]) else { return nil }
+        return p[0] * 60 + p[1]
+    }
+
+    /// 지금 돌아야 할 시각 키("2026-12-08 12:00"). 시각이 지났고 3시간 안이고 아직 안 돈 것만.
+    nonisolated static func dueSlot(now: Date, times: [String], done: Set<String>) -> String? {
+        let cal = kst, day = cal.startOfDay(for: now)
+        let f = DateFormatter(); f.calendar = cal; f.timeZone = cal.timeZone; f.dateFormat = "yyyy-MM-dd"
+        for t in times {
+            guard let m = minutes(t) else { continue }
+            let at = day.addingTimeInterval(TimeInterval(m * 60))
+            let key = f.string(from: day) + " " + t
+            if now >= at, now.timeIntervalSince(at) < catchUp, !done.contains(key) { return key }
+        }
+        return nil
+    }
+
+    /// 다음 수집 시각 ("12:00")
+    nonisolated static func nextSlot(now: Date, times: [String]) -> String {
+        let c = kst.dateComponents([.hour, .minute], from: now)
+        let nowM = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        return times.first { (minutes($0) ?? 0) > nowM } ?? times.first ?? "00:00"
+    }
+
+    private var doneURL: URL { Self.home.appendingPathComponent("schedule-done.json") }
+    private func doneSet() -> Set<String> {
+        guard let d = try? Data(contentsOf: doneURL), let a = try? JSONSerialization.jsonObject(with: d) as? [String] else { return [] }
+        return Set(a)
+    }
+
+    func startSchedule() {
+        guard ticker == nil else { return }
+        ticker = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                self?.tick()
+                try? await Task.sleep(for: .seconds(30))
+            }
+        }
+        NSLog("EIDIS collector schedule: %@", Self.times().joined(separator: ", "))
+    }
+
+    private func tick() {
+        guard !running, !EidisHold.active() else { return }
+        var done = doneSet()
+        guard let key = Self.dueSlot(now: Date(), times: Self.times(), done: done) else { return }
+        done.insert(key)   // 시각마다 한 번 — 시작하기 전에 적는다
+        try? FileManager.default.createDirectory(at: Self.home, withIntermediateDirectories: true)
+        if let d = try? JSONSerialization.data(withJSONObject: Array(done).sorted().suffix(60)) { try? d.write(to: doneURL) }
+        onDue?("schedule " + key)
+    }
 
     nonisolated static let home = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".jarvis-lab/collector")
 
@@ -42,11 +115,13 @@ final class JarvisCollector {
             return false
         }
         running = true
+        EidisStudio.shared.isOpen = false   // 작업실에 있었으면 장면이 닫고 수집실로 간다
         NSLog("EIDIS collector: start (%@)", reason)
         let p = Process()
         p.executableURL = URL(fileURLWithPath: python)
         // forget: 시험용 — 지난 기록에서 몇 곳의 항목을 잊어 새 후보처럼 다시 나오게 한다 (jarvis-mac://collect?forget=8)
-        p.arguments = ["-u", script.path] + (forget > 0 ? ["--forget", String(forget)] : [])
+        p.arguments = ["-u", script.path, "--next", Self.nextSlot(now: Date(), times: Self.times())]
+            + (forget > 0 ? ["--forget", String(forget)] : [])
         var env = ProcessInfo.processInfo.environment
         env["PYTHONIOENCODING"] = "utf-8"
         env.removeValue(forKey: "GITHUB_TOKEN")
@@ -81,6 +156,8 @@ final class JarvisCollector {
                 if !lines.contains(where: { $0.contains(#""event": "finish""#) || $0.contains(#""event":"finish""#) }) {
                     JarvisCollector.send(#"{"event":"fail"}"#)
                 }
+                // 2026-12-08: 끝나면 정리된 자료를 작업실에 미리 넘긴다 — 수집실 장면이 끝나면 작업실로 넘어간다
+                EidisStudio.shared.preload()
                 NSLog("EIDIS collector: exit %d in %.1fs (%d lines)", code, seconds, lines.count)
                 shared.record(code: code, seconds: seconds, reason: reason, lines: lines)
             }

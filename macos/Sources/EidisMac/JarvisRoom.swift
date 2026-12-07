@@ -90,7 +90,7 @@ struct JarvisRoomBackdrop: View {
         }
         .clipped()
         .allowsHitTesting(false)
-        // 방은 누를 수 없지만, 빈 자리를 누르면 장면에 "여기 뭐가 있어?"를 묻는다 → 모니터면 작업실을 연다.
+        // 방은 누를 수 없지만, 빈 자리를 누르면 장면에 "여기 뭐가 있어?"를 묻는다 → 모니터면 작업실로 간다.
         // (위에 떠 있는 상세 창·위키 지도 같은 화면이 먼저 누름을 받는다)
         .overlay {
             Color.clear
@@ -98,12 +98,7 @@ struct JarvisRoomBackdrop: View {
                 .onTapGesture(coordinateSpace: .local) { point in
                     bridge.hit(point) { what in
                         if what == "monitor" { onMonitor() }
-                        // 2026-12-07 작업실 v5: 방 카드를 누르면 그 방을 펼치고 바로 다시 읽는다 (결과물 미리보기·동작 줄)
-                        if what.hasPrefix("card:") {
-                            let id = String(what.dropFirst(5))
-                            EidisWorkroom.selected = id.isEmpty ? nil : id
-                            Task { await JarvisProjectBoard.shared.reload() }
-                        }
+                        // 2026-12-08 새 작업실: 카드를 누르면 그 카드 상세 (장면이 직접 펼친다)
                     }
                 }
         }

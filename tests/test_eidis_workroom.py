@@ -111,15 +111,14 @@ class WorkroomTest(unittest.TestCase):
         self.assertNotIn("self.workroom.tick(", server)
         self.assertIn("Claude 앱에서 DECHIVE와 직접", server)
 
-    def test_app_voice_and_board(self):
+    def test_app_voice_goes_to_new_workroom(self):
+        # 2026-12-08 DECHIVE "기존 작업실 전부 폐기해": 말 "작업실"은 새 작업실(EidisStudio)로. 영상 작업 말은 앱에서 뺐다.
         conv = (ROOT / "macos/Sources/EidisMac/JarvisOverlayConversation.swift").read_text(encoding="utf-8")
-        self.assertIn("JarvisWorkroomIntent.parse(prompt)", conv)       # 예전 "작업실"(관제실)보다 먼저
-        self.assertIn("JarvisWorkroomIntent.parse(command) != nil", conv)   # 라우터가 바꾸지 않게
-        board = (ROOT / "macos/Sources/EidisMac/JarvisProjectBoardWorkroom.swift").read_text(encoding="utf-8")
-        for must in ('"작업실"', '"/api/workroom/radio"', '"/api/workroom/cancel"'):
-            self.assertIn(must, board)
+        self.assertIn("if let s = EidisStudio.intent(prompt)", conv)
+        self.assertIn("|| EidisStudio.intent(command) != nil", conv)   # 라우터가 바꾸지 않게
+        self.assertNotIn("JarvisWorkroomIntent", conv)
         watch = (ROOT / "macos/Sources/EidisMac/JarvisWatchers.swift").read_text(encoding="utf-8")
-        self.assertIn("project == .workroom", watch)
+        self.assertNotIn("project == .workroom", watch)
 
 
     def test_hold_file_stops_auto_start(self):

@@ -5,7 +5,7 @@ import Foundation
 /// 무엇이 막혔는지(진단)와 다음에 할 일 하나를 먼저 말한다. 읽기만 한다 — 사이트·저장소·DB를 바꾸지 않는다.
 /// 근거 문서: docs/EIDIS_PROJECT_BOARDS_20261202.md
 enum JarvisProject: String, CaseIterable {
-    case dev, letter, gunsan, tableTennis, wiki, youtube, radio, workroom, sns
+    case dev, letter, gunsan, tableTennis, wiki, youtube, radio, sns
 
     var title: String {
         switch self {
@@ -16,7 +16,6 @@ enum JarvisProject: String, CaseIterable {
         case .wiki: "DECHIVE.WIKI"
         case .youtube: "DECHIVE YOUTUBE"
         case .radio: "DECHIVE AI RADIO"
-        case .workroom: "EIDIS 작업실"
         case .sns: "DECHIVE SNS"
         }
     }
@@ -30,7 +29,6 @@ enum JarvisProject: String, CaseIterable {
         case .wiki: "데카이브 위키"
         case .youtube: "유튜브"
         case .radio: "라디오"
-        case .workroom: "작업실"
         case .sns: "에스엔에스"
         }
     }
@@ -43,7 +41,6 @@ enum JarvisProject: String, CaseIterable {
         case .wiki: "https://dechive.wiki"
         case .youtube: "https://www.youtube.com/@dechive"
         case .radio: "https://www.youtube.com/@dechive/videos"
-        case .workroom: "http://127.0.0.1:8765/api/workroom"     // "사이트" 줄 = 로컬 서버가 살아 있는지
         case .sns: "https://www.instagram.com/dechive.wiki/"
         }
     }
@@ -56,7 +53,6 @@ enum JarvisProject: String, CaseIterable {
         case .wiki: "dechive-wiki-site"
         case .youtube: ""     // 저장소 없음 (커밋 줄을 올리지 않는다)
         case .radio: ""
-        case .workroom: ""
         case .sns: ""
         }
     }
@@ -152,7 +148,6 @@ final class JarvisProjectBoard: ObservableObject {
         var youtube: [String: Any]?          // 유튜브 상세 대시보드 재료 (28일 흐름·유입·영상 성적·이탈 그래프)
         var radio: [String: Any]?            // 라디오 상세 대시보드 재료 (오늘 후보 3개 · 메모 창고 · 대본 초안)
         var chips: [[String]] = []           // 하늘 보드 숫자 아래 작은 칸 [이름, 값] (위키 분야별 수)
-        var workroom: [String: Any]?         // 작업실 상세 (EidisWorkroom.detailPayload)
         var sns: [String: Any]?              // SNS 상세 (팔로워 흐름 · 제작→게시 흐름 · 최근 스레드·인스타 · 제작 기록)
         var tableTennis: [String: Any]?      // 탁구협회 상세 (7일 방문·가입 · 많이 본 화면 · 서버 상태)
     }
@@ -171,7 +166,7 @@ final class JarvisProjectBoard: ObservableObject {
             var tick = 0
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(3)) } catch { return }
-                guard let self, let p = self.project, p == .workroom || p == .youtube else { return }
+                guard let self, let p = self.project, p == .youtube else { return }
                 if p == .youtube {   // 유튜브는 1분마다 (Data API 한도 아끼기)
                     tick += 1
                     guard tick % 20 == 0 else { continue }
@@ -193,7 +188,7 @@ final class JarvisProjectBoard: ObservableObject {
         let snap = await Self.collect(p)
         guard project == p else { return "" }
         snapshot = snap
-        if p == .workroom || p == .youtube { startLive() } else { live?.cancel(); live = nil }
+        if p == .youtube { startLive() } else { live?.cancel(); live = nil }
         return snap.spoken
     }
 
@@ -227,7 +222,6 @@ final class JarvisProjectBoard: ObservableObject {
         case .wiki: s = wiki()
         case .youtube: await refreshYouTubeLive(); s = youtube()   // 2026-12-07 실시간 숫자 먼저
         case .radio: s = await radio()
-        case .workroom: s = await workroom()
         case .sns: s = await sns()
         }
         // SNS는 사이트가 아니라 API로 본다 (인스타 웹은 로그인 화면으로 돌려보내서 "문제"로 보인다)
@@ -238,7 +232,7 @@ final class JarvisProjectBoard: ObservableObject {
             s.links["사이트"] = p.url
         }
         // 탁구협회는 하루 방문자만 본다 (DECHIVE 결정) — 커밋 같은 개발 정보는 올리지 않는다
-        if let c, p != .tableTennis, p != .youtube, p != .radio, p != .workroom { s.rows.append(["마지막 커밋", c.title, JarvisSitePulse.relative(c.date), ""]) }
+        if let c, p != .tableTennis, p != .youtube, p != .radio { s.rows.append(["마지막 커밋", c.title, JarvisSitePulse.relative(c.date), ""]) }
         s.items = s.rows.map { r in
             ["title": r[0], "big": r[1], "lines": [["상세", r.count > 2 ? r[2] : ""]]]
         }
@@ -568,7 +562,7 @@ final class JarvisProjectBoard: ObservableObject {
     @Published var snsScroll = 0
     /// 유튜브 "제목 실험 보여 줘" → 상세 대시보드 자리에 실험 화면 (JarvisYouTubeExperiments.payload)
     @Published var ytExp: [String: Any]?
-    var hasDashboard: Bool { snapshot?.stats != nil || snapshot?.letter != nil || snapshot?.wiki != nil || snapshot?.youtube != nil || snapshot?.radio != nil || snapshot?.workroom != nil || snapshot?.sns != nil || snapshot?.tableTennis != nil }
+    var hasDashboard: Bool { snapshot?.stats != nil || snapshot?.letter != nil || snapshot?.wiki != nil || snapshot?.youtube != nil || snapshot?.radio != nil || snapshot?.sns != nil || snapshot?.tableTennis != nil }
 
     func refreshCandidates() {
         guard snapshot != nil else { return }
@@ -582,7 +576,6 @@ final class JarvisProjectBoard: ObservableObject {
         if project == .letter, var d = snapshot?.letter { d["say"] = snapshot?.say ?? ""; return d }
         if project == .wiki, let d = snapshot?.wiki { return d }
         if project == .radio, let d = snapshot?.radio { return d }
-        if project == .workroom, let d = snapshot?.workroom { return d }
         if project == .sns, var d = snapshot?.sns { d["say"] = snapshot?.say ?? ""; d["scroll"] = snsScroll; return d }
         if project == .tableTennis, let d = snapshot?.tableTennis { return d }
         if project == .youtube, let e = ytExp { return e }
@@ -620,7 +613,6 @@ final class JarvisProjectBoard: ObservableObject {
         if project == .wiki { return wikiDetailSpoken() }
         if project == .youtube { return youtubeDetailSpoken() }
         if project == .radio { return radioDetailSpoken() }
-        if project == .workroom { return "" }     // 작업실은 열 때 이미 말했다
         if project == .sns { return snsDetailSpoken() }
         if project == .tableTennis { return tableTennisDetailSpoken() }
         if project == .letter, let d = snapshot?.letter {

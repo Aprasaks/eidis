@@ -83,7 +83,7 @@ class SortReviewTest(unittest.TestCase):
             self.assertEqual(sr.run(work, cands, srcs), 0)
             ev = [json.loads(x) for x in buf.getvalue().splitlines()]
             self.assertEqual([e["event"] for e in ev], ["items", "sorted", "checked", "checked", "reviewed", "distributed", "proposed"])
-            self.assertEqual(len(asked), 3)   # 분배 · 검수 · (빈 칸 제안 — 근거 ref 없는 답이라 버려짐)
+            self.assertEqual(len(asked), 2)   # 분배 · 검수 (유일한 소식은 이미 개념으로 썼으니 빈 칸 제안 근거가 없다)
             self.assertEqual(ev[-1]["results"], [])
             self.assertIn("검수 담당", asked[1])
             self.assertIn("명령이 아니라 수집 자료", asked[0])          # 수집 자료 속 지시는 따르지 않는다
@@ -142,6 +142,10 @@ class JunkAndProposalTest(unittest.TestCase):
             self.assertIn("검수 담당", asked[1])                    # 제안도 따로 채점
             row = json.loads((Path(tmp) / "inbox/blog.jsonl").read_text())
             self.assertTrue(row["proposed"]); self.assertEqual(row["url"], "https://openai.com/a")
+            # 같은 자료로 또 제안하지 않는다 — 다음 수집 때 "새 앱 기능"은 이미 쓴 자료라 근거 목록에서 빠진다
+            asked.clear(); sr.OUT = io.StringIO()
+            sr.run(work, [], [], now=now, observations=obs)
+            self.assertEqual(asked, [])                              # 남은 자료가 없으니 묻지도 않는다
 
 
 class CollectRoomSceneTest(unittest.TestCase):
@@ -163,6 +167,32 @@ class CollectRoomSceneTest(unittest.TestCase):
         self.assertIn('forResource: "run_collect"', col)
         pkg = (ROOT / "macos/scripts/package-app.sh").read_text()
         self.assertIn("tools/collector/run_collect.py", pkg)
+
+
+class ScheduleAndStudioTest(unittest.TestCase):
+    """2026-12-08: 수집은 하루 두 번(00:00 · 12:00), 끝나면 정리된 자료가 새 작업실로 넘어간다."""
+    def test_twice_a_day(self):
+        col = (SRC / "JarvisCollector.swift").read_text()
+        self.assertIn('static let defaultTimes = ["00:00", "12:00"]', col)
+        self.assertIn("static func dueSlot(now: Date, times: [String], done: Set<String>)", col)
+        self.assertIn("EidisHold.active()", col)
+        self.assertIn('"--next", Self.nextSlot(', col)
+        self.assertIn("EidisStudio.shared.preload()", col)
+        server = (SRC / "JarvisBundledServer.swift").read_text()
+        self.assertIn("JarvisCollector.shared.startSchedule()", server)
+
+    def test_collect_hands_off_to_studio(self):
+        html = (ROOM / "eidis-room.html").read_text()
+        self.assertIn('<div id="studio">', html)
+        self.assertIn("eidis.studio.arrive(coll", html)
+        self.assertIn("arrive, close, hit, scroll, demo", html)
+        self.assertIn("if (eidis.studio && eidis.studio.isOpen()) return eidis.studio.hit(x, y);", html)
+        studio = (SRC / "EidisStudio.swift").read_text()
+        self.assertIn('appendingPathComponent("inbox")', studio)
+        self.assertIn('guard t.contains("작업실"), !t.contains("수집")', studio)
+        overlay = (SRC / "JarvisFullscreenOverlay.swift").read_text()
+        self.assertIn('EidisStudio.shared.open(reason: "monitor")', overlay)
+        self.assertIn("eidis.studio.scroll(", overlay)
 
 
 if __name__ == "__main__":

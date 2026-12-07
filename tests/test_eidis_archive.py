@@ -171,8 +171,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('name: "☁️ 드라이브 보관"', room)
         self.assertIn('name: "드라이브 보관"', room)
         self.assertIn('live["tone"] = "archive"', live)
-        self.assertIn('case "drive":', (ROOT / "macos/Sources/EidisMac/EidisWorkroomRooms.swift").read_text(encoding="utf-8"))   # 2026-12-07 v4: 드라이브 방 상세
-        self.assertIn("function renderWorkroomDash(d)", html)
+        self.assertNotIn("function renderWorkroomDash(d)", html)   # 2026-12-08 예전 작업실 화면 폐기
 
     def test_never_reads_tokens_and_keeps_queue(self):
         src = (ROOT / "jarvis/archive.py").read_text(encoding="utf-8")
@@ -196,7 +195,7 @@ class MonitorOpensWorkroom(unittest.TestCase):
         self.assertIn('return "monitor";', html)
         self.assertIn("eidis.hit(%.1f, %.1f)", room)
         self.assertIn('if what == "monitor" { onMonitor() }', room)
-        self.assertIn("_ = await board.open(.workroom)", overlay.split("onMonitor:")[1][:600])
+        self.assertIn("EidisStudio.shared.open(reason: \"monitor\")", overlay.split("onMonitor:")[1][:600])   # 2026-12-08 새 작업실
 
 
 class CodexProbeNeedsExactOk(unittest.TestCase):

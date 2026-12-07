@@ -363,12 +363,8 @@ private struct JarvisSummonedView: View {
                                                                       reply: dialogue.streamingAnswer.isEmpty ? dialogue.answer : dialogue.streamingAnswer),
                                        level: { [weak d = dialogue] in d?.inputAmplitude ?? 0 },
                                        onMonitor: {
-                                           // 2026-12-06: 책상 위 모니터를 누르면 작업실 상세 화면
-                                           Task { @MainActor in
-                                               let board = JarvisProjectBoard.shared
-                                               _ = await board.open(.workroom)
-                                               if board.project == .workroom { board.detailOpen = true }
-                                           }
+                                           // 2026-12-08: 책상 위 모니터를 누르면 새 작업실 (정리된 자료)
+                                           Task { @MainActor in EidisStudio.shared.open(reason: "monitor") }
                                        })
                         .frame(width: area.size.width, height: area.size.height)
                         .position(x: area.size.width / 2, y: area.size.height / 2)
@@ -1073,7 +1069,7 @@ final class JarvisFullscreenOverlay: ObservableObject {
     func openBoard(named name: String) {
         if JarvisPhoneChatTest.phrases[name] != nil { JarvisPhoneChatTest.run(name); return }   // 폰 대화 시험은 화면을 띄우지 않는다
         guard ["weather", "stocks", "calendar", "close", "unfocus", "focus1", "focus2", "focus3", "focus4", "focus5", "focus6",
-               "dev", "letter", "gunsan", "tableTennis", "wiki", "youtube", "sns", "detail", "detail2", "back", "bargeTest", "dash", "dashClose", "scoutTest", "aiUpdateRun", "workroom", "wkDrive", "wkThreads", "wkInsta", "wkDown"].contains(name)
+               "dev", "letter", "gunsan", "tableTennis", "wiki", "youtube", "sns", "detail", "detail2", "back", "bargeTest", "dash", "dashClose", "scoutTest", "aiUpdateRun", "workroom"].contains(name)
                 || JarvisOverlayConversation.testPhrases[name] != nil else { return }
         show()
         dialogue?.openBoardForTest(name)
@@ -1219,13 +1215,12 @@ final class JarvisFullscreenOverlay: ObservableObject {
                 }
             } else if event.type == .scrollWheel {
                 self.handleHorizontalScroll(event)
-                // 2026-12-07 작업실 v4: 세로 휠·트랙패드는 떠 있는 작업실 상세를 위아래로 (유리는 마우스를 직접 받지 않는다)
+                // 2026-12-08 새 작업실: 세로 휠·트랙패드는 커서 아래 칸을 위아래로 (유리는 마우스를 직접 받지 않는다)
                 let dy = event.scrollingDeltaY, dx = event.scrollingDeltaX
-                if abs(dy) > abs(dx), abs(dy) > 0.1, self.dialogue?.projectBoard.project == .workroom, self.dialogue?.projectBoard.detailOpen == true {
-                    // 커서 자리(웹뷰 좌표, 위가 0)로 왼쪽 흐름/오른쪽 카드 줄 중 어느 쪽을 굴릴지 고른다
+                if abs(dy) > abs(dx), abs(dy) > 0.1, EidisStudio.shared.isOpen {
                     let h = event.window?.contentView?.bounds.height ?? 0
                     let p = event.locationInWindow
-                    JarvisRoomScene.Bridge.run(String(format: "eidis.scrollDash(%.1f, %.1f, %.1f)", dy * (event.hasPreciseScrollingDeltas ? 1 : 12), p.x, h - p.y))
+                    JarvisRoomScene.Bridge.run(String(format: "eidis.studio && eidis.studio.scroll(%.1f, %.1f, %.1f)", dy * (event.hasPreciseScrollingDeltas ? 1 : 12), p.x, h - p.y))
                 }
             }
             return event

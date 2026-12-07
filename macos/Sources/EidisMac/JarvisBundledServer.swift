@@ -196,6 +196,9 @@ final class JarvisAppLifecycle: NSObject, NSApplicationDelegate {
             self?.verificationRunner.setConversationActive(active)
         }
         fullscreen.start()
+        // 2026-12-08 수집실: 하루 두 번(00:00 · 12:00) 스스로 수집실로 간다
+        JarvisCollector.shared.onDue = { [weak self] reason in self?.fullscreen.startCollection(reason: reason) }
+        JarvisCollector.shared.startSchedule()
         JarvisAgentTerminalBay.shared.startNightScheduler()
         // SNS: DECHIVE.WIKI carousel draft at 01:30 KST, after Knowledge ends (review only, never posts).
         JarvisCarouselRunner.shared.startDailySchedule()

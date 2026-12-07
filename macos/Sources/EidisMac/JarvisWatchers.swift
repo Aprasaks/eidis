@@ -19,8 +19,6 @@ final class JarvisWatchers {
                 await self?.checkRain()
                 await self?.checkNews()
                 await JarvisSNSReplies.shared.checkIfDue()   // @dechive.wiki 새 답글·댓글 (5분마다)
-                // 영상 작업실 보드가 떠 있으면 진행 상황을 1분마다 새로 읽는다
-                if JarvisProjectBoard.shared.project == .workroom { await JarvisProjectBoard.shared.reload() }
                 do { try await Task.sleep(for: .seconds(60)) } catch { return }
             }
         }
