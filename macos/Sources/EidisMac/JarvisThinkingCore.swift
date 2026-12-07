@@ -547,7 +547,7 @@ final class JarvisStudyRunner {
             "model":JarvisLocalModelConfiguration.selectedModel,"messages":[["role":"system","content":system],["role":"user","content":prompt]],
             "think":false,"stream":false,"keep_alive": JarvisLocalModelConfiguration.keepAlive,
             "options":["num_ctx": JarvisLocalModelConfiguration.contextLength,"num_predict":360,"temperature":0.2]])
-        let (data,response) = try await EidisLLM.data(for: call, session: ollama, tier: .haiku)
+        let (data,response) = try await EidisLLM.data(for: call, session: ollama, tier: .code)
         guard !Task.isCancelled,(response as? HTTPURLResponse)?.statusCode == 200,data.count < 256_000,
               let object = try JSONSerialization.jsonObject(with:data) as? [String:Any],
               let message=object["message"] as? [String:Any],

@@ -7,7 +7,10 @@ import Foundation
 /// - 키가 없거나, 이번 달 $97을 넘었거나, API가 실패하면 원래대로 Qwen에 묻는다 (부를 때만 올라오고 5분 쉬면 내려감).
 /// - 쓴 돈은 폰 채팅과 같은 장부(~/.jarvis-lab/phone-chat/api-spend.json)에 합친다.
 enum EidisLLM {
-    enum Tier: String, Sendable { case haiku, opusLow }
+    /// haiku: 대화 안 잔일(폰 질문 분류·영어 명령·말 라우터·웹 요약) — 채팅이라 API
+    /// opusLow: 대화 자체 — API
+    /// code: 2026-12-07 DECHIVE "API는 채팅창에서만" → 백그라운드 잔일(하루 요약·완료 알림·기억 후보·검증·SNS 초안·주식 해설·공부)은 Claude Code(구독)
+    enum Tier: String, Sendable { case haiku, opusLow, code }
 
     static let haiku = "claude-haiku-5-5"
 
@@ -105,6 +108,10 @@ enum EidisLLM {
     /// Ollama /api/chat 요청 그대로 받아, Claude가 답하면 Ollama 모양 답을, 아니면 원래 Qwen 답을 돌려준다.
     nonisolated static func data(for ollama: URLRequest, session: URLSession = .shared,
                                  tier: Tier = .haiku) async throws -> (Data, URLResponse) {
+        if tier == .code {
+            if let reply = await claudeCode(ollama) { return reply }
+            return try await session.data(for: ollama)
+        }
         if let reply = await claude(ollama, tier: tier) { return reply }
         return try await session.data(for: ollama)
     }
@@ -139,6 +146,42 @@ enum EidisLLM {
         if !calls.isEmpty { message["tool_calls"] = calls }
         guard !text.isEmpty || !calls.isEmpty else { return nil }
         let shaped: [String: Any] = ["model": servedBy, "message": message, "response": text, "done": true]
+        guard let out = try? JSONSerialization.data(withJSONObject: shaped),
+              let ok = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+                                       headerFields: ["Content-Type": "application/json"]) else { return nil }
+        return (out, ok)
+    }
+
+    // MARK: Claude Code (구독)로 받기
+
+    /// Ollama 요청을 한 덩어리 글로 바꿔 Claude Code에 묻는다 (API 키 없이). 답은 Ollama 모양.
+    nonisolated static func codePrompt(fromOllama o: [String: Any]) -> String? {
+        guard let raw = o["messages"] as? [[String: Any]] else { return nil }
+        var system: [String] = [], talk: [String] = []
+        for m in raw {
+            guard let role = m["role"] as? String, let text = m["content"] as? String, !text.isEmpty else { continue }
+            if role == "system" { system.append(text) } else { talk.append((role == "assistant" ? "[이전 답]\n" : "") + text) }
+        }
+        guard !talk.isEmpty else { return nil }
+        var prompt = system.joined(separator: "\n") + "\n\n" + talk.joined(separator: "\n\n")
+        if let format = o["format"] {
+            prompt += "\n\n[답 형식] 설명이나 코드 울타리(```) 없이 JSON 객체 하나만 답하세요."
+            if let schema = format as? [String: Any],
+               let data = try? JSONSerialization.data(withJSONObject: schema, options: [.sortedKeys]),
+               let s = String(data: data, encoding: .utf8) { prompt += " 이 JSON 스키마를 지키세요: " + s }
+        }
+        return prompt
+    }
+
+    nonisolated private static func claudeCode(_ ollama: URLRequest) async -> (Data, URLResponse)? {
+        guard let url = ollama.url, let raw = ollama.httpBody,
+              let o = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any],
+              let prompt = codePrompt(fromOllama: o),
+              var text = await EidisClaudeCode.ask(prompt, effort: "low", timeout: max(120, ollama.timeoutInterval + 60)) else {
+            NSLog("EIDIS llm code: no reply"); return nil
+        }
+        if o["format"] != nil { text = jsonOnly(text) }
+        let shaped: [String: Any] = ["model": "claude-code", "message": ["role": "assistant", "content": text], "response": text, "done": true]
         guard let out = try? JSONSerialization.data(withJSONObject: shaped),
               let ok = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
                                        headerFields: ["Content-Type": "application/json"]) else { return nil }

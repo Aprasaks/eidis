@@ -289,7 +289,7 @@ final class JarvisLearningMemory: ObservableObject {
                 "options":["num_ctx": JarvisLocalModelConfiguration.contextLength,"num_predict":160,"temperature":0]
             ]
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
-            let (data, response) = try await EidisLLM.data(for: request, session: qwen, tier: .haiku)
+            let (data, response) = try await EidisLLM.data(for: request, session: qwen, tier: .code)
             guard enabled, !Task.isCancelled,
                   (response as? HTTPURLResponse)?.statusCode == 200,
                   data.count < 35_000,

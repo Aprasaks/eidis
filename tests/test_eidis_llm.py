@@ -20,12 +20,18 @@ class EidisLLMRouting(unittest.TestCase):
         self.assertNotIn("print(key", llm)
 
     def test_call_sites(self):
-        haiku = ["JarvisCompletionNotices.swift", "JarvisDaySummary.swift", "JarvisEnglishCommand.swift",
-                 "JarvisPhoneTools.swift", "JarvisSkills.swift", "JarvisStockSavings.swift",
-                 "JarvisResearchVerification.swift", "JarvisThinkingCore.swift", "JarvisLearningMemory.swift",
-                 "JarvisWikiSocialStudio.swift"]
-        for name in haiku:
+        # 대화 안에서 부르는 잔일만 API(Haiku)
+        for name in ["JarvisEnglishCommand.swift", "JarvisPhoneTools.swift", "JarvisSkills.swift"]:
             self.assertIn("tier: .haiku", read(name), name)
+        # 2026-12-07 "API는 채팅창에서만": 백그라운드 잔일은 Claude Code(구독)
+        for name in ["JarvisCompletionNotices.swift", "JarvisDaySummary.swift", "JarvisStockSavings.swift",
+                     "JarvisResearchVerification.swift", "JarvisThinkingCore.swift", "JarvisLearningMemory.swift",
+                     "JarvisWikiSocialStudio.swift"]:
+            self.assertIn("tier: .code)", read(name), name)
+            self.assertNotIn("tier: .haiku", read(name), name)
+        llm = read("EidisLLM.swift")
+        self.assertIn("if tier == .code {", llm)
+        self.assertIn("await EidisClaudeCode.ask(prompt", llm)
         # 2026-12-07 "API는 채팅창에서만": 밤 새 주제는 Claude Code(구독)로
         self.assertNotIn("EidisLLM.data", read("JarvisKnowledgeStats.swift"))
         self.assertIn("await EidisClaudeCode.ask(", read("JarvisKnowledgeStats.swift"))

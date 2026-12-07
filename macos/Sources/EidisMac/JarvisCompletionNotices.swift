@@ -96,7 +96,7 @@ final class JarvisCompletionNotices {
             "stream": false, "think": false, "keep_alive": JarvisLocalModelConfiguration.keepAlive,
             "options": ["num_ctx": JarvisLocalModelConfiguration.contextLength, "num_predict": 160, "temperature": 0.2]
         ] as [String: Any])
-        guard let (data, response) = try? await EidisLLM.data(for: request, tier: .haiku),
+        guard let (data, response) = try? await EidisLLM.data(for: request, tier: .code),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let message = object["message"] as? [String: Any],
