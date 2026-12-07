@@ -171,7 +171,8 @@ class Wiring(unittest.TestCase):
         self.assertIn('name: "☁️ 드라이브 보관"', room)
         self.assertIn('name: "드라이브 보관"', room)
         self.assertIn('live["tone"] = "archive"', live)
-        self.assertIn("오늘 드라이브에 올림", html)
+        self.assertIn('case "drive":', (ROOT / "macos/Sources/EidisMac/EidisWorkroomRooms.swift").read_text(encoding="utf-8"))   # 2026-12-07 v4: 드라이브 방 상세
+        self.assertIn("function renderWorkroomDash(d)", html)
 
     def test_never_reads_tokens_and_keeps_queue(self):
         src = (ROOT / "jarvis/archive.py").read_text(encoding="utf-8")

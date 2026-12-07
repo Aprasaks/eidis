@@ -1178,6 +1178,10 @@ final class JarvisOverlayConversation: ObservableObject {
         case "back": _ = closeProjectDetail()
         case _ where Self.testPhrases[name] != nil:                // 정해진 문장을 실제 질문 경로로 (아무 글이나 받지 않는다)
             runTestPhrase(name, Self.testPhrases[name]!)
+        case "workroom":                                            // 2026-12-07 작업실 v4 시험 (모니터를 누른 것과 같다)
+            showOnly(.project); Task { _ = await projectBoard.open(.workroom); if projectBoard.project == .workroom { projectBoard.detailOpen = true } }
+        case "wkDrive": JarvisRoomScene.Bridge.run("eidis.workroomFocus(\"drive\")")   // 드라이브 방 상세 열기 시험
+        case "wkDown": JarvisRoomScene.Bridge.run("eidis.scrollDash(-400)")              // 스크롤 시험
         case "dash": _ = openProjectDashboard()                    // 투명 상세 대시보드 시험
         case "dashClose": _ = closeProjectDashboard()
         case "aiUpdateRun": Task { NSLog("EIDIS AI Update manual run: %@", await JarvisAIUpdateDaily.shared.runNow(force: true)) }   // AI Update 초안 시범 (검토 등록까지, 공개 안 함)
@@ -1521,6 +1525,22 @@ final class JarvisOverlayConversation: ObservableObject {
             if projectBoard.project == .youtube,
                let exp = JarvisYouTubeExpIntent.parse(prompt, expOpen: projectBoard.ytExp != nil && projectBoard.detailOpen) {
                 return await answerYouTubeExperiment(exp)
+            }
+            // 2026-12-07 작업실 v4: "드라이브 상세 띄워 줘" → 그 방 카드 상세 · "상세정보 띄워 줘" → 일하는 중·확인 필요한 방 · "상세 닫아" · "스크롤 내려 줘"
+            if projectBoard.project == .workroom, projectBoard.detailOpen {
+                if t.contains("상세") && (t.contains("닫") || t.contains("접")) {
+                    JarvisRoomScene.Bridge.run("eidis.workroomFocus(null)")
+                    return "DECHIVE, 상세를 접었어요."
+                }
+                if let step = JarvisProjectBoard.snsScrollStep(prompt) {
+                    JarvisRoomScene.Bridge.run(step == Int.min ? "eidis.scrollDash(100000)" : "eidis.scrollDash(\(-step * 420))")
+                    return step == Int.min ? "DECHIVE, 맨 위로 올렸어요." : (step > 0 ? "DECHIVE, 내렸어요." : "DECHIVE, 올렸어요.")
+                }
+                if let id = EidisWorkroom.roomFocus(prompt) {
+                    let name = EidisWorkroom.rooms.first { $0.id == id }?.name
+                    JarvisRoomScene.Bridge.run("eidis.workroomFocus(\"\(id)\")")
+                    return name.map { "DECHIVE, \($0) 상세를 띄웠어요." } ?? "DECHIVE, 일하는 중이거나 확인이 필요한 방 상세를 띄웠어요."
+                }
             }
             // 2026-12-04 SNS 상세: 유리가 마우스를 받지 않으니 "스크롤 내려 줘"·"위로 올려 줘"·"맨 위로"로 세 칸을 함께 넘긴다
             if projectBoard.project == .sns, projectBoard.detailOpen, let step = JarvisProjectBoard.snsScrollStep(prompt) {

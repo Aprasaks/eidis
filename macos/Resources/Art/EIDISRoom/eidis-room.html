@@ -333,6 +333,43 @@
   #dash .okline b { font-weight: normal; color: rgb(var(--good)); }
   #dash.workroom .sec { margin-bottom: 12px; }
   #dash.workroom h3 { font-size: 22px; margin-bottom: 4px; }
+  /* 2026-12-07 작업실 v4 — 방 카드 (DECHIVE: "첫 화면엔 몇 시 몇 편 말고, 누르거나 상세 띄워 달라면 보이게" · "길면 밑으로 스크롤")
+     첫 화면은 방 이름과 상태 점만. 카드를 누르거나 "드라이브 상세 띄워 줘" 하면 그 줄 아래에 상세가 열린다. 휠·트랙패드로 위아래 스크롤. */
+  #dash.workroom:not([hidden]) { display: flex; flex-direction: column; }
+  #dash.workroom .head { flex: none; }
+  #dash.workroom .say.v4 { font-size: 38px; }
+  #dash.workroom .say.v4 .lsub { display: block; font-size: 21px; opacity: .72; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 1400px; }
+  #dash .wscroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 4px 6px 30px 0; margin-right: -14px; padding-right: 14px; }
+  #dash .wscroll::-webkit-scrollbar { width: 8px; }
+  #dash .wscroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,.28); border-radius: 4px; }
+  #dash .wscroll::-webkit-scrollbar-track { background: transparent; }
+  #dash .wzone { font-size: 20px; opacity: .6; margin: 22px 0 10px 4px; }
+  #dash .wgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  #dash .wcard { display: flex; align-items: center; gap: 16px; padding: 24px 26px; border-radius: 22px; font-size: 29px; line-height: 1.1;
+    background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); transition: background .3s ease, box-shadow .3s ease; }
+  #dash .wcard .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #dash .wcard.sel { background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 2px rgba(255,255,255,.75); }
+  #dash .wdot { flex: none; width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,.35); }
+  #dash .wcard.done .wdot { background: rgb(var(--good)); }
+  #dash .wcard.run .wdot { background: rgb(120,190,255); box-shadow: 0 0 16px rgba(120,190,255,.9); animation: wkpulse 1.6s ease-in-out infinite; }
+  #dash .wcard.fail .wdot { background: rgb(255,150,100); box-shadow: 0 0 14px rgba(255,150,100,.8); }
+  #dash .wcard .tag { margin-left: auto; flex: none; font-size: 19px; opacity: .9; }
+  #dash .wcard.run .tag { color: rgb(150,205,255); }
+  #dash .wcard.fail .tag { color: rgb(255,180,140); }
+  #dash .wcard.fail { box-shadow: inset 0 0 0 1px rgba(255,150,100,.6); }
+  #dash .wdet { grid-column: 1 / -1; padding: 20px 26px 22px; border-radius: 22px; background: rgba(6,12,24,.42); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); animation: wkin .4s ease both; }
+  #dash .wdet h4 { margin: 0 0 10px; font-weight: normal; font-size: 26px; }
+  #dash .wdet h4 small { font-size: 18px; opacity: .6; margin-left: 10px; }
+  #dash .wdet .ln { font-size: 20px; line-height: 1.55; opacity: .88; word-break: keep-all; overflow-wrap: anywhere; }
+  #dash .wdet .ln.fail { color: rgb(255,185,150); opacity: 1; }
+  #dash .wdet .ln.run { color: rgb(160,210,255); opacity: 1; }
+  #dash .wdet .ln.ap { color: rgb(255,214,160); opacity: 1; }
+  #dash .wdet .term2 { margin-top: 12px; padding: 12px 16px; border-radius: 14px; background: rgba(0,0,0,.25); font-size: 18px; line-height: 1.5; }
+  #dash .wdet .term2 div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .7; }
+  #dash .wdet .term2 div:last-child { opacity: 1; }
+  #dash .wmore { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 18px; opacity: 0; transition: opacity .4s ease; pointer-events: none; }
+  #dash .wmore.on { opacity: .7; }
+  #dash .wlegend { font-size: 17px; opacity: .5; margin: 22px 0 0 4px; }
   #wktoast { position: fixed; left: 50%; top: 34px; transform: translate(-50%, -20px); z-index: 50; padding: 14px 26px 15px; border-radius: 18px; max-width: 1100px;
     font: 26px "OnglippDaelong", sans-serif; color: #fff; background: rgba(120,50,0,.62); box-shadow: inset 0 0 0 1.5px rgba(255,180,100,.9), 0 10px 40px rgba(0,0,0,.35);
     backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); opacity: 0; transition: opacity .5s ease, transform .5s ease; pointer-events: none; }
@@ -1058,76 +1095,42 @@ void main() {
       b.style.setProperty("--ax", L + "px");
     });
   }
+  // 2026-12-07 작업실 v4 — 방 카드. 고른 방(wkSel)과 스크롤 자리(wkScroll)는 새로 그려도 이어진다.
+  let wkSel = null, wkScroll = 0, wkLast = null;
   function renderWorkroomDash(d) {
-    let i = 0;
-    const mark = { done: "✓", fail: "!", skip: "–", wait: "", run: "", fixed: "✓" };
-    const tone = (t) => t ? ` class="${t}"` : "";
+    wkLast = d;
     const lv = d.live || {};
+    const rooms = d.rooms || [];
     dashEl.classList.toggle("retrying", lv.tone === "retry");
-    const sayHTML = lv.head ? `<div class="say live ${esc(lv.tone || "")}"><b>${esc(lv.head)}</b><span class="lsub">${esc(lv.sub || "")}</span></div>` : `<div class="say">${esc(d.say || "")}</div>`;
-    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)} · 실시간 · ${esc(d.when)}</div>${sayHTML}</div><div class="kpis">`
-      + (d.kpis || []).map(([l, v, sub, t]) => `<div class="kpi"><b${tone(t === "warn" ? "down" : t)}>${esc(v)}</b><span>${esc(l)}</span><i>${esc(sub)}</i></div>`).join("")
-      + `</div></div>`;
-    // 역 노선: 00:00 → ①~⑧ → 06:00. 지금 역까지 선이 차고, 지금 역으로 빛이 흘러간다. 오류 난 역엔 말풍선이 붙어 있다.
-    const chain = d.chain || [], n = chain.length;
-    const x = (k) => n > 1 ? (k / (n - 1)) * 100 : 50;
-    const run = chain.findIndex(([, , st]) => st === "run");
-    const last = chain.reduce((m, [, , st], k) => (st === "done" || st === "fail" || st === "skip" || st === "fixed") ? k : m, -1);
-    const reach = run >= 0 ? run : last;
-    h += `<div class="track"><div class="rail" style="left:${x(0)}%;right:${100 - x(n - 1)}%"></div>`
-      + (reach > 0 ? `<div class="fill" style="width:${x(run >= 0 ? Math.max(0, run - 1) : reach)}%"></div>` : "")
-      + (run > 0 ? `<div class="flow" style="left:${x(run - 1)}%;width:${x(run) - x(run - 1)}%"></div>` : "")
-      + chain.map(([tm, nm, st, dt], k) => {
-          const m = /^([①-⑧])\s*(.*)$/.exec(nm);
-          const glyph = m ? m[1] : (mark[st] || "•"), label = m ? m[2] : nm;
-          const bub = st === "fail" ? `<div class="bub"><b>${esc(label)}</b> · ${esc(dt)}</div>`
-            : st === "fixed" ? `<div class="bub fixed"><b>${esc(label)}</b> ${esc(dt)}</div>` : "";
-          return `<div class="stn ${st}" style="left:${x(k)}%" title="${esc(dt)}">${bub}<div class="dot">${(st === "done" || st === "fixed") && m ? "✓" : esc(glyph)}</div><div class="lb">${esc(label)}</div><div class="tm">${esc(st === "run" ? "지금" : tm)}</div></div>`;
-        }).join("") + `</div>`;
-    // 아래 왼쪽: 만들어지는 것 + 작업대 (돌 때) · 밤새 나간 것 + 승인할 것 (안 돌 때) | 오른쪽: 승인 대기 · 운영실 · 오늘 밤 · 늘 도는 일
-    const log = d.log || [];
-    const idle = !d.logTitle && (lv.tone === "idle" || lv.tone === "fail") && lv.brief;
-    h += `<div class="body"><div>`;
-    if (idle) {
-      const card = (x, cls, icon) => `<div class="bc ${cls}"><div class="im"${x.img ? ` style="background-image:url('${x.img}')"` : ""}>${x.img ? "" : icon}</div><div class="lb"><small>${esc(x.label)}${cls === "ok" ? " · 나감" : " · 승인 대기"}</small>${esc(x.title)}</div></div>`;
-      const pub = lv.brief.published || [], ap = lv.brief.approve || [];
-      h += `<div class="brief"><h3>밤새 나간 것</h3>` + (pub.length ? `<div class="row">${pub.map((x) => card(x, "ok", "✓")).join("")}</div>` : `<div class="none">오늘 나간 건 아직 없어요</div>`)
-        + `<h3>승인할 것 <small>폰 승인 탭</small></h3>` + (ap.length ? `<div class="row">${ap.map((x) => card(x, "ap", "✎")).join("")}</div>` : `<div class="none">승인할 게 없어요</div>`) + `</div>`;
-    } else {
-      const made = lv.made || [], dc = lv.doc, ar = lv.archive;
-      if (ar) {
-        const pct = /^(\d+)%/.exec(ar.progress || "");
-        h += `<div class="made"><div class="arc"><h4>${esc(ar.phase)} · ${esc(ar.kind)} · <b>${esc(ar.name)}</b></h4>`
-          + `<div class="bar"><i style="width:${pct ? pct[1] : (ar.phase.includes("지우") || ar.phase.includes("확인") ? 100 : 4)}%"></i></div>`
-          + `<div class="nums">${esc(ar.progress || "")}${ar.progress ? " · " : ""}${esc(ar.files)}개 · ${esc(ar.size)} · ${esc(ar.index)}/${esc(ar.total)}번째</div>`
-          + `<div class="nums">오늘 드라이브에 올림 ${esc(ar.uploaded)} · 맥에서 비움 ${esc(ar.freed)}</div></div></div>`;
-      } else {
-      const th = made.map((m) => m.img ? `<img src="${m.img}" alt="">` : `<div class="card"><small>${esc(m.label || "")}</small>${esc(m.text || "")}</div>`).join("");
-      const tx = (dc ? `<h4>${esc(dc.title || dc.file || "")}</h4><p>${esc(dc.text || "")}</p>` : "")
-        + (lv.hook ? `<p class="hook">스레드 훅 · “${esc(lv.hook)}”</p>` : "");
-      h += `<div class="made">` + (th || tx ? `${th ? `<div class="th">${th}</div>` : ""}<div class="tx">${tx}</div>` : `<div class="empty">만들어지는 것이 생기면 여기 한 장씩 쌓여요</div>`) + `</div>`;
+    const run = rooms.filter((r) => r.tone === "run").length, bad = rooms.filter((r) => r.tone === "fail").length;
+    const say = run || bad ? [run ? `${run}곳이 일하는 중` : "", bad ? `${bad}곳 확인 필요` : ""].filter(Boolean).join(" · ") : "모두 조용해요";
+    const sub = lv.head && (lv.tone === "run" || lv.tone === "retry" || lv.tone === "repair" || lv.tone === "archive") ? lv.head : "";
+    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)}</div><div class="say v4">${esc(say)}${sub ? `<span class="lsub">${esc(sub)}</span>` : ""}</div></div></div>`;
+    h += `<div class="wscroll">`;
+    const zones = [];
+    rooms.forEach((r) => { if (!zones.includes(r.zone)) zones.push(r.zone); });
+    const lineTone = (l) => l.startsWith("!") ? "fail" : l.startsWith("●") ? "run" : l.startsWith("✎") ? "ap" : "";
+    zones.forEach((z) => {
+      const list = rooms.filter((r) => r.zone === z);
+      h += `<div class="wzone">${esc(z)}</div><div class="wgrid">`;
+      list.forEach((r) => {
+        const tag = r.tone === "run" ? "일하는 중" : r.tone === "fail" ? "확인 필요" : (r.approve ? "승인 대기" : "");
+        h += `<div class="wcard ${esc(r.tone)}${wkSel === r.id ? " sel" : ""}" data-id="${esc(r.id)}"><span class="wdot"></span><span class="nm">${esc(r.name)}</span>${tag ? `<span class="tag">${esc(tag)}</span>` : ""}</div>`;
+      });
+      const sel = list.find((r) => r.id === wkSel);
+      if (sel) {
+        h += `<div class="wdet" id="wdet"><h4>${esc(sel.name)}<small>상세 · ${esc(d.when || "")}</small></h4>`
+          + (sel.lines || []).map((l) => `<div class="ln ${lineTone(l)}">${esc(l)}</div>`).join("")
+          + ((sel.log || []).length ? `<div class="term2"><div style="opacity:.55">지금 하는 동작 · ${esc(sel.logTitle || "")}</div>${sel.log.map((l) => `<div>${esc(l)}</div>`).join("")}</div>` : "")
+          + `</div>`;
       }
-      if (d.logTitle) {
-        h += `<div class="term short"><h3><span>작업대 · <b>${esc(d.logTitle)}</b></span><small>지금 하는 동작</small></h3><div class="ln">`
-          + (log.length ? log.map((l) => `<div>${esc(l)}</div>`).join("") : `<div>시작하는 중…</div>`) + `</div></div>`;
-      } else {
-        const now = d.now || [];
-        h += `<div class="term idle short"><h3><span>작업대</span><small>${now.length ? now.length + "개 도는 중" : "쉬는 중"}</small></h3><div class="rest">`
-          + (now.length ? now.map(([, nm, , dt]) => `<b>●</b> ${esc(nm)} · ${esc(dt)}`).join("<br>") : "지금 도는 일은 없어요.")
-          + `<br>${esc(d.next || "")}</div></div>`;
-      }
-    }
-    const small = ([tm, nm, st, dt]) => `<div><span class="${st}">${({ done: "✓", fail: "✗", run: "●", wait: "○", skip: "–", fixed: "✓" })[st] || ""}</span><span class="nm">${esc(nm)}</span><span class="dt" title="${esc(dt)}">${esc(dt)}</span><span class="tm">${esc(tm)}</span></div>`;
-    const workers = d.workers || [], bad = workers.filter(([, , st]) => st !== "done");
-    h += `</div><div><div class="sec" style="--i:${i++}"><h3>승인 대기 <small>폰 승인 탭</small></h3><div class="appr">`
-      + (d.approvals || []).map(([nm, c]) => `<div class="${+c > 0 ? "on" : ""}"><b>${esc(c)}</b><span>${esc(nm)}</span></div>`).join("") + `</div></div>`
-      + ((d.sns || []).length ? `<div class="sec" style="--i:${i++}"><h3>@eidis.ai 운영 <small>스레드·인스타</small></h3><div class="mini">${d.sns.map(small).join("")}</div></div>` : "")
-      + `<div class="sec" style="--i:${i++}"><h3>오늘 밤</h3><div class="mini">${(d.tonight || []).slice(0, 4).map(small).join("")}</div></div>`
-      + `<div class="sec" style="--i:${i++}">` + (bad.length ? `<h3>늘 도는 일</h3><div class="mini">${bad.slice(0, 3).map(small).join("")}</div>`
-        : `<div class="okline"><b>✓</b> 늘 도는 일 ${workers.length}개 정상</div>`) + `</div>`
-      + `</div></div>`;
+      h += `</div>`;
+    });
+    h += `<div class="wlegend">초록 끝남 · 파랑 일하는 중 · 주황 확인 필요 · 회색 쉬는 중 — 카드를 누르거나 “드라이브 상세 띄워 줘”</div></div><div class="wmore">↓ 아래에 더 있어요</div>`;
+    const chain = d.chain || [];
     dashEl.innerHTML = h;
-    layoutBubbles(chain);
+    const sc = dashEl.querySelector(".wscroll");
+    if (sc) { sc.scrollTop = wkScroll; sc.addEventListener("scroll", wkMore); wkMore(); }
     // 새로 생긴 오류만 위에 알림 (처음 열 때는 말풍선만)
     const fails = chain.filter(([, , st]) => st === "fail").map(([, nm, , dt]) => nm + " — " + dt);
     if (wkFails) fails.filter((f) => !wkFails.includes(f)).forEach((f) => {
@@ -1139,6 +1142,29 @@ void main() {
     const fixed = chain.concat(d.workers || []).filter(([, , st]) => st === "fixed").map(([, nm]) => nm);
     if (wkFixed) fixed.filter((f) => !wkFixed.includes(f)).forEach((nm) => wkToast(nm + " 고쳤어요", "오류였던 자리가 고침으로 바뀌었어요", true));
     wkFixed = fixed;
+  }
+  function wkMore() {
+    const sc = dashEl.querySelector(".wscroll"), m = dashEl.querySelector(".wmore");
+    if (!sc || !m) return;
+    wkScroll = sc.scrollTop;
+    m.classList.toggle("on", sc.scrollHeight - sc.clientHeight - sc.scrollTop > 40);
+  }
+  function wkScale() { const m = new DOMMatrix(getComputedStyle(dashEl).transform); return m.a || 1; }
+  function wkReveal() {
+    const sc = dashEl.querySelector(".wscroll"), det = dashEl.querySelector("#wdet");
+    if (!sc || !det) return;
+    const top = det.offsetTop - sc.offsetTop, bottom = top + det.offsetHeight;
+    if (bottom > sc.scrollTop + sc.clientHeight || top - 140 < sc.scrollTop) sc.scrollTo({ top: Math.max(0, top - 140), behavior: "smooth" });
+  }
+  function wkFocus(id) {
+    if (!wkLast) return false;
+    const rooms = wkLast.rooms || [];
+    if (id === null) wkSel = null;
+    else if (id === "") { const r = rooms.find((x) => x.tone === "fail") || rooms.find((x) => x.tone === "run") || rooms.find((x) => x.approve); wkSel = r ? r.id : null; if (!r) return false; }
+    else { if (!rooms.some((x) => x.id === id)) return false; wkSel = wkSel === id ? null : id; }
+    renderWorkroomDash(wkLast);
+    setTimeout(wkReveal, 60);
+    return true;
   }
   // 2026-12-04 SNS 상세 (@dechive.wiki 인스타·스레드)
   function snsGrowthSVG(rows) {
@@ -1330,8 +1356,22 @@ void main() {
       boardEl.classList.add("closing"); boardEl.classList.remove("open");
     },
     altitude: () => sunAltitude(clock()),
+    // 2026-12-07: 앱이 휠·트랙패드 세로 움직임을 넘겨준다 (유리는 마우스를 받지 않는다) · 말로 방 상세 열기
+    scrollDash(dy) {
+      const sc = !dashEl.hidden && dashEl.querySelector(".wscroll");
+      if (!sc) return false;
+      sc.scrollTop -= dy / wkScale(); wkMore();
+      return true;
+    },
+    workroomFocus: (id) => wkFocus(id),
     // 2026-12-06: 앱이 누른 자리(화면 px)를 물어본다 → 책상 위 모니터면 "monitor" (앱이 작업실을 연다). 상세 화면이 떠 있으면 없음.
     hit(x, y) {
+      // 2026-12-07 작업실 v4: 상세 창이 떠 있으면 방 카드를 눌렀는지 본다 (누르면 그 방 상세가 열리고, 다시 누르면 닫힌다)
+      if (!dashEl.hidden && dashEl.classList.contains("workroom")) {
+        const c = [...dashEl.querySelectorAll(".wcard")].find((el) => { const r = el.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
+        if (c) { wkFocus(c.dataset.id); return "card"; }
+        return "";
+      }
       if (!dashEl.hidden) return "";
       const m = new DOMMatrix(getComputedStyle(stage).transform);
       const sx = (x - m.e) / m.a, sy = (y - m.f) / m.d;

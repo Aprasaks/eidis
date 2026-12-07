@@ -42,7 +42,7 @@ enum EidisWorkroom {
     }
 
     private static let home = FileManager.default.homeDirectoryForCurrentUser
-    private static let lab = home.appendingPathComponent(".jarvis-lab")
+    static let lab = home.appendingPathComponent(".jarvis-lab")
 
     // MARK: 모으기
 
@@ -173,7 +173,7 @@ enum EidisWorkroom {
                 "now": r.now.map(\.array), "chain": r.chain.map(\.array), "tonight": r.tonight.map(\.array),
                 "approvals": r.approvals, "workers": r.workers.map(\.array), "sns": r.sns.map(\.array), "problems": r.problems.map(\.array), "fixed": r.fixed.map(\.array),
                 "next": r.nextLine, "chainTitle": dayLabel + " 밤 사슬",
-                "log": r.log, "logTitle": r.logTitle, "live": livePayload(r, now: now)]
+                "log": r.log, "logTitle": r.logTitle, "live": livePayload(r, now: now), "rooms": roomsPayload(r)]
     }
 
     // MARK: 실시간 작업 줄 (2026-12-04 DECHIVE: "실시간으로 작업 돌아가는 게 보이게")
@@ -728,5 +728,5 @@ enum EidisWorkroom {
         return "\(s / 86_400)일 전"
     }
 
-    private static func short(_ s: String, _ n: Int) -> String { JarvisKnowledgeStats.short(s, n) }
+    static func short(_ s: String, _ n: Int) -> String { JarvisKnowledgeStats.short(s, n) }
 }

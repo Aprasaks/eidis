@@ -135,7 +135,13 @@ struct JarvisRoomScene: NSViewRepresentable {
 
     /// 바깥(SwiftUI 누름)에서 장면 웹뷰에 묻는 통로
     final class Bridge {
-        weak var web: WKWebView?
+        weak var web: WKWebView? { didSet { if let web { MainActor.assumeIsolated { Self.current = web } } } }
+        /// 2026-12-07: 작업실 상세(유리)는 마우스를 받지 않으니, 앱이 휠·말 명령을 이 통로로 장면에 넘긴다
+        @MainActor static weak var current: WKWebView?
+        @MainActor static func run(_ js: String, _ done: ((Any?) -> Void)? = nil) {
+            guard let current else { done?(nil); return }
+            current.evaluateJavaScript("window.eidis && " + js) { result, _ in done?(result) }
+        }
         func hit(_ point: CGPoint, _ done: @escaping (String) -> Void) {
             guard let web else { return }
             web.evaluateJavaScript(String(format: "window.eidis && eidis.hit ? eidis.hit(%.1f, %.1f) : ''", point.x, point.y)) { result, _ in

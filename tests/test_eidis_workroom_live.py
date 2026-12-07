@@ -43,9 +43,8 @@ class WorkroomLive(unittest.TestCase):
         self.assertIn("static func activity(_ step: EidisNightChain.Step", ROOM)
         self.assertIn("nonisolated static func humanize(_ line: String)", ROOM)
         self.assertIn('"log": r.log', ROOM)
-        self.assertIn('class="bub"', HTML)          # 오류 난 역에 말풍선
-        self.assertIn("다음 단계로 넘어가요", HTML)   # 새 오류 알림
-        self.assertIn('class="flow"', HTML)         # 지금 역으로 흐르는 빛
+        self.assertIn("다음 단계로 넘어가요", HTML)   # 새 오류 알림 (2026-12-07 v4: 역 노선·말풍선 대신 방 카드 상세)
+        self.assertIn('out["log"] = r.log', (ROOT / "macos/Sources/EidisMac/EidisWorkroomRooms.swift").read_text(encoding="utf-8"))
 
     def test_fixed_errors_show_as_fixed(self):
         tool = (ROOT / "tools/workroom_fixed.py").read_text(encoding="utf-8")
@@ -54,17 +53,25 @@ class WorkroomLive(unittest.TestCase):
         self.assertIn("case run, done, fail, wait, skip, fixed", ROOM)
         self.assertIn("static func applyFixes(_ r: inout Report, day: String)", ROOM)
         self.assertIn("codes.allSatisfy(knowledgeStaged)", ROOM)     # 나중에 검토 등록되면 저절로 고침
-        self.assertIn('class="bub fixed"', HTML)
         self.assertIn("고쳤어요", HTML)
+        self.assertIn('lines.append("✓ 고침 · ', (ROOT / "macos/Sources/EidisMac/EidisWorkroomRooms.swift").read_text(encoding="utf-8"))
 
     def test_escape_returns_home_next_time(self):
         overlay = (ROOT / "macos/Sources/EidisMac/JarvisFullscreenOverlay.swift").read_text(encoding="utf-8")
         self.assertIn("dialogue.map(resetToHome)", overlay)
         self.assertIn("JarvisProjectBoard.shared.hide()", overlay)
 
-    def test_neighbor_bubbles_do_not_overlap(self):
-        self.assertIn("function layoutBubbles(chain)", HTML)
-        self.assertIn("layoutBubbles(chain);", HTML)
+    def test_workroom_v4_cards_scroll_and_detail(self):
+        # 2026-12-07 DECHIVE: 첫 화면엔 이름·상태만, 누르거나 말하면 상세, 길면 스크롤
+        self.assertIn('class="wscroll"', HTML)
+        self.assertIn("overflow-y: auto", HTML)
+        self.assertIn("scrollDash(dy)", HTML)
+        self.assertIn("workroomFocus: (id) => wkFocus(id)", HTML)
+        self.assertIn('querySelectorAll(".wcard")', HTML)
+        overlay = (ROOT / "macos/Sources/EidisMac/JarvisFullscreenOverlay.swift").read_text(encoding="utf-8")
+        self.assertIn("eidis.scrollDash(", overlay)
+        conv = (ROOT / "macos/Sources/EidisMac/JarvisOverlayConversation.swift").read_text(encoding="utf-8")
+        self.assertIn("EidisWorkroom.roomFocus(prompt)", conv)
 
     def test_instagram_unknown_publish_is_checked(self):
         pub = (ROOT / "macos/Sources/EidisMac/JarvisInstagramPublisher.swift").read_text(encoding="utf-8")
@@ -75,7 +82,7 @@ class WorkroomLive(unittest.TestCase):
     def test_room_draws_workroom(self):
         self.assertIn('d.kind === "workroom"', HTML)
         self.assertIn("function renderWorkroomDash(d)", HTML)
-        self.assertIn("#dash.workroom .body", HTML)
+        self.assertIn("#dash.workroom:not([hidden])", HTML)
 
 
 if __name__ == "__main__":
@@ -92,8 +99,7 @@ class WorkroomLiveV3(unittest.TestCase):
         html = (src / "Resources/Art/EIDISRoom/eidis-room.html").read_text()
         self.assertIn('"live": livePayload(r, now: now)', room)
         self.assertIn('live["brief"] = brief(day: day)', live)
-        self.assertIn('<div class="made">', html)
-        self.assertIn("밤새 나간 것", html)
+        self.assertIn('"rooms": roomsPayload(r)', room)
         self.assertIn('dashEl.classList.toggle("retrying", lv.tone === "retry")', html)
 
     def test_letter_and_ai_update_stream_through_wrapper(self):

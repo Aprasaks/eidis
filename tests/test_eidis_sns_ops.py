@@ -120,8 +120,10 @@ class WorkroomShowsSnsOps(unittest.TestCase):
 
     def test_room_renders_section(self):
         html = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
-        self.assertIn("@eidis.ai 운영", html)
-        self.assertIn("d.sns", html)
+        rooms = (ROOT / "macos/Sources/EidisMac/EidisWorkroomRooms.swift").read_text(encoding="utf-8")
+        self.assertIn('(r.sns, "운영")', rooms)                 # 2026-12-07 v4: 스레드·인스타 방 카드 상세로
+        self.assertIn('n.contains("@eidis.ai 스레드")', rooms)
+        self.assertIn("d.rooms", html)
 
 
 class ChromeReady(unittest.TestCase):
