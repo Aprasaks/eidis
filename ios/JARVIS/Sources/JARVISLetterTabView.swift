@@ -70,6 +70,40 @@ struct JARVISLetterReply: Codable {
     var subscribers: [[String]]?
     var active: Int?
     var subscribersError: String?
+    var engagement: [JARVISLetterEngagement]?
+    var engagementError: String?
+}
+
+/// 호별 메일 반응 (LETTER api/letter-engagement → 맥이 기사 제목을 붙여 줌). 숫자만, 이메일 없음.
+struct JARVISLetterEngagement: Codable, Equatable, Identifiable {
+    struct Article: Codable, Equatable { var article: String; var title: String?; var readers: Int }
+    struct Reactions: Codable, Equatable { var good: Int; var meh: Int }
+    var issue: String
+    var sent: Int
+    var readersClicked: Int
+    var clicks: Int
+    var clickRate: Int?
+    var articles: [Article]
+    var reactions: Reactions
+    var id: String { issue }
+
+    /// "2026-12-1" → "12월 제1호"
+    var label: String {
+        let p = issue.split(separator: "-")
+        guard p.count == 3, let m = Int(p[1]), let n = Int(p[2]) else { return issue }
+        return "\(m)월 제\(n)호"
+    }
+}
+
+enum JARVISLetterEngagementStore {
+    struct Saved: Codable { var items: [JARVISLetterEngagement]; var savedAt: Date }
+    private static let key = "letter.engagement.v1"
+    static func load() -> Saved? {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) }
+    }
+    static func save(_ items: [JARVISLetterEngagement]) {
+        if let data = try? JSONEncoder().encode(Saved(items: items, savedAt: Date())) { UserDefaults.standard.set(data, forKey: key) }
+    }
 }
 
 /// 마지막으로 받은 레터 현황은 폰에 남겨 둔다 → 맥과 연결이 끊겨도 레터 탭을 볼 수 있다.
@@ -176,6 +210,7 @@ struct JARVISLetterTabView: View {
                 hero(snap)
                 if let kpis = detail?.kpis, !kpis.isEmpty { kpiRow(kpis) }
                 draftsCard
+                engagementCard
                 subscribersCard
                 if let flow = detail?.flow, !flow.isEmpty { flowCard(flow) }
                 if let articles = detail?.articles, !articles.isEmpty { articlesCard(articles) }
@@ -194,6 +229,7 @@ struct JARVISLetterTabView: View {
             }
             if snap == nil {
                 draftsCard
+                engagementCard
                 subscribersCard
             }
         }
@@ -201,6 +237,7 @@ struct JARVISLetterTabView: View {
             // 1분 안에 받은 게 있으면 그대로 쓴다 (맥도 60초 캐시)
             if nearby.letterReceivedAt.map({ Date().timeIntervalSince($0) > 60 }) ?? true { nearby.refreshLetter() }
             nearby.refreshLetterDrafts()
+            nearby.refreshLetterEngagement()
         }
         .confirmationDialog("이 초안을 사이트에 게시할까요?", isPresented: Binding(
             get: { confirmApprove != nil }, set: { if !$0 { confirmApprove = nil } }), titleVisibility: .visible,
@@ -491,6 +528,72 @@ struct JARVISLetterTabView: View {
         }
         .padding(16)
         .letterCard()
+    }
+
+    // MARK: 메일 반응 (클릭 · 도움 됐어요/별로예요)
+
+    private var engagementCard: some View {
+        let items = nearby.letterEngagement ?? []
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("메일 반응").font(.system(size: 12, weight: .semibold)).foregroundStyle(JARVISPalette.white.opacity(0.75))
+                Spacer()
+                if nearby.letterEngagementLoading { ProgressView().controlSize(.small).tint(JARVISPalette.white) }
+                else if let note = nearby.letterEngagementNote {
+                    Text(note).font(.system(size: 10)).foregroundStyle(JARVISPalette.muted).lineLimit(1)
+                }
+            }
+            .padding(.bottom, 8)
+            if let latest = items.first(where: { $0.sent > 0 || $0.clicks > 0 }) ?? items.first {
+                Text(latest.label).font(.system(size: 11)).foregroundStyle(JARVISPalette.gold)
+                HStack(spacing: 8) {
+                    engagementStat("보냄", "\(latest.sent)명")
+                    engagementStat("누른 사람", latest.clickRate.map { "\(latest.readersClicked)명 · \($0)%" } ?? "\(latest.readersClicked)명")
+                    engagementStat("도움 됐어요", "\(latest.reactions.good)")
+                    engagementStat("별로예요", "\(latest.reactions.meh)")
+                }
+                .padding(.top, 8)
+                if !latest.articles.isEmpty {
+                    Text("많이 누른 기사").font(.system(size: 11)).foregroundStyle(JARVISPalette.muted).padding(.top, 14)
+                    ForEach(Array(latest.articles.prefix(5).enumerated()), id: \.offset) { index, a in
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text("\(index + 1)").font(.system(size: 11, design: .monospaced)).foregroundStyle(JARVISPalette.muted)
+                                .frame(width: 14, alignment: .leading)
+                            Text(a.title ?? a.article).font(.system(size: 13)).lineLimit(2)
+                            Spacer(minLength: 4)
+                            Text("\(a.readers)명").font(.system(size: 11)).foregroundStyle(JARVISPalette.white.opacity(0.85))
+                        }
+                        .padding(.vertical, 6)
+                    }
+                }
+                if items.count > 1 {
+                    Text("지난 호").font(.system(size: 11)).foregroundStyle(JARVISPalette.muted).padding(.top, 12)
+                    ForEach(items.filter { $0.issue != latest.issue }.prefix(4)) { e in
+                        HStack {
+                            Text(e.label).font(.system(size: 12))
+                            Spacer()
+                            Text("\(e.readersClicked)/\(e.sent)명 · 좋아요 \(e.reactions.good) · 별로 \(e.reactions.meh)")
+                                .font(.system(size: 11)).foregroundStyle(JARVISPalette.muted)
+                        }
+                        .padding(.top, 6)
+                    }
+                }
+            } else if !nearby.letterEngagementLoading {
+                Text("다음 호부터 누가 어떤 기사를 눌렀는지, 반응이 어땠는지 여기 쌓여요.")
+                    .font(.system(size: 12)).foregroundStyle(JARVISPalette.muted)
+            }
+        }
+        .padding(16)
+        .letterCard()
+    }
+
+    private func engagementStat(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label).font(.system(size: 10)).foregroundStyle(JARVISPalette.muted).lineLimit(1)
+            Text(value).font(.system(size: 15, weight: .semibold)).foregroundStyle(JARVISPalette.white)
+                .lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: 구독자 (전체 이메일 · 해지)

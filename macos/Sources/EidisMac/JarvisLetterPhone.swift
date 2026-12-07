@@ -22,7 +22,7 @@ final class JarvisLetterPhone {
     private var busy = false
     private var work: URL { JarvisLetterDaily.work }
 
-    // MARK: 폰 요청 {action: list|preview|approve|hold|subscribers|unsubscribe, ...} → "letterReply"
+    // MARK: 폰 요청 {action: list|preview|approve|hold|subscribers|unsubscribe|engagement, ...} → "letterReply"
 
     func handle(_ request: [String: Any], requestID: String) async -> [String: Any] {
         let action = request["action"] as? String ?? "list"
@@ -43,6 +43,9 @@ final class JarvisLetterPhone {
             return reply
         case "subscribers":
             reply.merge(await subscribers()) { $1 }
+            return reply
+        case "engagement":
+            reply.merge(await engagement()) { $1 }
             return reply
         case "unsubscribe":
             reply["message"] = await unsubscribe(request)
@@ -377,6 +380,54 @@ final class JarvisLetterPhone {
             return [id, email, row["since"] as? String ?? ""]
         }
         return ["subscribers": rows, "active": json["active"] as? Int ?? rows.count]
+    }
+
+    // MARK: 메일 반응 (호별 클릭·반응 · 숫자만)
+
+    private static let engagementURL = URL(string: "https://letter.dechive.app/api/letter-engagement")!
+
+    /// letter-engagement 집계를 받아 기사 slug 옆에 제목을 붙여 폰에 넘긴다.
+    private func engagement() async -> [String: Any] {
+        guard let secret = JarvisSitePulse.statsSecret() else { return ["engagementError": "맥 키체인에 레터 통계 키가 없어요."] }
+        var req = URLRequest(url: Self.engagementURL)
+        req.timeoutInterval = 15
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        req.setValue("Bearer " + secret, forHTTPHeaderField: "Authorization")
+        guard let (body, response) = try? await URLSession(configuration: .ephemeral).data(for: req),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any],
+              let issues = json["issues"] as? [[String: Any]] else {
+            return ["engagementError": "메일 반응을 받지 못했어요."]
+        }
+        let root = work
+        let out: [[String: Any]] = issues.map { issue in
+            var row = issue
+            let articles = (issue["articles"] as? [[String: Any]] ?? []).map { a -> [String: Any] in
+                var a = a
+                if let slug = a["article"] as? String { a["title"] = Self.articleTitle(slug: slug, root: root) ?? (slug == "(issue)" ? "웹에서 이번 호 보기" : slug) }
+                return a
+            }
+            row["articles"] = articles
+            return row
+        }
+        return ["engagement": out]
+    }
+
+    /// editorial/daily/<날짜>/<slug>.ko.md 의 title (없으면 nil)
+    nonisolated static func articleTitle(slug: String, root: URL) -> String? {
+        guard validSlug(slug) else { return nil }
+        let daily = root.appendingPathComponent("editorial/daily")
+        let days = (try? FileManager.default.contentsOfDirectory(atPath: daily.path)) ?? []
+        for day in days.sorted(by: >) {
+            let file = daily.appendingPathComponent(day).appendingPathComponent(slug + ".ko.md")
+            guard let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
+            for line in text.split(separator: "\n").prefix(30) where line.hasPrefix("title:") {
+                var t = line.dropFirst(6).trimmingCharacters(in: .whitespaces)
+                if t.hasPrefix("\""), t.hasSuffix("\""), t.count >= 2 { t = String(t.dropFirst().dropLast()) }
+                return t.isEmpty ? nil : t
+            }
+        }
+        return nil
     }
 
     private func unsubscribe(_ request: [String: Any]) async -> String {

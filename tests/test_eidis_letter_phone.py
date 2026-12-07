@@ -61,3 +61,20 @@ class LetterPhone(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LetterEngagement(unittest.TestCase):
+    """12/07: 메일 반응(클릭·도움 됐어요/별로예요)을 레터 탭에서 본다. 숫자만, 이메일 없음."""
+
+    def test_mac_fetches_owner_only_engagement(self):
+        self.assertIn('case "engagement":', MAC)
+        self.assertIn("https://letter.dechive.app/api/letter-engagement", MAC)
+        part = MAC[MAC.index("private func engagement()"):MAC.index("nonisolated static func articleTitle")]
+        self.assertIn('"Bearer " + secret', part)
+        self.assertNotIn("email", part)
+
+    def test_phone_shows_card_and_keeps_last_numbers(self):
+        self.assertIn("engagementCard", TAB)
+        self.assertIn('letterSend(["action": "engagement"]', PHONE)
+        self.assertIn("JARVISLetterEngagementStore.save(items)", PHONE)
+        self.assertIn("nearby.refreshLetterEngagement()", TAB)

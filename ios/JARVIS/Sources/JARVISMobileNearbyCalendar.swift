@@ -489,6 +489,9 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
     /// [id, 전체 이메일, 가입일]
     @Published private(set) var letterSubscriberRows: [[String]]?
     @Published private(set) var letterSubscribersLoading = false
+    @Published private(set) var letterEngagement: [JARVISLetterEngagement]? = JARVISLetterEngagementStore.load()?.items
+    @Published private(set) var letterEngagementLoading = false
+    @Published private(set) var letterEngagementNote: String?
     @Published private(set) var letterPreview: JARVISLetterPreview?
     @Published private(set) var letterPreviewLoading: String?
 
@@ -604,6 +607,26 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
             self.letterSubscribersLoading = false
             if let rows = reply?.subscribers { self.letterSubscriberRows = rows }
             else { self.letterMessage = reply?.subscribersError ?? "구독자 명단을 받지 못했어요" }
+        }
+    }
+
+    /// 메일 반응: 맥이 꺼져 있으면 마지막으로 받은 숫자를 보여 준다.
+    func refreshLetterEngagement() {
+        guard !letterEngagementLoading else { return }
+        letterEngagementLoading = true
+        letterSend(["action": "engagement"], timeout: 40) { [weak self] reply in
+            guard let self else { return }
+            self.letterEngagementLoading = false
+            if let items = reply?.engagement {
+                self.letterEngagement = items
+                self.letterEngagementNote = nil
+                JARVISLetterEngagementStore.save(items)
+            } else if let saved = JARVISLetterEngagementStore.load() {
+                self.letterEngagement = saved.items
+                self.letterEngagementNote = "\(Self.letterTime(saved.savedAt)) 기준"
+            } else {
+                self.letterEngagementNote = reply?.engagementError ?? "맥 응답 없음"
+            }
         }
     }
 
