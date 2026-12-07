@@ -98,6 +98,7 @@ def brief(channel: str, slot: str, folder: Path, now: datetime) -> str:
 - 사용자(DECHIVE)에게 하는 말·기록은 전부 한국어. 이 작업은 이디스(EIDIS)가 시간표에 맞춰 혼자 돌리는 것이라 묻지 않고 규칙대로 한다.
 - 브라우저: Claude in Chrome (mcp__claude-in-chrome__*). 크롬은 로그인돼 있다. `tabs_context_mcp(createIfEmpty)`로 내 탭을 열고 끝나면 닫는다.
   로그아웃돼 있으면 비밀번호를 넣지 말고 멈춘 뒤 OPS.json problem 칸에 적는다. 사진은 숨은 file-input 에 file_upload (파일창 클릭 금지).
+- 크롬 확장이 "not connected" 라고 하면 python3 -c "import time;time.sleep(20)" 로 20초 쉬고 tabs_context_mcp 를 다시 부른다 (최대 3번). 그래도 안 되면 멈추고 problem 칸에 "크롬 확장이 연결되지 않았어요"라고 적는다.
 - Claude in Chrome 허용 창이 시간 초과로 막히면 다시 시도하지 말고 멈춘 뒤 problem 칸에 "크롬에서 <사이트> 허용이 필요해요"라고 적는다
   (DECHIVE가 크롬 창에서 허용해야 한다. 허용 버튼은 절대 직접 누르지 않는다).
 - 중간에 멈추더라도 OPS.json 은 꼭 쓴다.
@@ -139,6 +140,23 @@ dechive.app 자료실 페이지 올리기, Claude in Chrome 으로 게시하는 
 - 자료실 저장소({LIBRARY})에서는 내가 만든 파일만 커밋, `git push origin HEAD:main` 만.
 
 {common}"""
+
+
+def chrome_running() -> bool:
+    return subprocess.run(["pgrep", "-x", "Google Chrome"], capture_output=True).returncode == 0
+
+
+def ensure_chrome(wait: float = 20) -> bool:
+    """크롬이 꺼져 있으면 뒤에서 켜고 확장이 붙을 때까지 기다린다 (2026-12-07 12:51 칸: 크롬이 꺼져 있어 실패)."""
+    if chrome_running():
+        return False
+    try:
+        subprocess.run(["open", "-g", "-a", "Google Chrome"], capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        logging.warning("크롬을 켜지 못했어요", exc_info=True)
+        return False
+    time.sleep(wait)
+    return True
 
 
 class SnsOps:
@@ -240,6 +258,7 @@ class SnsOps:
 
     def _run(self, job: dict, claude: str) -> None:
         folder = Path(job["folder"])
+        ensure_chrome()
         env = {k: v for k, v in os.environ.items() if not any(w in k.upper() for w in SECRET_WORDS)}
         env["PATH"] = ":".join([os.path.dirname(claude), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin",
                                 env.get("PATH", "")])

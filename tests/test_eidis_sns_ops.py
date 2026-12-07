@@ -122,3 +122,24 @@ class WorkroomShowsSnsOps(unittest.TestCase):
         html = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
         self.assertIn("@eidis.ai 운영", html)
         self.assertIn("d.sns", html)
+
+
+class ChromeReady(unittest.TestCase):
+    """2026-12-07: 12:51 칸이 크롬이 꺼져 있어 실패 → 운영 전에 크롬을 켠다."""
+
+    def test_opens_chrome_when_closed(self):
+        calls = []
+        def fake_run(cmd, **kw):
+            calls.append(cmd)
+            return mock.Mock(returncode=1 if cmd[0] == "pgrep" else 0)
+        with mock.patch.object(sns_ops.subprocess, "run", fake_run), mock.patch.object(sns_ops.time, "sleep"):
+            self.assertTrue(sns_ops.ensure_chrome())
+        self.assertIn(["open", "-g", "-a", "Google Chrome"], calls)
+
+    def test_leaves_running_chrome_alone(self):
+        with mock.patch.object(sns_ops.subprocess, "run", return_value=mock.Mock(returncode=0)) as run:
+            self.assertFalse(sns_ops.ensure_chrome())
+        self.assertEqual(run.call_count, 1)
+
+    def test_brief_retries_disconnected_extension(self):
+        self.assertIn("크롬 확장이 연결되지 않았어요", sns_ops.brief("threads", "am", Path("/tmp/x"), at(8, 30)))
