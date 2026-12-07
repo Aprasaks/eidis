@@ -415,6 +415,64 @@ class YouTubeCollector:
             return None, {}
         return entry.get("at"), {k: v[0] for k, v in entry.get("videos", {}).items() if isinstance(v, list) and v}
 
+    def views_log(self) -> list[tuple[str, dict]]:
+        """6시간 조회수 기록 전부: [(시각, {영상: 조회수})] — 제목 실험의 '안 바꾼 영상' 비교에 쓴다."""
+        rows = []
+        try:
+            with open(self.stats_log, encoding="utf-8") as fh:
+                for line in fh:
+                    try:
+                        entry = json.loads(line)
+                    except ValueError:
+                        continue
+                    if entry.get("at"):
+                        rows.append((entry["at"], {k: v[0] for k, v in entry.get("videos", {}).items()
+                                                   if isinstance(v, list) and v}))
+        except FileNotFoundError:
+            pass
+        return rows
+
+    def lab_summary(self, experiments: list[dict]) -> dict:
+        """제목 실험실 한눈에 (2026-12-07 DECHIVE "실험실을 확실하게 알게"):
+        첫 적용 뒤로 채널 전체가 얼마나 늘었고 그중 제목 바꾼 영상 몫은 얼마인지, 조회가 실제로 간 영상,
+        제목 바꾼 영상 vs 안 바꾼 옛 영상의 영상당 하루 조회, 다음 판정일."""
+        applied = [e for e in experiments if e.get("status") == "applied" and e.get("applied_at")]
+        if not applied:
+            return {}
+        def when(x):
+            try:
+                return datetime.fromisoformat(str(x).replace("Z", "+00:00"))
+            except ValueError:
+                return None
+        since = min(when(e["applied_at"]) for e in applied if when(e["applied_at"]))
+        rows = [(when(a), v) for a, v in self.views_log() if when(a)]
+        start = next(((d, v) for d, v in rows if d >= since), None)
+        if not start or not rows:
+            return {}
+        end = rows[-1]
+        days = max(0.5, (end[0] - start[0]).total_seconds() / 86400)
+        snap = self.latest() or {}
+        info = {v.get("id"): v for v in snap.get("videos", []) if isinstance(v, dict)}
+        exp_ids = {e.get("video") for e in experiments if e.get("status") in ("applied", "reverted")}
+        gains = {vid: max(0, end[1].get(vid, v0) - v0) for vid, v0 in start[1].items() if isinstance(v0, int)}
+        # 첫 적용 뒤에 올린 영상은 전부 그 기간에 생긴 조회
+        gains.update({vid: v for vid, v in end[1].items() if vid not in start[1] and isinstance(v, int)})
+        total = sum(gains.values())
+        exp_gain = sum(max(0, (e.get("views_now") or 0) - (e.get("views_at_apply") or 0)) for e in applied)
+        old = [vid for vid in gains if vid not in exp_ids and (when(info.get(vid, {}).get("published_at"))
+               or since) <= since - timedelta(days=14)]
+        top = sorted(gains.items(), key=lambda kv: kv[1], reverse=True)[:3]
+        verdicts = [when(e["applied_at"]) + timedelta(days=7) for e in applied if not e.get("verdict")]
+        return {
+            "since": since.isoformat(), "days": round(days, 1),
+            "channel_gain": total, "exp_gain": exp_gain, "exp_count": len(applied),
+            "exp_per_video_day": round(exp_gain / len(applied) / days, 2),
+            "old_per_video_day": round(sum(gains[v] for v in old) / len(old) / days, 2) if old else None,
+            "old_count": len(old),
+            "top": [{"title": info.get(vid, {}).get("title") or vid, "gain": g, "experiment": vid in exp_ids} for vid, g in top],
+            "next_verdict": min(verdicts).isoformat() if verdicts else None,
+        }
+
     def early(self, video_id: str) -> list[list]:
         """한 영상의 6시간 간격 [시각, 조회수, 좋아요, 댓글] 기록 (업로드 초반 추적)."""
         rows = []

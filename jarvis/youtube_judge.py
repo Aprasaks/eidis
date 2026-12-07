@@ -40,17 +40,19 @@ def result_verdict(e: dict) -> tuple[str, str] | None:
     if e.get("status") != "applied" or e.get("verdict"):
         return None
     applied = _parse(e.get("applied_at"))
-    before, after, days = e.get("per_day_before"), e.get("per_day_after"), e.get("days_after")
+    # 2026-12-07: 비교 기준은 '평생 하루 평균'이 아니라 '제목을 안 바꿨다면 기대되는 하루 조회'(안 바꾼 옛 영상들의 감소율 반영).
+    # 평생 평균에는 업로드 직후 몰린 조회가 들어 있어, 그것과 비교하면 거의 모든 옛 영상이 '떨어졌다'로 되돌려졌다.
+    before, after, days = e.get("per_day_expected"), e.get("per_day_after"), e.get("days_after")
     if not applied or before is None or after is None or days is None or days < JUDGE_AFTER.days:
         return None
     ratio = after / before if before > 0 else (RISE + 1 if after > 0 else 1.0)
     pct = f"{(ratio - 1) * 100:+.0f}%"
     if ratio < DROP and (before - after) * days >= MIN_LOST_VIEWS:
-        return "revert", f"하루 {before:g} → {after:g}회 ({pct}), {days:g}일 동안 약 {round((before - after) * days)}회 덜 봄"
+        return "revert", f"안 바꿨으면 하루 {before:g}회 → 실제 {after:g}회 ({pct}), {days:g}일 동안 약 {round((before - after) * days)}회 덜 봄"
     if ratio > RISE and (after - before) * days >= MIN_LOST_VIEWS:
-        return "win", f"하루 {before:g} → {after:g}회 ({pct})"
+        return "win", f"안 바꿨으면 하루 {before:g}회 → 실제 {after:g}회 ({pct})"
     if days >= GIVE_UP_AFTER.days:
-        return "flat", f"14일 동안 뚜렷한 차이 없음 (하루 {before:g} → {after:g}회)"
+        return "flat", f"14일 동안 뚜렷한 차이 없음 (안 바꿨으면 하루 {before:g}회 → 실제 {after:g}회)"
     return None
 
 
@@ -177,7 +179,7 @@ class YouTubeTitleJudge:
         at, views = self.collector.latest_views()
         snap = self.collector.latest() or {}
         published = {v.get("id"): v.get("published_at") for v in snap.get("videos", []) if isinstance(v, dict)}
-        return self.experiments.status(views, published, at)
+        return self.experiments.status(views, published, at, self.collector.views_log())
 
     def judge_results(self, history: list[dict]) -> list[dict]:
         actions = []
@@ -186,7 +188,7 @@ class YouTubeTitleJudge:
             if not verdict:
                 continue
             kind, why = verdict
-            ratio = (e["per_day_after"] / e["per_day_before"]) if e.get("per_day_before") else None
+            ratio = (e["per_day_after"] / e["per_day_expected"]) if e.get("per_day_expected") else None
             if kind == "revert":
                 try:
                     self.experiments.revert(e["id"], by=JUDGE)

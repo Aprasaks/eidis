@@ -113,3 +113,33 @@ class YouTubeTitleExperimentScreen(unittest.TestCase):
         self.assertIn("case propose", self.EXP)
         self.assertIn('request("/api/youtube/proposer/run", [:])', self.CONV)
         self.assertIn("제안은 말씀하시기 전엔 적용하지 않아요", self.CONV)
+
+
+class LabAtAGlanceAndClaudeCode(unittest.TestCase):
+    """2026-12-07 DECHIVE: 실험실을 확실하게 알게 + '바꿀 것 찾아서 바꾸기'는 이디스 안에서 Claude Code로."""
+    EXP = (ROOT / "macos/Sources/EidisMac/JarvisYouTubeExperiments.swift").read_text(encoding="utf-8")
+    LAB = (ROOT / "macos/Sources/EidisMac/EidisYouTubeLab.swift").read_text(encoding="utf-8")
+    HTML = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
+    CONV = (ROOT / "macos/Sources/EidisMac/JarvisOverlayConversation.swift").read_text(encoding="utf-8")
+
+    def test_no_lifetime_ratio_kpi(self):
+        self.assertNotIn("하루 조회수 변화", self.EXP)            # -90% 착시
+        for word in ("바꾼 뒤 조회", "영상당 하루", "첫 판정", "조회가 거의 없어 판정이 어려워요"):
+            self.assertIn(word, self.EXP)
+        for word in ('<div class="lab">', "조회가 간 곳", "Claude Code"):
+            self.assertIn(word, self.HTML)
+
+    def test_tidy_intent(self):
+        from_swift = self.EXP
+        self.assertIn("case tidy", from_swift)
+        self.assertIn("if case .tidy = intent {", self.CONV)
+        self.assertIn("await EidisYouTubeLab.shared.start()", self.CONV)
+
+    def test_claude_code_only_writes_plan_and_eidis_runs_title_ops(self):
+        self.assertIn('"--allowedTools", "Read,Write,Glob,Grep"', self.LAB)
+        self.assertIn('"--disallowedTools", "Bash,WebFetch,WebSearch,NotebookEdit,Edit"', self.LAB)
+        self.assertIn('case "apply", "revert", "reject":', self.LAB)
+        self.assertIn('case "new":', self.LAB)
+        for word in ("delete", "privacy\":", "upload", "googleapis"):
+            self.assertNotIn(word, self.LAB.split("// MARK: Claude Code에게 주는 것")[0])
+        self.assertIn("prefix(Self.maxActions)", self.LAB)

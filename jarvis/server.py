@@ -108,7 +108,9 @@ class JarvisHandler(BaseHTTPRequestHandler):
             at, views = self.server.youtube_collector.latest_views()
             snap = self.server.youtube_collector.latest() or {}
             published = {v.get("id"): v.get("published_at") for v in snap.get("videos", []) if isinstance(v, dict)}
-            out = self.server.youtube_experiments.status(views, published, at)
+            out = self.server.youtube_experiments.status(views, published, at,
+                                                         self.server.youtube_collector.views_log())
+            out["lab"] = self.server.youtube_collector.lab_summary(out["experiments"])
             out["proposer"] = self.server.youtube_proposer.status()
             out["judge"] = self.server.youtube_judge.status()
             return self._json(200, out)

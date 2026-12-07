@@ -1445,6 +1445,17 @@ final class JarvisOverlayConversation: ObservableObject {
     /// 2026-12-03 유튜브 제목 실험: 보기 · 적용 · 되돌리기 · 빼기. 실행과 안전장치는 로컬 서버(youtube_editor.py)가 맡는다.
     func answerYouTubeExperiment(_ intent: JarvisYouTubeExpIntent) async -> String {
         if case .show = intent { return await showYouTubeExperiments() }
+        if case .tidy = intent {
+            EidisYouTubeLab.shared.onFinished = { [weak self] in
+                guard let self, self.projectBoard.ytExp != nil else { return }
+                Task { @MainActor in _ = await self.showYouTubeExperiments() }
+            }
+            let (started, error) = await EidisYouTubeLab.shared.start()
+            if let error { return "DECHIVE, 실험실 정비를 시작하지 못했어요. " + error }
+            if !started { return "DECHIVE, Claude Code가 이미 실험실을 살펴보는 중이에요." }
+            _ = await showYouTubeExperiments()
+            return "DECHIVE, Claude Code에게 실험실을 맡겼어요. 조회수와 실험 기록을 읽고 무엇을 바꿀지 정하면 제가 바로 실행할게요. 제목만 바꾸고, 바꾼 건 전부 되돌릴 수 있어요. 몇 분 걸려요."
+        }
         if case .propose = intent {
             let (reply, error) = await JarvisYouTubeExperiments.request("/api/youtube/proposer/run", [:])
             guard let reply else { return "DECHIVE, 제목 찾기를 시작하지 못했어요. " + (error ?? "") }

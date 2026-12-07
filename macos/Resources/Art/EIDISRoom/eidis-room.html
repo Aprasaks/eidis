@@ -435,6 +435,24 @@
   #dash .exp .now small { display: block; font-size: 14px; opacity: .5; margin-top: 3px; }
   #dash .exp .res { font-size: 16px; opacity: .85; font-variant-numeric: tabular-nums; text-align: right; line-height: 1.4; }
   #dash .exp .res i { display: block; font-style: normal; font-size: 15px; opacity: .55; }
+  #dash .exp .res em { display: block; font-style: normal; font-size: 17px; opacity: .8; }
+  #dash .exp .res.down em { color: rgb(var(--warn)); opacity: 1; }
+  #dash.ytexp .say { font-size: 34px; max-width: 900px; }
+  /* 2026-12-07 실험실 한눈에: 어떻게 돌아가나 | 조회가 간 곳 | Claude Code */
+  #dash .lab { display: grid; grid-template-columns: 1fr 1.3fr 1.5fr; gap: 0 28px; padding: 16px 0 14px; border-bottom: 1px solid rgba(255,255,255,.2); }
+  #dash .lab h3 { font-size: 21px; font-weight: normal; opacity: .65; margin: 0 0 8px; }
+  #dash .lab h3 small { font-size: 15px; opacity: .8; margin-left: 6px; }
+  #dash .lab .how div { font-size: 21px; line-height: 1.6; }
+  #dash .lab .how .step { display: inline-block; width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.5); font-size: 14px; margin-right: 8px; }
+  #dash .lab .went div { display: flex; justify-content: space-between; gap: 12px; font-size: 21px; line-height: 1.6; }
+  #dash .lab .went .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .85; }
+  #dash .lab .went b { font-weight: normal; font-variant-numeric: tabular-nums; }
+  #dash .lab .job .sum { font-size: 21px; line-height: 1.45; word-break: keep-all; }
+  #dash .lab .job.running h3 small { color: rgb(255, 214, 160); opacity: 1; }
+  #dash .lab .job .act { font-size: 18px; opacity: .8; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #dash .lab .job .act span { display: inline-block; min-width: 52px; margin-right: 6px; opacity: .65; }
+  #dash .lab .job .act.down { color: rgb(var(--warn)); }
   /* 2026-12-03 라디오 상세: 왼쪽 오늘 후보 3개 (번호 · 제목 · 첫 문장 · 풀 각도) | 오른쪽 대본 초안 앞부분 + 메모 창고 */
   /* 2026-12-04 SNS 상세: 왼쪽 팔로워 흐름 + 제작→게시 흐름 | 가운데 최근 스레드·인스타 | 오른쪽 제작 기록·메모 */
   /* 칸마다 유리 안에서 끝난다 (머리말 아래 남은 높이만 쓴다). 넘치면 아래를 흐리게 하고 "스크롤 내려 줘"로 세 칸을 함께 넘긴다 */
@@ -1003,15 +1021,27 @@ void main() {
   }
   function renderYouTubeExpDash(d) {
     const tone = (t) => t ? ` class="${t}"` : "";
-    const items = d.items || [];
-    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)}</div><div class="say">${esc(d.say || "")}</div></div><div class="kpis">`
+    const items = d.items || [], job = d.job || {}, top = d.top || [];
+    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)}</div><div class="say">${esc(d.headline || d.say || "")}</div></div><div class="kpis">`
       + (d.kpis || []).map(([l, v, sub, t]) => `<div class="kpi"><b${tone(t)}>${esc(v)}</b><span>${esc(l)}</span><i>${esc(sub)}</i></div>`).join("")
+      + `</div></div>`;
+    // 2026-12-07 실험실 한눈에: 어떻게 돌아가나 | 조회가 실제로 간 곳 | Claude Code 작업
+    h += `<div class="lab"><div class="how"><h3>이 실험실은</h3>`
+      + (d.how || []).map((x, i) => `<div><span class="step">${i + 1}</span>${esc(x)}</div>`).join("") + `</div>`
+      + `<div class="went"><h3>조회가 간 곳 <small>첫 적용 뒤</small></h3>`
+      + (top.length ? top.map((x) => `<div><span class="t">${esc(x.title)}</span><b${x.exp ? ' class="up"' : ""}>+${Number(x.gain).toLocaleString()}</b></div>`).join("")
+        : `<div class="none">기록이 쌓이면 보여요</div>`) + `</div>`
+      + `<div class="job ${esc(job.state || "")}"><h3>Claude Code <small>${job.state === "running" ? "실험실 살펴보는 중…" : job.state === "done" ? "마지막 정비" : job.state === "failed" ? "지난 정비 실패" : "“바꿀 거 찾아서 바꿔”"}</small></h3>`
+      + (job.state === "running" ? `<div class="sum">조회수 · 실험 기록을 읽고 바꿀 것을 고르는 중이에요. 고르면 이디스가 바로 실행해요.</div>`
+        : job.summary ? `<div class="sum">${esc(job.summary)}</div>`
+          + (job.actions || []).slice(0, 4).map((a) => `<div class="act${a.ok ? "" : " down"}"><span>${esc(a.op)}</span>${esc(a.title || a.why)}</div>`).join("")
+        : `<div class="sum">말하면 Claude Code가 실험실을 진단하고, 판정할 수 있는 실험으로 다시 짜요. 제목만 바꾸고 전부 되돌릴 수 있어요.</div>`)
       + `</div></div><div class="body"><div class="exps">`;
     h += items.length ? items.map((e) => `<div class="exp"><span class="no">${e.n}</span>`
         + `<span class="st ${esc(e.status)}">${esc(e.label)}</span>`
         + `<div class="was">${esc(e.before)}</div><span class="arr">→</span>`
         + `<div class="now">${esc(e.after)}${e.reason ? `<small>${esc(e.reason)}</small>` : ""}</div>`
-        + `<div class="res${e.tone ? " " + e.tone : ""}">${esc(e.line)}${e.hint ? `<i>“${esc(e.hint)}”</i>` : ""}</div></div>`).join("")
+        + `<div class="res${e.tone ? " " + e.tone : ""}">${esc(e.line)}${e.note ? `<em>${esc(e.note)}</em>` : ""}${e.hint ? `<i>“${esc(e.hint)}”</i>` : ""}</div></div>`).join("")
       : `<div class="none">아직 제목 실험이 없어요</div>`;
     dashEl.innerHTML = h + `</div></div>`;
     // 말로 스크롤: d.scroll = 몇 줄(실험 하나) 내렸는지. 다시 그려도 이전 자리에서 부드럽게 이어 간다.

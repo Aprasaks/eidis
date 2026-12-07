@@ -158,3 +158,19 @@ class ExperimentReport(unittest.TestCase):
             self.assertEqual(a["per_day_after"], 10.0)          # 20회 / 2일
             self.assertEqual(a["views_now"], 40)
             self.assertNotIn("per_day_after", b)                # 반나절이 안 지나면 비교하지 않는다
+
+
+class ControlRatio(unittest.TestCase):
+    """2026-12-07: 같은 기간 제목을 안 바꾼 옛 영상들의 '지금 하루 ÷ 평생 하루'."""
+
+    def test_ratio_from_untouched_old_videos(self):
+        from datetime import datetime, timedelta, timezone
+        from jarvis.youtube_editor import control_ratio
+        t0 = datetime(2026, 12, 3, tzinfo=timezone.utc)
+        pub = {"old": (t0 - timedelta(days=100)).isoformat(), "exp": (t0 - timedelta(days=100)).isoformat(),
+               "new": (t0 - timedelta(days=3)).isoformat()}
+        log = [(t0.isoformat(), {"old": 1000, "exp": 500, "new": 900}),
+               ((t0 + timedelta(days=4)).isoformat(), {"old": 1004, "exp": 500, "new": 2000})]
+        r = control_ratio(log, pub, t0, t0 + timedelta(days=4), {"exp"})
+        self.assertAlmostEqual(r, 1.0 / 10.0)        # 평생 하루 10회 → 지금 하루 1회 (새 영상·실험 영상은 빼고)
+        self.assertIsNone(control_ratio(log[:1], pub, t0, t0 + timedelta(days=4), set()))

@@ -13,7 +13,7 @@ Google에는 "제목만 수정" 같은 좁은 권한이 없어서(youtube.force-
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -208,10 +208,16 @@ class YouTubeTitleExperiments:
         return item
 
     def status(self, views_now: dict | None = None, published: dict | None = None,
-               views_at: str | None = None) -> dict:
-        """실험 목록 + 성과: 적용 전 하루 평균(공개~적용) vs 적용 후 하루 평균(적용~지금 조회수 기록)."""
+               views_at: str | None = None, views_log: list | None = None) -> dict:
+        """실험 목록 + 성과: 적용 전 하루 평균(공개~적용) vs 적용 후 하루 평균(적용~지금 조회수 기록).
+
+        2026-12-07: '적용 전 하루 평균'은 업로드 직후 몰린 조회까지 들어가 늘 크게 나온다 (옛 영상은 원래 줄어든다).
+        그래서 같은 기간 제목을 안 바꾼 옛 영상들이 얼마나 줄었는지(control_ratio)를 재서
+        '제목을 안 바꿨다면 기대되는 하루 조회수'(per_day_expected)를 같이 낸다. 판정기는 이 값과 비교한다.
+        """
         views_now, published = views_now or {}, published or {}
         now = datetime.now(timezone.utc)
+        touched = {e.get("video") for e in self.list() if e.get("status") in ("applied", "reverted")}
         out = []
         for item in self.list():
             e = dict(item)
@@ -228,8 +234,38 @@ class YouTubeTitleExperiments:
                 end_views = e.get("views_at_revert") if e.get("status") == "reverted" else now_views
                 if after_days >= 0.5 and isinstance(end_views, int):
                     e["per_day_after"] = round((end_views - e["views_at_apply"]) / after_days, 2)
+                    ratio = control_ratio(views_log or [], published, applied, end, touched)
+                    if ratio is not None:
+                        e["control_ratio"] = round(ratio, 3)
+                        e["per_day_expected"] = round(e["per_day_before"] * ratio, 2)
             out.append(e)
         return {"can_edit": self.yt.can_edit(), "write_scope": WRITE_SCOPE, "views_at": views_at, "experiments": out}
+
+
+CONTROL_MIN_AGE = timedelta(days=14)
+
+
+def control_ratio(views_log: list, published: dict, start: datetime, end: datetime, exclude: set) -> float | None:
+    """같은 기간(start~end) 제목을 안 바꾼 옛 영상(공개 14일 넘음)들의 '지금 하루 조회 ÷ 평생 하루 평균'.
+
+    옛 영상은 시간이 갈수록 덜 보이니 이 값은 보통 1보다 한참 작다. 제목 실험 영상의 평생 평균에 곱하면
+    '제목을 안 바꿨어도 이 정도였겠다'가 된다. 기록이 모자라면 None.
+    """
+    rows = [(d, v) for d, v in ((_parse(a), v) for a, v in views_log) if d]
+    first = next(((d, v) for d, v in rows if d >= start), None)
+    last = next(((d, v) for d, v in reversed(rows) if d <= end), None)
+    if not first or not last or (last[0] - first[0]).total_seconds() < 43200:
+        return None
+    days = (last[0] - first[0]).total_seconds() / 86400
+    life, now_rate = 0.0, 0.0
+    for vid, v0 in first[1].items():
+        pub = _parse(published.get(vid))
+        v1 = last[1].get(vid)
+        if vid in exclude or not pub or not isinstance(v0, int) or not isinstance(v1, int) or start - pub < CONTROL_MIN_AGE:
+            continue
+        life += v0 / max(1.0, (first[0] - pub).total_seconds() / 86400)
+        now_rate += max(0, v1 - v0) / days
+    return now_rate / life if life > 0 else None
 
 
 def _parse(value) -> datetime | None:
