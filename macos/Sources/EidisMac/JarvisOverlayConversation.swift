@@ -1007,7 +1007,7 @@ final class JarvisOverlayConversation: ObservableObject {
             isThinking = false
             isSpeaking = false
             soundOutputActive = false
-            status = "로컬 Qwen에 연결할 수 없습니다. Ollama 실행 상태를 확인해 주세요."
+            status = "Claude에 연결할 수 없습니다. 인터넷 연결을 확인해 주세요."
             finishMiniTurn()
         }
     }
@@ -2078,7 +2078,7 @@ final class JarvisOverlayConversation: ObservableObject {
             trimConversation()
             return output
         }
-        status = "로컬 Qwen에서 안전한 명령을 확인하는 중…"
+        status = "안전한 명령인지 확인하는 중…"
         let data: Data
         let response: URLResponse
         do {
@@ -2234,7 +2234,7 @@ final class JarvisOverlayConversation: ObservableObject {
                 do {
                     let snapshot = try await browser.snapshotVisiblePage()
                     guard token == generation && !Task.isCancelled else { return "" }
-                    status = "로컬 Qwen으로 웹페이지 분석 중…"
+                    status = "Claude로 웹페이지 분석 중…"
                     let summary = try await summarizeWebPage(snapshot)
                     guard token == generation && !Task.isCancelled else { return "" }
                     sourceURL = snapshot.url

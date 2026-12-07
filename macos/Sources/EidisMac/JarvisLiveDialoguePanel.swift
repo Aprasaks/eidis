@@ -210,7 +210,7 @@ struct JarvisLiveDialoguePanel: View {
                                 .font(.eidis(size: 12))
                                 .foregroundStyle(muted)
                         }
-                        if quiet && dialogue.status.hasPrefix("로컬 Qwen에 연결할 수 없습니다") {
+                        if quiet && dialogue.status.hasPrefix("Claude에 연결할 수 없습니다") {
                             Text("지금은 대답하기 어려워요. 잠시 후 다시 말씀해 주세요.")
                                 .font(.eidis(size: 12))
                                 .foregroundStyle(muted)

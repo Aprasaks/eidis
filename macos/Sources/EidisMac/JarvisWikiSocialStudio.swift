@@ -155,7 +155,7 @@ struct JarvisWikiSocialDraft: Codable, Identifiable {
         config.timeoutIntervalForResource = 180
         let (data,response) = try await EidisLLM.data(for: request, session: URLSession(configuration: config), tier: .code)
         guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 150_000 else {
-            throw StudioError("로컬 Qwen 응답이 정상적이지 않습니다.")
+            throw StudioError("Claude Code 응답이 정상적이지 않습니다.")
         }
         let reply = try JSONDecoder().decode(OllamaReply.self,from:data)
         let content = reply.message.content
@@ -270,7 +270,7 @@ struct JarvisWikiSocialStudioView: View {
                     Task { await studio.proposeFromWiki() }
                 }.disabled(studio.busy)
             }
-            Text("홈페이지에 노출된 DECHIVE.WIKI 원문을 읽어 로컬 Qwen으로 3채널 글과 광고 아이디어를 작성합니다. 실시간 발행·광고비 집행은 하지 않습니다.")
+            Text("홈페이지에 노출된 DECHIVE.WIKI 원문을 읽어 Claude Code로 3채널 글과 광고 아이디어를 작성합니다. 실시간 발행·광고비 집행은 하지 않습니다.")
                 .font(.eidis(.caption)).foregroundStyle(.secondary)
             if studio.busy { ProgressView("원문 분석 / 로컬 AI 글쓰기") }
             if !studio.notice.isEmpty { Text(studio.notice).font(.eidis(.caption)).foregroundStyle(.orange) }

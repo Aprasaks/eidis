@@ -755,7 +755,7 @@ struct ApprovedProjectsPanel: View {
                                 .font(.eidis(.caption))
                                 .foregroundStyle(.secondary)
                             if localPlanBusy {
-                                ProgressView("Mac 로컬 모델이 생각하는 중")
+                                ProgressView("Claude가 생각하는 중")
                                     .controlSize(.small)
                             }
                             if let localPlan,

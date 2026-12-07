@@ -34,6 +34,8 @@ MIN_DAYS_FOR_SWING = 7
 UA = "Mozilla/5.0 (Macintosh) EIDIS-blog-log"
 VISITOR_URL = "https://blog.naver.com/NVisitorgp4Ajax.naver?blogId=" + BLOG_ID
 RSS_URL = "https://rss.blog.naver.com/" + BLOG_ID + ".xml"
+# 2026-12-07: NVisitorgp4Ajax가 12/5부터 계속 204 빈 응답 → 모바일 블로그 정보(오늘·누적 방문자)로 받는다
+INFO_URL = "https://m.blog.naver.com/rego/BlogInfo.naver?blogId=" + BLOG_ID
 
 
 def _now_kst() -> datetime:
@@ -70,7 +72,10 @@ def _fetch(url: str, sleep=time.sleep) -> str:
     # 2026-12-07: 12/7 15:12 일시적 연결 끊김(URLError) 한 번에 작업실이 '오류'로 떴다 — 잠깐 끊김은 5초·20초 뒤 다시 받아 본다
     for attempt in range(len(FETCH_RETRY_DELAYS) + 1):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            headers = {"User-Agent": UA}
+            if url.startswith("https://m.blog.naver.com/"):
+                headers["Referer"] = "https://m.blog.naver.com/" + BLOG_ID  # 없으면 csrf 오류
+            req = urllib.request.Request(url, headers=headers)
             with urllib.request.urlopen(req, timeout=20) as resp:
                 return resp.read().decode("utf-8", errors="replace")
         except Exception as exc:
@@ -86,6 +91,18 @@ def parse_visitors(xml_text: str) -> dict[str, int]:
     for ymd, cnt in re.findall(r'<visitorcnt\s+id="(\d{8})"\s+cnt="(\d+)"', xml_text):
         out[f"{ymd[:4]}-{ymd[4:6]}-{ymd[6:]}"] = int(cnt)
     return out
+
+
+def parse_info(text: str) -> dict:
+    """)]}',\n{"result":{"dayVisitorCount":12,"totalVisitorCount":1930,...}} → {"today": 12, "total": 1930}"""
+    body = text[text.find("{"):] if "{" in text else ""
+    try:
+        r = json.loads(body).get("result") or {}
+    except ValueError:
+        return {}
+    if not isinstance(r.get("dayVisitorCount"), int):
+        return {}
+    return {"today": r["dayVisitorCount"], "total": r.get("totalVisitorCount")}
 
 
 def parse_rss(xml_text: str) -> list[dict]:
@@ -171,6 +188,14 @@ class NaverBlogLog:
     def run(self, now: datetime | None = None) -> dict:
         now = now or _now_kst()
         fresh = parse_visitors(self.fetch(VISITOR_URL))
+        if not fresh:
+            info = parse_info(self.fetch(INFO_URL))
+            if info:
+                fresh = {now.date().isoformat(): info["today"]}
+                if isinstance(info.get("total"), int):
+                    totals = _read_json(self.root / "totals.json", {})
+                    totals[now.date().isoformat()] = info["total"]
+                    _write_json(self.root / "totals.json", dict(sorted(totals.items())))
         if not fresh:
             # 2026-12-05: 네이버 204 No Content(일시적 빈 응답)는 오류 아님—기존 데이터 유지
             days = self.visitors()

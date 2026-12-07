@@ -421,8 +421,8 @@ struct NativeSpeechPanel: View {
             Text("사용자가 누르는 동안만 마이크를 엽니다. 지원되는 Mac에서는 한국어 온디바이스 음성 인식만 사용합니다. 항상 듣기·화면 분석·외부 AI 연결은 아직 없습니다.")
                 .font(.eidis(.callout))
                 .foregroundStyle(.secondary)
-            GroupBox("Ollama · 이디스 로컬 AI") {
-                Text("Qwen 3.5 9B · Mac 24GB 기본 모델. Qwen 3.8 27B는 메모리 압박으로 제거했습니다.")
+            GroupBox("이디스 AI") {
+                Text("대화·채팅창 = Claude API · 뒤에서 하는 일 = Claude Code. 로컬 모델(Qwen·Ollama)은 2026-12-07에 삭제했습니다.")
                     .font(.eidis(.caption)).foregroundStyle(.secondary)
                     .padding(.vertical, 4)
             }

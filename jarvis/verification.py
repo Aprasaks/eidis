@@ -179,7 +179,7 @@ def claim(store,now=None):
             "UPDATE research_verifications SET state='running',attempt=attempt+1,lease=?,"
             "lease_until=?,updated_at=?,summary=? WHERE id=?",
             (token,(now+timedelta(seconds=LEASE_SECONDS)).isoformat(timespec="seconds"),
-             stamp,"로컬 Qwen에서 원문 비교 중",row["id"])
+             stamp,"Claude Code로 원문 비교 중",row["id"])
         )
         store.db.execute(
             "INSERT INTO research_verification_runs(verification_id,started_at) VALUES(?,?)",

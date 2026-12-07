@@ -149,7 +149,7 @@ final class JarvisVerificationClient {
                     "/submit", payload: ["research_id": researchId])
                 let state = item.verification.state
                 return "DECHIVE, 조사 \(researchId)번의 출처 검토 \(item.verification.id)번을 " +
-                    (state == "queued" ? "접수했습니다. 대화가 끝나면 로컬 Qwen으로 검토하고, 인용 문장을 실제 수집 원문에 다시 대조하겠습니다." :
+                    (state == "queued" ? "접수했습니다. 대화가 끝나면 Claude Code로 검토하고, 인용 문장을 실제 수집 원문에 다시 대조하겠습니다." :
                     "이미 \(state) 상태로 기록했습니다. 동일한 자료로 중복 검토하지 않습니다.")
             case .status:
                 let status = try await snapshot()

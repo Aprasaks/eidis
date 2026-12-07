@@ -305,8 +305,8 @@ enum EidisWorkroom {
         case .youtube:
             let steps = (json(lab.appendingPathComponent("youtube/night.json"))?["steps"] as? [String: String]) ?? [:]
             return "수집 → 판정 → 제안 · " + (steps.isEmpty ? "시작" : steps.keys.sorted().joined(separator: "·") + " 끝")
-        case .topicScout: return "레터 기사에서 새 주제 찾는 중 (Qwen)"
-        case .phoneMemory: return "폰 대화에서 기억 후보 고르는 중 (Qwen)"
+        case .topicScout: return "레터 기사에서 새 주제 찾는 중 (Claude Code)"
+        case .phoneMemory: return "폰 대화에서 기억 후보 고르는 중 (Claude Code)"
         }
     }
 

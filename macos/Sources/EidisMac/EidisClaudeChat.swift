@@ -59,7 +59,7 @@ enum EidisClaudeChat {
         let now = spentThisMonth()
         let model = modelForNow()
         return ["usd": (now.usd * 10_000).rounded() / 10_000, "calls": now.calls, "budget": 100,
-                "month": monthKey(), "model": model == nil ? "Qwen" : (model == sonnet ? "Sonnet" : "Opus")]
+                "month": monthKey(), "model": model == nil ? "쉼" : (model == sonnet ? "Sonnet" : "Opus")]
     }
 
     /// 이번 달 쓴 돈에 따라 고른 모델 (nil = 이번 달은 API 쉼)

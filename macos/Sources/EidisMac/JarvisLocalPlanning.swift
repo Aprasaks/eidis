@@ -162,7 +162,7 @@ enum JarvisLocalPlanning {
                 throw known
             } catch {
                 throw JarvisLocalPlanningError.unavailable(
-                    "로컬 모델 응답 실패 (\(String(describing: type(of: error))))"
+                    "Claude 응답 실패 (\(String(describing: type(of: error))))"
                 )
             }
         }

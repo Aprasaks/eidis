@@ -20,7 +20,7 @@ class SafeLocalQwen(unittest.TestCase):
             self.assertIn('JarvisLocalModelConfiguration.selectedModel', text, name)
 
     def test_removed_model_not_selectable(self):
-        self.assertIn('Qwen 3.5 9B', PANEL)
+        self.assertIn('로컬 모델(Qwen·Ollama)은 2026-12-07에 삭제', PANEL)
         self.assertNotIn('jarvis-ollama-model-selector', PANEL)
 
 if __name__ == "__main__":

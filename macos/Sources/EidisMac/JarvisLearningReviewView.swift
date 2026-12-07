@@ -25,7 +25,7 @@ struct JarvisLearningReviewView: View {
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("jarvis-learning-toggle")
             }
-            Text("추출은 선택 사항 · 승인된 기억만 Qwen에 반영")
+            Text("추출은 선택 사항 · 승인된 기억만 대화에 반영")
                 .font(.eidis(size: 9))
                 .foregroundStyle(muted)
                 .fixedSize(horizontal: false, vertical: true)

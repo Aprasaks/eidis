@@ -177,7 +177,7 @@ final class JarvisLearningMemory: ObservableObject {
                 await refresh()
                 return action == "approve"
                     ? "기억 후보 \(id)번을 승인했습니다. 이제 관련 질문에서 이 기억을 참고해요."
-                    : "기억 후보 \(id)번을 거절했습니다. Qwen에 전달하지 않아요."
+                    : "기억 후보 \(id)번을 거절했습니다. 대화에 쓰지 않아요."
             case .forget(let id):
                 let _: JarvisLearningDeleted = try await call(
                     "api/learning/forget", payload: ["id": id])

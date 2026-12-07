@@ -1,3 +1,4 @@
+import json
 from datetime import datetime
 from pathlib import Path
 import tempfile
@@ -25,7 +26,7 @@ class NaverBlogLogTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.said = []
-        self.feeds = {nb.VISITOR_URL: VIS, nb.RSS_URL: RSS}
+        self.feeds = {nb.VISITOR_URL: VIS, nb.RSS_URL: RSS, nb.INFO_URL: ''}
         self.log = nb.NaverBlogLog(root=Path(self.tmp.name), fetch=lambda u: self.feeds[u],
                                    post=lambda area, text, key: self.said.append((area, key, text)))
 
@@ -112,6 +113,17 @@ class NaverBlogLogTest(unittest.TestCase):
         self.log._run_safely()
         self.assertIsNone(self.log.state().get("last_error"))
         self.assertFalse(self.log.due())
+
+    def test_info_fallback_when_old_feed_empty(self):
+        """2026-12-07: 옛 방문자 주소가 204면 모바일 블로그 정보에서 오늘·누적 방문자를 받는다"""
+        self.feeds[nb.VISITOR_URL] = ''
+        self.feeds[nb.INFO_URL] = ")]}',\n" + '{"result":{"blogId":"dechive-ai","dayVisitorCount":12,"totalVisitorCount":1930}}'
+        out = self.log.run(now=at(2026, 12, 7, 16))
+        self.assertEqual(out["today"], 12)
+        self.assertEqual(self.log.visitors()["2026-12-07"], 12)
+        totals = json.loads((Path(self.tmp.name) / "totals.json").read_text())
+        self.assertEqual(totals["2026-12-07"], 1930)
+        self.assertEqual(nb.parse_info("garbage"), {})
 
     def test_wired_into_server(self):
         src = (ROOT / "jarvis/server.py").read_text(encoding="utf-8")
