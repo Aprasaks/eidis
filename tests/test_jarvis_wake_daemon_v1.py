@@ -28,7 +28,7 @@ class WakeDaemon(unittest.TestCase):
         self.assertIn('"Welcome home, DECHIVE."', lang)
         self.assertIn("where voice?.isSpeaking == true", overlay)
         app = (MAC / "EidisMacApp.swift").read_text(encoding="utf-8")
-        self.assertEqual(app.count(".handlesExternalEvents(matching: [])"), 4)
+        self.assertEqual(app.count(".handlesExternalEvents(matching: [])"), 3)  # 2026-12-07 목소리 복제 창 삭제
 
 
 class WakeDaemonCpuAndCrashGuard(unittest.TestCase):

@@ -25,12 +25,7 @@ struct EidisMacApp: App {
             JarvisMenuCommands(lifecycle: lifecycle, fullscreen: lifecycle.fullscreen)
         }
 
-        Window("내 목소리 설정", id: "jarvis-voice-setup") {
-            JarvisVoiceSetupView()
-        }
-        .defaultSize(width: 690, height: 530)
-        .defaultLaunchBehavior(.suppressed)
-        .handlesExternalEvents(matching: [])   // Hey JARVIS 호출로 이 창이 열리지 않게
+        // 2026-12-07: '내 목소리 설정'(Qwen3-TTS 목소리 복제) 창은 Qwen 삭제와 함께 없앴다
 
         Window("ElevenLabs 목소리 선택", id: "jarvis-elevenlabs-voices") {
             JarvisElevenLabsLibraryView()
@@ -66,11 +61,6 @@ private struct JarvisMenuCommands: View {
         Button("작업 및 설정 열기") {
             fullscreen.stopDeka("설정 창 열기 · 상시 대기 종료")
             openWindow(id: "jarvis-tools")
-            NSApp.activate(ignoringOtherApps: true)
-        }
-        Button("내 목소리 설정") {
-            fullscreen.stopDeka("설정 창 열기 · 상시 대기 종료")
-            openWindow(id: "jarvis-voice-setup")
             NSApp.activate(ignoringOtherApps: true)
         }
         Button("ElevenLabs 목소리 선택") {
