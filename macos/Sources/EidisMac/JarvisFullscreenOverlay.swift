@@ -1056,6 +1056,18 @@ final class JarvisFullscreenOverlay: ObservableObject {
         }
     }
 
+    /// 2026-12-07 수집실 (jarvis-mac://collect): 방을 띄우고 이 Mac에서 수집기를 돌린다.
+    /// 방의 E가 수집실로 걸어 들어가 한 곳씩 확인하는 모습은 장면(eidis.collect)이 그린다.
+    func startCollection(reason: String) {
+        let visible = panel?.isVisible == true
+        if !visible { show() }
+        if let dialogue, dialogue.liveDashboard.isVisible { _ = dialogue.liveDashboard.hide() }
+        Task { @MainActor in
+            if !visible { try? await Task.sleep(for: .milliseconds(1_500)) }   // 방 장면이 뜰 시간
+            JarvisCollector.shared.start(reason: reason)
+        }
+    }
+
     /// 보드 열기 시험용 (jarvis-mac://board?name=weather · 2026-12-01 뉴런 세포 확인용).
     /// 아무 명령이나 받지 않고 정해진 보드 이름만 연다.
     func openBoard(named name: String) {

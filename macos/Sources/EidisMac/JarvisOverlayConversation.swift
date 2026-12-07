@@ -1754,6 +1754,16 @@ final class JarvisOverlayConversation: ObservableObject {
         if let memo = JarvisRadioIntent.memo(in: prompt) { return await answerRadio(.memo(memo)) }
         // 2026-12-03 영상 작업실: "영상 작업실 보여 줘", "라디오 영상 만들어 줘", "작업 멈춰" (예전 "작업실"=관제실보다 먼저)
         if let work = JarvisWorkroomIntent.parse(prompt) { return await answerWorkroom(work) }
+        // 2026-12-07 수집실: "수집 시작" → 이 Mac에서 수집기를 돌리고, 방의 E가 수집실로 들어가 한 곳씩 확인한다
+        if JarvisCollector.isRunRequest(prompt) {
+            if liveDashboard.isVisible { _ = liveDashboard.hide() }
+            let started = JarvisCollector.shared.start(reason: "voice")
+            let outcome = started ? "네, 수집실 들어갈게요. 한 곳씩 돌아볼게요." : "지금 수집하고 있어요. 끝나면 방으로 돌아올게요."
+            conversation.append(["role": "user", "content": String(prompt.prefix(500))])
+            conversation.append(["role": "assistant", "content": outcome])
+            trimConversation()
+            return outcome
+        }
         // 2026-11-30 왼쪽 카드 덱: 관제실이 떠 있을 때 "유튜브 열어줘"·"위키 열어줘"·"군산 열어줘" 등은
         // 덱이 돌아 그 카드를 정위치(맨 위)에 놓은 뒤 그 작업실을 연다. 관제실이 없을 때는 기존 경로 그대로.
         if let card = deckCardRequest(prompt) {

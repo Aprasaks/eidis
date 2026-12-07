@@ -1,0 +1,63 @@
+"""EIDIS 수집실: Mac에서 LETTER 레이더 수집기를 직접 돌리고, 한 곳 끝날 때마다 한 줄씩 알린다.
+
+LETTER 저장소(레터 전용 복사본)의 collect.py·sources.json은 고치지 않고 읽기만 한다.
+수집 결과는 따로 둔 작업 폴더(기본 ~/.jarvis-lab/collector/radar)에만 쓴다 — GitHub 수집과 파일이 부딪히지 않게.
+
+출력(한 줄에 JSON 하나):
+  {"event":"begin","total":36,"sources":[{"id","name","category","kind"}...]}
+  {"event":"start","id":...}
+  {"event":"done","id":...,"status":"ok","count":40,"ms":812}
+  {"event":"finish","ok":36,"total":36,"candidates":[{"source","title"}...],"seconds":41.2,"observed_at":...}
+사용: python3 run_collect.py [--letter DIR] [--work DIR]
+"""
+import importlib.util, json, os, shutil, sys, time
+from pathlib import Path
+
+def arg(name, default):
+    return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
+
+LETTER = Path(arg("--letter", os.path.expanduser("~/.jarvis-lab/letter/DECHIVE-LETTER"))) / "radar"
+WORK = Path(arg("--work", os.path.expanduser("~/.jarvis-lab/collector/radar")))
+
+OUT = sys.stdout                                          # 진행 줄은 언제나 원래 표준 출력으로
+
+def say(**kw):
+    print(json.dumps(kw, ensure_ascii=False), file=OUT, flush=True)
+
+def main():
+    WORK.mkdir(parents=True, exist_ok=True)
+    for name in ("collect.py", "sources.json"):          # 수집 방식·수집처는 레터 쪽이 원본
+        shutil.copy2(LETTER / name, WORK / name)
+    seen = WORK / "state" / "seen.json"
+    if not seen.exists() and (LETTER / "state" / "seen.json").exists():   # 처음 한 번만: 이미 본 항목 기준을 이어받는다
+        seen.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(LETTER / "state" / "seen.json", seen)
+    spec = importlib.util.spec_from_file_location("eidis_radar_collect", WORK / "collect.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    sources = json.loads((WORK / "sources.json").read_text())
+    say(event="begin", total=len(sources), sources=[{k: s.get(k) for k in ("id", "name", "category", "kind")} for s in sources])
+    inner = mod.safe_collect
+    def watched(s):
+        say(event="start", id=s["id"])
+        t0 = time.time()
+        r = inner(s)
+        say(event="done", id=s["id"], status=r[2], count=len(r[1]), ms=int((time.time() - t0) * 1000), message=r[3][:120])
+        return r
+    mod.safe_collect = watched                            # run()이 부르는 이름을 바꿔 끼운다
+    t0 = time.time()
+    real = sys.stdout
+    sys.stdout = sys.stderr                               # run() 자체의 요약 출력은 진행 줄과 섞이지 않게
+    try:
+        code = mod.run()
+    finally:
+        sys.stdout = real
+    latest = json.loads((WORK / "latest.json").read_text())
+    logs = latest.get("sources", [])
+    say(event="finish", ok=sum(x["status"] in ("ok", "partial") for x in logs), total=len(logs),
+        candidates=[{"source": c.get("source"), "title": c.get("title")} for c in latest.get("candidates", [])],
+        seconds=round(time.time() - t0, 1), observed_at=latest.get("observed_at"))
+    return code
+
+if __name__ == "__main__":
+    sys.exit(main())

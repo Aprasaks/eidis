@@ -539,9 +539,71 @@
   #board.under { opacity: 0 !important; filter: blur(8px) !important; transition: opacity .5s ease, filter .5s ease; }
   #dbg { position: fixed; left: 12px; bottom: 10px; color: #fff; font: 12px "OnglippDaelong", -apple-system, sans-serif;
          text-shadow: 0 1px 3px #000; opacity: .8; pointer-events: none; }
+  /* ── 2026-12-07 수집실: 방 왼쪽 둥근 벽 너머의 방. 수집기가 돌면 E가 걸어 들어가 한 곳씩 확인한다 ── */
+  #mainview { position: fixed; inset: 0; transform-origin: 0 0; }
+  #coll { position: fixed; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; visibility: hidden; }
+  #coll.in { visibility: visible; }
+  #cstage { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; transform-origin: 0 0; font-family: "Apple SD Gothic Neo", -apple-system, sans-serif; }
+  #cview { position: absolute; inset: 0; transform-origin: 0 0; }
+  #cview img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #cwall { position: absolute; inset: 0; mix-blend-mode: screen; }
+  .cpane { position: absolute; top: 166px; height: 378px; box-sizing: border-box; padding: 8px 9px; color: rgba(225, 240, 255, .92); text-align: center; }
+  .cpane h3 { margin: 0 0 7px; font-size: 12.5px; font-weight: 600; letter-spacing: .5px; color: rgba(190, 225, 255, .85);
+              text-shadow: 0 0 6px rgba(120, 190, 255, .7); border-bottom: 1px solid rgba(150, 205, 255, .25); padding-bottom: 5px; white-space: nowrap; }
+  .cpane .lbl { font-size: 11px; color: rgba(190, 225, 255, .75); margin-top: 10px; letter-spacing: .5px; }
+  .cpane .big { font-size: 30px; font-weight: 300; color: #f2f8ff; text-shadow: 0 0 12px rgba(130, 200, 255, .8); font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .cpane .mid { font-size: 13px; color: rgba(230, 242, 255, .9); font-variant-numeric: tabular-nums; }
+  .cpane .bar { height: 3px; margin: 8px 6px 0; background: rgba(150, 200, 255, .15); border-radius: 2px; overflow: hidden; }
+  .cpane .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #8fe0ff, #ffcf7a); transition: width .3s; }
+  #cnewList { margin-top: 8px; text-align: left; font-size: 10.5px; line-height: 1.35; }
+  #cnewList div { opacity: 0; transform: translateY(6px); transition: opacity .5s, transform .5s; margin-bottom: 6px; color: #ffe6c8; }
+  #cnewList div.on { opacity: 1; transform: none; }
+  #cnewBig.pop { animation: cpop .6s; }
+  @keyframes cpop { 40% { transform: scale(1.35); color: #ffcf7a; } }
+  @keyframes cblink { from { opacity: .35 } to { opacity: 1 } }
+  #cdeck { position: absolute; left: 486px; top: 166px; width: 770px; height: 330px; }
+  .ccard { position: absolute; left: 235px; top: 22px; width: 300px; height: 250px; box-sizing: border-box; padding: 20px 22px; border-radius: 14px;
+           background: linear-gradient(160deg, rgba(130, 190, 255, .16), rgba(120, 170, 255, .05)); border: 1px solid rgba(160, 210, 255, .45);
+           box-shadow: 0 0 30px rgba(90, 170, 255, .35), inset 0 0 20px rgba(140, 200, 255, .12); color: #eaf5ff; }
+  .ccard .lane { font-size: 12px; letter-spacing: 1px; color: rgba(170, 215, 255, .85); }
+  .ccard .nm { font-size: 27px; font-weight: 600; margin: 8px 0 4px; text-shadow: 0 0 12px rgba(130, 200, 255, .8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ccard .kind { font-size: 11.5px; color: rgba(200, 225, 250, .6); }
+  .ccard .st { margin-top: 26px; font-size: 16px; display: flex; align-items: center; gap: 9px; font-variant-numeric: tabular-nums; }
+  .ccard .st i { width: 10px; height: 10px; border-radius: 50%; background: #8fe0ff; box-shadow: 0 0 10px #8fe0ff; animation: cblink .35s infinite alternate; }
+  .ccard.ok { border-color: rgba(255, 210, 140, .55); box-shadow: 0 0 30px rgba(255, 180, 90, .3), inset 0 0 20px rgba(255, 200, 130, .1); }
+  .ccard.ok .st i { background: #ffcf7a; box-shadow: 0 0 10px #ffcf7a; animation: none; }
+  .ccard.bad .st i { background: #ff7b7b; box-shadow: 0 0 10px #ff7b7b; animation: none; }
+  .ccard .nw { margin-top: 14px; font-size: 13px; color: #ffe2c0; line-height: 1.45; }
+  .ccard .nw b { font-size: 10px; background: rgba(255, 150, 90, .85); color: #fff; padding: 1px 5px; border-radius: 3px; margin-right: 6px; box-shadow: 0 0 8px rgba(255, 150, 90, .8); }
+  #cdots { position: absolute; left: 500px; top: 512px; width: 742px; display: flex; justify-content: center; gap: 6px; align-items: center; }
+  #cdots s { width: 8px; height: 8px; border-radius: 50%; background: rgba(170, 205, 240, .25); transition: background .3s, box-shadow .3s, transform .3s; }
+  #cdots s.gap { width: 4px; background: none; }
+  #cdots s.run { background: #8fe0ff; box-shadow: 0 0 9px #8fe0ff; transform: scale(1.4); }
+  #cdots s.ok { background: #ffcf7a; box-shadow: 0 0 5px rgba(255, 207, 122, .8); }
+  #cdots s.new { background: #ff9a5a; box-shadow: 0 0 9px #ff9a5a; transform: scale(1.3); }
+  #cdots s.bad { background: #ff7b7b; }
+  #cbot { position: absolute; left: 0; top: 0; }
+  #cbot video { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+  #cbot video.on { opacity: 1; }
+  #csh { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(40, 25, 10, .35), rgba(40, 25, 10, 0)); }
+  #cbloom { position: absolute; border-radius: 50%; opacity: 0; mix-blend-mode: screen;
+            background: radial-gradient(closest-side, rgba(170, 225, 255, .9), rgba(120, 200, 255, .25) 55%, rgba(120, 200, 255, 0)); }
 </style>
 <canvas id="c"></canvas>
 <div id="stage"><div id="ebot"><div class="esh"></div></div><div id="monglow"></div><div id="board"></div><div id="focus" hidden></div></div>
+<div id="coll"><div id="cstage"><div id="cview">
+  <img data-w="0" src="collect_day.jpg"><img data-w="1" src="collect_golden.jpg"><img data-w="2" src="collect_dusk.jpg"><img data-w="3" src="collect_night.jpg">
+  <div id="cwall">
+    <div class="cpane" style="left:380px;width:94px"><h3>수집</h3>
+      <div class="lbl">다음 수집</div><div class="big" id="cnext">—</div>
+      <div class="lbl">지난 수집</div><div class="mid" id="clast">—</div>
+      <div class="lbl">수집처</div><div class="mid" id="cok">0 / 0</div>
+      <div class="bar"><i id="cprog"></i></div></div>
+    <div class="cpane" style="left:1266px;width:104px"><h3>새 후보</h3><div class="big" id="cnewBig">0</div><div id="cnewList"></div></div>
+    <div id="cdeck"></div><div id="cdots"></div>
+  </div>
+  <div id="csh"></div><div id="cbloom"></div><div id="cbot"></div>
+</div></div></div>
 <div id="dash" hidden></div>
 <div id="voice" data-s="idle"><div class="said"></div><canvas id="wave" width="1240" height="128"></canvas><div class="who"></div></div>
 <div id="dbg" hidden></div>
@@ -1717,4 +1779,227 @@ void main() {
   setTimeout(auto, 1200);
 })();
 </script>
+<script>
+// ── 2026-12-07 DECHIVE: 수집실 ("여기서 맥에서 직접 돌아가는 걸 다 보여줄거야") ──
+// Mac 수집기(tools/collector/run_collect.py)가 한 곳 끝낼 때마다 앱이 eidis.collect.event(줄)로 넘겨준다.
+//  begin → 방의 E가 왼쪽 둥근 벽으로 걸어가고 시선이 밀고 들어가 수집실로 → E가 오른쪽 아래에 책상째 비스듬히 앉아 타자
+//  done  → 유리벽 가운데 카드가 한 곳씩 오른쪽에서 들어와 확인되고 왼쪽으로 싸악 넘어간다 (실제 끝난 순서대로)
+//  finish→ 새 후보가 있으면 폴짝, 없으면 손 흔들고 잠시 뒤 방으로 돌아온다
+// 시험: eidis.collect.demo()  (최근 결과 없이 가짜 36곳으로 재생)
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const coll = $("coll"), cst = $("cstage"), view = $("cview"), bot = $("cbot"), csh = $("csh");
+  // 방(캔버스+무대)을 한 겹으로 감싸서 통째로 밀고 들어갈 수 있게 한다
+  const mainview = document.createElement("div"); mainview.id = "mainview";
+  const cv = $("c"), stage = $("stage");
+  cv.parentNode.insertBefore(mainview, cv); mainview.appendChild(cv); mainview.appendChild(stage);
 
+  const LANES = [["AI 소식", ["일반인 AI 소식"]], ["우리 쪽 영향", ["우리 쪽 영향"]], ["배우기 · 지식", ["배우기", "Knowledge"]],
+                 ["요금 · 검색", ["일반인 요금", "검색 수요"]], ["한국 · 정책", ["한국·내 기기", "내 정보·안전·정책"]]];
+  const laneOf = (cat) => (LANES.find(([, c]) => c.includes(cat)) || ["기타"])[0];
+  const SHORT = { "AI타임스 (발견용 · 공식 원문 확인 필수)": "AI타임스", "과학기술정보통신부 보도자료": "과기정통부", "개인정보보호위원회 보도자료": "개인정보위",
+    "Anthropic Engineering": "Anthropic Eng", "ChatGPT Release Notes": "ChatGPT 노트", "Claude Release Notes": "Claude 노트",
+    "Gemini Release Notes": "Gemini 노트", "OpenAI Academy Courses": "OpenAI Academy", "Apple Developer News": "Apple Developer",
+    "ElevenLabs Changelog": "ElevenLabs", "Vercel Changelog": "Vercel", "Supabase Changelog": "Supabase" };
+  const KIND = { feed: "RSS", page: "웹페이지", release: "릴리스", naver_ac: "검색어" };
+  const wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
+
+  // 화면 맞추기 (방과 같이 1672×941을 화면에 꽉 차게)
+  function fit() {
+    const s = Math.max(innerWidth / 1672, innerHeight / 941);
+    cst.style.transform = `translate(${(innerWidth - 1672 * s) / 2}px, ${(innerHeight - 941 * s) / 2}px) scale(${s})`;
+  }
+  addEventListener("resize", fit); fit();
+
+  // 해 높이 → 수집실 그림 넷 섞기 + E 밝기 (방과 같은 기준)
+  const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  function light() {
+    const alt = window.eidis?.altitude ? eidis.altitude() : 30;
+    const g = smooth(15, 4, alt), k = smooth(4, -2, alt), n = smooth(-2, -9, alt);
+    const W = [1 - g, g * (1 - k), g * k * (1 - n), g * k * n];
+    let acc = W[0];
+    view.querySelectorAll("img").forEach((im) => { const i = +im.dataset.w; if (i) { acc += W[i]; im.style.opacity = acc > 1e-4 ? (W[i] / acc).toFixed(3) : 0; } });
+    const b = W[0] + W[1] * .95 + W[2] * .82 + W[3] * .74, sp = W[1] * .18 + W[2] * .24 + W[3] * .26;
+    bot.style.filter = `brightness(${b.toFixed(3)}) sepia(${sp.toFixed(3)})`;
+  }
+  setInterval(() => { if (coll.classList.contains("in")) light(); }, 30000);
+
+  // ── 수집실의 E ──
+  const CLIPS = ["idle", "walk", "walkL", "typeSide", "jump", "wave"];
+  const ANCHOR = { typeSide: [.636, .842] };                 // 책상이 들어가게 자른 클립은 발밑 자리가 다르다
+  const hevc = document.createElement("video").canPlayType('video/mp4; codecs="hvc1"') !== "";
+  const V = {};
+  let loaded = false;
+  function load() {
+    if (loaded) return; loaded = true;
+    for (const c of CLIPS) {
+      const v = document.createElement("video");
+      Object.assign(v, { muted: true, loop: true, playsInline: true, preload: "auto" });
+      v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
+      bot.appendChild(v); V[c] = v;
+      fetch("e_" + c + (hevc ? ".mov" : ".webm")).then((r) => r.blob())
+        .then((b) => { v.src = URL.createObjectURL(new Blob([b], { type: hevc ? "video/quicktime" : "video/webm" })); }).catch(() => {});
+    }
+  }
+  const sizeAt = (y) => .61 * (y - 430);                    // 수집실 바닥 원근 (쿠션 크기로 맞춤)
+  let pos = { x: 230, y: 860 }, clip = "idle";
+  function place() {
+    const [fx, fy] = ANCHOR[clip] || [.5, .918], h = sizeAt(pos.y), fh = h / .646, fw = fh * 346 / 438;
+    Object.assign(bot.style, { left: pos.x - fw * fx + "px", top: pos.y - fh * fy + "px", width: fw + "px", height: fh + "px" });
+    const typing = clip === "typeSide", sw = h * (typing ? 1.15 : .6);
+    Object.assign(csh.style, { width: sw + "px", height: sw * .2 + "px", left: pos.x - sw / 2 + "px", top: pos.y - sw * .1 + (typing ? h * .1 : 0) + "px" });
+  }
+  function show(c) {
+    clip = c;
+    for (const [n, v] of Object.entries(V)) {
+      if (n === c) { try { v.currentTime = 0; } catch (_) {} v.play().catch(() => {}); }
+      v.classList.toggle("on", n === c);
+    }
+    place();
+  }
+  function walkTo(x, y, speed = 75) {
+    show(x < pos.x ? "walkL" : "walk");
+    const from = { ...pos }, d = Math.hypot(x - from.x, y - from.y), dur = d / speed * 1000, t0 = performance.now();
+    return new Promise((done) => (function step(now) {
+      const k = Math.min(1, (now - t0) / dur);
+      pos = { x: from.x + (x - from.x) * k, y: from.y + (y - from.y) * k }; place();
+      k < 1 ? requestAnimationFrame(step) : done();
+    })(t0));
+  }
+  async function bloom() {   // 책상이 빛으로 나타나고 사라진다
+    const b = $("cbloom"), h = sizeAt(pos.y) * 1.7;
+    Object.assign(b.style, { width: h + "px", height: h * .75 + "px", left: pos.x - h / 2 + "px", top: pos.y - h * .55 + "px" });
+    b.animate([{ opacity: 0, transform: "scale(.6)" }, { opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.15)" }], { duration: 900, easing: "ease-out" });
+    await wait(.3);
+  }
+
+  // ── 유리벽: 점 36개 · 카드 ──
+  let SRC = [], queue = [], finished = null, okN = 0, shownN = 0, newN = 0, prevCard = null, state = "off", showing = false, runId = 0;
+  const POS = { right: "translateX(255px) scale(.65)", center: "none", left: "translateX(-255px) scale(.65)", gone: "translateX(-330px) scale(.5)" };
+  const move = (el, a, b, o0, o1, ms) => el.animate([{ transform: POS[a], opacity: o0, filter: a === "center" ? "none" : "blur(1.5px)" },
+    { transform: POS[b], opacity: o1, filter: b === "center" ? "none" : "blur(1.5px)" }], { duration: ms, easing: "cubic-bezier(.6,0,.25,1)", fill: "forwards" }).finished;
+  function resetWall(sources) {
+    SRC = sources; queue = []; finished = null; okN = shownN = newN = 0; prevCard = null;
+    $("cdeck").innerHTML = ""; $("cnewList").innerHTML = ""; $("cnewBig").textContent = 0; $("cprog").style.width = 0;
+    $("cok").textContent = `0 / ${SRC.length}`;
+    const dots = $("cdots"); dots.innerHTML = "";
+    LANES.forEach(([, cats], i) => {
+      if (i) dots.appendChild(Object.assign(document.createElement("s"), { className: "gap" }));
+      SRC.filter((s) => cats.includes(s.category)).forEach((s) => dots.appendChild(Object.assign(document.createElement("s"), { id: "cd_" + s.id })));
+    });
+  }
+  async function card(ev, me) {
+    const src = SRC.find((s) => s.id === ev.id) || { id: ev.id, name: ev.id, category: "" };
+    const news = (finished?.candidates || ev.news || []).filter((c) => c.source === src.id);
+    const c = document.createElement("div"); c.className = "ccard";
+    c.innerHTML = `<div class="lane">${laneOf(src.category)} · ${shownN + 1} / ${SRC.length}</div><div class="nm">${SHORT[src.name] || src.name}</div>`
+      + `<div class="kind">${KIND[src.kind] || src.kind || ""}</div><div class="st"><i></i><span>수집 중…</span></div><div class="nw"></div>`;
+    $("cdeck").appendChild(c);
+    const dot = $("cd_" + src.id); if (dot) dot.className = "run";
+    [...$("cdeck").children].slice(0, -2).forEach((o) => move(o, "left", "gone", .28, 0, 320).then(() => o.remove()));
+    if (prevCard) move(prevCard, "center", "left", 1, .28, 320);
+    await move(c, "right", "center", 0, 1, 320);
+    await wait(.15 + Math.random() * .2);
+    if (me !== runId) return;
+    const good = ev.status === "ok" || ev.status === "partial";
+    c.classList.add(good ? "ok" : "bad");
+    c.querySelector(".st span").textContent = good ? `✓ ${ev.count}건 확인` : "응답 없음";
+    shownN++; okN += good;
+    $("cok").textContent = `${okN} / ${SRC.length}`; $("cprog").style.width = (100 * shownN / Math.max(1, SRC.length)) + "%";
+    if (dot) dot.className = news.length ? "new" : good ? "ok" : "bad";
+    if (news.length) {   // 새 후보가 있으면 카드에서 오래 머물고 오른쪽 칸에 쌓인다
+      c.querySelector(".nw").innerHTML = news.slice(0, 3).map((n) => `<div><b>NEW</b>${String(n.title).replace(/^.*?: /, "")}</div>`).join("")
+        + (news.length > 3 ? `<div>외 ${news.length - 3}건</div>` : "");
+      for (const n of news.slice(0, 6)) {
+        const d = document.createElement("div"); d.textContent = String(n.title).replace(/ 구독 요금: /, " 요금 "); $("cnewList").appendChild(d);
+        requestAnimationFrame(() => d.classList.add("on"));
+      }
+      newN += news.length; $("cnewBig").textContent = newN;
+      const nb = $("cnewBig"); nb.classList.remove("pop"); void nb.offsetWidth; nb.classList.add("pop");
+      await wait(1.4);
+    } else await wait(.2);
+    prevCard = c;
+  }
+  // 받은 결과를 보여주는 속도로 하나씩 꺼낸다 (실제 수집은 몇 초면 끝나도 카드는 한 장씩)
+  async function drain(me) {
+    if (showing) return; showing = true;
+    try {
+      while (me === runId && state === "work") {
+        if (queue.length) { await card(queue.shift(), me); continue; }
+        if (finished) { await ending(me); break; }
+        await wait(.1);
+      }
+    } finally { showing = false; }
+  }
+  async function ending(me) {
+    if (prevCard) move(prevCard, "center", "left", 1, .28, 320);
+    const d = new Date(); $("clast").textContent = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    await wait(1.5); if (me !== runId) return;
+    await bloom(); show(newN ? "jump" : "wave");
+    await wait(3.5); if (me !== runId) return;
+    show("idle");
+    await wait(8); if (me !== runId) return;
+    leave();
+  }
+
+  // ── 방 ↔ 수집실 ──
+  const ARCH = { x: 640, y: 560 };   // 지금 방 그림에서 밀고 들어가는 곳 (왼쪽 둥근 벽 아래)
+  async function enter(me) {
+    load(); light(); coll.classList.add("in");
+    coll.getAnimations().forEach((a) => a.cancel()); mainview.getAnimations().forEach((a) => a.cancel()); view.getAnimations().forEach((a) => a.cancel());
+    pos = { x: 230, y: 860 }; show("idle");
+    // 방의 E가 둥근 벽 쪽으로 걸어간다
+    try { window.eidis?.e?.go(790, 690); } catch (_) {}
+    await wait(2.2); if (me !== runId) return;
+    const r = stage.getBoundingClientRect(), sc = r.width / 1672, ox = r.left + ARCH.x * sc, oy = r.top + ARCH.y * sc, z = 2.3;
+    mainview.animate([{ transform: "none", filter: "none", opacity: 1 },
+                      { transform: `translate(${ox - ox * z}px, ${oy - oy * z}px) scale(${z})`, filter: "blur(6px) brightness(1.25)", opacity: 0 }],
+                     { duration: 1500, easing: "cubic-bezier(.55,0,.35,1)", fill: "forwards" });
+    const px = 300, py = 640, s2 = 1.35;
+    coll.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1500, delay: 600, easing: "ease", fill: "forwards" });
+    await view.animate([{ transform: `translate(${px - px * s2}px, ${py - py * s2}px) scale(${s2})`, filter: "blur(5px)" }, { transform: "none", filter: "none" }],
+                       { duration: 1700, delay: 600, easing: "cubic-bezier(.3,0,.2,1)", fill: "forwards" }).finished;
+    if (me !== runId) return;
+    await walkTo(1300, 800, 140);
+    if (me !== runId) return;
+    await bloom(); show("typeSide");
+    await wait(.8);
+  }
+  function leave() {
+    runId++; state = "off";
+    const a = coll.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1200, easing: "ease", fill: "forwards" });
+    mainview.getAnimations().forEach((x) => x.cancel());
+    mainview.animate([{ opacity: 0, filter: "blur(4px)" }, { opacity: 1, filter: "none" }], { duration: 1200, easing: "ease" });
+    a.finished.then(() => { if (state === "off") coll.classList.remove("in"); });
+    try { window.eidis?.e?.auto(); } catch (_) {}
+  }
+  async function begin(ev) {
+    const me = ++runId; state = "work";
+    resetWall(ev.sources || []);
+    $("cnext").textContent = ev.next || "—";
+    await enter(me);
+    if (me === runId) drain(me);
+  }
+  function event(ev) {
+    if (typeof ev === "string") { try { ev = JSON.parse(ev); } catch (_) { return; } }
+    if (!ev || !ev.event) return;
+    if (ev.event === "begin") return begin(ev);
+    if (state !== "work") return;
+    if (ev.event === "done") queue.push(ev);
+    if (ev.event === "finish") { finished = ev; if (ev.next) $("cnext").textContent = ev.next; }
+    if (ev.event === "fail") { finished = { candidates: [] }; }
+  }
+  function demo() {
+    const cats = ["일반인 AI 소식", "우리 쪽 영향", "배우기", "일반인 요금", "한국·내 기기"], sources = [];
+    for (let i = 0; i < 36; i++) sources.push({ id: "s" + i, name: "수집처 " + (i + 1), category: cats[i % 5], kind: "feed" });
+    event({ event: "begin", total: 36, sources, next: "00:00" });
+    sources.forEach((s, i) => setTimeout(() => event({ event: "done", id: s.id, status: "ok", count: 10 + i }), 300 + i * 150));
+    setTimeout(() => event({ event: "finish", ok: 36, total: 36, candidates: [{ source: "s7", title: "시험 후보: 새 소식" }] }), 6000);
+  }
+  const hook = () => {
+    if (!window.eidis) return setTimeout(hook, 200);
+    eidis.collect = { event, leave, demo, state: () => state };
+  };
+  hook();
+})();
+</script>
