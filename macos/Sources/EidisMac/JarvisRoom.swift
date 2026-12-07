@@ -164,6 +164,7 @@ struct JarvisRoomScene: NSViewRepresentable {
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(context.coordinator, forURLScheme: "eidis-room")
         config.suppressesIncrementalRendering = true
+        config.mediaTypesRequiringUserActionForPlayback = []   // 2026-12-07 E 동작 영상(소리 없음)이 저절로 재생되게
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
         web.setValue(false, forKey: "drawsBackground")      // 뜨기 전 하얀 번쩍임 없이 정지 그림이 보이게
@@ -245,6 +246,8 @@ struct JarvisRoomScene: NSViewRepresentable {
             case "jpg", "jpeg": mime = "image/jpeg"
             case "png": mime = "image/png"
             case "ttf": mime = "font/ttf"   // 2026-12-02 손글씨 (나눔손글씨 펜, OFL)
+            case "mov": mime = "video/quicktime"   // 2026-12-07 E 동작 (투명 HEVC)
+            case "webm": mime = "video/webm"
             default: mime = "application/octet-stream"
             }
             task.didReceive(URLResponse(url: url, mimeType: mime, expectedContentLength: data.count,

@@ -285,6 +285,12 @@
   /* 2026-12-05 작업실 라이브 v3 (DECHIVE: "새벽에 책 읽다가 보면 실시간으로 움직이고, 오류 나면 혼자 고치고 다시 하는 게 보이게")
      머리 한 줄은 지금 하는 일(색: 하는 중 초록 · 한 번 더 주황 · 고치는 중 파랑 · 안 됨 빨강) · 왼쪽: 만들어지는 것 + 작업대 · 안 돌 때는 밤새 나간 것·승인할 것 */
   /* 2026-12-06 DECHIVE: "화면에 모니터 있잖아, 모니터를 누르면 작업실 화면으로" — 누르면 모니터 화면이 잠깐 빛난다 */
+  /* 2026-12-07 E: 3D로 만든 모니터 머리 E가 방 바닥에서 논다 (무대 좌표 그대로, 보드보다 뒤) */
+  #ebot { position: absolute; left: 0; top: 0; width: 0; height: 0; transition: opacity .6s ease; }
+  #ebot.away { opacity: 0; }
+  #ebot video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; }
+  #ebot video.on { opacity: 1; }
+  #ebot .esh { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(40,25,10,.36), rgba(40,25,10,0)); }
   #monglow { position: absolute; left: 128px; top: 488px; width: 236px; height: 206px; border-radius: 10px; opacity: 0;
              background: radial-gradient(closest-side, rgba(190,210,255,.55), rgba(150,170,255,.18) 70%, transparent);
              box-shadow: 0 0 60px rgba(170,190,255,.6); }
@@ -535,7 +541,7 @@
          text-shadow: 0 1px 3px #000; opacity: .8; pointer-events: none; }
 </style>
 <canvas id="c"></canvas>
-<div id="stage"><div id="monglow"></div><div id="board"></div><div id="focus" hidden></div></div>
+<div id="stage"><div id="ebot"><div class="esh"></div></div><div id="monglow"></div><div id="board"></div><div id="focus" hidden></div></div>
 <div id="dash" hidden></div>
 <div id="voice" data-s="idle"><div class="said"></div><canvas id="wave" width="1240" height="128"></canvas><div class="who"></div></div>
 <div id="dbg" hidden></div>
@@ -1592,3 +1598,114 @@ void main() {
   });
 })();
 </script>
+<script>
+// ── 2026-12-07 DECHIVE: "이디스 안에서 이디스를 놀게 하자" ──
+// 3D E(Blender, ~/Desktop/eidis-brand/e-3d/anim_e.py)를 투명 영상으로 방 바닥에 얹는다.
+//  - 혼자 있을 때: 서성이기·걷기·점프·투덜, 밤이나 오래 조용하면 꾸벅꾸벅
+//  - "Hey EIDIS"(eidis.wake): 깜짝 놀라 쳐다보고 손 흔든 뒤 듣는 자세 → release 되면 다시 혼자 논다
+//  - 보드가 열리면 한 번 폴짝, 상세 창이 화면을 덮으면 잠깐 숨는다
+//  - 해 높이에 맞춰 밝기·색을 방에 맞춘다
+//  끄기: 주소에 ?e=0 · 시험: eidis.e.act("wave") / eidis.e.go(x, y)
+(() => {
+  if (new URLSearchParams(location.search).get("e") === "0") return;
+  const CLIPS = ["idle", "wave", "walk", "walkL", "surprise", "grumble", "doze", "jump"];
+  const el = document.getElementById("ebot"), sh = el.querySelector(".esh"), dash = document.getElementById("dash");
+  // 클립 한 장(346×438)에서 E의 발밑과 키
+  const FOOT_X = .5, FOOT_Y = .918, BODY_H = .646;
+  const SPOTS = [[1150, 745], [945, 702], [1025, 800], [1320, 765]];       // 러그·창가 바닥·앞쪽·러그 오른쪽
+  const sizeAt = (y) => 175 * (y - 470) / 250;                             // 뒤로 갈수록 작게 (y=720에서 키 175)
+  const hevc = document.createElement("video").canPlayType('video/mp4; codecs="hvc1"') !== "";
+  const V = {};
+  for (const c of CLIPS) {
+    const v = document.createElement("video");
+    Object.assign(v, { muted: true, loop: true, playsInline: true, preload: "auto" });
+    v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
+    el.appendChild(v); V[c] = v;
+    // Safari(WKWebView)는 투명 HEVC, 그 밖(크롬 시험)은 투명 VP9
+    const file = "e_" + c + (hevc ? ".mov" : ".webm");
+    fetch(file).then((r) => r.blob()).then((b) => { v.src = URL.createObjectURL(new Blob([b], { type: hevc ? "video/quicktime" : "video/webm" })); })
+      .catch(() => {});
+  }
+  let pos = { x: SPOTS[0][0], y: SPOTS[0][1] }, cur = null, mode = "auto", token = 0, lastWake = Date.now();
+  function place() {
+    const h = sizeAt(pos.y), fh = h / BODY_H, fw = fh * 346 / 438;
+    Object.assign(el.style, { left: (pos.x - fw * FOOT_X) + "px", top: (pos.y - fh * FOOT_Y) + "px", width: fw + "px", height: fh + "px" });
+    const sw = h * .62;
+    Object.assign(sh.style, { width: sw + "px", height: sw * .22 + "px", left: (fw * FOOT_X - sw / 2) + "px", top: (fh * FOOT_Y - sw * .11) + "px" });
+  }
+  function show(c, from = 0) {
+    const v = V[c]; if (!v) return;
+    try { v.currentTime = from; } catch (_) {}
+    v.play().catch(() => {});
+    if (cur && cur !== c) { const o = V[cur]; setTimeout(() => { if (cur !== o.dataset.c) { o.classList.remove("on"); o.pause(); } }, 60); }
+    v.dataset.c = c; v.classList.add("on"); cur = c;
+  }
+  const sleep = (s, t) => new Promise((r) => setTimeout(() => r(t === token), s * 1000));
+  function walkTo(x, y, t) {
+    show(x < pos.x ? "walkL" : "walk");
+    const from = { ...pos }, d = Math.hypot(x - from.x, y - from.y), dur = d / (34 * sizeAt(from.y) / 175) * 1000, t0 = performance.now();
+    return new Promise((done) => (function step(now) {
+      if (t !== token) return done(false);
+      const k = Math.min(1, (now - t0) / dur);
+      pos = { x: from.x + (x - from.x) * k, y: from.y + (y - from.y) * k }; place();
+      k < 1 ? requestAnimationFrame(step) : done(true);
+    })(t0));
+  }
+  // 해 높이 → 밝기·색 (방 그림의 낮·황금·노을·밤 섞기와 같은 기준)
+  const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  function light() {
+    const alt = window.eidis?.altitude ? eidis.altitude() : 30;
+    const g = smooth(15, 4, alt), k = smooth(4, -2, alt), n = smooth(-2, -9, alt);
+    const W = [1 - g, g * (1 - k), g * k * (1 - n), g * k * n];
+    const b = W[0] + W[1] * .93 + W[2] * .76 + W[3] * .66, sp = W[1] * .22 + W[2] * .3 + W[3] * .32, sat = 1 + W[3] * .1;   // 밤엔 방 조명처럼 따뜻하게
+    el.style.filter = `brightness(${b.toFixed(3)}) sepia(${sp.toFixed(3)}) saturate(${sat.toFixed(3)})`;
+    return W;
+  }
+  // 혼자 놀기
+  async function auto() {
+    const t = ++token; mode = "auto";
+    while (t === token) {
+      const W = light(), night = W[3] > .5, quiet = Date.now() - lastWake > 10 * 60 * 1000;
+      const r = Math.random();
+      if ((night || quiet) && r < .6) { show("doze"); if (!await sleep(16 + Math.random() * 14, t)) return; continue; }
+      if (r < .5) { show("idle"); if (!await sleep(6 + Math.random() * 6, t)) return; }
+      else if (r < .78) {
+        const near = SPOTS.filter(([x, y]) => Math.hypot(x - pos.x, y - pos.y) > 60);
+        const [x, y] = near[Math.floor(Math.random() * near.length)];
+        if (!await walkTo(x, y, t)) return;
+      } else if (r < .9) { show("jump"); if (!await sleep(2, t)) return; }
+      else { show("grumble"); if (!await sleep(4, t)) return; }
+    }
+  }
+  async function attend() {
+    const t = ++token; mode = "attend"; lastWake = Date.now(); light();
+    show("surprise", .55);
+    if (!await sleep(1.9, t)) return;
+    show("wave");
+    if (!await sleep(2.5, t)) return;
+    show("idle");
+  }
+  async function hop() {
+    if (mode !== "attend") return;
+    const t = ++token; show("jump");
+    if (!await sleep(2, t)) return;
+    show("idle");
+  }
+  // 상세 창이 화면을 덮으면 숨는다
+  setInterval(() => el.classList.toggle("away", !dash.hidden && dash.classList.contains("open")), 400);
+  setInterval(light, 30000);
+  // 방 스크립트의 eidis 신호에 E를 붙인다
+  const hook = () => {
+    const e = window.eidis;
+    if (!e) return setTimeout(hook, 200);
+    const wrap = (name, fn) => { const o = e[name]; e[name] = function (...a) { const r = o?.apply(this, a); try { fn(...a); } catch (_) {} return r; }; };
+    wrap("wake", () => attend());
+    wrap("release", () => setTimeout(() => { if (mode === "attend") auto(); }, 1500));
+    wrap("showBoard", () => hop());
+    e.e = { act: (c) => { ++token; mode = "test"; show(c); }, go: (x, y) => walkTo(x, y, ++token), auto, attend };
+  };
+  place(); light(); hook();
+  setTimeout(auto, 1200);
+})();
+</script>
+
