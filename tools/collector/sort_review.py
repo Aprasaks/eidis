@@ -8,9 +8,9 @@
 
 출력(한 줄에 JSON 하나, run_collect.py와 같은 줄):
   {"event":"items","items":[{"id","title","source","name","category","url"}...]}
-  {"event":"sorted","results":[{"id","lane","why"}...]}
+  {"event":"sorted","results":[{"id","lane","why","knowledge","radio"}...]}   (knowledge·radio는 AI Update에서 떼어 낸 것)
   {"event":"checked","id",...,"checks":{"link","official","dated","fresh"}}
-  {"event":"reviewed","results":[{"id","verdict","note","lane"}...]}
+  {"event":"reviewed","results":[{"id","verdict","note","lane","knowledge","radio"}...]}
   {"event":"distributed","lanes":{lane:count},"verdicts":{...},"file":...}
 """
 import concurrent.futures as cf
@@ -25,10 +25,12 @@ import urllib.parse as up
 import urllib.request as ur
 from pathlib import Path
 
-LANES = {   # 설계 3장 분배 칸 (LETTER는 AI Update에서 묶는 것이라 따로 나누지 않는다)
-    "ai_update": "AI Update", "knowledge": "Knowledge", "blog": "블로그 재료", "sns": "스레드·인스타",
-    "youtube": "유튜브·라디오", "impact": "우리 쪽 영향", "drop": "제외",
+LANES = {   # 2026-12-07 DECHIVE: SNS는 뺀다(이디스의 일기·릴스로 따로). AI Update가 중심 — 레터와 dechive.dev AI Update가 여기서 본다.
+    "ai_update": "AI Update", "knowledge": "Knowledge", "radio": "라디오 후보", "blog": "블로그 재료",
+    "impact": "우리 쪽 영향", "drop": "제외",
 }
+MAIN = ("ai_update", "blog", "impact", "drop")     # 한 건이 들어가는 대표 칸
+DERIVED = ("knowledge", "radio")                   # AI Update 소식에서 떼어 내는 칸 (기본 개념 · 라디오 후보)
 GEAR = "아이폰 13 · 맥북프로 M4 Pro · Claude Max · Gemini Pro · ChatGPT Plus"
 MAX_ITEMS = 40
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"
@@ -78,19 +80,20 @@ COMMON = """규칙:
 - 확인된 것만 다룬다. 모르면 모른다고 쓴다. 이유는 한국어 한 문장으로 짧게.
 - 답은 JSON 배열 하나만. 설명 문장·코드 울타리 없이."""
 
-SORT_RULES = f"""너는 EIDIS의 군사다. 오늘 수집한 새 후보를 아래 칸(프로젝트) 중 하나로 나눈다.
+SORT_RULES = f"""너는 EIDIS의 군사다. 오늘 수집한 새 후보를 나눈다.
 
-칸:
-- ai_update: 일반인용 AI 소식 한 건 (검색에 걸리는 원본). LETTER는 여기서 묶으니 따로 고르지 않는다.
-- knowledge: 소식 밑에 깔린 기본 개념을 설명할 거리 (예: 새 모델 소식 → "MoE란").
+대표 칸 (하나만):
+- ai_update: 일반인용 AI 소식 한 건 (검색에 걸리는 원본). LETTER와 dechive.dev AI Update가 이 칸에서 골라 쓴다.
 - blog: DECHIVE가 자기 장비·구독({GEAR})으로 직접 해볼 수 있는 것만. 못 하면 blog가 아니다.
-- sns: 스레드·인스타에 올릴 만한 화제성 있는 새 이야기.
-- youtube: 유튜브·라디오 재료 — 서비스 이름 + 내 일이 걸린 쓸만한 지식 ("이게 나한테 왜 중요한지").
 - impact: DECHIVE 시스템에 닿는 소식 (모델 은퇴·가격·API 변경, Claude Code·Codex·Vercel·Supabase 등 우리가 쓰는 것).
-- drop: 위 어디에도 안 맞음 (이유 필수). 같은 내용 반복·광고·AI와 무관한 것.
+- drop: 위 어디에도 안 맞음 (이유 필수). 소식이 아닌 페이지 이름·목록 제목, 같은 내용 반복, 광고, AI와 무관한 것.
+
+ai_update 소식에서만 떼어 내는 것 (없으면 null):
+- knowledge: 소식 밑에 깔린 기본 개념 하나 (예: 새 모델 소식 → "MoE란"). 개념 이름만 짧게.
+- radio: 라디오 후보 — 이게 일반인 청취자에게 왜 중요한지 한 문장. 그럴 만하지 않으면 null.
 
 {COMMON}
-형식: [{{"id": "후보 id", "lane": "칸 이름", "why": "이유"}}]  — 후보마다 하나씩, 빠짐없이."""
+형식: [{{"id": "후보 id", "lane": "대표 칸", "why": "이유", "knowledge": "개념 이름 또는 null", "radio": "왜 중요한지 또는 null"}}]  — 후보마다 하나씩, 빠짐없이."""
 
 REVIEW_RULES = f"""너는 EIDIS의 검수 담당(형법당)이다. 분배한 쪽과 따로, 칸 군령대로 채점한다. 분배를 그대로 믿지 않는다.
 
@@ -100,11 +103,14 @@ REVIEW_RULES = f"""너는 EIDIS의 검수 담당(형법당)이다. 분배한 쪽
 - blog 칸: 장비·구독({GEAR})으로 직접 해볼 수 있어야 한다. 출시 지역·순차 배포·요금제 제한이 걸리면 확인 필요. 못 하면 반려.
 - impact 칸: 우리 시스템에 실제로 닿는지(쓰는 도구·모델·요금) 설명할 수 있어야 한다.
 - drop 칸: 제외 이유가 타당하면 통과.
-- 칸이 틀렸으면 반려하고 맞는 칸을 lane에 적는다.
+- 대표 칸이 틀렸으면 반려하고 맞는 칸을 lane에 적는다 (ai_update·blog·impact·drop 중).
+- knowledge: 붙은 개념이 정말 그 소식 밑에 깔린 기본 개념이고 설명할 가치가 있나. radio: 일반인에게 왜 중요한지가 타당한가.
+  붙은 것이 없으면 null.
 
 판정: pass(통과) / hold(확인 필요) / reject(반려).
 {COMMON}
-형식: [{{"id": "후보 id", "verdict": "pass|hold|reject", "note": "근거 한 문장", "lane": "맞는 칸(바꿀 때만, 아니면 지금 칸)"}}]"""
+형식: [{{"id": "후보 id", "verdict": "pass|hold|reject", "note": "근거 한 문장", "lane": "맞는 대표 칸",
+        "knowledge": "pass|hold|reject 또는 null", "radio": "pass|hold|reject 또는 null"}}]"""
 
 
 def host(u):
@@ -175,12 +181,15 @@ def run(work: Path, candidates, sources, now=None):
     except Exception as e:
         say(event="error", stage="sort", message=str(e)[:300])
         return 2
-    lane_of = {}
-    for r in sorted_:
-        if r.get("id") in checks_f:
-            lane_of[r["id"]] = r.get("lane") if r.get("lane") in LANES else "drop"
-    results = [{"id": it["id"], "lane": lane_of.get(it["id"], "drop"),
-                "why": next((r.get("why", "") for r in sorted_ if r.get("id") == it["id"]), "분배 답에 빠짐")} for it in items]
+    by = {r.get("id"): r for r in sorted_ if isinstance(r, dict)}
+    def text(v):
+        return v.strip() if isinstance(v, str) and v.strip() and v.strip().lower() != "null" else None
+    results = []
+    for it in items:
+        r = by.get(it["id"], {})
+        lane = r.get("lane") if r.get("lane") in MAIN else "drop"
+        derived = {k: text(r.get(k)) for k in DERIVED} if lane == "ai_update" else {k: None for k in DERIVED}
+        results.append({"id": it["id"], "lane": lane, "why": r.get("why", "분배 답에 빠짐"), **derived})
     say(event="sorted", results=results)
 
     # 2. 1차 검증 (기계)
@@ -192,7 +201,8 @@ def run(work: Path, candidates, sources, now=None):
 
     # 3. 검수 — 따로 채점
     review_in = [{"id": it["id"], "title": it["title"], "source": it["name"], "url": it["url"], "date": it["date"],
-                  "lane": r["lane"], "why": r["why"], "checks": checks[it["id"]]} for it, r in zip(items, results)]
+                  "lane": r["lane"], "why": r["why"], "knowledge": r["knowledge"], "radio": r["radio"],
+                  "checks": checks[it["id"]]} for it, r in zip(items, results)]
     try:
         reviewed = ask_claude(REVIEW_RULES + "\n\n분배 결과와 기계 확인(link=HTTP 상태, official=수집처와 같은 도메인, dated=날짜 있음, fresh=전에 안 나눔):\n"
                               + json.dumps(review_in, ensure_ascii=False))
@@ -204,8 +214,12 @@ def run(work: Path, candidates, sources, now=None):
     for r in results:
         x = rv.get(r["id"], {})
         verdict = x.get("verdict") if x.get("verdict") in ("pass", "hold", "reject") else "hold"
-        lane = x.get("lane") if x.get("lane") in LANES else r["lane"]
-        final.append({"id": r["id"], "verdict": verdict, "note": x.get("note", "검수 답에 빠짐"), "lane": lane})
+        lane = x.get("lane") if x.get("lane") in MAIN else r["lane"]
+        row = {"id": r["id"], "verdict": verdict, "note": x.get("note", "검수 답에 빠짐"), "lane": lane}
+        for k in DERIVED:   # 떼어 낸 칸은 대표 칸이 AI Update로 남을 때만
+            v = x.get(k)
+            row[k] = (v if v in ("pass", "hold", "reject") else "hold") if r[k] and lane == "ai_update" else None
+        final.append(row)
     say(event="reviewed", results=final)
 
     # 칸별 수신함에 넣는다 (게시·발송 없음)
@@ -218,6 +232,11 @@ def run(work: Path, candidates, sources, now=None):
         record.append(row)
         with open(inbox / f"{f['lane']}.jsonl", "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        for k in DERIVED:   # 개념·라디오 후보는 원래 소식을 달고 따로 쌓는다
+            if f.get(k):
+                with open(inbox / f"{k}.jsonl", "a", encoding="utf-8") as fh:
+                    fh.write(json.dumps({"from": it["id"], "title": it["title"], "url": it["url"], "source": it["name"],
+                                         k: r[k], "verdict": f[k], "at": stamp}, ensure_ascii=False) + "\n")
     out = work.parent / "sorted" / now.strftime("%Y-%m-%d") / (now.strftime("%H%M%S") + ".json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"at": stamp, "items": record}, ensure_ascii=False, indent=2))
@@ -225,6 +244,9 @@ def run(work: Path, candidates, sources, now=None):
     for f in final:
         lanes[f["lane"]] = lanes.get(f["lane"], 0) + 1
         verdicts[f["verdict"]] = verdicts.get(f["verdict"], 0) + 1
+        for k in DERIVED:
+            if f.get(k):
+                lanes[k] = lanes.get(k, 0) + 1
     say(event="distributed", lanes=lanes, verdicts=verdicts, file=str(out))
     return 0
 
