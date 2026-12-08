@@ -12,7 +12,7 @@ LETTER 저장소(레터 전용 복사본)의 collect.py·sources.json은 고치�
 사용: python3 run_collect.py [--letter DIR] [--work DIR] [--no-sort] [--forget N]
   --forget N: 시험용. 지난 기록에서 수집처 N곳의 항목 하나씩을 잊어서 새 후보처럼 다시 나오게 한다.
 """
-import importlib.util, json, os, shutil, sys, time
+import importlib.util, json, os, re, shutil, sys, time
 from pathlib import Path
 
 def arg(name, default):
@@ -27,19 +27,51 @@ LISTING = {"announcements", "news", "blog", "changelog", "articles", "overview",
            "newsroom", "release-notes", "engineering", "category", "categories", "docs", ""}
 
 
+DATE_ONLY = re.compile(r"^\s*(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4}"
+                       r"|\d{4}[-./]\s?\d{1,2}[-./]\s?\d{1,2}\.?|\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{4})\s*$", re.I)
+
+
+def sentence_like(title: str) -> bool:
+    """메뉴·페이지 이름("Blog", "Release notes")이 아니라 소식 문장처럼 생겼나"""
+    t = title.strip()
+    return len(t.split()) >= 4 or len(t) >= 20
+
+
 def junk(c, source_url):
-    """소식이 아니라 페이지 이름·메뉴인 후보 (2026-12-07 DECHIVE "쓰레기라면 걸러야지").
-    날짜가 없고, 링크가 수집 페이지 자체·사이트 첫 화면·목록 페이지면 쓰레기다.
-    (날짜가 없어도 자기 글 주소가 따로 있는 진짜 소식 — 예: 카카오 보도자료 — 은 남는다)"""
+    """소식이 아니라 페이지 이름·메뉴·날짜 머리줄인 후보 (2026-12-07 DECHIVE "쓰레기라면 걸러야지").
+    2026-12-08 DECHIVE "공식 소식이 없다고 하더라도 다시 찾으면 있을 수 있는 거잖아":
+    날짜가 없고 링크가 목록 페이지(릴리스 노트·블로그 첫 화면)여도, 제목이 소식 문장이면 버리지 않는다
+    → 날짜·원문은 검수 뒤 '다시 찾기'가 찾는다. (12-08 11:30 수집에서 "GPT-6.2, now in the chat tab",
+    "Claude Tag now supports read-only GitHub access"가 여기서 버려졌다)"""
+    title = (c.get("title") or "").strip()
+    if not title or DATE_ONLY.match(title):
+        return True                                   # 릴리스 노트의 날짜 머리줄 ("November 23, 2026")
     if (c.get("published_or_updated_at") or "").strip():
         return False
     norm = lambda u: (u or "").split("#")[0].split("?")[0].rstrip("/").replace("://www.", "://")
     url = norm(c.get("url"))
-    if not url or url == norm(source_url):
-        return True
     path = url.split("://", 1)[-1].partition("/")[2]
     segs = [x for x in path.lower().split("/") if x]
-    return not segs or "category" in segs or segs[-1] in LISTING
+    listing = not url or url == norm(source_url) or not segs or "category" in segs or segs[-1] in LISTING \
+        or "release-notes" in segs[-1]
+    if not listing:
+        return False
+    return not sentence_like(title) or (c.get("category") or "").endswith("요금")
+
+
+def group_prices(trash):
+    """요금표 줄은 하나씩은 쓰레기지만, 새로 생긴 요금 줄은 '요금 변화'일 수 있다 → 출처마다 한 건으로 묶어 넘긴다"""
+    by = {}
+    for c in trash:
+        if (c.get("category") or "").endswith("요금") and not DATE_ONLY.match(c.get("title") or ""):
+            by.setdefault(c.get("source"), []).append(c)
+    out = []
+    for src, rows in by.items():
+        name = (rows[0].get("title") or "").split(":")[0].strip()
+        vals = [((r.get("title") or "").split(":", 1)[-1]).strip() for r in rows]
+        out.append({**rows[0], "title": f"{name} 새 요금 줄 {len(rows)}개: " + " · ".join(vals[:8]),
+                    "note": "요금표에서 새로 보인 줄을 묶음 — 실제 요금 변화인지 확인 필요"})
+    return out
 
 
 def say(**kw):
@@ -89,6 +121,7 @@ def main():
     keep, trash = [], []
     for c in latest.get("candidates", []):
         (trash if junk(c, src_url.get(c.get("source"), "")) else keep).append(c)
+    keep += group_prices(trash)          # 2026-12-08 요금 줄은 출처마다 한 건으로 묶어 검토에 넘김
     say(event="finish", ok=sum(x["status"] in ("ok", "partial") for x in logs), total=len(logs),
         candidates=[{"source": c.get("source"), "title": c.get("title")} for c in keep],
         junk=[{"source": c.get("source"), "title": c.get("title")} for c in trash],

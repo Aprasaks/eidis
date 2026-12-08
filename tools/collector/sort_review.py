@@ -258,6 +258,50 @@ def link_status(u):
         return 0
 
 
+REFIND_RULES = f"""너는 EIDIS다. 검수에서 '확인 필요'로 나온 소식을 직접 다시 찾는다.
+(2026-12-08 DECHIVE "공식 소식이 없다고 하더라도 다시 찾으면 있을 수 있는 거잖아")
+1. WebSearch·WebFetch로 이 소식을 처음 발표한 공식 원문(회사 공식 블로그·문서·릴리스 노트·보도자료·공식 계정)을 찾아 연다.
+2. 공식 원문에서 발표 날짜를 확인한다. 릴리스 노트처럼 한 페이지에 여러 날이 있으면 그 항목이 들어 있는 날짜를 본다.
+3. 검수 메모가 말한 문제(날짜 없음 · 공식 출처 아님 · 누가 내는 돈인지 모호 등)가 풀렸는지 판단한다.
+{COMMON.replace("JSON 배열 하나만", "JSON 객체 하나만")}
+형식: {{"found": true|false, "url": "찾은 공식 원문 주소 또는 빈 문자열", "date": "YYYY-MM-DD 또는 빈 문자열",
+        "solved": true|false, "note": "무엇을 찾았고 무엇이 풀렸는지(또는 안 풀렸는지) 한 문장",
+        "checked": ["실제로 열어 본 주소", ...]}}
+checked에는 실제로 연 주소만 넣는다. 공식 원문을 못 찾으면 found=false."""
+
+
+def ask_claude_web(prompt, timeout=420):
+    """WebSearch·WebFetch만 쓰고 JSON 객체 하나를 받는다 (다시 찾기)"""
+    claude = claude_executable()
+    if not claude:
+        raise RuntimeError("claude 실행 파일 없음")
+    env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "GITHUB_TOKEN")}
+    env["PATH"] = ":".join([os.path.dirname(claude), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"])
+    out = subprocess.run([claude, "-p", prompt, "--output-format", "json", "--max-turns", "12", "--no-session-persistence",
+                          "--allowedTools", "WebSearch WebFetch", "--disallowedTools", "Bash Edit Write Read Glob Grep NotebookEdit"],
+                         capture_output=True, text=True, timeout=timeout, env=env, cwd=str(Path.home()))
+    text = json.loads(out.stdout).get("result", "")
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        raise RuntimeError("JSON이 없음: " + text[:200])
+    return json.loads(m.group(0))
+
+
+def refind(item, review_note):
+    """확인 필요 한 건 다시 찾기 → {"id","solved","url","date","note","checked"}"""
+    try:
+        r = ask_claude_web(REFIND_RULES + "\n\n소식: " + json.dumps(
+            {"제목": item["title"], "수집처": item["name"], "링크": item["url"], "날짜": item["date"], "검수 메모": review_note},
+            ensure_ascii=False))
+    except Exception as e:
+        return {"id": item["id"], "solved": False, "url": "", "date": "", "note": "다시 찾기 실패: " + str(e)[:120], "checked": []}
+    checked = [u for u in (r.get("checked") or []) if isinstance(u, str) and u.startswith("http")][:8]
+    url = r.get("url") if isinstance(r.get("url"), str) and r.get("url", "").startswith("http") else ""
+    solved = bool(r.get("found") and r.get("solved") and url and url in checked)   # 연 적 없는 주소로는 풀린 걸로 치지 않는다
+    return {"id": item["id"], "solved": solved, "url": url, "date": r.get("date") or "", "note": (r.get("note") or "")[:200],
+            "checked": checked}
+
+
 def check(item, source_url, seen_titles):
     st = link_status(item["url"])
     official = bool(item["url"]) and base_domain(host(item["url"])) == base_domain(host(source_url))
@@ -340,6 +384,24 @@ def run(work: Path, candidates, sources, now=None, observations=(), junk=()):
         final.append(row)
     say(event="reviewed", results=final)
 
+    # 3-1. 다시 찾기 — 확인 필요(제외 칸 빼고)는 EIDIS가 공식 원문을 직접 다시 찾는다 (2026-12-08)
+    holds = [(it, f) for it, f in zip(items, final) if f["verdict"] == "hold" and f["lane"] != "drop"]
+    if holds:
+        say(event="refind_start", ids=[it["id"] for it, _ in holds])
+        with cf.ThreadPoolExecutor(max_workers=4) as ex:
+            found = list(ex.map(lambda x: refind(x[0], x[1]["note"]), holds))
+        for (it, f), r in zip(holds, found):
+            f["refind"] = r
+            if r["solved"]:
+                f["hold_note"], f["verdict"] = f["note"], "pass"
+                f["note"] = "다시 찾아 확인: " + r["note"]
+                it["official_url"] = r["url"]
+                if r["date"] and not it["date"]:
+                    it["date"] = r["date"]
+            else:
+                f["note"] = f["note"] + " · 다시 찾음: " + (r["note"] or "공식 원문을 못 찾음")
+        say(event="refind", results=found)
+
     # 칸별 수신함에 넣는다 (게시·발송 없음)
     stamp = now.isoformat(timespec="seconds")
     record = []
@@ -347,6 +409,10 @@ def run(work: Path, candidates, sources, now=None, observations=(), junk=()):
     for it, r, f in zip(items, results, final):
         row = {**it, "sorted_lane": r["lane"], "why": r["why"], "lane": f["lane"], "verdict": f["verdict"],
                "note": f["note"], "checks": checks[it["id"]], "at": stamp}
+        if f.get("refind"):
+            row["refind"] = f["refind"]
+            if f.get("hold_note"):
+                row["hold_note"] = f["hold_note"]
         record.append(row)
         with open(inbox / f"{f['lane']}.jsonl", "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")

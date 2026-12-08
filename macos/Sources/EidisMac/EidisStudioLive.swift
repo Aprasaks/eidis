@@ -52,7 +52,7 @@ extension EidisStudio {
 
     // MARK: 수집 (run_collect.py · sort_review.py가 한 줄씩 내는 기록)
 
-    nonisolated static let collectSteps = ["수집", "거르기", "칸 나누기", "검사", "검토", "칸에 넣기", "제안"]
+    nonisolated static let collectSteps = ["수집", "거르기", "칸 나누기", "검사", "검토", "다시 찾기", "칸에 넣기", "제안"]
     nonisolated static let laneName: [String: String] = ["ai_update": "AI Update", "knowledge": "Knowledge", "radio": "라디오",
                                                        "blog": "블로그", "impact": "영향", "drop": "제외"]
 
@@ -117,12 +117,24 @@ extension EidisStudio {
                 }
                 say("cmd", "$ claude -p  # 형법당 검토 (따로 채점)")
                 say("ok", "[OK] 검토 · 통과 \(v["pass"] ?? 0) · 확인 필요 \(v["hold"] ?? 0) · 반려 \(v["reject"] ?? 0)")
-            case "distributed":
+            case "refind_start":
+                cur = max(cur, 5)
+                say("cmd", "$ claude -p --allowedTools WebSearch WebFetch  # 확인 필요 \(((e["ids"] as? [Any]) ?? []).count)건 공식 원문 다시 찾기")
+            case "refind":
                 done.insert(5); cur = max(cur, 6)
+                for r in (e["results"] as? [[String: Any]]) ?? [] {
+                    let id = r["id"] as? String ?? ""
+                    let title = (items.first { $0["id"] as? String == id }?["title"] as? String) ?? id
+                    let ok = (r["solved"] as? Bool) == true
+                    if ok { verdictOf[id] = "pass" }
+                    say(ok ? "ok" : "dim", (ok ? "[찾음] " : "[못 찾음] ") + String(title.prefix(26)) + " · " + String((r["note"] as? String ?? "").prefix(70)))
+                }
+            case "distributed":
+                done.formUnion([5, 6]); cur = max(cur, 7)
                 lanesWritten = ((e["lanes"] as? [String: Any]) ?? [:]).mapValues { n($0) }
                 say("ok", "[OK] 수신함에 씀 · " + lanesWritten.sorted { $0.key < $1.key }.map { "\($0.key).jsonl +\($0.value)" }.joined(separator: " "))
             case "proposed":
-                done.insert(6); cur = 7
+                done.insert(7); cur = 8
                 proposed = (e["results"] as? [[String: Any]]) ?? []
                 say("ok", "[OK] 이디스 제안 \(proposed.count)건")
                 for p in proposed.prefix(4) { say("dim", "  + \(laneName[p["lane"] as? String ?? ""] ?? "") · \(p["title"] as? String ?? "")") }
