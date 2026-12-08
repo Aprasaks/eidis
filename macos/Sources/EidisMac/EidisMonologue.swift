@@ -3,7 +3,7 @@ import Foundation
 /// 2026-12-08 DECHIVE: 이디스 혼잣말 — "대사보다 대사를 혼자 생각하는 건 안 되나?" · "너무 딱딱하게 말고,
 /// 주인님이 또 일만 시키고 도망갔어요 하는 유튜브 크리에이터로 키울 거거든" · "일레븐랩스로 혼잣말 생성해서 해도 돼".
 /// - 수집이 큰 단계를 넘을 때(시작 · 수집 끝 · 검토 끝 · 마무리 · 멈춤) 그 순간의 진짜 기록만 claude -p(Haiku)에 주고
-///   이디스 말투로 한 줄을 생각하게 한다 → ElevenLabs로 읽고, 수집실 화면 아래에 자막으로 띄운다.
+///   이디스 말투로 한 줄을 생각하게 한다 → ElevenLabs로 읽는다. (자막은 없다 — 12-08 DECHIVE "자막은 넣지 마")
 /// - 지어내지 않기: 이디스가 만든 줄에 기록에 없는 숫자가 있거나 너무 길면 버리고 기본 문장으로 말한다.
 /// - 늦지 않기: 8초 안에 못 만들면 기본 문장. 다음 단계가 이미 왔으면 늦은 줄은 버린다(최신만).
 /// - 기록: ~/.jarvis-lab/collector/monologue.jsonl (말투 검토용). 끄기: defaults write dev.dechive.eidis eidis.monologue.enabled -bool false
@@ -97,9 +97,6 @@ final class EidisMonologue {
             let prev = self.speaking, voice = self.fallbackVoice
             self.speaking = Task { @MainActor in
                 await prev?.value
-                if UserDefaults.standard.object(forKey: "eidis.monologue.subtitle") as? Bool ?? true {
-                    JarvisRoomScene.Bridge.run("eidis.collect && eidis.collect.say && eidis.collect.say(\(EidisStudio.json(line)))")
-                }
                 await ElevenLabsVoiceService.shared.speakMonologue(line, fallback: voice)
             }
         }

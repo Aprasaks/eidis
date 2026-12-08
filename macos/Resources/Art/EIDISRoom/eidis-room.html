@@ -546,10 +546,6 @@
   .tray.drop { background: rgba(255, 255, 255, .06); border-color: rgba(200, 200, 210, .35); }
   #cstat { position: absolute; left: 70px; width: 1297px; top: 598px; text-align: center; font-size: 18px; color: #f2f8ff; letter-spacing: .5px;
            text-shadow: 0 0 10px rgba(120, 190, 255, .9), 0 1px 3px rgba(0, 0, 0, .7); }
-  /* 12-08 이디스 혼잣말 자막 (EidisMonologue가 eidis.collect.say로 넘긴다) */
-  #csay { position: absolute; left: 236px; width: 1200px; top: 846px; text-align: center; font: 600 25px "Apple SD Gothic Neo", -apple-system, sans-serif;
-          color: #fff; letter-spacing: .3px; text-shadow: 0 2px 10px rgba(0, 0, 0, .85), 0 0 2px rgba(0, 0, 0, .9); pointer-events: none; opacity: 0; transition: opacity .4s ease; }
-  #csay.on { opacity: 1; }
   #crev { position: absolute; left: 566px; top: 186px; width: 540px; box-sizing: border-box; padding: 20px 26px; border-radius: 16px; background: rgba(14, 22, 40, .8);
           -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid rgba(170, 215, 255, .55); color: #eef6ff;
           box-shadow: 0 20px 50px rgba(0, 0, 0, .45), 0 0 30px rgba(110, 190, 255, .3); opacity: 0; transform: scale(.92); transition: opacity .3s, transform .3s; }
@@ -752,7 +748,7 @@
     <div class="cpane" style="left:1266px;width:104px"><h3>새 후보</h3><div class="big" id="cnewBig">0</div><div id="cnewList"></div></div>
     <div id="cdeck"></div><div id="cdots"></div>
   </div>
-  <div id="ctrays"></div><div id="cfront"></div><div id="cstat"></div><div id="csay">&nbsp;</div>
+  <div id="ctrays"></div><div id="cfront"></div><div id="cstat"></div>
   <div id="csh"></div><div id="cbloom"></div><div id="cbot"></div>
   <div id="crev"></div>
 </div></div></div>
@@ -2215,11 +2211,7 @@ void main() {
   }
   const hook = () => {
     if (!window.eidis) return setTimeout(hook, 200);
-    // 12-08 이디스 혼잣말 자막: 말하는 동안 화면 아래에 (글자 수에 맞춰 사라진다)
-    let sayTimer = 0;
-    const say = (t) => { const el = $("csay"); if (!el) return; el.textContent = t; el.classList.add("on");
-      clearTimeout(sayTimer); sayTimer = setTimeout(() => el.classList.remove("on"), Math.max(3200, String(t).length * 170)); };
-    eidis.collect = { event, leave, demo, say, state: () => state };
+    eidis.collect = { event, leave, demo, state: () => state };
   };
   hook();
 })();

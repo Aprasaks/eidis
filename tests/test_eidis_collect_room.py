@@ -232,5 +232,5 @@ class MonologueTest(unittest.TestCase):
         for k in ["numbers(line).isSubset(of: numbers(facts))", "claude-haiku-5-5", "deadline: .now() + 8",
                   "monologue.jsonl", "주인님", "eidis.monologue.enabled"]:
             self.assertIn(k, mono)
-        self.assertIn('id="csay"', html)
-        self.assertIn("eidis.collect = { event, leave, demo, say,", html)
+        self.assertNotIn('id="csay"', html)   # 자막은 넣지 않는다 (12-08 DECHIVE)
+        self.assertNotIn("eidis.collect.say", mono)
