@@ -15,6 +15,9 @@ class OwnerAddressContract(unittest.TestCase):
                 # 2026-12-06 DECHIVE: 아이폰 대화에서는 '주인님'이라고 불러 달라고 직접 정함 (폰 대화 파일만 예외)
                 if path.name == 'JarvisPhoneChat.swift':
                     continue
+                # 2026-12-08 DECHIVE: 이디스 혼잣말(유튜브 크리에이터 캐릭터)은 "주인님이 또 일만 시키고 도망갔어요" 말투로 직접 정함
+                if path.name == 'EidisMonologue.swift':
+                    continue
                 with self.subTest(file=str(path.relative_to(ROOT))):
                     self.assertNotIn('주인님', path.read_text(encoding='utf-8'))
 

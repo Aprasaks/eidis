@@ -496,6 +496,14 @@ final class ElevenLabsVoiceService: ObservableObject {
         await synthesize(text, fallback: fallback, explicitlyPreviewed: false)
     }
 
+    /// 2026-12-08 이디스 혼잣말 (EidisMonologue): 목소리 엔진 설정(기본 Kokoro)과 상관없이 ElevenLabs로 읽는다.
+    /// 앞 말이 끝날 때까지 기다렸다가 말하고, 다 말할 때까지 돌아오지 않는다. 키가 없거나 실패하면 Mac 음성.
+    func speakMonologue(_ text: String, fallback: JarvisVoiceService) async {
+        await waitForOutputToFinish(fallback: fallback)
+        await synthesize(text, fallback: fallback, explicitlyPreviewed: true)
+        await waitForOutputToFinish(fallback: fallback)
+    }
+
     private func synthesize(_ text: String, fallback: JarvisVoiceService,
                             explicitlyPreviewed: Bool,
                             isSummonGreeting: Bool = false,

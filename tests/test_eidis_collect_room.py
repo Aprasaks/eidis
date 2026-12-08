@@ -215,3 +215,22 @@ class StudioLiveScreenTest(unittest.TestCase):
             self.assertIn(k, html)
         self.assertIn("eidis.studio.live(", studio)
         self.assertIn("last-events.jsonl", collector)
+
+
+class MonologueTest(unittest.TestCase):
+    """2026-12-08 이디스 혼잣말: 큰 단계마다 진짜 기록으로 한 줄을 생각해 ElevenLabs로. 지어낸 숫자는 버린다."""
+
+    def test_monologue_wired_and_guarded(self):
+        root = Path(__file__).resolve().parents[1]
+        mono = (root / "macos/Sources/EidisMac/EidisMonologue.swift").read_text(encoding="utf-8")
+        coll = (root / "macos/Sources/EidisMac/JarvisCollector.swift").read_text(encoding="utf-8")
+        voice = (root / "macos/Sources/EidisMac/ElevenLabsVoiceService.swift").read_text(encoding="utf-8")
+        html = (root / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
+        self.assertIn("EidisMonologue.shared.feed(line)", coll)
+        self.assertIn("func speakMonologue(", voice)
+        self.assertIn("explicitlyPreviewed: true", voice.split("func speakMonologue(")[1][:400])
+        for k in ["numbers(line).isSubset(of: numbers(facts))", "claude-haiku-5-5", "deadline: .now() + 8",
+                  "monologue.jsonl", "주인님", "eidis.monologue.enabled"]:
+            self.assertIn(k, mono)
+        self.assertIn('id="csay"', html)
+        self.assertIn("eidis.collect = { event, leave, demo, say,", html)

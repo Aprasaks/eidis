@@ -162,8 +162,10 @@ final class EidisStudio {
     }
 
     nonisolated static func json(_ o: Any) -> String {
+        // 12-08: 글자 하나(자막)도 넘길 수 있게 fragmentsAllowed — 없으면 ObjC 예외가 Swift 작업을 망가뜨려 앱이 죽었다
         // 키 순서를 고정해야 같은 기록을 같은 글로 안다 (아니면 현황이 2초마다 다시 그려져 깜빡인다)
-        guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]), let s = String(data: d, encoding: .utf8) else { return "null" }
+        guard JSONSerialization.isValidJSONObject(o) || o is String || o is NSNumber,
+              let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .fragmentsAllowed]), let s = String(data: d, encoding: .utf8) else { return "null" }
         return s
     }
 }
