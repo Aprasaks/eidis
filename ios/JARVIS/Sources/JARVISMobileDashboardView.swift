@@ -312,12 +312,14 @@ struct JARVISApprovalInboxView: View {
         case wiki(JARVISWikiDraft)
         case carousel(JARVISSocialCarousel)
         case threadFix(JARVISThreadFix)
+        case letter(JARVISLetterDraft)
         var id: String {
             switch self {
             case .review(let r, _, _): "review:" + r.id
             case .wiki(let w): "wiki:" + w.slug
             case .carousel(let c): "sns:" + c.runID
             case .threadFix(let f): "fix:" + f.runID
+            case .letter(let d): "letter:" + d.id
             }
         }
     }
@@ -369,8 +371,10 @@ struct JARVISApprovalInboxView: View {
             }
         case .letter:
             return nearby.letterDrafts.filter { $0.status != "approved" }.map { draft in
+                // 2026-12-08 DECHIVE: 레터도 다른 것과 같은 미리보기 창에서 승인·보류
                 Row(id: draft.id, title: draft.title, tag: draft.status == "held" ? "보류" : nil) {
-                    nearby.loadLetterPreview(draft)
+                    if draft.type != "briefs" { nearby.loadLetterPreview(draft) }
+                    reading = .letter(draft)
                 }
             }
         case .sns:
@@ -432,12 +436,8 @@ struct JARVISApprovalInboxView: View {
                                         Text(tag).font(.system(size: 10, weight: .semibold))
                                             .foregroundStyle(JARVISPalette.muted)
                                     }
-                                    if tab == .letter && nearby.letterPreviewLoading == row.id.split(separator: "/").last.map(String.init) {
-                                        ProgressView().scaleEffect(0.7)
-                                    } else {
-                                        Image(systemName: "chevron.right").font(.system(size: 11))
-                                            .foregroundStyle(JARVISPalette.muted)
-                                    }
+                                    Image(systemName: "chevron.right").font(.system(size: 11))
+                                        .foregroundStyle(JARVISPalette.muted)
                                 }
                                 .padding(.horizontal, 16).padding(.vertical, 13)
                                 .contentShape(Rectangle())
@@ -465,23 +465,9 @@ struct JARVISApprovalInboxView: View {
         .onChange(of: nearby.publishRevision) { _, _ in
             Task { publishedSlugs = await JARVISMobileProjectsView.publishedSlugs() ?? publishedSlugs }
         }
-        .sheet(item: $reading) { item in
+        .sheet(item: $reading, onDismiss: { nearby.closeLetterPreview() }) { item in
             JARVISApprovalReader(item: item, nearby: nearby,
                                  onHoldKnowledge: { hold($0) }) { reading = nil }
-        }
-        .fullScreenCover(isPresented: Binding(
-            get: { open == .letter && nearby.letterPreview != nil },
-            set: { if !$0 { nearby.closeLetterPreview() } })) {
-            if let preview = nearby.letterPreview {
-                JARVISLetterPreviewView(preview: preview,
-                                        draft: nearby.letterDrafts.first { $0.date == preview.date && $0.slug == preview.slug },
-                                        nearby: nearby,
-                                        onApprove: { draft in
-                                            nearby.closeLetterPreview()
-                                            nearby.decideLetter(draft, approve: true)
-                                        },
-                                        readToEnd: true)
-            }
         }
     }
 
@@ -516,6 +502,20 @@ struct JARVISApprovalReader: View {
             .safeAreaInset(edge: .bottom) { bottomBar }
         }
         .preferredColorScheme(.dark)
+        // 레터 원고가 늦게 도착하면 '끝까지 읽음'을 다시 센다
+        .onChange(of: nearby.letterPreview) { _, _ in readAll = false }
+    }
+
+    /// 레터 초안의 미리보기 (짧은 소식 묶음은 미리보기 없이 목록 그대로)
+    private var letterPreview: JARVISLetterPreview? {
+        guard case .letter(let d) = item, let p = nearby.letterPreview, p.date == d.date, p.slug == d.slug else { return nil }
+        return p
+    }
+
+    /// 읽을 원고가 다 왔는지
+    private var contentReady: Bool {
+        if case .letter(let d) = item { return d.type == "briefs" || letterPreview != nil }
+        return true
     }
 
     private var navTitle: String {
@@ -524,6 +524,7 @@ struct JARVISApprovalReader: View {
         case .wiki: "Wiki"
         case .carousel: "SNS · 인스타"
         case .threadFix: "SNS · Threads"
+        case .letter: "Letter"
         }
     }
 
@@ -576,12 +577,37 @@ struct JARVISApprovalReader: View {
             Text(f.title).font(.title2.bold())
             Text("\(f.originalCount)자 → \(f.count)자로 줄인 Threads 글").font(.caption).foregroundStyle(JARVISPalette.muted)
             Text(f.text).font(.callout).textSelection(.enabled)
+        case .letter(let d):
+            if d.type == "briefs" {
+                Text(d.title).font(.title2.bold())
+                ForEach(Array((d.briefs ?? []).enumerated()), id: \.offset) { _, b in
+                    let cell = { (i: Int) -> String? in b.indices.contains(i) ? b[i] : nil }
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(cell(0) ?? "").font(.headline)
+                        Text(cell(1) ?? "").font(.callout)
+                        if let link = cell(3), let url = URL(string: link) {
+                            Link(cell(2).map { "\($0) 원문" } ?? "원문", destination: url)
+                                .font(.caption).foregroundStyle(JARVISPalette.gold)
+                        }
+                    }
+                }
+            } else if let p = letterPreview {
+                JARVISLetterArticle(preview: p)
+                    .padding(16)
+                    .background(Color(red: 0.98, green: 0.975, blue: 0.965), in: RoundedRectangle(cornerRadius: 14))
+            } else if nearby.letterPreviewLoading != nil {
+                Text(d.title).font(.title2.bold())
+                ProgressView("원고 받는 중…").frame(maxWidth: .infinity, minHeight: 160)
+            } else {
+                Text(d.title).font(.title2.bold())
+                Text(nearby.letterMessage ?? "미리보기를 받지 못했어요.").font(.callout).foregroundStyle(JARVISPalette.muted)
+            }
         }
     }
 
     @ViewBuilder private var bottomBar: some View {
         Group {
-            if readAll {
+            if readAll && contentReady {
                 HStack(spacing: 10) {
                     Button { holdTapped() } label: { Text("보류").frame(maxWidth: .infinity) }
                         .buttonStyle(.bordered).controlSize(.large)
@@ -607,6 +633,7 @@ struct JARVISApprovalReader: View {
         case .review(_, let ok, _): ok && nearby.canPublish && !nearby.publishing
         case .wiki: nearby.wikiActing == nil
         case .carousel, .threadFix: !nearby.socialDeciding
+        case .letter: nearby.letterActing == nil
         }
     }
 
@@ -616,6 +643,7 @@ struct JARVISApprovalReader: View {
         case .wiki(let w): nearby.refreshWiki(action: "approve", item: w)
         case .carousel(let c): nearby.decideSocial(c, approve: true)
         case .threadFix(let f): nearby.decideThreadFix(f, approve: true)
+        case .letter(let d): nearby.decideLetter(d, approve: true)
         }
         close()
     }
@@ -626,6 +654,7 @@ struct JARVISApprovalReader: View {
         case .wiki(let w): nearby.refreshWiki(action: "reject", item: w)
         case .carousel(let c): nearby.decideSocial(c, approve: false)
         case .threadFix(let f): nearby.decideThreadFix(f, approve: false)
+        case .letter(let d): if d.status == "pending" { nearby.decideLetter(d, approve: false) }   // 이미 보류면 그대로
         }
         close()
     }

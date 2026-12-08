@@ -34,11 +34,15 @@ class WikiApprovals(unittest.TestCase):
         self.assertIn("open = open == tab ? nil : tab", DASH)
         self.assertNotIn("dayStrip", DASH)
         self.assertNotIn("종류별 전체 보기", DASH)
-        self.assertIn("if readAll {", DASH)
         self.assertIn("struct JARVISReadToEndScroll", DASH)
-        self.assertIn("readToEnd: true", DASH)
+        # 12-08: 레터도 같은 미리보기 창에서 승인·보류, 봉투(레터) 탭에는 승인 버튼 없음
+        self.assertIn("case letter(JARVISLetterDraft)", DASH)
+        self.assertIn("case .letter(let d): nearby.decideLetter(d, approve: true)", DASH)
+        self.assertIn("if readAll && contentReady {", DASH)
+        self.assertNotIn("fullScreenCover", DASH[DASH.index("struct JARVISApprovalInboxView"):DASH.index("struct JARVISApprovalReader")])
         letter = (ROOT / "ios/JARVIS/Sources/JARVISLetterTabView.swift").read_text()
-        self.assertIn('draft.status != "approved", !readToEnd || readAll', letter)
+        self.assertNotIn("decideLetter(", letter)
+        self.assertIn("struct JARVISLetterArticle", letter)
         self.assertNotIn("memoryCandidates", DASH)
 
     def test_memory_candidates_moved_to_memory_tab(self):

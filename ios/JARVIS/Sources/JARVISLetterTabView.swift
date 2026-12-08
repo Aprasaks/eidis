@@ -167,7 +167,6 @@ enum JARVISLetterDraftStore {
 struct JARVISLetterTabView: View {
     @ObservedObject var nearby: JARVISMobileNearbyCalendar
     @State private var showSubscribers = false
-    @State private var confirmApprove: JARVISLetterDraft?
     @State private var confirmUnsubscribe: [String]?
     @State private var openBriefs: String?
 
@@ -239,15 +238,6 @@ struct JARVISLetterTabView: View {
             nearby.refreshLetterDrafts()
             nearby.refreshLetterEngagement()
         }
-        .confirmationDialog("이 초안을 사이트에 게시할까요?", isPresented: Binding(
-            get: { confirmApprove != nil }, set: { if !$0 { confirmApprove = nil } }), titleVisibility: .visible,
-            presenting: confirmApprove) { draft in
-            Button("승인하고 게시") { nearby.decideLetter(draft, approve: true) }
-            Button("취소", role: .cancel) { }
-        } message: { draft in
-            Text(draft.type == "briefs" ? "\(draft.date) \(draft.title)이 letter.dechive.app/briefs 에 올라가요."
-                 : "'\(draft.title)'이 letter.dechive.app 에 올라가요.")
-        }
         .confirmationDialog("구독을 해지할까요?", isPresented: Binding(
             get: { confirmUnsubscribe != nil }, set: { if !$0 { confirmUnsubscribe = nil } }), titleVisibility: .visible,
             presenting: confirmUnsubscribe) { row in
@@ -263,8 +253,7 @@ struct JARVISLetterTabView: View {
             if let preview = nearby.letterPreview {
                 JARVISLetterPreviewView(preview: preview,
                                         draft: nearby.letterDrafts.first { $0.date == preview.date && $0.slug == preview.slug },
-                                        nearby: nearby,
-                                        onApprove: { draft in nearby.closeLetterPreview(); confirmApprove = draft })
+                                        nearby: nearby)
             }
         }
     }
@@ -292,7 +281,7 @@ struct JARVISLetterTabView: View {
         let done = nearby.letterDrafts.filter { $0.status == "approved" }.prefix(4)
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("초안 승인").font(.system(size: 12, weight: .semibold)).foregroundStyle(JARVISPalette.white.opacity(0.75))
+                Text("초안").font(.system(size: 12, weight: .semibold)).foregroundStyle(JARVISPalette.white.opacity(0.75))
                 let waiting = pending.filter { $0.status == "pending" }.count
                 if waiting > 0 {
                     Text("\(waiting)건 대기").font(.system(size: 10, weight: .semibold))
@@ -342,7 +331,6 @@ struct JARVISLetterTabView: View {
 
     private func draftRow(_ draft: JARVISLetterDraft) -> some View {
         let acting = nearby.letterActing == draft.slug
-        let busy = nearby.letterActing != nil
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
                 if let cover = draft.cover, let data = Data(base64Encoded: cover), let image = UIImage(data: data) {
@@ -405,23 +393,9 @@ struct JARVISLetterTabView: View {
                 }
                 .buttonStyle(LetterButton(kind: .plain))
                 .disabled(nearby.letterPreviewLoading != nil)
-                if draft.status == "pending" {
-                    Button { nearby.decideLetter(draft, approve: false) } label: {
-                        Label("보류", systemImage: "pause").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(LetterButton(kind: .plain))
-                    .disabled(busy)
-                }
-                Button { confirmApprove = draft } label: {
-                    HStack(spacing: 5) {
-                        if acting { ProgressView().controlSize(.mini).tint(JARVISPalette.black) }
-                        else { Image(systemName: "checkmark") }
-                        Text(acting ? "처리 중" : "승인")
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(LetterButton(kind: .gold))
-                .disabled(busy)
+                // 2026-12-08 DECHIVE: 승인·보류는 승인 탭에서만 (다른 것과 같은 방식)
+                Text(acting ? "처리 중…" : "승인은 승인 탭 · Letter").font(.system(size: 10))
+                    .foregroundStyle(JARVISPalette.muted).frame(maxWidth: .infinity)
             }
         }
         .padding(.vertical, 12)
@@ -747,16 +721,11 @@ struct JARVISLetterPreviewView: View {
     let preview: JARVISLetterPreview
     let draft: JARVISLetterDraft?
     @ObservedObject var nearby: JARVISMobileNearbyCalendar
-    let onApprove: (JARVISLetterDraft) -> Void
-    /// 2026-12-08 승인 탭: 맨 아래까지 읽어야 승인·보류가 나타난다
-    var readToEnd = false
-    @State private var images: [Int: UIImage] = [:]
-    @State private var readAll = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
             Color(red: 0.98, green: 0.975, blue: 0.965).ignoresSafeArea()
-            JARVISReadToEndScroll(reachedEnd: $readAll) {
+            ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
                         Text("미리보기 · 아직 공개 안 됨").font(.system(size: 11, weight: .semibold))
@@ -769,42 +738,40 @@ struct JARVISLetterPreviewView: View {
                         .foregroundStyle(.black)
                         .accessibilityLabel("닫기")
                     }
-                    if let c = preview.category, !c.isEmpty {
-                        Text(c).font(.system(size: 11, weight: .bold)).tracking(1.2).foregroundStyle(Color(red: 0.75, green: 0.45, blue: 0.1))
-                    }
-                    Text(preview.title).font(.system(size: 26, weight: .bold)).foregroundStyle(.black)
-                    if let s = preview.summary, !s.isEmpty {
-                        Text(s).font(.system(size: 15)).foregroundStyle(Color.black.opacity(0.62))
-                    }
-                    Divider()
-                    ForEach(Array(preview.blocks.enumerated()), id: \.offset) { index, block in
-                        blockView(index, block)
+                    JARVISLetterArticle(preview: preview)
+                    if let draft, draft.status != "approved" {
+                        Text("승인·보류는 승인 탭의 Letter에서 해요.").font(.system(size: 12))
+                            .foregroundStyle(Color.black.opacity(0.45)).padding(.top, 10)
                     }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
-                .padding(.bottom, 110)
-            }
-            if let draft, draft.status != "approved", !readToEnd || readAll {
-                HStack(spacing: 10) {
-                    if draft.status == "pending" {
-                        Button {
-                            nearby.closeLetterPreview()
-                            nearby.decideLetter(draft, approve: false)
-                        } label: { Label("보류", systemImage: "pause").frame(maxWidth: .infinity) }
-                        .buttonStyle(LetterButton(kind: .plain))
-                    }
-                    Button { onApprove(draft) } label: { Label("승인하고 게시", systemImage: "checkmark").frame(maxWidth: .infinity) }
-                        .buttonStyle(LetterButton(kind: .gold))
-                }
-                .disabled(nearby.letterActing != nil)
-                .padding(14)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
-                .environment(\.colorScheme, .dark)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 8)
+                .padding(.bottom, 40)
             }
         }
+    }
+}
+
+/// 레터 기사 본문 — 사이트 기사 순서 그대로. 레터 탭 미리보기와 승인 창이 같이 쓴다.
+struct JARVISLetterArticle: View {
+    let preview: JARVISLetterPreview
+    @State private var images: [Int: UIImage] = [:]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let c = preview.category, !c.isEmpty {
+                Text(c).font(.system(size: 11, weight: .bold)).tracking(1.2).foregroundStyle(Color(red: 0.75, green: 0.45, blue: 0.1))
+            }
+            Text(preview.title).font(.system(size: 26, weight: .bold)).foregroundStyle(.black)
+            if let s = preview.summary, !s.isEmpty {
+                Text(s).font(.system(size: 15)).foregroundStyle(Color.black.opacity(0.62))
+            }
+            Divider()
+            ForEach(Array(preview.blocks.enumerated()), id: \.offset) { index, block in
+                blockView(index, block)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .onAppear {
             var out: [Int: UIImage] = [:]
             for (i, b) in preview.blocks.enumerated() where b.first == "img" {

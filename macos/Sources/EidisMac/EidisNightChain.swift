@@ -223,7 +223,7 @@ final class EidisNightChain {
         // 위키·Knowledge는 다음 00:00에, 레터는 승인하는 대로 나간다 (2026-12-04)
         if waiting + failed > 0 { lines.append("Wiki·Knowledge: 승인 탭에서 승인하면 오늘 밤 00:00에 나가요.") }
         if let line = letter.line { lines.append(line) }
-        let page = waiting + failed == 0 && letter.pending > 0 ? "letter" : "approval"
+        let page = "approval"   // 12-08: 레터도 승인 탭에서
         JarvisPushNotifier.shared.send(title: title, body: lines.joined(separator: "\n"), page: page)
     }
 
@@ -237,7 +237,7 @@ final class EidisNightChain {
         if articles + briefs > 0 {
             let what = [articles > 0 ? "기사 \(articles)편" : nil, briefs > 0 ? "짧은 소식" : nil].compactMap { $0 }.joined(separator: " + ")
             return ("레터 초안 \(articles > 0 ? "\(articles)편" : "짧은 소식")",
-                    "레터: \(what) · 레터 탭에서 승인하면 바로 게시돼요 (맥이 꺼져 있으면 맥이 켜질 때).", articles + briefs)
+                    "레터: \(what) · 승인 탭 Letter에서 승인하면 바로 게시돼요 (맥이 꺼져 있으면 맥이 켜질 때).", articles + briefs)
         }
         let summary = (record["summary"] as? String ?? "").trimmingCharacters(in: .whitespaces)
         switch record["state"] as? String {

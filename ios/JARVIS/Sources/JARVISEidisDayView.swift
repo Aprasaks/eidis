@@ -185,7 +185,7 @@ struct JARVISEidisDayView: View {
         let waiting = snap?["waiting"] as? Int ?? 0
         let parts = ((snap?["approvals"] as? [[String]]) ?? []).filter { (Int($0[eidis: 1] ?? "") ?? 0) > 0 }
             .map { "\($0[0]) \($0[1])" }.joined(separator: " · ")
-        return line(time: "아무 때", name: "승인 탭 · 레터 탭에서 승인",
+        return line(time: "아무 때", name: "승인 탭에서 승인",
                     detail: parts.isEmpty ? "승인한 건 다음 게시 시각에 나가요" : parts,
                     tone: snap == nil ? nil : (waiting > 0 ? "wait" : "done"))
     }

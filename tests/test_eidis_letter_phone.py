@@ -44,8 +44,8 @@ class LetterPhone(unittest.TestCase):
         chain = (MAC_DIR / "EidisNightChain.swift").read_text(encoding="utf-8")
         self.assertIn("let letter = Self.letterLine()", chain)
         self.assertIn('"레터 초안 ', chain)
-        self.assertIn("레터 탭에서 승인하면 바로 게시돼요", chain)
-        self.assertIn('letter.pending > 0 ? "letter" : "approval"', chain)
+        self.assertIn("승인 탭 Letter에서 승인하면 바로 게시돼요", chain)
+        self.assertIn('let page = "approval"', chain)
 
     def test_phone_keeps_drafts_and_previews_for_offline_mac(self):
         self.assertIn("JARVISLetterDraftStore.save(items)", PHONE)
@@ -54,7 +54,8 @@ class LetterPhone(unittest.TestCase):
         self.assertIn("p.digest == draft.digest", TAB)
 
     def test_phone_confirms_before_publish_and_unsubscribe(self):
-        self.assertIn('"이 초안을 사이트에 게시할까요?"', TAB)
+        # 12-08: 레터 승인은 승인 탭의 끝까지 읽기 창으로 옮김
+        self.assertNotIn("decideLetter(", TAB)
         self.assertIn('"구독을 해지할까요?"', TAB)
         self.assertIn('"ownerApproved": true', PHONE)
 
