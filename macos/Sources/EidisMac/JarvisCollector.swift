@@ -170,6 +170,10 @@ final class JarvisCollector {
                 }
                 // 2026-12-08: 끝나면 정리된 자료를 작업실에 미리 넘긴다 — 수집실 장면이 끝나면 작업실로 넘어간다
                 EidisStudio.shared.preload()
+                // 2026-12-08 Knowledge 칸에 새 개념이 들어왔으면 바로 작업대로 (승인 직전까지 · 일시 정지 중엔 안 함)
+                if !EidisHold.active(), EidisKnowledgeDesk.shared.start(reason: "after collect") {
+                    JarvisRoomScene.Bridge.run("eidis.studio && eidis.studio.view && eidis.studio.view(\"live\")")
+                }
                 NSLog("EIDIS collector: exit %d in %.1fs (%d lines)", code, seconds, lines.count)
                 shared.record(code: code, seconds: seconds, reason: reason, lines: lines)
             }

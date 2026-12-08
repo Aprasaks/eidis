@@ -53,6 +53,7 @@ rm -f "$RESOURCES/JARVIS_Activation_Alpha_HEVC.mov"
 cp "$ROOT/app.py" "$RESOURCES/app.py"
 cp "$ROOT/tools/wakeword/deka_worker.py" "$RESOURCES/deka_worker.py"
 cp "$ROOT/tools/collector/run_collect.py" "$ROOT/tools/collector/sort_review.py" "$RESOURCES/"   # 2026-12-07 수집실
+cp "$ROOT/tools/knowledge/desk.py" "$RESOURCES/knowledge_desk.py"   # 2026-12-08 Knowledge 작업대
 cp "$ROOT/tools/speaker/voice_gate.py" "$RESOURCES/voice_gate.py"
 cp "$ROOT/tools/speaker/voice_id.py" "$RESOURCES/voice_id.py"
 # Explicit, local Chrome approval probe; never copy a Chrome user profile,

@@ -464,6 +464,7 @@ final class JarvisAgentTerminalBay: ObservableObject {
     /// App-lifetime midnight trigger. The same worker serves every UI surface.
     func beginNightShiftIfDue() {
         guard !EidisHold.active() else { return }   // 2026-12-07 일시 정지
+        guard !EidisKnowledgeDesk.retiredNightWriting else { return }   // 2026-12-08 569 목록 밤 집필 끝 → EidisKnowledgeDesk
         let now = Date()
         guard !nightShiftRunning, let deadline = JarvisKnowledgeNightPolicy.deadline(at: now),
               JarvisKnowledgeNightPolicy.mayStart(at: now, deadline: deadline) else { return }

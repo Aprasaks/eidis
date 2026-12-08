@@ -12,8 +12,20 @@ extension EidisStudio {
     func livePayload(now: Date = Date()) -> [String: Any] {
         let c = JarvisCollector.shared
         if c.running { return Self.collectorLive(c.events, running: true, started: c.startedAt, now: now) }
+        // 2026-12-08 Knowledge 작업대: 돌고 있으면 그 일 (위 띠 "Dechive.dev - Knowledge")
+        let k = EidisKnowledgeDesk.shared
+        if k.running { return EidisKnowledgeDesk.live(k.events, running: true, started: k.startedAt, now: now, thumb: { EidisLive.thumb($0, maxSide: 900) }) }
         let r = EidisWorkroom.report(video: nil, now: now)
         if !r.now.isEmpty { return Self.workLive(r, live: EidisWorkroom.livePayload(r, now: now)) }
+        // 쉬는 중: 수집과 Knowledge 중 더 최근에 끝난 것
+        if let kAt = EidisKnowledgeDesk.lastRunAt(), kAt > (c.startedAt ?? Self.lastRunAt() ?? .distantPast) {
+            var p = EidisKnowledgeDesk.live(k.lastEvents(), running: false, started: kAt, now: now, thumb: { EidisLive.thumb($0, maxSide: 900) })
+            var m = p["mission"] as? [String: Any] ?? [:]
+            m["tone"] = "idle"
+            m["sub"] = [(m["sub"] as? String) ?? "", "다음 수집 " + JarvisCollector.nextSlot(now: now, times: JarvisCollector.times())].joined(separator: " · ")
+            p["mission"] = m
+            return p
+        }
         var p = Self.collectorLive(c.lastEvents(), running: false, started: c.startedAt ?? Self.lastRunAt(), now: now)
         var m = p["mission"] as? [String: Any] ?? [:]
         m["title"] = "쉬는 중"

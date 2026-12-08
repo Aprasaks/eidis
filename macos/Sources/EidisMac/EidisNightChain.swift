@@ -135,6 +135,9 @@ final class EidisNightChain {
         let iso = JarvisKnowledgeDailyBudget.dayKey(at: now)    // yyyy-MM-dd
         switch step {
         case .knowledge:
+            // 2026-12-08 DECHIVE "569개의 주제를 다 없애": 목록 순서 밤 집필은 끝냈다 → 늘 "끝"으로 보고 사슬이 기다리지 않는다.
+            // Knowledge는 이제 수집실 Knowledge 칸 → EidisKnowledgeDesk (승인 직전까지)
+            if EidisKnowledgeDesk.retiredNightWriting { return true }
             let lock = JarvisKnowledgeCatalog.root.appendingPathComponent("night-shifts/\(iso)/started.lock")
             return FileManager.default.fileExists(atPath: lock.path) && !running(.knowledge)
         case .wikiDraft:
@@ -150,6 +153,7 @@ final class EidisNightChain {
             let y = youtubeNight()
             return y.day == iso && !y.running
         case .topicScout:
+            if EidisKnowledgeDesk.retiredNightWriting { return true }   // 569 트리에 더할 새 주제 찾기도 끝 (2026-12-08)
             return JarvisTopicScout.load(iso) != nil && !running(.topicScout)
         case .phoneMemory:
             return JarvisPhoneLearning.shared.ranNight(iso)

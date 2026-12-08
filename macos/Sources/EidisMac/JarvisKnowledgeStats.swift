@@ -187,6 +187,7 @@ final class JarvisTopicScout {
     }
 
     private func tick() async {
+        guard !EidisKnowledgeDesk.retiredNightWriting else { return }   // 2026-12-08 569 트리 폐기 → 새 주제 찾기도 끝
         var cal = Calendar(identifier: .gregorian); cal.timeZone = JarvisKnowledgeStats.seoul
         let c = cal.dateComponents([.hour, .minute], from: Date())
         guard EidisNightChain.mayStart(.topicScout, minute: (c.hour ?? 0) * 60 + (c.minute ?? 0)) else { return }
