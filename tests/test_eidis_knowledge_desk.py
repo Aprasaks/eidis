@@ -92,6 +92,49 @@ class KnowledgeDesk(unittest.TestCase):
         self.assertIn("MAX_PER_RUN = 10", src)
 
 
+class NoRepeat(unittest.TestCase):
+    """2026-12-08 첫 실행 실패가 다시 나오지 않게"""
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        spec = importlib.util.spec_from_file_location("lc", ROOT / "tools/knowledge/layout_check.py")
+        self.lc = importlib.util.module_from_spec(spec); spec.loader.exec_module(self.lc)
+        import struct, zlib
+        png = b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", 1672, 941) + b"\x08\x02\x00\x00\x00" + b"\x00" * 4
+        (self.tmp / "body-01.png").write_bytes(png)
+
+    def layout(self, **m):
+        (self.tmp / "body-01.layout.json").write_text(json.dumps({"canvas": {"w": 1672, "h": 941}, **m}))
+        return self.lc.check(self.tmp)
+
+    def test_arrow_into_container_is_fine(self):
+        boxes = [{"id": "outer", "x": 400, "y": 100, "w": 1100, "h": 700}, {"id": "inner", "x": 450, "y": 200, "w": 300, "h": 200},
+                 {"id": "left", "x": 60, "y": 250, "w": 250, "h": 150}, {"id": "right", "x": 1100, "y": 200, "w": 300, "h": 200}]
+        texts = [{"id": "t", "text": "AI 안전", "x": 430, "y": 120, "w": 120, "h": 40}]
+        lines = [{"id": "a", "points": [[310, 320], [450, 320]], "from": "left", "to": "inner"},
+                 {"id": "b", "points": [[750, 300], [1100, 300]], "from": "inner", "to": "right"}]
+        self.assertEqual(self.layout(boxes=boxes, texts=texts, lines=lines), [])
+
+    def test_mark_over_text_fails(self):
+        boxes = [{"id": "b", "x": 100, "y": 100, "w": 600, "h": 400}]
+        texts = [{"id": "t", "text": "재생 가능한 소리", "x": 200, "y": 300, "w": 300, "h": 40, "box": "b"}]
+        found = self.layout(boxes=boxes, texts=texts, lines=[], marks=[{"id": "wave", "x": 180, "y": 310, "w": 340, "h": 30}])
+        self.assertTrue(any("장식 'wave'" in f for f in found))
+
+    def test_clipping_code_is_caught(self):
+        m = load(tempfile.mkdtemp())
+        (self.tmp / "draw.swift").write_text("style.lineBreakMode = .byClipping")
+        self.assertEqual(m.clipped_sources(self.tmp), ["draw.swift"])
+        self.assertTrue("글자를 잘라 그리는 코드".startswith(m.BODY_ONLY))
+
+    def test_producer_gets_checker_and_rules(self):
+        src = (ROOT / "tools/knowledge/desk.py").read_text()
+        self.assertIn("python3 reference/layout_check.py .", src)
+        self.assertIn("def repair_body", src)
+        self.assertIn("article.md, cover.png, cover-text.json, job.json은 절대 바꾸지 않는다", src)
+        rules = (ROOT / "docs/knowledge/KNOWLEDGE_BODY_IMAGE_RULES_GENERAL.md").read_text()
+        self.assertIn("## 6. 재발 방지 규칙", rules)
+
+
 class Wiring(unittest.TestCase):
     def test_569_list_retired(self):
         self.assertFalse((ROOT / "docs/knowledge/knowledge-catalog.json").exists())

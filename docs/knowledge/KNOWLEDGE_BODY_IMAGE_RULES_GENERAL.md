@@ -51,3 +51,14 @@ reference/reference-body-01.png의 기존 편집 톤을 참고한다.
 - [ ] 원고·ALT·캡션과 일치하며 축소 화면에서도 핵심 단계가 읽힌다.
 
 report.md에는 항목별 실제 확인 결과와 발견된 결함, 수정 여부를 기록한다. 단순히 PNG가 존재하거나 보고서에 pass를 적었다고 검수가 끝난 것이 아니다. 하나라도 누락되거나 실제 시각 확인이 불가능하면 body-01.png explanatory check: fail 및 final package status: incomplete로 기록한다. 기존 최대 한 차례 수정·재검사 제한을 유지하며, 실패가 남으면 발행하지 않는다. AI 자체 검수와 독립 검증을 구분한다.
+
+## 6. 재발 방지 규칙 (2026-12-08, Knowledge 작업대 첫 실행에서 나온 실패)
+- **글자를 잘라 그리지 않는다.** `lineBreakMode = .byClipping`·`.byTruncatingTail` 등 넘치는 글자를 자르거나 말줄임하는 방식은 금지다.
+  글자 크기는 폭 제한 없이(`greatestFiniteMagnitude`) 한 줄로 잰다. 잰 폭이 들어갈 자리보다 크면 글꼴을 줄이거나 문구를 줄이거나
+  두 줄을 각각 따로 그린다. body-01.layout.json의 글자 w·h는 이렇게 폭 제한 없이 잰 실제 크기다.
+  (실패 예: "아직 의미를 아는 값은 아닙니다"가 상자 폭에서 잘려 "아닙"으로 끝났는데, 좌표는 잘린 폭으로 기록돼 검사를 통과할 뻔했다.)
+- **장식도 기록한다.** 파형·점·아이콘·숫자 칩처럼 글자·상자·선이 아닌 그림은 layout.json의 "marks"에 {"id","x","y","w","h"}로 적는다.
+  장식은 글자와 4px 안으로 겹치면 불합격이다. (실패 예: 파형이 '재생 가능한 소리' 글자 위를 지나감)
+- **큰 틀은 괜찮다.** 다른 상자를 감싸는 큰 틀 상자 안으로 들어가는 화살표는 정상이다.
+- **저장 전에 검사기를 직접 돌린다.** `python3 reference/layout_check.py .` 를 실행해 `LAYOUT_CHECK pass`가 나올 때까지 도식만 고친다(최대 3번).
+  pass가 안 나오면 body-01.png explanatory check: fail 로 적는다.
