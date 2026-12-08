@@ -38,8 +38,9 @@ final class EidisRecorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate
         Task { @MainActor in
             defer { starting = false }
             do {
-                let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-                let me = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
+                let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+                let pid = ProcessInfo.processInfo.processIdentifier, bid = Bundle.main.bundleIdentifier
+                let me = content.applications.filter { $0.processID == pid || (bid != nil && $0.bundleIdentifier == bid) }
                 let screen = NSScreen.main ?? NSScreen.screens.first
                 let shownID = (screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
                 guard let display = content.displays.first(where: { $0.displayID == shownID }) ?? content.displays.first, !me.isEmpty else {
@@ -69,6 +70,8 @@ final class EidisRecorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate
                 let s = SCStream(filter: filter, configuration: cfg, delegate: self)
                 let o = SCRecordingOutput(configuration: rc, delegate: self)
                 try s.addRecordingOutput(o)
+                JarvisRoomScene.Bridge.run("eidis.rec && eidis.rec(true)")   // 첫 장면부터 버튼이 안 찍히게 먼저 숨긴다
+                try? await Task.sleep(for: .milliseconds(400))
                 try await s.startCapture()
                 stream = s; output = o; fileURL = url; startedAt = Date(); recording = true
                 note("녹화 시작 (\(reason)) → \(url.lastPathComponent)")
