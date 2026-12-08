@@ -292,8 +292,8 @@ enum EidisWorkroom {
             }
         }
         guard EidisNightChain.done(step) else {
-            if minute >= step.giveUpMinute {
-                return Row(time: clock(step.giveUpMinute), name: name, tone: .fail, detail: "시작하지 못하고 마감이 지났어요")
+            if EidisNightChain.deskLineBusy() {
+                return Row(time: "", name: name, tone: .wait, detail: "수집 · AI Update · Knowledge가 끝나면 시작해요")
             }
             return Row(time: minute < start ? clock(start) + "~" : "", name: name, tone: .wait, detail: "앞 단계가 끝나면 시작해요")
         }

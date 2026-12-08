@@ -2,7 +2,7 @@ import Foundation
 
 /// DECHIVE LETTER 일일 자동 편집 (2026-12-02 DECHIVE 합의, 모두 KST).
 ///
-/// - 2026-12-04 밤 사슬 ④: 위키 검증·SNS가 끝나면 하루 한 번 (00:10~06:00). 06:00 뒤엔 시작하지 않는다.
+/// - 2026-12-04 밤 사슬 ④: 위키 검증·SNS가 끝나면 하루 한 번 (00:10~09:00, 12-08부터 마감 없음).
 /// - 전용 클론 ~/.jarvis-lab/letter/DECHIVE-LETTER 를 origin/main으로 맞춘 뒤
 ///   automation/local/run-daily.sh 실행 → Claude가 automation/DAILY_EDITOR.md대로
 ///   기사 3~5편(실제 사진 + 모자라면 Codex 보충 이미지)을 초안으로 쓰고 main에 푸시 (공개 안 됨).

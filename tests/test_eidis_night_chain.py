@@ -15,13 +15,15 @@ class NightChainSchedule(unittest.TestCase):
     def test_windows(self):
         self.assertIn("publishWindow = 0..<30", CHAIN)
         self.assertIn("instagramWindow = 0..<60", CHAIN)
-        self.assertIn("chainWindow = 10..<(6 * 60)", CHAIN)
+        self.assertIn("chainWindow = 10..<(9 * 60)", CHAIN)
         self.assertIn("threadsWindow = (6 * 60)..<(8 * 60)", CHAIN)
 
     def test_order_one_at_a_time_with_give_up(self):
         self.assertIn("case knowledge, wikiDraft, wikiVerify, letter, sns, youtube, topicScout, phoneMemory", CHAIN)
         self.assertIn("if running(other) { return false }", CHAIN)
-        self.assertIn("if other.rawValue < step.rawValue, !done(other), minute < other.giveUpMinute, !codexWaiting(other) { return false }", CHAIN)
+        self.assertIn("if other.rawValue < step.rawValue, !done(other), !codexWaiting(other) { return false }", CHAIN)
+        self.assertIn("if Self.deskLineBusy() { return false }", CHAIN)
+        self.assertNotIn("minute < other.giveUpMinute", CHAIN)
 
     def test_every_step_waits_for_its_turn(self):
         for name, needle in (("JarvisWikiNightShift.swift", "EidisNightChain.mayStart(.wikiDraft"),

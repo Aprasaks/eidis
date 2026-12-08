@@ -11,7 +11,8 @@ import Foundation
 ///   → ⑤ SNS(Claude · 발행된 위키 글로 캐러셀·Threads, 검토 대기까지) → 유튜브 수집·판정·제안(3일마다)·라디오 추천(서버, /api/youtube/night/run) → ⑥ 지식 트리 새 주제(Claude Code)
 ///   → ⑦ 폰 대화 기억 후보(Qwen)
 /// - 앞 작업이 멈춰 있으면(안 돌고 끝난 기록도 없으면) 그 작업의 마감 시각이 지나면 다음으로 넘어간다.
-/// - 06:00 이후엔 새 작업을 시작하지 않는다. 06:00 Threads + 폰 알람 하나("밤새 한 일 + 승인 대기").
+/// - 2026-12-08: 한 줄 — 00:00 수집 → AI Update → Knowledge가 끝나야 위키부터 이어진다. 단계 마감 없음, 09:00 뒤엔 새로 시작하지 않는다.
+/// - 06:00 Threads + 폰 알람 하나("밤새 한 일 + 승인 대기", 사슬이 아직 돌면 끝난 뒤).
 /// - 23:55~06:00엔 맥이 저절로 잠들지 않게 붙잡는다 (이미 잠든 맥을 깨우지는 못한다).
 @MainActor
 final class EidisNightChain {
@@ -20,7 +21,7 @@ final class EidisNightChain {
     // MARK: 시간표 (KST, 하루 중 분)
     nonisolated static let publishWindow = 0..<30            // 00:00 위키 발행 (+ 인스타는 위키가 발행된 뒤)
     nonisolated static let instagramWindow = 0..<60          // 00:00~01:00 인스타 (위키 발행 뒤에만)
-    nonisolated static let chainWindow = 10..<(6 * 60)       // 00:10~06:00 만들기 사슬
+    nonisolated static let chainWindow = 10..<(9 * 60)       // 00:10~09:00 만들기 사슬 (12-08: 단계 마감 없음 · 맥이 켜져 있는 09:00까지)
     nonisolated static let threadsWindow = (6 * 60)..<(8 * 60)       // 06:00 Threads (미국 동부 저녁)
     nonisolated static let morningWindow = (6 * 60)..<(9 * 60)       // 06:00 폰 알람 하나
     nonisolated static let awakeFrom = 23 * 60 + 55                  // 23:55~06:00 잠자기 막기
@@ -102,13 +103,21 @@ final class EidisNightChain {
     static func mayStart(_ step: Step, minute: Int = JarvisWikiNightShift.minutes()) -> Bool {
         guard chainWindow.contains(minute), !EidisHold.active() else { return false }
         if EidisRepair.repairRunning() { return false }      // 2026-12-05: 수리하는 동안은 기다린다
+        // 2026-12-08 DECHIVE "한 줄로 돌면 돼": 00:00 수집 → AI Update → Knowledge가 다 끝나야 위키·레터·SNS 사슬이 이어진다
+        if Self.deskLineBusy() { return false }
         // 2026-12-05 Codex 한도: ①·②는 풀릴 때까지 시작하지 않고(오늘 못 풀리면 건너뜀), 나머지는 기다리지 않고 먼저 돈다.
         if step.usesCodex, EidisCodexLimit.active() || EidisCodexLimit.skipTonight() { return false }
         for other in Step.allCases where other != step {
             if running(other) { return false }
-            if other.rawValue < step.rawValue, !done(other), minute < other.giveUpMinute, !codexWaiting(other) { return false }
+            // 2026-12-08 DECHIVE "마감 시간을 주지 마": 앞 단계가 끝날 때까지 기다린다 (Codex 한도로 오늘 못 하는 것만 건너뜀)
+            if other.rawValue < step.rawValue, !done(other), !codexWaiting(other) { return false }
         }
         return true
+    }
+
+    /// 수집 → AI Update → Knowledge 줄이 아직 돌고 있나 (00:00 수집이 아직 시작 전인 00:00~00:10도 기다림)
+    static func deskLineBusy(minute: Int = JarvisWikiNightShift.minutes()) -> Bool {
+        JarvisCollector.shared.running || EidisAIUpdateDesk.shared.running || EidisKnowledgeDesk.shared.running
     }
 
     /// Codex 한도 때문에 ①·②가 미뤄져 있나 (그동안 뒤 단계는 기다리지 않는다)

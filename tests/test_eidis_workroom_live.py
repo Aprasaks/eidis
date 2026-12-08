@@ -18,7 +18,7 @@ class WorkRecordStays(unittest.TestCase):
             self.assertIn(must, ROOM, must)
 
     def test_failures_say_why(self):
-        self.assertIn("시작하지 못하고 마감이 지났어요", ROOM)
+        self.assertIn("수집 · AI Update · Knowledge가 끝나면 시작해요", ROOM)   # 12-08 단계 마감 없앰
         self.assertIn('reason.contains("실패")', ROOM)
         self.assertIn("var problems: [Row]", ROOM)
 
