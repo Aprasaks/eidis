@@ -78,11 +78,11 @@ final class JarvisWikiApprovals {
                                                                          approve: true, viaWikiBundle: true)
             guard result == .approved else { return "캐러셀이 바뀌었거나 찾을 수 없어요. 새로고침한 뒤 다시 확인해 주세요." }
         }
-        Self.writeDecision(slug, ["approvedDigest": digest, "approvedAt": stamp, "publishFailed": false])
+        // 2026-12-08 DECHIVE "폰에서 승인하는 건 그 즉시 올려": 00:00까지 기다리지 않고 바로 발행
+        Self.writeDecision(slug, ["approvedDigest": digest, "approvedAt": stamp, "publishFailed": false, "publishAttemptDay": ""])
         EidisApprovalHolds.set("wiki:" + slug, held: false)
-        let day = JarvisWikiNightShift.publishDay(approvedAt: now)
-        _ = day
-        return "'\(item.title)' 승인했어요. 다음 00:00에 dechive.wiki에 발행돼요."
+        Task { @MainActor in await JarvisWikiNightShift.shared.publishApprovedIfDue() }
+        return "'\(item.title)' 승인했어요. 지금 dechive.wiki에 발행할게요."
     }
 
     /// 2026-12-08 보류 (네 탭 공통): 발행하지 않고 목록에 '보류'로 남긴다. 버리지 않는다.

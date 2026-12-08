@@ -23,6 +23,34 @@ final class EidisNightChain {
     /// 2026-12-08 DECHIVE "SNS는 전부 삭제해, 내가 따로 관리할게": 사슬 ⑤ SNS는 늘 "끝" · 인스타·Threads 자동 게시 없음
     nonisolated static let snsRetired = true
 
+    // MARK: 줄 (2026-12-08 DECHIVE "수집이 끝나는 즉시 작업대가 돌아가. ai update - knowledge - letter - wiki 순")
+    /// 수집 한 번 = 줄 하나. 00:00 수집 → "yyyyMMdd", 12:00 수집 → "yyyyMMdd-1200".
+    /// 레터·위키 초안·위키 검증은 시각이 아니라 이 줄마다 한 번씩 돈다 (마감 없음).
+    nonisolated static let lineFile = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".jarvis-lab/line.json")
+
+    nonisolated static func lineKey(startedAt: Date) -> String {
+        let day = JarvisWikiNightShift.dayKey(startedAt)
+        return JarvisWikiNightShift.minutes(startedAt) < 12 * 60 ? day : day + "-1200"
+    }
+
+    /// 지금 줄 (아직 수집이 한 번도 안 끝났으면 nil → 레터·위키는 기다린다)
+    nonisolated static func line() -> (key: String, startedAt: Date)? {
+        guard let data = try? Data(contentsOf: lineFile),
+              let j = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let key = j["key"] as? String, let at = j["startedAt"] as? Double else { return nil }
+        return (key, Date(timeIntervalSince1970: at))
+    }
+
+    /// 수집이 끝나면 새 줄을 연다 (JarvisCollector)
+    nonisolated static func openLine(startedAt: Date) {
+        let j: [String: Any] = ["key": lineKey(startedAt: startedAt), "startedAt": startedAt.timeIntervalSince1970]
+        try? FileManager.default.createDirectory(at: lineFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let d = try? JSONSerialization.data(withJSONObject: j) { try? d.write(to: lineFile) }
+    }
+
+    /// 레터·위키가 쓰는 기록 이름 (줄이 없으면 오늘 날짜)
+    nonisolated static func lineDay() -> String { line()?.key ?? JarvisWikiNightShift.dayKey() }
+
     nonisolated static let chainWindow = 10..<(9 * 60)       // 00:10~09:00 만들기 사슬 (12-08: 단계 마감 없음 · 맥이 켜져 있는 09:00까지)
     nonisolated static let threadsWindow = (6 * 60)..<(8 * 60)       // 06:00 Threads (미국 동부 저녁)
     nonisolated static let morningWindow = (6 * 60)..<(9 * 60)       // 06:00 폰 알람 하나
@@ -46,6 +74,8 @@ final class EidisNightChain {
         }
 
         var usesCodex: Bool { self == .knowledge || self == .wikiDraft }
+        /// 수집 줄마다 도는 단계 (시각 제한 없음)
+        var onLine: Bool { self == .letter || self == .wikiDraft || self == .wikiVerify }
 
         /// 이 시각까지 시작도 기록도 없으면 사슬은 다음으로 넘어간다 (멈춤 방지).
         var giveUpMinute: Int {
@@ -104,7 +134,9 @@ final class EidisNightChain {
 
     /// 이 단계가 지금 시작해도 되나: 사슬 시간 안 · 앞 단계가 모두 끝났거나 마감이 지났고 · 다른 단계가 돌고 있지 않다.
     static func mayStart(_ step: Step, minute: Int = JarvisWikiNightShift.minutes()) -> Bool {
-        guard chainWindow.contains(minute), !EidisHold.active() else { return false }
+        guard !EidisHold.active() else { return false }
+        // 2026-12-08: 레터·위키는 수집이 끝나면 바로 (00:00·12:00 두 줄), 나머지(유튜브·기억 후보)는 예전처럼 밤에만
+        if step.onLine { guard line() != nil else { return false } } else { guard chainWindow.contains(minute) else { return false } }
         if EidisRepair.repairRunning() { return false }      // 2026-12-05: 수리하는 동안은 기다린다
         // 2026-12-08 DECHIVE "한 줄로 돌면 돼": 00:00 수집 → AI Update → Knowledge가 다 끝나야 위키·레터·SNS 사슬이 이어진다
         if Self.deskLineBusy() { return false }
@@ -112,6 +144,7 @@ final class EidisNightChain {
         if step.usesCodex, EidisCodexLimit.active() || EidisCodexLimit.skipTonight() { return false }
         for other in Step.allCases where other != step {
             if running(other) { return false }
+            if step.onLine, !other.onLine, other != .knowledge { continue }   // 낮 줄은 밤 단계(SNS·유튜브…)를 기다리지 않는다
             // 2026-12-08 DECHIVE "마감 시간을 주지 마": 앞 단계가 끝날 때까지 기다린다 (Codex 한도로 오늘 못 하는 것만 건너뜀)
             if other.rawValue < step.rawValue, !done(other), !codexWaiting(other) { return false }
         }
@@ -143,7 +176,6 @@ final class EidisNightChain {
 
     /// 오늘 밤 이 단계가 끝났나 (성공·실패·건너뜀 모두 "끝").
     static func done(_ step: Step, now: Date = Date()) -> Bool {
-        let day = JarvisWikiNightShift.dayKey(now)              // yyyyMMdd
         let iso = JarvisKnowledgeDailyBudget.dayKey(at: now)    // yyyy-MM-dd
         switch step {
         case .knowledge:
@@ -153,12 +185,12 @@ final class EidisNightChain {
             let lock = JarvisKnowledgeCatalog.root.appendingPathComponent("night-shifts/\(iso)/started.lock")
             return FileManager.default.fileExists(atPath: lock.path) && !running(.knowledge)
         case .wikiDraft:
-            return JarvisWikiNightShift.record(day)["draft"] != nil && !running(.wikiDraft)
+            return JarvisWikiNightShift.record(lineDay())["draft"] != nil && !running(.wikiDraft)
         case .wikiVerify:
-            return !running(.wikiVerify) && (JarvisCarouselRunner.shared.scheduledRunToday(now)
-                || JarvisWikiNightShift.shared.draftReadyForVerification(day: day) == nil)
+            return !running(.wikiVerify) && (JarvisCarouselRunner.shared.scheduledRunOnLine()
+                || JarvisWikiNightShift.shared.draftReadyForVerification(day: lineDay()) == nil)
         case .letter:
-            return JarvisLetterDaily.record(day)["state"] != nil && !running(.letter)
+            return JarvisLetterDaily.record(lineDay())["state"] != nil && !running(.letter)
         case .sns:
             if snsRetired { return true }
             return JarvisCarouselRunner.shared.snsDone(now)
@@ -234,7 +266,7 @@ final class EidisNightChain {
         let title = parts.isEmpty ? "밤 근무 끝 · 승인할 것 없음" : "밤 근무 끝 · " + parts.joined(separator: " · ")
         var lines = [steps]
         // 위키·Knowledge는 다음 00:00에, 레터는 승인하는 대로 나간다 (2026-12-04)
-        if waiting + failed > 0 { lines.append("Wiki·Knowledge: 승인 탭에서 승인하면 오늘 밤 00:00에 나가요.") }
+        if waiting + failed > 0 { lines.append("승인 탭에서 승인하면 바로 올라가요.") }
         if let line = letter.line { lines.append(line) }
         let page = "approval"   // 12-08: 레터도 승인 탭에서
         JarvisPushNotifier.shared.send(title: title, body: lines.joined(separator: "\n"), page: page)

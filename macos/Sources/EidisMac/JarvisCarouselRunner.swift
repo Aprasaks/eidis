@@ -130,6 +130,13 @@ final class JarvisCarouselRunner: ObservableObject {
     }
 
     /// 오늘(KST) 밤 사슬로 시작한 검증·SNS 실행이 있나 (끊긴 실행 한 번은 다시 할 수 있으니 2번째부터 "끝").
+    /// 2026-12-08: 지금 수집 줄이 시작된 뒤 검증을 돌렸나 (끊긴 실행 한 번은 다시)
+    func scheduledRunOnLine() -> Bool {
+        guard let line = EidisNightChain.line() else { return false }
+        let runs = allMetas().filter { $0.startedAt >= line.startedAt && $0.trigger == "schedule" }
+        return runs.contains { $0.status != "interrupted" } || runs.count >= 2
+    }
+
     func scheduledRunToday(_ now: Date = Date()) -> Bool {
         let todays = allMetas().filter { todayKey($0.startedAt) == todayKey(now) && $0.trigger == "schedule" }
         return todays.contains { $0.status != "interrupted" } || todays.count >= 2
@@ -144,14 +151,12 @@ final class JarvisCarouselRunner: ObservableObject {
         // 2026-12-04 밤 사슬: 위키 초안이 끝나면 바로 (EidisNightChain ③)
         guard EidisNightChain.mayStart(.wikiVerify) else { return }
         guard !isRunning, !JarvisAgentTerminalBay.shared.nightShiftRunning, !JarvisWikiNightShift.shared.drafting else { return }
-        let today = todayKey(now)
-        // 앱 설치·재시작으로 끊긴 실행("interrupted")은 오늘 한 번 더 시도한다. 그 밖의 결과는 하루 한 번.
-        let todays = allMetas().filter { todayKey($0.startedAt) == today && $0.trigger == "schedule" }
-        let ranToday = todays.contains { $0.status != "interrupted" } || todays.count >= 2
-        guard !ranToday else { scheduleStatus = "오늘 밤 위키 검증·SNS 제작 완료"; return }
+        // 2026-12-08: 수집 줄마다 한 번 (끊긴 실행 한 번은 다시)
+        guard !scheduledRunOnLine() else { scheduleStatus = "이번 줄 위키 검증 완료"; return }
+        let today = EidisNightChain.lineDay()
         // 오늘 밤 01:00 Codex가 쓴 위키 초안으로만 만든다 (예전처럼 이미 발행된 글을 찾지 않는다).
         guard let slug = JarvisWikiNightShift.shared.draftReadyForVerification(day: today) else {
-            scheduleStatus = "오늘 밤 위키 초안 없음 · 검증·SNS 건너뜀"
+            scheduleStatus = "이번 줄 위키 초안 없음 · 검증 건너뜀"
             return
         }
         scheduleStatus = "위키 검증·SNS 제작 시작"

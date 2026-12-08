@@ -69,7 +69,7 @@ class WikiNextTopicsTests(unittest.TestCase):
         accept = night[night.index("func acceptVerifiedDraft"):]
         self.assertLess(accept.index('extra: ["--fetch-image"]'), accept.index('work.path, "--repair"'))
         approvals = (MAC / "JarvisWikiApprovals.swift").read_text(encoding="utf-8")
-        self.assertIn("다음 00:00에 dechive.wiki에 발행돼요.", approvals)
+        self.assertIn("지금 dechive.wiki에 발행할게요.", approvals)   # 2026-12-08 승인 즉시
         board = (MAC / "JarvisProjectBoardWiki.swift").read_text(encoding="utf-8")
         self.assertNotIn("21시 반", board)
 

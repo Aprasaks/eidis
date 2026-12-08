@@ -50,7 +50,7 @@ final class JarvisLetterDaily {
         // 2026-12-08 AI Update 작업대도 레터 저장소에 초안을 올린다 → 끝날 때까지 기다린다 (같은 저장소를 동시에 만지지 않게)
         guard !EidisAIUpdateDesk.shared.running else { return }
         guard !JarvisCarouselRunner.shared.isRunning, !JarvisWikiNightShift.shared.drafting else { return }
-        let day = JarvisWikiNightShift.dayKey()
+        let day = EidisNightChain.lineDay()   // 2026-12-08: 수집 줄마다 한 번 (00:00 · 12:00)
         let record = Self.record(day)
         let state = record["state"] as? String
         let attempts = record["attempts"] as? Int ?? 0
@@ -83,7 +83,7 @@ final class JarvisLetterDaily {
 
     /// 앱이 편집 도중 재시작되면 Claude도 같이 끝난다. "running"은 끊긴 것으로 표시하고 한 번 더 기회를 준다.
     private func recoverInterrupted() {
-        let day = JarvisWikiNightShift.dayKey()
+        let day = EidisNightChain.lineDay()
         if Self.record(day)["state"] as? String == "running" {
             Self.updateRecord(day, ["state": "interrupted"])
         }
@@ -175,8 +175,7 @@ final class JarvisLetterDaily {
         let elapsed = now - (record["startedAt"] as? Double ?? now)
         let attempts = record["attempts"] as? Int ?? 1
         // 2026-12-03: 08:30에 맥이 막 깨어나 github.com을 못 찾아(코드 128) 그날 기사가 0편이었다 → 빨리 끝난 실패는 다시 시도
-        if !ok, code != 0, elapsed < Self.quickFailure, attempts < Self.quickRetries + 1,
-           Self.window.contains(JarvisWikiNightShift.minutes() + Int(Self.retryDelay / 60)) {
+        if !ok, code != 0, elapsed < Self.quickFailure, attempts < Self.quickRetries + 1 {   // 12-08: 시각 마감 없음
             Self.updateRecord(day, ["state": "retry", "exitCode": Int(code), "retryAt": now + Self.retryDelay, "finishedAt": now])
             NSLog("EIDIS LETTER daily editor: quick failure (code %d), retrying in 15 min", code)
             return

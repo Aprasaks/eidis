@@ -64,9 +64,8 @@ final class JarvisWikiNightShift: ObservableObject {
         guard !EidisHold.active() else { return }   // 2026-12-07 일시 정지
         let minutes = Self.minutes()
         if EidisNightChain.mayStart(.wikiDraft, minute: minutes) { startDraftIfDue() }
-        if Self.publishWindow.contains(minutes) { await publishApprovedIfDue() }
-        // 아침 승인 알림·저녁 마감 알림은 EidisNightChain의 06:00 알람 하나로 합쳤다 (2026-12-04)
-        checkMissedPublishWindow()
+        // 2026-12-08: 승인 즉시 발행 (승인 순간에 바로 부르고, 맥이 꺼져 있다 받은 승인도 여기서 바로)
+        await publishApprovedIfDue()
     }
 
     // MARK: - 시간 도우미
@@ -94,7 +93,7 @@ final class JarvisWikiNightShift: ObservableObject {
 
     /// 승인 시각으로 정해지는 위키 발행일: 그날 23:59까지 승인하면 다음 날 00:00 (2026-12-04).
     nonisolated static func publishDay(approvedAt: Date) -> String {
-        dayKey(at(approvalDeadline, on: approvedAt))
+        dayKey(approvedAt)   // 2026-12-08: 승인한 그날 바로 (예전: 다음 00:00)
     }
 
     // MARK: - 주제
@@ -271,7 +270,7 @@ final class JarvisWikiNightShift: ObservableObject {
     }
 
     /// 02:00 검증 대상: 오늘 밤 01:00에 Codex가 쓰고 EIDIS 검사를 통과한 초안.
-    func draftReadyForVerification(day: String = JarvisWikiNightShift.dayKey()) -> String? {
+    func draftReadyForVerification(day: String = EidisNightChain.lineDay()) -> String? {
         let night = Self.record(day)
         guard night["draft"] as? String == "drafted", night["verify"] == nil,
               let slug = night["slug"] as? String, JarvisWikiApprovals.validSlug(slug) else { return nil }
@@ -281,7 +280,7 @@ final class JarvisWikiNightShift: ObservableObject {
     // MARK: - 01:00 Codex 집필
 
     private func startDraftIfDue() {
-        let day = Self.dayKey()
+        let day = EidisNightChain.lineDay()   // 2026-12-08: 수집 줄마다 한 번 (00:00 · 12:00)
         guard !drafting, codex == nil, !JarvisAgentTerminalBay.shared.nightShiftRunning else { return }
         let night = Self.record(day)
         // 하루 한 번. 앱 재시작으로 끊긴 실행("interrupted")만 한 번 더 시도한다.
@@ -477,7 +476,7 @@ final class JarvisWikiNightShift: ObservableObject {
 
     /// 앱이 집필 도중 재시작되면 Codex도 같이 끝난다. "running" 기록은 끊긴 것으로 표시한다.
     private func recoverInterruptedDraft() {
-        let day = Self.dayKey()
+        let day = EidisNightChain.lineDay()
         if Self.record(day)["draft"] as? String == "running" {
             Self.updateRecord(day, ["draft": "interrupted"])
         }
@@ -598,7 +597,7 @@ final class JarvisWikiNightShift: ObservableObject {
 
     private var publishing = false
 
-    private func publishApprovedIfDue() async {
+    func publishApprovedIfDue() async {
         guard !publishing else { return }
         let today = Self.dayKey()
         for slug in JarvisWikiApprovals.slugs() {
@@ -614,13 +613,13 @@ final class JarvisWikiNightShift: ObservableObject {
                 JarvisWikiApprovals.writeDecision(slug, ["publishedDay": today])
                 Self.removeTopic(slug: slug)
                 await Self.shelve(slug: slug)
-                JarvisCompletionNotices.shared.announce(agent: "WIKI", text: "위키 글 '\(item.title)'을 00:00에 발행했어요. 인스타는 곧, Threads는 06:00에 올라가요.",
+                JarvisCompletionNotices.shared.announce(agent: "WIKI", text: "위키 글 '\(item.title)'을 dechive.wiki에 발행했어요.",
                                                        pushTitle: "EIDIS · DECHIVE.WIKI", page: "approval")
                 await JarvisWikiPublisher.shared.tick()
             } else {
                 JarvisWikiApprovals.writeDecision(slug, ["publishFailed": true])
                 NSLog("EIDIS wiki 00:00 publish failed: %@", tail)
-                JarvisCompletionNotices.shared.announce(agent: "WIKI", text: "위키 글 '\(item.title)' 00:00 발행이 실패했어요. 인스타·Threads도 올리지 않아요. 폰에서 다시 승인하면 다음 00:00에 시도해요.",
+                JarvisCompletionNotices.shared.announce(agent: "WIKI", text: "위키 글 '\(item.title)' 발행이 실패했어요. 폰에서 다시 승인하면 바로 다시 시도해요.",
                                                        pushTitle: "EIDIS · DECHIVE.WIKI", page: "approval")
             }
             return   // 하루에 한 편

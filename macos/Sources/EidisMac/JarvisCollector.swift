@@ -170,6 +170,8 @@ final class JarvisCollector {
                 }
                 // 2026-12-08: 끝나면 정리된 자료를 작업실에 미리 넘긴다 — 수집실 장면이 끝나면 작업실로 넘어간다
                 EidisStudio.shared.preload()
+                // 2026-12-08: 수집 한 번 = 작업대 한 줄 (AI Update → Knowledge → 레터 → 위키)
+                EidisNightChain.openLine(startedAt: started)
                 // 2026-12-08 수집이 끝나면 같은 작업실에서 AI Update 작업대 → 끝나면 Knowledge 작업대 (승인 직전까지 · 일시 정지 중엔 안 함)
                 //   소식은 빨라야 해서 AI Update가 먼저. 화면은 같은 다섯 칸이고 위 띠 제목만 바뀐다.
                 if !EidisHold.active() {

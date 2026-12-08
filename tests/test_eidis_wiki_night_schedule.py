@@ -63,7 +63,9 @@ class Schedule(unittest.TestCase):
         self.assertIn('item.status == "approved"', NIGHT)
         self.assertIn('state["publishAttemptDay"] as? String != today', NIGHT)
         self.assertIn("JarvisWikiPublisher.shared.tick()", NIGHT)
-        self.assertIn("dayKey(at(approvalDeadline, on: approvedAt))", NIGHT)   # 그날 승인 → 다음 00:00
+        # 2026-12-08 DECHIVE "폰에서 승인하는 건 그 즉시 올려": 승인한 그날 바로
+        self.assertIn("dayKey(approvedAt)", NIGHT)
+        self.assertIn("await JarvisWikiNightShift.shared.publishApprovedIfDue()", read(MAC / "JarvisWikiApprovals.swift"))
 
     def test_reminders_only_when_something_waits(self):
         # 2026-12-04: 08:00·20:00 알림 → 06:00 알람 하나 (밤새 한 일 + 승인 대기)
