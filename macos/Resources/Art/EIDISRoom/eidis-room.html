@@ -552,6 +552,13 @@
   .tray b { position: absolute; left: 10px; top: 7px; font-size: 12.5px; color: #eaf5ff; font-weight: 600; text-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
   .tray span { position: absolute; right: 10px; top: 6px; font-size: 13px; color: #ffcf7a; font-variant-numeric: tabular-nums; }
   .tray small { position: absolute; left: 10px; top: 24px; font-size: 10px; color: rgba(190, 220, 255, .7); }
+  /* 2026-12-09 DECHIVE "칸이 넘으면 스크롤로 나오게 하고 칸을 벗어나지 못하게": 쟁반 안 목록 창 — 카드는 이 안에만, 넘치면 천천히 위아래로 흐른다 */
+  .tray .tl { position: absolute; left: 8px; right: 8px; top: 40px; bottom: 8px; overflow: hidden; }
+  .tray .tl .ph { position: absolute; left: 0; right: 0; height: 24px; }
+  .tray .tl.dn { -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent); mask-image: linear-gradient(180deg, #000 78%, transparent); }
+  .tray .tl.up { -webkit-mask-image: linear-gradient(0deg, #000 78%, transparent); mask-image: linear-gradient(0deg, #000 78%, transparent); }
+  .tray .tl.up.dn { -webkit-mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent); }
+  .tray .tl .fcard { transition: top .35s, border-color .3s, box-shadow .3s, background .3s, opacity .3s; }
   .fcard.derived { background: rgba(70, 40, 110, .6); border-color: rgba(210, 170, 255, .6); }
   #crev ol { list-style: none; padding: 10px 0 0; margin: 10px 0 0; border-top: 1px solid rgba(170, 215, 255, .25); font-size: 14px; }
   #crev ol li { margin: 3px 0; color: rgba(225, 210, 255, .95); }
@@ -2009,16 +2016,60 @@ void main() {
       }
       $("cbeltin").style.transform = `translateX(${belt.off}px)`;
     }
+    if (coll.classList.contains("in")) for (const L of document.querySelectorAll("#ctrays .tl")) listTick(L, dt, now);
     requestAnimationFrame(beltTick);
   })(performance.now());
   addEventListener("resize", () => { if ($("ctrays").childElementCount) beltLayout(); });
-  // 쟁반 줄의 카드를 다시 날릴 땐 화면 좌표로 떼어 낸다 · 내려앉으면 줄에 붙어 같이 흐른다
-  function unland(c) { if (c.parentNode === $("cmini")) { c.style.left = parseFloat(c.style.left) + belt.off + "px"; $("cfront").appendChild(c); } }
+  // 2026-12-09: 쟁반에 내려앉은 카드는 그 쟁반의 목록 창(.tl) 안에 쌓인다 — 쟁반 밖으로 삐져나오지 않고, 넘치면 창 안에서 스크롤
+  const STEP = 26;                                   // 작은 카드 24px + 틈 2px
+  const tl = (lane) => $("tr_" + lane)?.querySelector(".tl");
+  // 카드의 지금 화면(장면) 좌표
+  function stagePos(c) {
+    const L = c.parentNode;
+    if (L?.classList?.contains("tl")) { const t = L.parentNode;
+      return { x: parseFloat(t.style.left) + 8 + belt.off, y: parseFloat(t.style.top) + 40 + parseFloat(c.style.top) - L.scrollTop }; }
+    return { x: parseFloat(c.style.left) + (L === $("cmini") ? belt.off : 0), y: parseFloat(c.style.top) };
+  }
+  // 쟁반에서 다시 날릴 땐 화면 좌표로 떼어 낸다
+  function unland(c) {
+    if (c.parentNode?.classList?.contains("tl") || c.parentNode === $("cmini")) {
+      const p = stagePos(c); Object.assign(c.style, { left: p.x + "px", top: p.y + "px", width: W_MINI + "px" }); $("cfront").appendChild(c);
+    }
+  }
+  function restack(lane) { const L = tl(lane); if (L) (inTray[lane] || []).forEach((id, i) => { const c = $(id); if (c && c.parentNode === L) c.style.top = i * STEP + "px"; }); }
+  function listTo(L, top, smooth = true) { L._y = undefined; L._hold = performance.now() + 3500; L.scrollTo({ top: Math.max(0, top), behavior: smooth ? "smooth" : "auto" }); }
+  // 검수로 들어 올린 카드가 창 밖에 있으면 보이게 굴린다
+  function reveal(c) {
+    const L = c.parentNode; if (!L?.classList?.contains("tl")) return;
+    const top = parseFloat(c.style.top);
+    if (top < L.scrollTop || top + 24 > L.scrollTop + L.clientHeight) listTo(L, top - (L.clientHeight - 24) / 2);
+    else L._hold = performance.now() + 3500;
+  }
+  // 넘치는 칸은 천천히 위아래로 흐른다 (끝에서 2.5초 쉼) · 위·아래에 더 있으면 가장자리를 흐리게
+  function listTick(L, dt, now) {
+    const max = L.scrollHeight - L.clientHeight;
+    L.classList.toggle("up", L.scrollTop > 1); L.classList.toggle("dn", L.scrollTop < max - 1);
+    if (max <= 1 || now < (L._hold || 0)) return;
+    if (L._y === undefined) { L._y = L.scrollTop; L._dir = L._y >= max - 1 ? -1 : 1; }
+    L._y += L._dir * 14 * dt;
+    if (L._y >= max) { L._y = max; L._dir = -1; L._hold = now + 2500; }
+    if (L._y <= 0) { L._y = 0; L._dir = 1; L._hold = now + 2500; }
+    L.scrollTop = L._y;
+  }
   async function flyIn(c, lane, ms = 420) {
+    const prev = LKEYS.find((k) => (inTray[k] || []).includes(c.id));
     unland(c);
-    const s = putIn(c.id, lane);
-    await fly(c, s.x + belt.off + belt.dir * (belt.max && belt.hold <= 0 ? 24 * ms / 1000 : 0), s.y, W_MINI, ms);
-    c.style.left = s.x + "px"; $("cmini").appendChild(c);   // 줄 안 제자리로 (줄 좌표)
+    const k = putIn(c.id, lane), L = tl(lane);
+    if (prev && prev !== lane) restack(prev);
+    if (!L) return;
+    const ph = document.createElement("div"); ph.className = "ph"; ph.style.top = k * STEP + "px"; L.appendChild(ph);   // 자리 먼저 잡고 그 자리까지 굴린다
+    const want = Math.max(0, (k + 1) * STEP - 2 - L.clientHeight);
+    listTo(L, want);
+    const s = slot(lane, k);
+    await fly(c, s.x + belt.off + belt.dir * (belt.max && belt.hold <= 0 ? 24 * ms / 1000 : 0), s.y - want, W_MINI, ms);
+    ph.remove();
+    Object.assign(c.style, { left: "0px", top: k * STEP + "px", width: "100%" }); L.appendChild(c);
+    L.scrollTop = want; L._y = undefined; L._hold = performance.now() + 2500;
   }
   function trays() {
     const L = $("ctrays"); L.innerHTML = ""; $("cmini").innerHTML = "";
@@ -2026,20 +2077,20 @@ void main() {
     LKEYS.forEach((k, i) => {
       const t = document.createElement("div"); t.className = "tray" + (k === "drop" ? " drop" : ""); t.id = "tr_" + k;
       Object.assign(t.style, { left: TRAY(i).x + "px", top: TRAY(i).y + "px" });
-      t.innerHTML = `<b>${LANE[k]}</b><small>${SUB[k]}</small><span>0</span>`;
+      t.innerHTML = `<b>${LANE[k]}</b><small>${SUB[k]}</small><span>0</span><div class="tl"></div>`;
       L.appendChild(t);
       t.animate([{ opacity: 0, transform: "translateY(30px)" }, { opacity: 1, transform: "none" }], { duration: 500, delay: i * 70, easing: "ease-out", fill: "backwards" });
     });
   }
   const inTray = {};   // 칸 → [카드 id]
-  function slot(lane, k) { const i = LKEYS.indexOf(lane), t = TRAY(i); return { x: t.x + 8, y: t.y + 40 + Math.min(k, 3) * 26 + Math.max(0, k - 3) * 3 }; }
+  function slot(lane, k) { const t = TRAY(LKEYS.indexOf(lane)); return { x: t.x + 8, y: t.y + 40 + k * STEP }; }   // 목록 창 맨 위 기준 (스크롤 전)
   const W_MINI = 190;
   // AI Update 카드에서 개념·라디오 카드를 떼어 내 옆 칸으로 날린다
   async function spawn(parent, id, lane, text) {
     const c = document.createElement("div"); c.className = "fcard mini derived"; c.id = id;
     c.innerHTML = `<i></i><p>${text}</p><em></em>`;
-    const px = parseFloat(parent.style.left) + (parent.parentNode === $("cmini") ? belt.off : 0);
-    Object.assign(c.style, { left: px + "px", top: parent.style.top, width: parent.style.width, height: "24px" });
+    const p = stagePos(parent);
+    Object.assign(c.style, { left: p.x + "px", top: p.y + "px", width: W_MINI + "px", height: "24px" });
     $("cfront").appendChild(c);
     await flyIn(c, lane);
   }
@@ -2055,7 +2106,7 @@ void main() {
     for (const k of LKEYS) inTray[k] = (inTray[k] || []).filter((x) => x !== id);
     (inTray[lane] = inTray[lane] || []).push(id);
     for (const k of LKEYS) { const c = $("tr_" + k)?.querySelector("span"); if (c) c.textContent = (inTray[k] || []).length; }
-    return slot(lane, inTray[lane].length - 1);
+    return inTray[lane].length - 1;
   }
   async function phase2(me) {
     if (prevCard) move(prevCard, "center", "left", 1, .28, 320);
@@ -2129,7 +2180,7 @@ void main() {
       const sr = P2.sorted.find((x) => x.id === r.id) || {};
       const it = items.find((x) => x.id === r.id), c = $("fc_" + r.id), ch = P2.checks[r.id] || {}, from = sr.lane;
       if (!it || !c) continue;
-      c.classList.add("lift");
+      c.classList.add("lift"); reveal(c);
       const row = (ok, t) => `<li class="${ok ? "y" : "n"}">${ok ? "✓" : "✕"} ${t}</li>`;
       rev.innerHTML = `<i>${it.name} · ${LANE[from] || from}</i><h4>${it.title}</h4><ul>`
         + row(ch.link >= 200 && ch.link < 400, `링크 열림 ${ch.link || "-"}`) + row(ch.official, "공식 출처 도메인")
@@ -2146,7 +2197,7 @@ void main() {
         const li = rev.querySelector(`ol li[data-k="${k}"]`), d = $("fc_" + r.id + (k === "knowledge" ? "_k" : "_r"));
         const v = r[k];
         if (li) li.className = v ? VERD[v][1] : "reject", li.dataset.v = v ? VERD[v][0] : "빠짐";
-        if (d) { if (v) d.classList.add(VERD[v][1]); else { for (const t of LKEYS) inTray[t] = (inTray[t] || []).filter((x) => x !== d.id); d.remove(); recount(); } }
+        if (d) { if (v) d.classList.add(VERD[v][1]); else { const ln = LKEYS.find((t) => (inTray[t] || []).includes(d.id)); for (const t of LKEYS) inTray[t] = (inTray[t] || []).filter((x) => x !== d.id); d.remove(); recount(); if (ln) restack(ln); } }
       }
       counts[r.verdict] = (counts[r.verdict] || 0) + 1;
       if (r.verdict === "reject") show("grumble");
@@ -2282,18 +2333,20 @@ void main() {
     if (ev.event === "distributed") P2.distributed = ev;
     if (ev.event === "error") P2.error = ev;
   }
-  function demo() {
+  function demo(n = 5) {   // 2026-12-09: demo(26) = 칸이 넘치는 날 시험 (어젯밤 26건처럼)
     const cats = ["일반인 AI 소식", "우리 쪽 영향", "배우기", "일반인 요금", "한국·내 기기"], sources = [];
     for (let i = 0; i < 36; i++) sources.push({ id: "s" + i, name: "수집처 " + (i + 1), category: cats[i % 5], kind: "feed" });
     event({ event: "begin", total: 36, sources, next: "00:00" });
     sources.forEach((s, i) => setTimeout(() => event({ event: "done", id: s.id, status: "ok", count: 10 + i }), 300 + i * 150));
     const its = [["s1", "GPT-6 단백질 설계 능력 공개"], ["s7", "Siri AI 개발자 전면 개방"], ["s3", "갤럭시 AI 지우개의 비밀"], ["s9", "엔지니어링 팀 소개 페이지"], ["s12", "ChatGPT 구독 요금 ₩29,000"]];
+    for (let i = its.length; i < n; i++) its.push(["s" + (i % 36), `시험 소식 ${i + 1}번 — 칸 넘침 확인용 제목`]);
     setTimeout(() => event({ event: "finish", ok: 36, total: 36, candidates: its.map(([s, t]) => ({ source: s, title: t })) }), 6000);
     setTimeout(() => event({ event: "items", items: its.map(([s, t], i) => ({ id: "c" + i, title: t, source: s, name: "수집처 " + s.slice(1), category: "" })), junk: 4 }), 6500);
     const lanes = ["ai_update", "ai_update", "blog", "drop", "impact"];
+    for (let i = lanes.length; i < n; i++) lanes.push(i % 3 ? "ai_update" : "drop");
     setTimeout(() => event({ event: "sorted", results: its.map((_, i) => ({ id: "c" + i, lane: lanes[i], why: "", knowledge: i === 0 ? "단백질 설계 AI란" : null, radio: i < 2 ? "내 폰 비서가 바뀐다" : null })) }), 9000);
     its.forEach((_, i) => setTimeout(() => event({ event: "checked", id: "c" + i, checks: { link: 200, official: i !== 3, dated: i !== 3, fresh: true } }), 9500));
-    setTimeout(() => event({ event: "reviewed", results: its.map((_, i) => ({ id: "c" + i, verdict: ["pass", "pass", "hold", "pass", "reject"][i], lane: i === 4 ? "ai_update" : lanes[i], note: "시험 판정 문장", knowledge: i === 0 ? "pass" : null, radio: i < 2 ? (i ? "hold" : "pass") : null })) }), 12000);
+    setTimeout(() => event({ event: "reviewed", results: its.map((_, i) => ({ id: "c" + i, verdict: ["pass", "pass", "hold", "pass", "reject"][i] || (i % 4 ? "pass" : "hold"), lane: i === 4 ? "ai_update" : lanes[i], note: "시험 판정 문장", knowledge: i === 0 ? "pass" : null, radio: i < 2 ? (i ? "hold" : "pass") : null })) }), 12000);
     setTimeout(() => event({ event: "distributed", lanes: {}, verdicts: {}, file: "" }), 12100);
     setTimeout(() => event({ event: "proposed", empty: ["impact"], results: [{ lane: "impact", title: "Claude Code v2.1.332 — 우리 작업실 도구 업데이트", why: "매일 쓰는 도구라 바뀐 점을 봐야 함", ref_title: "v2.1.332", source: "claude-code-releases", date: "2026-12-06", verdict: "pass", note: "공식 릴리스 노트가 근거" }] }), 26000);
   }
