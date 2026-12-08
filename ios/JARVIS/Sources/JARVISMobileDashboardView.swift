@@ -335,6 +335,7 @@ struct JARVISApprovalInboxView: View {
 
     @ObservedObject var nearby: JARVISMobileNearbyCalendar
     @State private var open: Tab?
+    @State private var openLane: String?
     @State private var reading: Item?
     @State private var publishedSlugs: Set<String>?
 
@@ -438,6 +439,12 @@ struct JARVISApprovalInboxView: View {
                 .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 15))
                 .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.white.opacity(0.1), lineWidth: 0.7))
             }
+            // 2026-12-08 DECHIVE: 라디오 후보·블로그 재료는 승인이 아니라 제목만 본다
+            Text("보기만 · 수집실 칸").font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(JARVISPalette.muted)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4).padding(.top, 6)
+            laneSection("radio", "라디오 후보")
+            laneSection("blog", "블로그 재료")
             if let note = statusNote {
                 Text(note).font(.system(size: 11)).foregroundStyle(JARVISPalette.muted)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
@@ -455,6 +462,56 @@ struct JARVISApprovalInboxView: View {
         .sheet(item: $reading, onDismiss: { nearby.closeLetterPreview() }) { item in
             JARVISApprovalReader(item: item, nearby: nearby) { reading = nil }
         }
+    }
+
+    /// 제목만 보이는 칸: 누를 것도, 승인·보류도 없다
+    private func laneSection(_ key: String, _ name: String) -> some View {
+        let list = nearby.projectSnapshot?.collectLanes?[key] ?? []
+        return VStack(spacing: 0) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.22)) { openLane = openLane == key ? nil : key }
+            } label: {
+                HStack {
+                    Text(name).font(.system(size: 16, weight: .semibold))
+                    Spacer()
+                    if !list.isEmpty {
+                        Text("\(list.count)").font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(JARVISPalette.muted)
+                    }
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 13, weight: .semibold))
+                        .rotationEffect(.degrees(openLane == key ? 180 : 0))
+                        .foregroundStyle(JARVISPalette.muted)
+                }
+                .foregroundStyle(JARVISPalette.white)
+                .padding(.horizontal, 16).padding(.vertical, 15)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if openLane == key {
+                Divider().overlay(Color.white.opacity(0.08))
+                if list.isEmpty {
+                    Text(nearby.projectSnapshot == nil ? "맥에서 받는 중…" : "최근 14일 동안 들어온 게 없어요.")
+                        .font(.system(size: 13)).foregroundStyle(JARVISPalette.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(16)
+                }
+                ForEach(list) { item in
+                    HStack(spacing: 8) {
+                        Text(item.title).font(.system(size: 14)).multilineTextAlignment(.leading)
+                            .foregroundStyle(JARVISPalette.white)
+                        Spacer(minLength: 6)
+                        if item.check == true {
+                            Text("확인 필요").font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(JARVISPalette.muted)
+                        }
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    if item.id != list.last?.id { Divider().overlay(Color.white.opacity(0.06)).padding(.leading, 16) }
+                }
+            }
+        }
+        .background(JARVISPalette.panel.opacity(0.6), in: RoundedRectangle(cornerRadius: 15))
+        .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.white.opacity(0.06), lineWidth: 0.7))
     }
 
     private func emptyText(_ tab: Tab) -> String {
@@ -1087,6 +1144,15 @@ struct JARVISProjectSnapshot: Decodable {
     let latestState: String?
     let reviewRecorded: Bool?
     let reviews: [JARVISReviewArticle]?
+    /// 2026-12-08: 수집실 라디오 후보·블로그 재료 (승인 없이 제목만)
+    let collectLanes: [String: [JARVISLaneItem]]?
+}
+
+struct JARVISLaneItem: Decodable, Identifiable {
+    let title: String
+    let at: String?
+    let check: Bool?
+    var id: String { title }
 }
 
 struct JARVISReviewArticle: Decodable, Identifiable {

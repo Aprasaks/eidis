@@ -107,10 +107,30 @@ final class JarvisMacNearbyCalendar: NSObject, ObservableObject {
         // 2026-12-08: 보류는 맥 한 곳에 기록 (EidisApprovalHolds) → 목록에 '보류' 표시
         snapshot["reviews"] = EidisApprovalHolds.mark(Array(ordered.prefix(6)) + Array(Self.deskReviews().prefix(10))
             + Array(JarvisAIUpdateDaily.phoneReviews().prefix(10)), prefix: "review:")
+        // 2026-12-08 DECHIVE: 수집실 라디오 후보·블로그 재료도 폰에 — 승인 없이 제목만 본다
+        snapshot["collectLanes"] = ["radio": Self.laneTitles("radio"), "blog": Self.laneTitles("blog")]
         return snapshot
     }
 
     /// Knowledge 작업대 묶음 중 Sanity 검토 초안으로 올라갔고 아직 공개 안 된 것 (~/.jarvis-lab/knowledge-desk/packages)
+    /// 수집실 칸(inbox/<lane>.jsonl)의 제목 목록: 반려 빼고, 같은 제목은 한 번, 최근 14일, 최근 것부터 30개
+    nonisolated static func laneTitles(_ lane: String, inbox: URL = JarvisCollector.home.appendingPathComponent("inbox"),
+                                       now: Date = Date()) -> [[String: Any]] {
+        let text = (try? String(contentsOf: inbox.appendingPathComponent(lane + ".jsonl"), encoding: .utf8)) ?? ""
+        let iso = ISO8601DateFormatter()
+        var seen = Set<String>(), out: [[String: Any]] = []
+        for line in text.split(separator: "\n").reversed() {
+            guard let row = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any],
+                  let title = (row["title"] as? String)?.trimmingCharacters(in: .whitespaces), !title.isEmpty,
+                  row["verdict"] as? String != "reject", seen.insert(title).inserted else { continue }
+            let at = (row["at"] as? String) ?? ""
+            if let d = iso.date(from: at), now.timeIntervalSince(d) > 14 * 86_400 { continue }
+            out.append(["title": title, "at": at, "check": row["verdict"] as? String == "hold"])
+            if out.count >= 30 { break }
+        }
+        return out
+    }
+
     nonisolated static func deskReviews(root: URL = EidisKnowledgeDesk.home.appendingPathComponent("packages")) -> [[String: Any]] {
         let fm = FileManager.default
         let folders = ((try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey])) ?? [])
