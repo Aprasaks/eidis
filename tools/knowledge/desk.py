@@ -522,6 +522,8 @@ def main(argv=None) -> int:
         say(event="begin", published=0, skipped=0, items=[{"key": key, "concept": meta.get("concept"), "from": (meta.get("source") or {}).get("title"), "verdict": (meta.get("source") or {}).get("verdict")}])
         say(event="step", key=key, step="check", st="run")
         ok, problems = check(key, folder)
+        if arg("--note"):           # 검사는 통과했지만 눈으로 본 흠 (예: 파형이 글자 위를 지남) → 도식만 다시
+            ok, problems = False, ["본문 도식 · 눈으로 본 흠: " + arg("--note")]
         if not ok and all(p.startswith(BODY_ONLY) for p in problems):
             ok, problems = repair_body(key, folder, problems)
         say(event="step", key=key, step="check", st="done" if ok else "fail")
