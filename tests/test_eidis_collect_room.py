@@ -246,3 +246,22 @@ class TrayBeltAndBubbleTest(unittest.TestCase):
                   "async function flyIn(", '<div id="sbub"></div>', '"오늘 수집 끝!"', "#sbub.on"]:
             self.assertIn(k, html)
         self.assertNotIn("const TRAY = (i) => ({ x: 70 + i * 218", html)
+
+
+class RecorderTest(unittest.TestCase):
+    """2026-12-08 녹화: 왼쪽 아래 REC 버튼, 12:00 정시 수집은 저절로 녹화, '오늘 수집 끝!' 말풍선이 끝나면 멈춤. 이 앱 창·소리만."""
+
+    def test_recorder_wired(self):
+        root = Path(__file__).resolve().parents[1]
+        rec = (root / "macos/Sources/EidisMac/EidisRecorder.swift").read_text(encoding="utf-8")
+        ov = (root / "macos/Sources/EidisMac/JarvisFullscreenOverlay.swift").read_text(encoding="utf-8")
+        room = (root / "macos/Sources/EidisMac/JarvisRoom.swift").read_text(encoding="utf-8")
+        html = (root / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
+        for k in ['SCContentFilter(display: display, including: me', "SCRecordingOutput(", 'hasSuffix(" 12:00")', "maxSeconds", "Movies/EIDIS"]:
+            self.assertIn(k, rec)
+        self.assertIn("EidisRecorder.shouldAutoRecord(reason: reason)", ov)
+        self.assertIn('name: "eidisRec"', room)
+        self.assertIn('if what == "rec" { EidisRecorder.shared.toggle() }', room)
+        for k in ['<div id="recbtn">', 'return "rec";', 'postMessage("collect-done")', "body.recording #recbtn { opacity: 0; }"]:
+            self.assertIn(k, html)
+        self.assertTrue(rec.count("shouldAutoRecord") >= 1 and "12:00" in rec)

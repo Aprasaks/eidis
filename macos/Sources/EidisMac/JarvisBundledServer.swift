@@ -225,7 +225,16 @@ final class JarvisAppLifecycle: NSObject, NSApplicationDelegate {
         for url in urls where url.scheme == "jarvis-mac" && url.host == "collect" {
             let forget = Int(URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first(where: { $0.name == "forget" })?.value ?? "") ?? 0
-            fullscreen.startCollection(reason: "url", forget: min(max(forget, 0), 36))
+            let rec = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "record" })?.value == "1"
+            fullscreen.startCollection(reason: "url", forget: min(max(forget, 0), 36), record: rec)
+        }
+        // 2026-12-08 녹화 시험: jarvis-mac://record?do=start|stop|toggle
+        for url in urls where url.scheme == "jarvis-mac" && url.host == "record" {
+            switch URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "do" })?.value {
+            case "start": EidisRecorder.shared.start(reason: "url")
+            case "stop": EidisRecorder.shared.stop(reason: "url")
+            default: EidisRecorder.shared.toggle()
+            }
         }
         // 위키 야간 작업 시험 실행: jarvis-mac://wiki-dry-run?topic=… (test- 초안 · 승인·발행 불가)
         for url in urls where url.scheme == "jarvis-mac" && url.host == "wiki-dry-run" {

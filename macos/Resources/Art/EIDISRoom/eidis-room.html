@@ -511,6 +511,14 @@
             background: radial-gradient(closest-side, rgba(170, 225, 255, .9), rgba(120, 200, 255, .25) 55%, rgba(120, 200, 255, 0)); }
   /* 2단계: 화면 앞 카드 · 칸별 쟁반 · 검수 창 */
   #cfront, #ctrays, #cmini, #cbelt, #cbeltin { position: absolute; inset: 0; }
+  /* 2026-12-08 DECHIVE 녹화 버튼: 왼쪽 아래. 녹화 중엔 영상에 안 나오게 숨긴다(같은 자리 누르면 멈춤) */
+  #recbtn { position: fixed; left: 22px; bottom: 22px; z-index: 50; display: flex; align-items: center; gap: 8px; padding: 9px 16px 9px 12px;
+            border-radius: 20px; background: rgba(20, 24, 34, .62); border: 1px solid rgba(255, 255, 255, .25); color: #fff;
+            font: 700 14px -apple-system, sans-serif; letter-spacing: 1px; pointer-events: none; transition: opacity .3s;
+            -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  #recbtn i { width: 12px; height: 12px; border-radius: 50%; background: #ff4b4b; box-shadow: 0 0 8px #ff4b4b; }
+  #recbtn.tap { animation: rectap .3s; } @keyframes rectap { 50% { transform: scale(.9); } }
+  body.recording #recbtn { opacity: 0; }
   #cbeltin { will-change: transform; }
   /* 2026-12-08 DECHIVE: 작업실 E 머리 위 말풍선 ("오늘 수집 끝!") */
   #sbub { position: absolute; transform: translate(-50%, -100%) scale(.6); opacity: 0; pointer-events: none; white-space: nowrap; z-index: 6;
@@ -759,6 +767,7 @@
   <div id="csh"></div><div id="cbloom"></div><div id="cbot"></div>
   <div id="crev"></div>
 </div></div></div>
+<div id="recbtn"><i></i>REC</div>
 <div id="studio"><div id="sstage"><div id="sview"></div><div id="slive"><div id="lmis"></div><div id="lprev"></div><div id="lfiles"></div><div id="lflow"></div><div id="lterm"></div></div><div id="shead"><h2>작업실</h2><div id="ssub"></div></div><div id="ssay"></div><div id="scols"></div><div id="sstat"></div><div id="sclock"><b></b><span></span></div><div id="stabs"><b data-v="data" class="on">자료</b><b data-v="live">현황</b></div><div id="sbot"></div><div id="sbub"></div><div id="sdet"></div></div></div>
 <div id="dash" hidden></div>
 <div id="voice" data-s="idle"><div class="said"></div><canvas id="wave" width="1240" height="128"></canvas><div class="who"></div></div>
@@ -1529,8 +1538,15 @@ void main() {
       boardEl.classList.add("closing"); boardEl.classList.remove("open");
     },
     altitude: () => sunAltitude(clock()),
+    rec: (on) => document.body.classList.toggle("recording", !!on),
     // 2026-12-06: 앱이 누른 자리(화면 px)를 물어본다 → 책상 위 모니터면 "monitor" (앱이 새 작업실로 간다). 상세 화면이 떠 있으면 없음.
     hit(x, y) {
+      // 2026-12-08 녹화 버튼 (숨어 있어도 같은 자리를 누르면 멈춘다)
+      const rb = document.getElementById("recbtn").getBoundingClientRect();
+      if (x >= rb.left - 6 && x <= rb.right + 6 && y >= rb.top - 6 && y <= rb.bottom + 6) {
+        const b = document.getElementById("recbtn"); b.classList.remove("tap"); void b.offsetWidth; b.classList.add("tap");
+        return "rec";
+      }
       // 2026-12-08 새 작업실이 떠 있으면 카드를 눌렀는지 본다 (장면이 직접 펼친다)
       if (eidis.studio && eidis.studio.isOpen()) return eidis.studio.hit(x, y);
       if (!dashEl.hidden) return "";
@@ -2305,7 +2321,11 @@ void main() {
   function bubble(t, sec = 4) {
     const b = $("sbub"); if (!b) return;
     clearTimeout(bubT); b.textContent = t; place(); b.className = "on";
-    bubT = setTimeout(() => { b.className = ""; }, sec * 1000);
+    bubT = setTimeout(() => {
+      b.className = "";
+      // 2026-12-08 "수집 끝 하면 바로 녹화 종료": 말풍선이 끝나면 앱에 알린다 (녹화 중일 때만 앱이 멈춘다)
+      if (t === "오늘 수집 끝!") try { window.webkit?.messageHandlers?.eidisRec?.postMessage("collect-done"); } catch (_) {}
+    }, sec * 1000);
   }
   function show(c) {
     clip = c;
