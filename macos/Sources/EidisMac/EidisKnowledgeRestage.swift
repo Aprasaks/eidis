@@ -1,0 +1,92 @@
+import Foundation
+
+/// Knowledge 승인 탭 다시 올리기 고리 (2026-12-09 DECHIVE "다시 올려도 올라간다는 거잖아 · 그럼 루프를 설계하는 게 맞지").
+///
+/// - 원고·그림·검사는 통과했는데 아이폰 승인 탭(Sanity 비공개 검토 초안)에 못 올라간 묶음만 다룬다.
+/// - 고리: 5분마다 desk.py --restage를 부른다. desk.py가 묶음마다 정한 다음 시각(10분·30분·1시간·3시간·6시간 뒤)이
+///   된 것만 한 번 다시 올린다. 다섯 번 다 안 되면 이디스가 말하고 아이폰 승인 탭 '오류'에 남는다.
+/// - 아이폰 '다시 올리기' 버튼 = 같은 일을 그 글 하나만 바로 (--restage --slug).
+/// - 올리기만 한다. 공개(발행)는 언제나 아이폰 승인 버튼으로만.
+@MainActor
+enum EidisKnowledgeRestage {
+    nonisolated static let requestKind = "knowledgeRestage"
+    nonisolated static let interval: TimeInterval = 5 * 60
+    private static var lastTick = Date.distantPast
+    private static var busy = false
+
+    /// 승인 탭에 못 올라간 묶음 (폰 '오류' 칸): slug · 제목 · 오류 한 줄 · 몇 번 해 봤는지 · 다음 자동 시각("" = 자동 끝)
+    nonisolated static func errors(root: URL = EidisKnowledgeDesk.home.appendingPathComponent("packages")) -> [[String: Any]] {
+        let fm = FileManager.default
+        let folders = ((try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []).sorted { $0.lastPathComponent < $1.lastPathComponent }
+        var out: [[String: Any]] = []
+        for folder in folders {
+            guard let meta = json(folder.appendingPathComponent("meta.json")),
+                  (meta["state"] as? String ?? "").hasPrefix("승인 대기"),
+                  meta["phone"] as? String == "승인 탭에 못 올림",
+                  !fm.fileExists(atPath: folder.appendingPathComponent("sanity-stage.json").path) else { continue }
+            let job = json(folder.appendingPathComponent("job.json")) ?? [:]
+            out.append(["slug": job["slug"] as? String ?? folder.lastPathComponent,
+                        "title": job["title"] as? String ?? (meta["concept"] as? String ?? folder.lastPathComponent),
+                        "error": meta["stage_error"] as? String ?? "",
+                        "attempts": meta["stage_attempts"] as? Int ?? 1,
+                        "next": meta["stage_next"] as? String ?? ""])
+        }
+        return out
+    }
+
+    nonisolated private static func json(_ url: URL) -> [String: Any]? {
+        (try? Data(contentsOf: url)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    }
+
+    /// 밤 사슬 30초 tick이 부른다: 5분에 한 번, 못 올라간 게 있고 다른 작업대가 안 돌 때만
+    static func tick(now: Date = Date()) async {
+        guard now.timeIntervalSince(lastTick) >= interval else { return }
+        lastTick = now
+        guard !errors().isEmpty, !EidisKnowledgeDesk.shared.running else { return }
+        _ = await run(slug: nil)
+    }
+
+    /// 다시 올리기 한 번. slug가 있으면 그 글 하나만 바로 (폰 버튼). 결과 {"ok":[slug], "fail":[slug], "wait":n}
+    static func run(slug: String?) async -> [String: Any] {
+        guard !busy else { return ["error": "이미 다시 올리는 중이에요"] }
+        busy = true
+        defer { busy = false }
+        guard let script = EidisKnowledgeDesk.scriptURL else { return ["error": "작업대 스크립트가 없어요"] }
+        let args = ["-u", script.path, "--restage"] + (slug.map { ["--slug", $0] } ?? [])
+        let python = EidisKnowledgeDesk.pythonPath
+        let out: String = await withCheckedContinuation { cont in
+            DispatchQueue.global().async {
+                let p = Process()
+                p.executableURL = URL(fileURLWithPath: python)
+                p.arguments = args
+                var env = ProcessInfo.processInfo.environment
+                env["PYTHONIOENCODING"] = "utf-8"
+                env.removeValue(forKey: "GITHUB_TOKEN")
+                p.environment = env
+                let pipe = Pipe()
+                p.standardOutput = pipe
+                p.standardError = FileHandle.nullDevice
+                do { try p.run() } catch { cont.resume(returning: ""); return }
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                p.waitUntilExit()
+                cont.resume(returning: String(decoding: data, as: UTF8.self))
+            }
+        }
+        let last = out.split(separator: "\n").last.map(String.init) ?? ""
+        let res = (try? JSONSerialization.jsonObject(with: Data(last.utf8))) as? [String: Any] ?? ["error": "결과를 못 읽었어요"]
+        NSLog("EIDIS knowledge restage %@: %@", slug ?? "auto", last)
+        return res
+    }
+
+    /// 아이폰 '다시 올리기' 요청
+    static func handle(_ request: [String: Any], requestID: String) async -> [String: Any] {
+        guard let slug = request["slug"] as? String, !slug.isEmpty, slug.range(of: #"^[a-z0-9-]{1,120}$"#, options: .regularExpression) != nil else {
+            return ["kind": "knowledgeRestageReply", "requestID": requestID, "ok": false, "message": "잘못된 요청"]
+        }
+        let res = await run(slug: slug)
+        let ok = (res["ok"] as? [String] ?? []).contains(slug)
+        let message = ok ? "승인 탭에 올라갔어요" : (res["error"] as? String)
+            ?? (errors().first { $0["slug"] as? String == slug }?["error"] as? String).map { "또 실패 · " + $0 } ?? "다시 올리지 못했어요"
+        return ["kind": "knowledgeRestageReply", "requestID": requestID, "ok": ok, "message": message]
+    }
+}

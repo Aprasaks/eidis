@@ -378,8 +378,56 @@ struct JARVISApprovalInboxView: View {
         }
     }
 
+    @State private var restaging: String?
+    @State private var restageNote: [String: String] = [:]
+
+    /// 2026-12-09 DECHIVE "아이폰 승인탭에서 오류 보게 하고 다시 올리기": 승인 탭에 못 올라간 글 (있을 때만 맨 위에)
+    @ViewBuilder private var errorSection: some View {
+        let list = nearby.projectSnapshot?.stageErrors ?? []
+        if !list.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    Text("오류 · 승인 탭에 못 올라간 글").font(.system(size: 15, weight: .semibold)).foregroundStyle(JARVISPalette.white)
+                    Spacer()
+                    Text("\(list.count)").font(.system(size: 13, weight: .bold)).foregroundStyle(.orange)
+                }
+                .padding(.horizontal, 16).padding(.vertical, 13)
+                ForEach(list) { e in
+                    Divider().overlay(Color.white.opacity(0.06)).padding(.leading, 16)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Knowledge · " + e.title).font(.system(size: 14)).foregroundStyle(JARVISPalette.white)
+                        Text(e.error.isEmpty ? "원인 줄 없음" : e.error).font(.system(size: 11)).foregroundStyle(.orange.opacity(0.9)).lineLimit(3)
+                        HStack {
+                            Text(restageNote[e.slug] ?? e.status).font(.system(size: 11)).foregroundStyle(JARVISPalette.muted)
+                            Spacer()
+                            Button {
+                                restaging = e.slug
+                                restageNote[e.slug] = "다시 올리는 중…"
+                                nearby.restageKnowledge(e.slug) { ok, message in
+                                    restaging = nil
+                                    restageNote[e.slug] = message
+                                    nearby.refreshProjects()
+                                }
+                            } label: {
+                                if restaging == e.slug { ProgressView().controlSize(.small) }
+                                else { Text("다시 올리기").font(.system(size: 12, weight: .semibold)) }
+                            }
+                            .buttonStyle(.bordered).tint(JARVISPalette.gold)
+                            .disabled(restaging != nil)
+                        }
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 11)
+                }
+            }
+            .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 15))
+            .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.orange.opacity(0.45), lineWidth: 0.9))
+        }
+    }
+
     var body: some View {
         VStack(spacing: 10) {
+            errorSection
             ForEach(Tab.allCases) { tab in
                 let list = rows(tab)
                 VStack(spacing: 0) {
@@ -1146,6 +1194,21 @@ struct JARVISProjectSnapshot: Decodable {
     let reviews: [JARVISReviewArticle]?
     /// 2026-12-08: 수집실 라디오 후보·블로그 재료 (승인 없이 제목만)
     let collectLanes: [String: [JARVISLaneItem]]?
+    /// 2026-12-09: 승인 탭에 못 올라간 Knowledge (맥이 자동으로 다시 올리는 중이거나, 자동이 끝나 직접 다시 올릴 것)
+    let stageErrors: [JARVISStageError]?
+}
+
+struct JARVISStageError: Decodable, Identifiable {
+    let slug: String
+    let title: String
+    let error: String
+    let attempts: Int
+    let next: String
+    var id: String { slug }
+    /// "자동으로 다시 올려요 · 09:13 (2번째)" 또는 "자동 다시 올리기 끝 · 5번 실패"
+    var status: String {
+        next.count >= 16 ? "자동으로 다시 올려요 · \(next.dropFirst(11).prefix(5)) (\(attempts + 1)번째)" : "자동 다시 올리기 끝 · \(attempts)번 실패"
+    }
 }
 
 struct JARVISLaneItem: Decodable, Identifiable {

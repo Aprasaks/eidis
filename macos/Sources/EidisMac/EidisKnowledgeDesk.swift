@@ -39,14 +39,16 @@ final class EidisKnowledgeDesk {
         return t.range(of: #"작업(을|를)?(시작|해|돌려|돌리|하자|해줘|부탁)"#, options: .regularExpression) != nil
     }
 
-    private var script: URL? {
+    nonisolated static var scriptURL: URL? {
         if let bundled = Bundle.main.url(forResource: "knowledge_desk", withExtension: "py") { return bundled }
         let dev = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../../tools/knowledge/desk.py").standardizedFileURL
         return FileManager.default.fileExists(atPath: dev.path) ? dev : nil
     }
 
-    private var python: String {
+    private var script: URL? { Self.scriptURL }
+    private var python: String { Self.pythonPath }
+    nonisolated static var pythonPath: String {
         for p in ["/opt/homebrew/bin/python3", "/usr/local/bin/python3"] where FileManager.default.isExecutableFile(atPath: p) { return p }
         return "/usr/bin/python3"
     }

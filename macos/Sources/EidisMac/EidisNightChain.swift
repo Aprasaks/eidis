@@ -116,6 +116,7 @@ final class EidisNightChain {
         if Self.mayStart(.youtube) { await startYouTubeNight() }
         if Self.morningWindow.contains(m) { morningAlarmIfDue() }
         await EidisRepair.shared.tick()          // 오류가 뜨면 이디스가 스스로 고친다 (2026-12-05)
+        await EidisKnowledgeRestage.tick()       // 승인 탭에 못 올라간 Knowledge 다시 올리기 고리 (2026-12-09)
         await probeCodexIfDue(m)
     }
 

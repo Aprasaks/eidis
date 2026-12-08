@@ -109,6 +109,8 @@ final class JarvisMacNearbyCalendar: NSObject, ObservableObject {
             + Array(JarvisAIUpdateDaily.phoneReviews().prefix(10)), prefix: "review:")
         // 2026-12-08 DECHIVE: 수집실 라디오 후보·블로그 재료도 폰에 — 승인 없이 제목만 본다
         snapshot["collectLanes"] = ["radio": Self.laneTitles("radio"), "blog": Self.laneTitles("blog")]
+        // 2026-12-09 DECHIVE "아이폰 승인탭에서 오류 보게 하고 다시 올리기": 승인 탭에 못 올라간 Knowledge
+        snapshot["stageErrors"] = EidisKnowledgeRestage.errors()
         return snapshot
     }
 
@@ -287,6 +289,9 @@ final class JarvisMacNearbyCalendar: NSObject, ObservableObject {
                 } else if kind == EidisPhoneWork.requestKind {
                     // 방의 책: 이디스의 하루 시간표 (지금 상태, 읽기 전용)
                     response = await EidisPhoneWork.snapshot(requestID: id)
+                } else if kind == EidisKnowledgeRestage.requestKind {
+                    // 승인 탭 오류: 못 올라간 Knowledge를 다시 올리기 (비공개 검토 초안까지만)
+                    response = await EidisKnowledgeRestage.handle(request, requestID: id)
                 } else if kind == JarvisWikiApprovals.requestKind {
                     // 승인 탭 Wiki: 이디스가 준비한 위키 초안 → 승인하면 이디스 계정으로 발행
                     response = await JarvisWikiApprovals.shared.handle(request, requestID: id)

@@ -411,7 +411,7 @@ def stage_error(text: str) -> str:
     return (keep[-1] if keep else "원인 줄 없음 (종료 코드만 실패)")[:300]
 
 
-def stage(key: str, folder: Path) -> tuple[bool, str]:
+def stage(key: str, folder: Path, tries: int = 2) -> tuple[bool, str]:
     """승인 대기 묶음을 아이폰 승인 탭에 올린다 (2026-12-08 DECHIVE "승인탭도 바꿔놨어 올려봐").
     Sanity에 비공개 검토 초안(status review · humanVerified false)으로만 — 공개는 아이폰에서 승인할 때.
     2026-12-09 DECHIVE "오류 난 걸 내가 확인할 곳이 없어": 실패하면 한 번 더 해 보고, 전문은 묶음의 stage-error.log에, 한 줄은 돌려준다."""
@@ -420,7 +420,7 @@ def stage(key: str, folder: Path) -> tuple[bool, str]:
         say(event="term", key=key, k="fail", t="승인 탭에 못 올림 · 사이트 등록 도구가 없어요")
         return False, "사이트 등록 도구가 없어요"
     err, log = "", []
-    for attempt in (1, 2):
+    for attempt in range(1, tries + 1):
         say(event="term", key=key, k="cmd", t="$ sanity exec jarvis-knowledge-import.mjs --mode stage  # 비공개 검토 초안" + (" · 다시" if attempt > 1 else ""))
         try:
             out = subprocess.run([str(NODE), str(cli), "exec", str(script), "--with-user-token", "--", "--run-dir", str(folder), "--mode", "stage"],
@@ -436,7 +436,7 @@ def stage(key: str, folder: Path) -> tuple[bool, str]:
         log.append(f"── {attempt}번째 · {now().isoformat(timespec='seconds')} · 종료 코드 {code}\n{text.strip()}\n")
         (folder / "stage-error.log").write_text("\n".join(log), encoding="utf-8")
         say(event="term", key=key, k="fail", t="✗ 승인 탭에 못 올림 · " + err)
-        if attempt == 1:
+        if attempt < tries:
             time.sleep(STAGE_RETRY_WAIT)
     return False, err
 
@@ -553,9 +553,9 @@ def handle(item: dict, pub: list[dict], cats: list[str], dry: bool) -> str:
     if ok:
         staged, why = stage(key, folder)
         meta["phone"] = "승인 탭에 올림" if staged else "승인 탭에 못 올림"
-        if not staged:
-            meta["stage_error"] = why
-            report_error("Knowledge", f"'{ov['title']}'을 아이폰 승인 탭에 못 올렸어요 · {why}", key, folder)
+        if not staged:   # 고리(restage)가 10분·30분·1시간·3시간·6시간 뒤에 다시 올린다
+            meta.update(stage_error=why, stage_attempts=1, stage_next=(now() + dt.timedelta(seconds=RESTAGE_BACKOFF[0])).isoformat(timespec="seconds"))
+            report_error("Knowledge", f"'{ov['title']}' 승인 탭 올리기 실패 · 자동으로 다시 올려요 · {why}", key, folder, speak=False)
     write_meta(folder, meta)
     if ok:
         say(event="step", key=key, step="ready", st="done")
@@ -567,8 +567,8 @@ def handle(item: dict, pub: list[dict], cats: list[str], dry: bool) -> str:
 ERRORS = HOME / ".jarvis-lab" / "errors.jsonl"   # 2026-12-09: 자동 작업 오류를 한곳에 (DECHIVE가 확인할 곳)
 
 
-def report_error(area: str, text: str, key: str, folder: Path | None = None) -> None:
-    """오류를 오류함(errors.jsonl)에 적고, 이디스가 먼저 말하도록 알림(notices)에도 올린다."""
+def report_error(area: str, text: str, key: str, folder: Path | None = None, speak: bool = True) -> None:
+    """오류를 오류함(errors.jsonl)에 적고, speak면 이디스가 먼저 말하도록 알림(notices)에도 올린다."""
     row = {"at": now().isoformat(timespec="seconds"), "area": area, "text": text, "key": key, "dir": str(folder) if folder else ""}
     try:
         ERRORS.parent.mkdir(parents=True, exist_ok=True)
@@ -576,12 +576,86 @@ def report_error(area: str, text: str, key: str, folder: Path | None = None) -> 
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
     except OSError:
         pass
+    if speak:
+        notice(text, "error-" + key + "-" + row["at"])
+
+
+def notice(text: str, key: str) -> None:
+    """이디스 알림 (jarvis/notices.py — 개발 폴더에선 저장소 뿌리, 앱 안에선 Resources/jarvis)."""
     try:
-        sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+        here = Path(__file__).resolve()
+        for root in (here.parent, here.parents[2] if len(here.parents) > 2 else here.parent):
+            if (root / "jarvis" / "notices.py").exists() and str(root) not in sys.path:
+                sys.path.insert(0, str(root))
         from jarvis import notices
-        notices.post("error", text, "error-" + key + "-" + row["at"])
+        notices.post("knowledge", text, key)
     except Exception:
         pass
+
+
+# ── 승인 탭 다시 올리기 고리 (2026-12-09 DECHIVE "다시 올려도 올라간다는 거잖아 · 그럼 루프를 설계하는 게 맞지") ──
+# 올리기만 실패한 묶음(원고·그림·검사는 통과)을 정해진 간격으로 다시 올린다. 맥이 5분마다 --restage로 부른다.
+# 다섯 번 다 안 되면 그때 이디스가 말하고, 아이폰 승인 탭 '오류'에서 직접 다시 올린다(--restage --slug).
+RESTAGE_BACKOFF = [10 * 60, 30 * 60, 60 * 60, 3 * 3600, 6 * 3600]
+
+
+def unstaged(root: Path | None = None) -> list[tuple[Path, dict]]:
+    """승인 대기인데 승인 탭에 못 올라간 묶음 (영수증 sanity-stage.json 없음)."""
+    out = []
+    for folder in sorted((root or DESK / "packages").glob("*")):
+        try:
+            meta = json.loads((folder / "meta.json").read_text())
+        except (OSError, ValueError):
+            continue
+        if str(meta.get("state", "")).startswith("승인 대기") and meta.get("phone") == "승인 탭에 못 올림" \
+                and not (folder / "sanity-stage.json").exists():
+            out.append((folder, meta))
+    return out
+
+
+def job_of(folder: Path) -> dict:
+    try:
+        return json.loads((folder / "job.json").read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def slug_of(folder: Path) -> str:
+    return job_of(folder).get("slug") or folder.name
+
+
+def restage(force: str | None = None, root: Path | None = None) -> dict:
+    """때가 된 것(또는 force로 고른 slug)만 한 번씩 다시 올린다. 결과 {"ok": [...], "fail": [...], "wait": n}."""
+    res = {"ok": [], "fail": [], "wait": 0}
+    t = now()
+    for folder, meta in unstaged(root):
+        slug, key = slug_of(folder), meta.get("key", folder.name)
+        n = int(meta.get("stage_attempts") or 1)
+        due = meta.get("stage_next") and dt.datetime.fromisoformat(meta["stage_next"]) <= t
+        if force and force != slug:
+            continue
+        if not force and not due:
+            res["wait"] += 1
+            continue
+        ok, why = stage(key, folder, tries=1)
+        title = job_of(folder).get("title") or meta.get("concept") or slug
+        if ok:
+            meta.update(phone="승인 탭에 올림", stage_error="", stage_next="", stage_attempts=n + 1)
+            write_meta(folder, meta)
+            notice(f"'{title}'을 다시 올려서 아이폰 승인 탭에 올라갔어요.", "restage-ok-" + slug)
+            res["ok"].append(slug)
+            continue
+        n += 1
+        left = n - 1 < len(RESTAGE_BACKOFF)
+        meta.update(stage_error=why, stage_attempts=n,
+                    stage_next=(t + dt.timedelta(seconds=RESTAGE_BACKOFF[n - 1])).isoformat(timespec="seconds") if left and not force else "")
+        write_meta(folder, meta)
+        res["fail"].append(slug)
+        if not left or force:
+            report_error("Knowledge", f"'{title}'을 승인 탭에 {n}번 올려도 안 됐어요 · {why} · 아이폰 승인 탭 오류에서 다시 올릴 수 있어요", key, folder)
+        else:
+            report_error("Knowledge", f"'{title}' 다시 올리기 {n}번째도 실패 · 다음 {meta['stage_next'][11:16]} · {why}", key, folder, speak=False)
+    return res
 
 
 def main(argv=None) -> int:
@@ -590,6 +664,9 @@ def main(argv=None) -> int:
     def arg(name, default=None):
         return argv[argv.index(name) + 1] if name in argv else default
     started = time.time()
+    if "--restage" in argv:     # 승인 탭 다시 올리기 고리 (맥이 5분마다 · 폰 '다시 올리기'는 --slug)
+        print(json.dumps(restage(arg("--slug")), ensure_ascii=False), flush=True)
+        return 0
     if "--repair" in argv:      # 실패한 묶음의 도식만 다시 (python3 desk.py --repair <폴더>)
         folder = Path(arg("--repair")).expanduser()
         meta = json.loads((folder / "meta.json").read_text())
