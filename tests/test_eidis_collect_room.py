@@ -197,3 +197,21 @@ class ScheduleAndStudioTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StudioLiveScreenTest(unittest.TestCase):
+    """2026-12-08 작업실 현황: 어두운 패널 다섯 칸에 진짜 기록만 (수집기 줄 · claude -p 동작 줄)."""
+
+    def test_live_screen_wired(self):
+        root = Path(__file__).resolve().parents[1]
+        swift = (root / "macos/Sources/EidisMac/EidisStudioLive.swift").read_text(encoding="utf-8")
+        html = (root / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
+        studio = (root / "macos/Sources/EidisMac/EidisStudio.swift").read_text(encoding="utf-8")
+        collector = (root / "macos/Sources/EidisMac/JarvisCollector.swift").read_text(encoding="utf-8")
+        self.assertTrue((root / "macos/Resources/Art/EIDISRoom/studio_live.jpg").exists())
+        for k in ["collectorLive", "workLive", "EidisWorkroom.livePayload", "lastEvents()"]:
+            self.assertIn(k, swift)
+        for k in ['id="slive"', "eidis.studio.live", "__studioTabs", 'data-v="live"']:
+            self.assertIn(k, html)
+        self.assertIn("eidis.studio.live(", studio)
+        self.assertIn("last-events.jsonl", collector)

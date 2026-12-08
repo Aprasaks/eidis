@@ -15,6 +15,16 @@ final class JarvisCollector {
     static let shared = JarvisCollector()
     private(set) var running = false
     private var process: Process?
+    /// 2026-12-08 작업실 현황: 지금(또는 마지막) 수집의 진짜 줄들 · 시작한 때. 끝나면 last-events.jsonl에 남긴다.
+    private(set) var events: [String] = []
+    private(set) var startedAt: Date?
+    nonisolated static var eventsFile: URL { home.appendingPathComponent("last-events.jsonl") }
+    /// 앱을 다시 켠 뒤에도 마지막 수집을 보여 줄 수 있게 파일에서 읽는다
+    func lastEvents() -> [String] {
+        if !events.isEmpty { return events }
+        let text = (try? String(contentsOf: Self.eventsFile, encoding: .utf8)) ?? ""
+        return text.split(separator: "\n").map(String.init).filter { $0.hasPrefix("{") }
+    }
     private var ticker: Task<Void, Never>?
     /// 정해진 시각이 되면 부른다 (앱이 방을 띄우고 start를 부른다)
     var onDue: ((String) -> Void)?
@@ -115,6 +125,8 @@ final class JarvisCollector {
             return false
         }
         running = true
+        events = []
+        startedAt = Date()
         EidisStudio.shared.isOpen = false   // 작업실에 있었으면 장면이 닫고 수집실로 간다
         NSLog("EIDIS collector: start (%@)", reason)
         let p = Process()
@@ -174,6 +186,7 @@ final class JarvisCollector {
     }
 
     private static func send(_ line: String) {
+        shared.events.append(line)
         JarvisRoomScene.Bridge.run("eidis.collect && eidis.collect.event(\(line))")
     }
 
@@ -184,6 +197,7 @@ final class JarvisCollector {
             "seconds": (seconds * 10).rounded() / 10, "finish": finish,
         ]
         try? FileManager.default.createDirectory(at: Self.home, withIntermediateDirectories: true)
+        try? (events.joined(separator: "\n") + "\n").write(to: Self.eventsFile, atomically: true, encoding: .utf8)
         if let data = try? JSONSerialization.data(withJSONObject: summary, options: [.prettyPrinted]) {
             try? data.write(to: Self.home.appendingPathComponent("last-run.json"))
         }

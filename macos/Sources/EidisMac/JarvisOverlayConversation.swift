@@ -1193,6 +1193,7 @@ final class JarvisOverlayConversation: ObservableObject {
         case "back": _ = closeProjectDetail()
         case _ where Self.testPhrases[name] != nil:                // 정해진 문장을 실제 질문 경로로 (아무 글이나 받지 않는다)
             runTestPhrase(name, Self.testPhrases[name]!)
+        case "live": EidisStudio.shared.openLive(reason: "test")        // 작업실 현황 화면 시험
         case "workroom": EidisStudio.shared.open(reason: "test")      // 2026-12-08 새 작업실 시험 (모니터를 누른 것과 같다)
         case "dash": _ = openProjectDashboard()                    // 투명 상세 대시보드 시험
         case "dashClose": _ = closeProjectDashboard()

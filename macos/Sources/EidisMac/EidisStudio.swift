@@ -8,7 +8,31 @@ import Foundation
 @MainActor
 final class EidisStudio {
     static let shared = EidisStudio()
-    var isOpen = false   // 방 장면이 작업실을 띄우고 있다고 앱이 아는 것 (휠을 넘길지 정할 때만 쓴다)
+    var isOpen = false { didSet { isOpen ? startLive() : stopLive() } }   // 방 장면이 작업실을 띄우고 있다고 앱이 아는 것
+    private var liveTimer: Timer?
+    private var lastLive = ""
+
+    /// 2026-12-08 현황 화면: 작업실이 떠 있는 동안 2초마다 진짜 기록을 넘긴다 (같으면 안 보낸다)
+    private func startLive() {
+        guard liveTimer == nil else { return }
+        lastLive = ""
+        pushLive()
+        liveTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
+            Task { @MainActor in EidisStudio.shared.pushLive() }
+        }
+    }
+    private func stopLive() { liveTimer?.invalidate(); liveTimer = nil }
+    func pushLive() {
+        let js = Self.json(livePayload())
+        guard js != lastLive else { return }
+        lastLive = js
+        JarvisRoomScene.Bridge.run("eidis.studio && eidis.studio.live && eidis.studio.live(\(js))")
+    }
+    /// 현황 화면으로 바로 (시험 · jarvis-mac://board?name=live)
+    func openLive(reason: String) {
+        open(reason: reason)
+        JarvisRoomScene.Bridge.run("eidis.studio && eidis.studio.view && eidis.studio.view(\"live\")")
+    }
 
     enum Intent: Equatable { case show, hide }
 
