@@ -108,7 +108,7 @@ class Desk(unittest.TestCase):
         for bad in ["publish-approved", "letter-drafts.mjs", "approved-editorial-articles", "letter-issues", "humanVerified"]:
             self.assertNotIn(bad, src)
         self.assertIn('"status": "pending"', src)
-        self.assertIn("MAX_PER_RUN = 8", src)
+        self.assertIn("MAX_PER_RUN = 10", src)
 
 
 class Wiring(unittest.TestCase):

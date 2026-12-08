@@ -5,7 +5,7 @@ import Foundation
 ///  - 소식 하나 = 확인 한 번 = 사실 카드(facts.json) 하나 → 글 두 벌: dechive.dev(update.md) · 레터(letter/<slug>.ko.md)
 ///  - 승인 직전에서 멈춘다: dechive는 Sanity 비공개 초안(아이폰 AI Update 탭), 레터는 레터 저장소 초안 pending(아이폰 Letter 탭).
 ///  - 작업실은 하나: 수집 → AI Update → Knowledge 순서로 같은 다섯 칸 화면이 일만 바꿔 보여 준다 (위 띠 제목이 바뀜).
-///  - 하루 한도 없음, 한 번에 최대 8건. 실행: 수집 뒤 스스로(일시 정지 중엔 안 함) · 말 "AI 업데이트 작업 시작" · jarvis-mac://board?name=aiUpdateDesk
+///  - 하루 한도 없음, 한 번에 최대 10건 (Knowledge와 같음). 실행: 수집 뒤 스스로(일시 정지 중엔 안 함) · 말 "AI 업데이트 작업 시작" · jarvis-mac://board?name=aiUpdateDesk
 @MainActor
 final class EidisAIUpdateDesk {
     static let shared = EidisAIUpdateDesk()

@@ -50,7 +50,7 @@ LETTER = Path(os.environ.get("EIDIS_LETTER_WORK", HOME / ".jarvis-lab/letter/DEC
 SITE = HOME / "Documents/ChatGPT/Dechive Site"
 NODE = HOME / ".nvm/versions/node/v24.7.0/bin/node"
 SANITY = "https://5e2ms6sb.apicdn.sanity.io/v2026-09-16/data/query/production"
-MAX_PER_RUN = 8           # 하루 한도는 없다. 수집 사고로 몰려도 한 번에 이만큼만 (나머지는 다음 번)
+MAX_PER_RUN = 10          # 하루 한도는 없다 (12-08 DECHIVE "갯수 제한 없게"). Knowledge처럼 수집 사고로 몰려도 한 번에 10건만 (나머지는 다음 번)
 WRITE_TIMEOUT = 50 * 60
 LETTER_CATEGORIES = ["AI UPDATE", "MCP & AGENT", "GITHUB OPEN SOURCE", "CREATIVE AI", "AI EDUCATION", "DEV TOOLS", "PRICING & POLICY"]
 KST = dt.timezone(dt.timedelta(hours=9))
