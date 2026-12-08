@@ -13,7 +13,7 @@ class MissedPostNotice(unittest.TestCase):
         self.assertIn("startMinute: EidisNightChain.instagramWindow.lowerBound", src)   # 2026-12-04: 인스타 00:00
         self.assertIn("startMinute: EidisNightChain.threadsWindow.lowerBound", src)     # Threads 06:00
         runner = (MAC / "JarvisCarouselRunner.swift").read_text(encoding="utf-8")
-        self.assertIn("JarvisMissedPostNotice.shared.start()", runner)
+        self.assertNotIn("JarvisMissedPostNotice.shared.start()", runner)   # 2026-12-08 SNS 자동화 삭제
 
 
 if __name__ == "__main__":

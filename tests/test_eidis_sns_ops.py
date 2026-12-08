@@ -99,7 +99,7 @@ class Wiring(unittest.TestCase):
         app = (ROOT / "app.py").read_text(encoding="utf-8")
         self.assertIn('"/api/sns-ops"', server)
         self.assertIn('"/api/sns-ops/run"', server)
-        self.assertIn("server.sns_ops.start_loop()", app)
+        self.assertNotIn("server.sns_ops.start_loop()", app)   # 2026-12-08 SNS 자동화 삭제 (DECHIVE가 직접)
 
 
 if __name__ == "__main__":

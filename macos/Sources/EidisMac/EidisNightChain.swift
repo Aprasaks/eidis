@@ -5,7 +5,7 @@ import Foundation
 ///
 /// 맥은 00:00~09:00엔 켜져 있고, 09:00 뒤엔 꺼져 있을 수 있다. 그래서 자동화는 전부 이 안에서 끝낸다.
 ///
-/// - 00:00 발행: 전날 폰으로 승인한 위키(JarvisWikiNightShift) → 인스타(JarvisInstagramPublisher, 위키 발행 뒤에만)
+/// - 00:00 발행: 전날 폰으로 승인한 위키(JarvisWikiNightShift). (12-08부터 인스타·Threads·SNS 자동화 없음 — DECHIVE가 직접)
 /// - 00:10~ 만들기 사슬. 고정 시각이 아니라 "앞 작업이 끝나면 다음". 한 번에 하나만 돈다.
 ///   ① Knowledge 3편(Codex) → ② 위키 초안(Codex) → ③ 위키 검증·그림·다음 주제(Claude · 2026-12-03부터 SNS 없음) → ④ 레터(Claude)
 ///   → ⑤ SNS(Claude · 발행된 위키 글로 캐러셀·Threads, 검토 대기까지) → 유튜브 수집·판정·제안(3일마다)·라디오 추천(서버, /api/youtube/night/run) → ⑥ 지식 트리 새 주제(Claude Code)
@@ -21,6 +21,9 @@ final class EidisNightChain {
     // MARK: 시간표 (KST, 하루 중 분)
     nonisolated static let publishWindow = 0..<30            // 00:00 위키 발행 (+ 인스타는 위키가 발행된 뒤)
     nonisolated static let instagramWindow = 0..<60          // 00:00~01:00 인스타 (위키 발행 뒤에만)
+    /// 2026-12-08 DECHIVE "SNS는 전부 삭제해, 내가 따로 관리할게": 사슬 ⑤ SNS는 늘 "끝" · 인스타·Threads 자동 게시 없음
+    nonisolated static let snsRetired = true
+
     nonisolated static let chainWindow = 10..<(9 * 60)       // 00:10~09:00 만들기 사슬 (12-08: 단계 마감 없음 · 맥이 켜져 있는 09:00까지)
     nonisolated static let threadsWindow = (6 * 60)..<(8 * 60)       // 06:00 Threads (미국 동부 저녁)
     nonisolated static let morningWindow = (6 * 60)..<(9 * 60)       // 06:00 폰 알람 하나
@@ -157,6 +160,7 @@ final class EidisNightChain {
         case .letter:
             return JarvisLetterDaily.record(day)["state"] != nil && !running(.letter)
         case .sns:
+            if snsRetired { return true }
             return JarvisCarouselRunner.shared.snsDone(now)
         case .youtube:
             let y = youtubeNight()

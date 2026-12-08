@@ -30,7 +30,9 @@ class InstagramPublisherContract(unittest.TestCase):
         self.assertNotIn("NSLog(token", SRC)
 
     def test_scheduler_wired_and_posted_marked(self):
-        self.assertIn("JarvisInstagramPublisher.shared.startSchedule()", RUNNER)
+        self.assertNotIn("JarvisInstagramPublisher.shared.startSchedule()", RUNNER)   # 2026-12-08 SNS 자동화 삭제
+        self.assertNotIn("JarvisThreadsPublisher.shared.startSchedule()", RUNNER)
+        self.assertNotIn("await self?.runSNSIfDue()", RUNNER)
         self.assertIn('saved.status = "posted"', RUNNER)
 
 

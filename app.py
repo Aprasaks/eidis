@@ -5,8 +5,7 @@ import os
 
 if __name__ == "__main__":
     server = make_server()
-    # 2026-12-05: @eidis.ai 스레드·인스타 운영 시간표 (jarvis/sns_ops.py). 테스트에서 만든 서버는 돌리지 않는다.
-    server.sns_ops.start_loop()
+    # 2026-12-08 DECHIVE "SNS는 전부 삭제해, 내가 따로 관리할게": @eidis.ai 스레드·인스타 운영 시간표(sns_ops)는 돌리지 않는다.
     # 2026-12-06: 만든 것은 구글 드라이브에, 맥에는 코드·기록만 (jarvis/archive.py)
     server.archive.start_loop()
     url = "http://127.0.0.1:8765"

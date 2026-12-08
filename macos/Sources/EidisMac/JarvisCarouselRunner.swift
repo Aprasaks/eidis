@@ -89,7 +89,7 @@ final class JarvisCarouselRunner: ObservableObject {
                 await self?.recoverInterruptedRuns()
                 if !EidisHold.active() {   // 2026-12-07 일시 정지
                     await self?.runIfDue()
-                    await self?.runSNSIfDue()
+                    // 2026-12-08 DECHIVE "SNS는 전부 삭제해, 내가 따로 관리할게": 밤 SNS 캐러셀·Threads 만들기 없음
                 }
                 do { try await Task.sleep(for: .seconds(60)) } catch { return }
             }
@@ -102,14 +102,8 @@ final class JarvisCarouselRunner: ObservableObject {
         // dechive.dev 지식 트리: 밤 사슬 ⑥ 하루 한 번 새 주제 후보 찾기 (후보만, "추가해"라고 해야 트리에 들어간다)
         JarvisTopicScout.shared.start()
         JarvisAIUpdateDaily.shared.start()   // 2026-12-04 레터 레이더 → dechive.dev AI Update 초안 (낮 하루 한 번)
-        // 승인된 캐러셀만 00:00~01:00 KST(위키 발행 뒤)에 Instagram API로 게시 (JarvisInstagramPublisher).
-        JarvisInstagramPublisher.shared.startSchedule()
-        // 채널 성장 기록 (1시간마다 실제 값, 하루 한 줄 · JarvisGrowthLog)
-        JarvisGrowthLog.shared.start()
-        // 승인된 Threads 글은 06:00~08:00 KST에 게시 (JarvisThreadsPublisher)
-        JarvisThreadsPublisher.shared.startSchedule()
-        // 맥이 잠든 사이 게시 시간을 놓쳤으면 깨어날 때 폰으로 알린다 (몰래 늦게 올리지는 않는다)
-        JarvisMissedPostNotice.shared.start()
+        // 2026-12-08 DECHIVE "SNS는 전부 삭제해, 내가 따로 관리할게": 인스타 00:00 게시 · Threads 06:00 게시 ·
+        // SNS 성장 기록 · 놓친 게시 알림을 더 이상 돌리지 않는다 (EidisNightChain.snsRetired)
         // 폰 대화에서 밤에 기억 후보 뽑기 (승인한 것만 기억 · P7 M3)
         JarvisPhoneLearning.shared.start()
         // 먼저 말 걸기: 일정 10분 전, 1시간 안에 비 (P4)
