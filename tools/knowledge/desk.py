@@ -398,21 +398,47 @@ SITE = HOME / "Documents/ChatGPT/Dechive Site"
 NODE = HOME / ".nvm/versions/node/v24.7.0/bin/node"
 
 
-def stage(key: str, folder: Path) -> bool:
+STAGE_RETRY_WAIT = 60   # 2026-12-09: 새벽 7편이 한꺼번에 못 올라갔다가 아침에 그대로 다시 올리니 다 됐다 → 한 번은 기다렸다 다시
+
+
+def stage_error(text: str) -> str:
+    """노드 오류에서 사람이 읽을 한 줄만 (스택 줄 'at …'·'Node.js v…'는 뺀다)."""
+    lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
+    for l in lines:
+        if l.startswith("Error:") and "Script exited" not in l:
+            return l[:300]
+    keep = [l for l in lines if not l.startswith("at ") and not l.startswith("Node.js") and "Script exited" not in l and l not in ("^", "throw new Error(message);")]
+    return (keep[-1] if keep else "원인 줄 없음 (종료 코드만 실패)")[:300]
+
+
+def stage(key: str, folder: Path) -> tuple[bool, str]:
     """승인 대기 묶음을 아이폰 승인 탭에 올린다 (2026-12-08 DECHIVE "승인탭도 바꿔놨어 올려봐").
-    Sanity에 비공개 검토 초안(status review · humanVerified false)으로만 — 공개는 아이폰에서 승인할 때."""
+    Sanity에 비공개 검토 초안(status review · humanVerified false)으로만 — 공개는 아이폰에서 승인할 때.
+    2026-12-09 DECHIVE "오류 난 걸 내가 확인할 곳이 없어": 실패하면 한 번 더 해 보고, 전문은 묶음의 stage-error.log에, 한 줄은 돌려준다."""
     cli, script = SITE / "node_modules/.bin/sanity", SITE / "scripts/jarvis-knowledge-import.mjs"
     if not (os.access(NODE, os.X_OK) and cli.exists() and script.exists()):
         say(event="term", key=key, k="fail", t="승인 탭에 못 올림 · 사이트 등록 도구가 없어요")
-        return False
-    say(event="term", key=key, k="cmd", t="$ sanity exec jarvis-knowledge-import.mjs --mode stage  # 비공개 검토 초안")
-    out = subprocess.run([str(NODE), str(cli), "exec", str(script), "--with-user-token", "--", "--run-dir", str(folder), "--mode", "stage"],
-                         capture_output=True, text=True, cwd=str(SITE), timeout=600)
-    ok = out.returncode == 0 and (folder / "sanity-stage.json").exists()
-    say(event="term", key=key, k="ok" if ok else "fail", t="✓ 아이폰 승인 탭에 올림" if ok else "✗ 승인 탭에 못 올림 · " + (out.stderr or out.stdout)[-160:])
-    if ok:
-        say(event="file", key=key, name="sanity-stage.json")
-    return ok
+        return False, "사이트 등록 도구가 없어요"
+    err, log = "", []
+    for attempt in (1, 2):
+        say(event="term", key=key, k="cmd", t="$ sanity exec jarvis-knowledge-import.mjs --mode stage  # 비공개 검토 초안" + (" · 다시" if attempt > 1 else ""))
+        try:
+            out = subprocess.run([str(NODE), str(cli), "exec", str(script), "--with-user-token", "--", "--run-dir", str(folder), "--mode", "stage"],
+                                 capture_output=True, text=True, cwd=str(SITE), timeout=600)
+            code, text = out.returncode, (out.stdout or "") + "\n" + (out.stderr or "")
+        except subprocess.TimeoutExpired:
+            code, text = -1, "Error: 10분 안에 끝나지 않았어요"
+        if code == 0 and (folder / "sanity-stage.json").exists():
+            say(event="term", key=key, k="ok", t="✓ 아이폰 승인 탭에 올림")
+            say(event="file", key=key, name="sanity-stage.json")
+            return True, ""
+        err = stage_error(text)
+        log.append(f"── {attempt}번째 · {now().isoformat(timespec='seconds')} · 종료 코드 {code}\n{text.strip()}\n")
+        (folder / "stage-error.log").write_text("\n".join(log), encoding="utf-8")
+        say(event="term", key=key, k="fail", t="✗ 승인 탭에 못 올림 · " + err)
+        if attempt == 1:
+            time.sleep(STAGE_RETRY_WAIT)
+    return False, err
 
 
 def digest(f: Path) -> str:
@@ -523,14 +549,39 @@ def handle(item: dict, pub: list[dict], cats: list[str], dry: bool) -> str:
         ok, problems = repair_body(key, folder, problems)
     say(event="step", key=key, step="check", st="done" if ok else "fail")
     meta.update(state="승인 대기" + (" · 확인됨" if item.get("verdict") == "hold" else "") if ok else "실패", problems=problems)
-    if ok and stage(key, folder):
-        meta["phone"] = "승인 탭에 올림"
+    staged = False
+    if ok:
+        staged, why = stage(key, folder)
+        meta["phone"] = "승인 탭에 올림" if staged else "승인 탭에 못 올림"
+        if not staged:
+            meta["stage_error"] = why
+            report_error("Knowledge", f"'{ov['title']}'을 아이폰 승인 탭에 못 올렸어요 · {why}", key, folder)
     write_meta(folder, meta)
     if ok:
         say(event="step", key=key, step="ready", st="done")
     say(event="package", key=key, state=meta["state"], dir=str(folder))
     remember(key, state=meta["state"], package=str(folder))
-    return "made" if ok else "failed"
+    return ("made" if staged else "unstaged") if ok else "failed"
+
+
+ERRORS = HOME / ".jarvis-lab" / "errors.jsonl"   # 2026-12-09: 자동 작업 오류를 한곳에 (DECHIVE가 확인할 곳)
+
+
+def report_error(area: str, text: str, key: str, folder: Path | None = None) -> None:
+    """오류를 오류함(errors.jsonl)에 적고, 이디스가 먼저 말하도록 알림(notices)에도 올린다."""
+    row = {"at": now().isoformat(timespec="seconds"), "area": area, "text": text, "key": key, "dir": str(folder) if folder else ""}
+    try:
+        ERRORS.parent.mkdir(parents=True, exist_ok=True)
+        with ERRORS.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+        from jarvis import notices
+        notices.post("error", text, "error-" + key + "-" + row["at"])
+    except Exception:
+        pass
 
 
 def main(argv=None) -> int:
@@ -569,7 +620,7 @@ def main(argv=None) -> int:
         return 1
     say(event="begin", published=len(pub), skipped=skipped,
         items=[{"key": i["key"], "concept": i.get("knowledge"), "from": i.get("title"), "verdict": i.get("verdict")} for i in todo])
-    count = {"made": 0, "overlap": 0, "unconfirmed": 0, "failed": 0, "dry": 0}
+    count = {"made": 0, "unstaged": 0, "overlap": 0, "unconfirmed": 0, "failed": 0, "dry": 0}
     for item in todo:
         try:
             count[handle(item, pub, categories(pub), "--dry" in argv)] += 1
@@ -577,7 +628,7 @@ def main(argv=None) -> int:
             count["failed"] += 1
             say(event="term", key=item["key"], k="fail", t="[FAIL] " + str(e)[:160])
             say(event="step", key=item["key"], step="overlap", st="fail")
-    say(event="finish", made=count["made"], overlap=count["overlap"], unconfirmed=count["unconfirmed"],
+    say(event="finish", made=count["made"], unstaged=count["unstaged"], overlap=count["overlap"], unconfirmed=count["unconfirmed"],
         failed=count["failed"], seconds=round(time.time() - started, 1))
     return 0
 

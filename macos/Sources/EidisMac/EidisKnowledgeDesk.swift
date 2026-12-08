@@ -162,7 +162,7 @@ final class EidisKnowledgeDesk {
         }
         if finish != nil, !running {
             let f = finish!
-            term.append(["k": "ok", "t": "[끝] 승인 대기 \((f["made"] as? Int) ?? 0) · 확인 못 함 \((f["unconfirmed"] as? Int) ?? 0) · 겹침 \((f["overlap"] as? Int) ?? 0) · 실패 \((f["failed"] as? Int) ?? 0)"])
+            term.append(["k": "ok", "t": "[끝] 승인 대기 \((f["made"] as? Int) ?? 0)\(((f["unstaged"] as? Int) ?? 0) > 0 ? " · 승인 탭 못 올림 \((f["unstaged"] as? Int) ?? 0)" : "") · 확인 못 함 \((f["unconfirmed"] as? Int) ?? 0) · 겹침 \((f["overlap"] as? Int) ?? 0) · 실패 \((f["failed"] as? Int) ?? 0)"])
         }
 
         // 아래 띠: 지금 다루는 한 건의 흐름
