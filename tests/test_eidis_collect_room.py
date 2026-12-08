@@ -234,3 +234,15 @@ class MonologueTest(unittest.TestCase):
             self.assertIn(k, mono)
         self.assertNotIn('id="csay"', html)   # 자막은 넣지 않는다 (12-08 DECHIVE)
         self.assertNotIn("eidis.collect.say", mono)
+
+
+class TrayBeltAndBubbleTest(unittest.TestCase):
+    """2026-12-08 쟁반 줄은 보이는 화면 안·E 앞 창에서, 넘치면 캐러셀. 작업실로 넘어오면 E 위에 '오늘 수집 끝!' 말풍선."""
+
+    def test_belt_and_bubble(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
+        for k in ['<div id="cbelt"><div id="cbeltin"><div id="ctrays"></div><div id="cmini"></div>', "function beltLayout()",
+                  "async function flyIn(", '<div id="sbub"></div>', '"오늘 수집 끝!"', "#sbub.on"]:
+            self.assertIn(k, html)
+        self.assertNotIn("const TRAY = (i) => ({ x: 70 + i * 218", html)

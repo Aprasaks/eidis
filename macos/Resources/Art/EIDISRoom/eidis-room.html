@@ -510,7 +510,14 @@
   #cbloom { position: absolute; border-radius: 50%; opacity: 0; mix-blend-mode: screen;
             background: radial-gradient(closest-side, rgba(170, 225, 255, .9), rgba(120, 200, 255, .25) 55%, rgba(120, 200, 255, 0)); }
   /* 2단계: 화면 앞 카드 · 칸별 쟁반 · 검수 창 */
-  #cfront, #ctrays { position: absolute; inset: 0; }
+  #cfront, #ctrays, #cmini, #cbelt, #cbeltin { position: absolute; inset: 0; }
+  #cbeltin { will-change: transform; }
+  /* 2026-12-08 DECHIVE: 작업실 E 머리 위 말풍선 ("오늘 수집 끝!") */
+  #sbub { position: absolute; transform: translate(-50%, -100%) scale(.6); opacity: 0; pointer-events: none; white-space: nowrap; z-index: 6;
+          padding: 12px 22px; border-radius: 22px; background: #fffaf0; color: #3a2410; font: 700 26px "Apple SD Gothic Neo", -apple-system, sans-serif;
+          box-shadow: 0 8px 22px rgba(0, 0, 0, .35); transition: opacity .25s, transform .35s cubic-bezier(.2, 1.4, .4, 1); }
+  #sbub::after { content: ""; position: absolute; left: 50%; bottom: -12px; margin-left: -12px; border: 12px solid transparent; border-bottom: 0; border-top-color: #fffaf0; }
+  #sbub.on { opacity: 1; transform: translate(-50%, -100%) scale(1); }
   .fcard { position: absolute; box-sizing: border-box; padding: 9px 11px; border-radius: 10px; background: rgba(20, 30, 50, .58);
            -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border: 1px solid rgba(170, 215, 255, .5); color: #eef6ff; overflow: hidden;
            box-shadow: 0 8px 24px rgba(0, 0, 0, .35), 0 0 18px rgba(110, 190, 255, .3); animation: ffloat 3.2s ease-in-out infinite alternate;
@@ -748,11 +755,11 @@
     <div class="cpane" style="left:1266px;width:104px"><h3>새 후보</h3><div class="big" id="cnewBig">0</div><div id="cnewList"></div></div>
     <div id="cdeck"></div><div id="cdots"></div>
   </div>
-  <div id="ctrays"></div><div id="cfront"></div><div id="cstat"></div>
+  <div id="cbelt"><div id="cbeltin"><div id="ctrays"></div><div id="cmini"></div></div></div><div id="cfront"></div><div id="cstat"></div>
   <div id="csh"></div><div id="cbloom"></div><div id="cbot"></div>
   <div id="crev"></div>
 </div></div></div>
-<div id="studio"><div id="sstage"><div id="sview"></div><div id="slive"><div id="lmis"></div><div id="lprev"></div><div id="lfiles"></div><div id="lflow"></div><div id="lterm"></div></div><div id="shead"><h2>작업실</h2><div id="ssub"></div></div><div id="ssay"></div><div id="scols"></div><div id="sstat"></div><div id="sclock"><b></b><span></span></div><div id="stabs"><b data-v="data" class="on">자료</b><b data-v="live">현황</b></div><div id="sbot"></div><div id="sdet"></div></div></div>
+<div id="studio"><div id="sstage"><div id="sview"></div><div id="slive"><div id="lmis"></div><div id="lprev"></div><div id="lfiles"></div><div id="lflow"></div><div id="lterm"></div></div><div id="shead"><h2>작업실</h2><div id="ssub"></div></div><div id="ssay"></div><div id="scols"></div><div id="sstat"></div><div id="sclock"><b></b><span></span></div><div id="stabs"><b data-v="data" class="on">자료</b><b data-v="live">현황</b></div><div id="sbot"></div><div id="sbub"></div><div id="sdet"></div></div></div>
 <div id="dash" hidden></div>
 <div id="voice" data-s="idle"><div class="said"></div><canvas id="wave" width="1240" height="128"></canvas><div class="who"></div></div>
 <div id="dbg" hidden></div>
@@ -1932,9 +1939,46 @@ void main() {
   let P2 = {};
   const until = async (f, me, limit = 600) => { for (let i = 0; i < limit * 10; i++) { if (me !== runId) return false; if (f()) return true; await wait(.1); } return false; };
   const status = (t) => { $("cstat").textContent = t; };
-  const TRAY = (i) => ({ x: 70 + i * 218, y: 636 });
+  // 2026-12-08 DECHIVE "밑에 수집된거 나올때 왼쪽 잘려 오른쪽으로 더 가게 하고 겹치면 캐러셀로 움직이게":
+  //  쟁반 줄은 화면에 보이는 왼쪽 끝 안쪽에서 시작해 E 앞(1320)에서 끝나는 창 안에 둔다. 다 안 들어가면 천천히 좌우로 흐른다.
+  //  쟁반에 내려앉은 카드는 줄(#cmini)로 옮겨 같이 움직인다. TRAY·slot은 줄 안 좌표, 화면 좌표 = 줄 좌표 + belt.off
+  const belt = { left: 110, right: 1320, off: 0, max: 0, dir: -1, hold: 0, t: 0 };
+  const TRAY = (i) => ({ x: belt.left + i * 218, y: 636 });
+  function beltLayout() {
+    const s = Math.max(innerWidth / 1672, innerHeight / 941), vx0 = Math.max(0, -((innerWidth - 1672 * s) / 2) / s);
+    belt.left = Math.round(Math.max(40, vx0 + 28));
+    const need = LKEYS.length * 218 - 12;
+    belt.max = Math.max(0, need - (belt.right - belt.left));
+    belt.off = Math.min(0, Math.max(-belt.max, belt.off));
+    $("cbelt").style.clipPath = `inset(600px ${1672 - belt.right}px 0 ${belt.left - 6}px)`;
+    Object.assign($("cstat").style, { left: belt.left + "px", width: belt.right - belt.left + "px" });
+    $("cbeltin").style.transform = `translateX(${belt.off}px)`;
+  }
+  (function beltTick(now) {
+    const dt = Math.min(.1, (now - (belt.t || now)) / 1000); belt.t = now;
+    if (belt.max > 0 && coll.classList.contains("in") && $("ctrays").childElementCount) {
+      if (belt.hold > 0) belt.hold -= dt;
+      else {
+        belt.off += belt.dir * 24 * dt;
+        if (belt.off <= -belt.max) { belt.off = -belt.max; belt.dir = 1; belt.hold = 2.5; }
+        if (belt.off >= 0) { belt.off = 0; belt.dir = -1; belt.hold = 2.5; }
+      }
+      $("cbeltin").style.transform = `translateX(${belt.off}px)`;
+    }
+    requestAnimationFrame(beltTick);
+  })(performance.now());
+  addEventListener("resize", () => { if ($("ctrays").childElementCount) beltLayout(); });
+  // 쟁반 줄의 카드를 다시 날릴 땐 화면 좌표로 떼어 낸다 · 내려앉으면 줄에 붙어 같이 흐른다
+  function unland(c) { if (c.parentNode === $("cmini")) { c.style.left = parseFloat(c.style.left) + belt.off + "px"; $("cfront").appendChild(c); } }
+  async function flyIn(c, lane, ms = 420) {
+    unland(c);
+    const s = putIn(c.id, lane);
+    await fly(c, s.x + belt.off + belt.dir * (belt.max && belt.hold <= 0 ? 24 * ms / 1000 : 0), s.y, W_MINI, ms);
+    c.style.left = s.x + "px"; $("cmini").appendChild(c);   // 줄 안 제자리로 (줄 좌표)
+  }
   function trays() {
-    const L = $("ctrays"); L.innerHTML = "";
+    const L = $("ctrays"); L.innerHTML = ""; $("cmini").innerHTML = "";
+    belt.off = 0; belt.dir = -1; belt.hold = 3; beltLayout();
     LKEYS.forEach((k, i) => {
       const t = document.createElement("div"); t.className = "tray" + (k === "drop" ? " drop" : ""); t.id = "tr_" + k;
       Object.assign(t.style, { left: TRAY(i).x + "px", top: TRAY(i).y + "px" });
@@ -1950,10 +1994,10 @@ void main() {
   async function spawn(parent, id, lane, text) {
     const c = document.createElement("div"); c.className = "fcard mini derived"; c.id = id;
     c.innerHTML = `<i></i><p>${text}</p><em></em>`;
-    Object.assign(c.style, { left: parent.style.left, top: parent.style.top, width: parent.style.width, height: "24px" });
+    const px = parseFloat(parent.style.left) + (parent.parentNode === $("cmini") ? belt.off : 0);
+    Object.assign(c.style, { left: px + "px", top: parent.style.top, width: parent.style.width, height: "24px" });
     $("cfront").appendChild(c);
-    const s = putIn(id, lane);
-    await fly(c, s.x, s.y, W_MINI, 420);
+    await flyIn(c, lane);
   }
   function fly(el, x, y, w, ms = 450) {
     const r = { x: parseFloat(el.style.left), y: parseFloat(el.style.top), w: parseFloat(el.style.width) };
@@ -2021,8 +2065,7 @@ void main() {
       if (me !== runId) return;
       const c = $("fc_" + r.id); if (!c) continue;
       c.classList.add("mini"); c.style.height = "24px";
-      const s = putIn(r.id, r.lane);
-      await fly(c, s.x, s.y, W_MINI, 420);
+      await flyIn(c, r.lane);
       if (r.knowledge) await spawn(c, "fc_" + r.id + "_k", "knowledge", "개념 · " + r.knowledge);
       if (r.radio) await spawn(c, "fc_" + r.id + "_r", "radio", "라디오 · " + r.radio);
       await wait(.08);
@@ -2065,7 +2108,7 @@ void main() {
       if (r.verdict === "reject") show("grumble");
       await wait(per * .5); if (me !== runId) return;
       c.classList.remove("lift"); c.classList.add(cls);
-      if (r.lane !== from) { const s = putIn(r.id, r.lane); await fly(c, s.x, s.y, W_MINI, 420); }
+      if (r.lane !== from) await flyIn(c, r.lane);
       if (clip !== "idle") show("idle");
       status(`검수 ${counts.pass + counts.hold + counts.reject} / ${items.length}`);
     }
@@ -2110,8 +2153,7 @@ void main() {
         c.classList.remove("lift"); c.classList.add("mini", cls); c.style.height = "24px";
         c.querySelector("p").textContent = "제안 · " + x.title;
         $("tr_" + x.lane)?.classList.remove("empty");
-        const s = putIn(id, x.lane);
-        await fly(c, s.x, s.y, W_MINI, 480);
+        await flyIn(c, x.lane, 480);
       }
       rev.className = "";
       const left = empty.length - ideas.length;
@@ -2174,7 +2216,7 @@ void main() {
     resetWall(ev.sources || []);
     $("cnext").textContent = ev.next || "—";
     P2 = { checks: {} }; for (const k of Object.keys(inTray)) delete inTray[k];
-    $("cfront").innerHTML = ""; $("ctrays").innerHTML = ""; $("crev").className = ""; status("");
+    $("cfront").innerHTML = ""; $("ctrays").innerHTML = ""; $("cmini").innerHTML = ""; $("crev").className = ""; status("");
     await enter(me);
     if (me === runId) drain(me);
   }
@@ -2256,6 +2298,14 @@ void main() {
   function place() {
     const fh = H / .646, fw = fh * 346 / 438;
     Object.assign(bot.style, { left: pos.x - fw * .5 + "px", top: pos.y - fh * .918 + "px", width: fw + "px", height: fh + "px" });
+    const b = $("sbub"); if (b) Object.assign(b.style, { left: pos.x + "px", top: pos.y - H - 18 + "px" });   // 말풍선은 E 머리 위를 따라간다
+  }
+  // 2026-12-08 DECHIVE "수집 다 돼서 다음 장면 넘어가면 오늘 수집 끝! 하고 이디스 위에 말풍선": 자막 말고 E 머리 위 말풍선
+  let bubT = 0;
+  function bubble(t, sec = 4) {
+    const b = $("sbub"); if (!b) return;
+    clearTimeout(bubT); b.textContent = t; place(); b.className = "on";
+    bubT = setTimeout(() => { b.className = ""; }, sec * 1000);
   }
   function show(c) {
     clip = c;
@@ -2335,10 +2385,10 @@ void main() {
     await $("sview").animate([{ transform: "scale(1.25)", filter: "blur(6px)" }, { transform: "none", filter: "none" }],
                              { duration: 1600, delay: 500, easing: "cubic-bezier(.3,0,.2,1)", fill: "forwards" }).finished;
   }
-  async function enterE(me, msg) {
+  async function enterE(me, msg, say) {
     pos = { x: 1720, y: 850 }; show("walkL");
     await walkTo(1390, 850, 170); if (me !== runId) return;
-    show("wave"); status(msg);
+    show("wave"); status(msg); if (say) bubble(say);
     await wait(2.6); if (me === runId) show("idle");
   }
   const status = (t) => { $("ssay").textContent = t || ""; };
@@ -2365,11 +2415,11 @@ void main() {
     status(fresh.length ? `방금 정리한 ${fresh.length}건이 들어왔어요` : "새로 들어온 건 없어요 · 정리된 자료예요");
     fresh.forEach((c, i) => c.animate([{ opacity: 0, transform: "translate(-160px, -40px) scale(.7)" }, { opacity: 1, transform: "none" }],
                                       { duration: 650, delay: i * 140, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" }));
-    await enterE(me, fresh.length ? `방금 정리한 ${fresh.length}건이 들어왔어요` : "정리된 자료예요");
+    await enterE(me, fresh.length ? `방금 정리한 ${fresh.length}건이 들어왔어요` : "정리된 자료예요", "오늘 수집 끝!");
   }
   function close() {
     if (!open) return false;
-    runId++; open = false; det.className = "";
+    runId++; open = false; det.className = ""; clearTimeout(bubT); $("sbub") && ($("sbub").className = "");
     const a = root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1100, easing: "ease", fill: "forwards" });
     const mv = mainview();
     if (mv) { mv.getAnimations().forEach((x) => x.cancel()); mv.animate([{ opacity: 0, filter: "blur(4px)" }, { opacity: 1, filter: "none" }], { duration: 1100, easing: "ease" }); }
