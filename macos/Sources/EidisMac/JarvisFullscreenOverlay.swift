@@ -379,18 +379,8 @@ private struct JarvisSummonedView: View {
                         .offset(Self.clampedChatOffset(chatOffset, area: area.size, width: chatWidth))
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                         .zIndex(20)
-                } else {
-                    Button { withAnimation(.easeOut(duration: 0.25)) { codeChat.roomOpen = true } } label: {
-                        Label("채팅", systemImage: "text.bubble").font(.eidis(size: 13))
-                            .padding(.horizontal, 14).padding(.vertical, 9)
-                            .background(Color.black.opacity(0.45), in: Capsule())
-                            .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-                    .help("⌥⌘K")
-                    .position(x: area.size.width - 100, y: area.size.height - 44)
-                    .zIndex(20)
                 }
+                // 2026-12-08 DECHIVE "REC 위치는 채팅을 없애고 그 위치에": 채팅 버튼은 뺐다 (채팅은 ⌥⌘K로 연다). 그 자리엔 장면의 REC
 
             }
             .frame(width: area.size.width, height: area.size.height)
@@ -814,8 +804,7 @@ final class JarvisFullscreenOverlay: ObservableObject {
             if !visible { try? await Task.sleep(for: .milliseconds(1_500)) }   // 방 장면이 뜰 시간
             // 2026-12-08 DECHIVE "12시 되면 녹화 버튼 누르고 수집하는 거야": 녹화부터 켜고 1초 뒤 수집
             if (record || EidisRecorder.shouldAutoRecord(reason: reason)) && !JarvisCollector.shared.running {
-                EidisRecorder.shared.start(reason: reason.hasPrefix("schedule") ? "12시 수집" : "수집 시험")
-                try? await Task.sleep(for: .milliseconds(1_200))
+                await EidisRecorder.shared.begin(reason: reason.hasPrefix("schedule") ? "12시 수집" : "수집 시험")   // E가 REC 밟는 인트로까지
             }
             JarvisCollector.shared.start(reason: reason, forget: forget)
         }

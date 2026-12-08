@@ -511,14 +511,19 @@
             background: radial-gradient(closest-side, rgba(170, 225, 255, .9), rgba(120, 200, 255, .25) 55%, rgba(120, 200, 255, 0)); }
   /* 2단계: 화면 앞 카드 · 칸별 쟁반 · 검수 창 */
   #cfront, #ctrays, #cmini, #cbelt, #cbeltin { position: absolute; inset: 0; }
-  /* 2026-12-08 DECHIVE 녹화 버튼: 왼쪽 아래. 녹화 중엔 영상에 안 나오게 숨긴다(같은 자리 누르면 멈춤) */
-  #recbtn { position: fixed; left: 22px; bottom: 22px; z-index: 50; display: flex; align-items: center; gap: 8px; padding: 9px 16px 9px 12px;
+  /* 2026-12-08 DECHIVE 녹화 버튼: 옛 채팅 버튼 자리(오른쪽 아래). 평소 회색 · E가 밟고 점프하면 빨강 = 녹화 중 */
+  #recbtn { position: fixed; right: 58px; bottom: 26px; z-index: 50; display: flex; align-items: center; gap: 8px; padding: 9px 16px 9px 12px;
             border-radius: 20px; background: rgba(20, 24, 34, .62); border: 1px solid rgba(255, 255, 255, .25); color: #fff;
             font: 700 14px -apple-system, sans-serif; letter-spacing: 1px; pointer-events: none; transition: opacity .3s;
             -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-  #recbtn i { width: 12px; height: 12px; border-radius: 50%; background: #ff4b4b; box-shadow: 0 0 8px #ff4b4b; }
+  #recbtn i { width: 12px; height: 12px; border-radius: 50%; background: #9a9a9a; transition: background .2s, box-shadow .2s; }
+  #recbtn { color: rgba(255, 255, 255, .7); }
+  body.recording #recbtn { color: #fff; border-color: rgba(255, 90, 90, .8); background: rgba(120, 10, 10, .55); }
+  body.recording #recbtn i { background: #ff3b3b; box-shadow: 0 0 10px #ff3b3b; animation: recblink 1.2s steps(1) infinite; }
+  @keyframes recblink { 50% { opacity: .35; } }
+  #recbtn.stomp { animation: recstomp .35s ease-out; } @keyframes recstomp { 40% { transform: scaleY(.8) translateY(4px); } }
   #recbtn.tap { animation: rectap .3s; } @keyframes rectap { 50% { transform: scale(.9); } }
-  body.recording #recbtn { opacity: 0; }
+
   #cbeltin { will-change: transform; }
   /* 2026-12-08 DECHIVE: 작업실 E 머리 위 말풍선 ("오늘 수집 끝!") */
   #sbub { position: absolute; transform: translate(-50%, -100%) scale(.6); opacity: 0; pointer-events: none; white-space: nowrap; z-index: 6;
@@ -1788,6 +1793,29 @@ void main() {
       if ((v?.state || "idle") === "idle") calmLater(20); else clearTimeout(calmTimer);
     });
     e.e = { act: (c) => { ++token; mode = "test"; show(c); }, go: (x, y) => walkTo(x, y, ++token), auto, attend };
+    // 2026-12-08 DECHIVE "이디스 첫화면에 REC를 놓고(회색) 이디스가 그 위에서 점프하면 빨간색으로 바뀌면 녹화되는 걸로"
+    e.recIntro = async () => {
+      const b = document.getElementById("recbtn"), red = () => { e.rec(true); b.classList.remove("stomp"); void b.offsetWidth; b.classList.add("stomp"); };
+      const roomShown = !(e.studio && e.studio.isOpen()) && !document.getElementById("coll")?.classList.contains("in") && dash.hidden;
+      if (!roomShown) return red();
+      const st = document.getElementById("stage"), m = new DOMMatrix(getComputedStyle(st).transform), r = b.getBoundingClientRect();
+      const tx = (r.left + r.width / 2 - m.e) / m.a, ty = (r.top + 4 - m.f) / m.d;   // REC 윗변 = E 발밑
+      const t = ++token; mode = "test"; light();
+      // 빨리 걸어간다 (평소 걸음은 너무 느려서 4배)
+      show(tx < pos.x ? "walkL" : "walk");
+      const from = { ...pos }, dur = Math.min(2600, Math.hypot(tx - from.x, ty - from.y) / 150 * 1000), t0 = performance.now();
+      await new Promise((done) => (function step(now) {
+        if (t !== token) return done();
+        const k = Math.min(1, (now - t0) / dur), q = k * k * (3 - 2 * k);
+        pos = { x: from.x + (tx - from.x) * q, y: from.y + (ty - from.y) * q }; place();
+        k < 1 ? requestAnimationFrame(step) : done();
+      })(t0));
+      if (t !== token) return red();
+      show("jump");
+      await sleep(.75, t); red();          // 밟는 순간 빨강
+      if (!await sleep(1.4, t)) return;
+      show("idle");
+    };
   };
   place(); light(); hook();
   setTimeout(auto, 1200);

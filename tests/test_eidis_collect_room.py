@@ -264,6 +264,9 @@ class RecorderTest(unittest.TestCase):
         self.assertIn("EidisRecorder.shouldAutoRecord(reason: reason)", ov)
         self.assertIn('name: "eidisRec"', room)
         self.assertIn('if what == "rec" { EidisRecorder.shared.toggle() }', room)
-        for k in ['<div id="recbtn">', 'return "rec";', 'postMessage("collect-done")', "body.recording #recbtn { opacity: 0; }"]:
+        for k in ['<div id="recbtn">', 'return "rec";', 'postMessage("collect-done")', "e.recIntro = async", "right: 58px; bottom: 26px",
+                  "body.recording #recbtn i { background: #ff3b3b"]:
             self.assertIn(k, html)
+        self.assertNotIn('Label("채팅", systemImage: "text.bubble")', ov)   # 채팅 버튼 자리 = REC
+        self.assertIn("await EidisRecorder.shared.begin(", ov)
         self.assertTrue(rec.count("shouldAutoRecord") >= 1 and "12:00" in rec)
