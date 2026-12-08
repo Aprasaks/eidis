@@ -103,8 +103,38 @@ final class JarvisMacNearbyCalendar: NSObject, ObservableObject {
             return seen.insert(slug).inserted
         }
         // 2026-12-04: AI Update 초안도 같은 승인 목록에 (폰 앱은 그대로, 제목 앞에 "AI Update ·")
-        snapshot["reviews"] = Array(ordered.prefix(6)) + Array(JarvisAIUpdateDaily.phoneReviews().prefix(4))
+        // 2026-12-08: Knowledge 작업대 묶음(569 목록 없음 → topicNumber 없음, 글마다 따로 승인)
+        snapshot["reviews"] = Array(ordered.prefix(6)) + Array(Self.deskReviews().prefix(10))
+            + Array(JarvisAIUpdateDaily.phoneReviews().prefix(4))
         return snapshot
+    }
+
+    /// Knowledge 작업대 묶음 중 Sanity 검토 초안으로 올라갔고 아직 공개 안 된 것 (~/.jarvis-lab/knowledge-desk/packages)
+    nonisolated static func deskReviews(root: URL = EidisKnowledgeDesk.home.appendingPathComponent("packages")) -> [[String: Any]] {
+        let fm = FileManager.default
+        let folders = ((try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey])) ?? [])
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        var out: [[String: Any]] = []
+        for folder in folders {
+            guard let values = try? folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+                  values.isDirectory == true, values.isSymbolicLink != true,
+                  let data = try? Data(contentsOf: folder.appendingPathComponent("sanity-stage.json")),
+                  let receipt = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  let slug = receipt["slug"] as? String, let rev = receipt["rev"] as? String,
+                  receipt["id"] as? String == "drafts.knowledge-" + slug,
+                  receipt["status"] as? String == "review", receipt["humanVerified"] as? Bool == false,
+                  let article = try? String(contentsOf: folder.appendingPathComponent("article.md"), encoding: .utf8),
+                  article.utf8.count < 45_000,
+                  let assets = receipt["assets"] as? [String: String] else { continue }
+            if let pd = try? Data(contentsOf: folder.appendingPathComponent("sanity-publish.json")),
+               let pub = (try? JSONSerialization.jsonObject(with: pd)) as? [String: Any],
+               pub["slug"] as? String == slug, pub["approvedRevision"] as? String == rev { continue }
+            let title = article.range(of: #"(?m)^title:\s*"?([^"\n]+)"?\s*$"#, options: .regularExpression)
+                .map { String(article[$0]).replacingOccurrences(of: #"^title:\s*"?|"?\s*$"#, with: "", options: .regularExpression) } ?? slug
+            out.append(["slug": slug, "rev": rev, "title": title, "article": article, "assets": assets,
+                        "checkedAt": receipt["checkedAt"] as? String ?? ""])
+        }
+        return out
     }
 
     private var remoteListener: NWListener?

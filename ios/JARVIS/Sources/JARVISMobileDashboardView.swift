@@ -355,7 +355,8 @@ struct JARVISApprovalInboxView: View {
             let list = pending.filter { $0.isAIUpdate == (tab == .aiUpdate) }
             let firstKnowledge = pending.first { !$0.isAIUpdate }?.id
             return list.map { review in
-                let first = review.isAIUpdate || review.id == firstKnowledge
+                // 2026-12-08: 569 목록이 없어진 새 Knowledge(목차 번호 없음)는 글마다 따로 승인
+                let first = review.isAIUpdate || review.topicNumber == nil || review.id == firstKnowledge
                 return Row(id: review.id, title: review.isAIUpdate ? review.title : review.numberedTitle,
                            tag: held.contains(review.id) ? "보류" : nil) {
                     reading = .review(review, canPublish: first,
@@ -1140,7 +1141,7 @@ struct JARVISMobileProjectsView: View {
     }
 
     private func isFirstReview(_ review: JARVISReviewArticle) -> Bool {
-        if review.isAIUpdate { return true }
+        if review.isAIUpdate || review.topicNumber == nil { return true }   // 2026-12-08 새 Knowledge는 글마다 따로
         return review.topicNumber != nil && pendingReviews.first { !$0.isAIUpdate }?.id == review.id
     }
 

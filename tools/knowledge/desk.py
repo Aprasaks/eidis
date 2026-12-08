@@ -12,7 +12,8 @@
                확인 못 하면 글은 쓰지 않고 "확인 못 한 이유"만 승인 대기에 올린다
   4. 원고·그림  Codex (기존 Knowledge 제작 규칙 그대로: article.md · cover.png · cover-text.json · body-01.png · report.md)
   5. 마무리 검사 표지 글자 찍기(brand-stamp) · 본문 도식 좌표 검사(layout_check.py) · 자체 검수 세 줄
-  6. 승인 대기  packages/<날짜>-<slug>/meta.json 에 state 를 적고 멈춘다. Sanity·사이트·Git 에는 아무것도 하지 않는다.
+  6. 승인 대기  packages/<날짜>-<slug>/meta.json 에 state 를 적고, 아이폰 승인 탭에 올린다(Sanity 비공개 검토 초안 · 2026-12-08).
+               공개는 아이폰에서 승인할 때만. 사이트·Git 은 건드리지 않는다.
 
 출력(한 줄에 JSON 하나 — 앱이 작업실 현황 화면에 그대로 넘긴다):
   {"event":"begin","items":[{"key","concept","from","verdict"}...],"published":54,"skipped":N}
@@ -393,6 +394,27 @@ def write_meta(folder: Path, meta: dict):
     (folder / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
 
 
+SITE = HOME / "Documents/ChatGPT/Dechive Site"
+NODE = HOME / ".nvm/versions/node/v24.7.0/bin/node"
+
+
+def stage(key: str, folder: Path) -> bool:
+    """승인 대기 묶음을 아이폰 승인 탭에 올린다 (2026-12-08 DECHIVE "승인탭도 바꿔놨어 올려봐").
+    Sanity에 비공개 검토 초안(status review · humanVerified false)으로만 — 공개는 아이폰에서 승인할 때."""
+    cli, script = SITE / "node_modules/.bin/sanity", SITE / "scripts/jarvis-knowledge-import.mjs"
+    if not (os.access(NODE, os.X_OK) and cli.exists() and script.exists()):
+        say(event="term", key=key, k="fail", t="승인 탭에 못 올림 · 사이트 등록 도구가 없어요")
+        return False
+    say(event="term", key=key, k="cmd", t="$ sanity exec jarvis-knowledge-import.mjs --mode stage  # 비공개 검토 초안")
+    out = subprocess.run([str(NODE), str(cli), "exec", str(script), "--with-user-token", "--", "--run-dir", str(folder), "--mode", "stage"],
+                         capture_output=True, text=True, cwd=str(SITE), timeout=600)
+    ok = out.returncode == 0 and (folder / "sanity-stage.json").exists()
+    say(event="term", key=key, k="ok" if ok else "fail", t="✓ 아이폰 승인 탭에 올림" if ok else "✗ 승인 탭에 못 올림 · " + (out.stderr or out.stdout)[-160:])
+    if ok:
+        say(event="file", key=key, name="sanity-stage.json")
+    return ok
+
+
 def digest(f: Path) -> str:
     import hashlib
     return hashlib.sha256(f.read_bytes()).hexdigest() if f.exists() else ""
@@ -501,6 +523,8 @@ def handle(item: dict, pub: list[dict], cats: list[str], dry: bool) -> str:
         ok, problems = repair_body(key, folder, problems)
     say(event="step", key=key, step="check", st="done" if ok else "fail")
     meta.update(state="승인 대기" + (" · 확인됨" if item.get("verdict") == "hold" else "") if ok else "실패", problems=problems)
+    if ok and stage(key, folder):
+        meta["phone"] = "승인 탭에 올림"
     write_meta(folder, meta)
     if ok:
         say(event="step", key=key, step="ready", st="done")

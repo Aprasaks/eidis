@@ -87,8 +87,10 @@ class KnowledgeDesk(unittest.TestCase):
 
     def test_no_sanity_or_site_writes(self):
         src = (ROOT / "tools/knowledge/desk.py").read_text()
-        for bad in ["sanity exec", "jarvis-knowledge-import", "publish-approved", "git push", "humanVerified=true"]:
+        # 2026-12-08: 승인 탭에 비공개 검토 초안으로 올리기(stage)까지만. 공개(publish)는 아이폰 승인만.
+        for bad in ["publish-approved", "--mode\", \"publish", "git push", "humanVerified=true"]:
             self.assertNotIn(bad, src)
+        self.assertIn('"--mode", "stage"', src)
         self.assertIn("MAX_PER_RUN = 10", src)
 
 
