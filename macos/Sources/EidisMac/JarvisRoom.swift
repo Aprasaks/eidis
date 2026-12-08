@@ -143,8 +143,9 @@ struct JarvisRoomScene: NSViewRepresentable {
     var bridge: Bridge? = nil
 
     /// 바깥(SwiftUI 누름)에서 장면 웹뷰에 묻는 통로
-    final class Bridge {
-        weak var web: WKWebView? { didSet { if let web { MainActor.assumeIsolated { Self.current = web } } } }
+    /// 2026-12-09: 00:00 수집 때 MainActor.assumeIsolated 검사에서 앱이 연달아 꺼졌다 → 클래스 전체를 MainActor로 (런타임 검사 없음)
+    @MainActor final class Bridge {
+        weak var web: WKWebView? { didSet { if let web { Self.current = web } } }
         /// 2026-12-07: 작업실 상세(유리)는 마우스를 받지 않으니, 앱이 휠·말 명령을 이 통로로 장면에 넘긴다
         @MainActor static weak var current: WKWebView?
         @MainActor static func run(_ js: String, _ done: ((Any?) -> Void)? = nil) {
@@ -188,10 +189,10 @@ struct JarvisRoomScene: NSViewRepresentable {
     }
 
     /// 장면이 보내는 녹화 신호 ("collect-done"만 받는다)
-    final class RecSignal: NSObject, WKScriptMessageHandler {
+    @MainActor final class RecSignal: NSObject, WKScriptMessageHandler {
         func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
             guard message.body as? String == "collect-done" else { return }
-            MainActor.assumeIsolated { EidisRecorder.shared.collectDone() }
+            EidisRecorder.shared.collectDone()   // 2026-12-09 assumeIsolated 빼고 클래스를 MainActor로
         }
     }
 

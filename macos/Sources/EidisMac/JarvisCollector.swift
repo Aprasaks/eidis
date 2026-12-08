@@ -92,7 +92,8 @@ final class JarvisCollector {
         guard let key = Self.dueSlot(now: Date(), times: Self.times(), done: done) else { return }
         done.insert(key)   // 시각마다 한 번 — 시작하기 전에 적는다
         try? FileManager.default.createDirectory(at: Self.home, withIntermediateDirectories: true)
-        if let d = try? JSONSerialization.data(withJSONObject: Array(done).sorted().suffix(60)) { try? d.write(to: doneURL) }
+        // 2026-12-09: suffix(60)은 ArraySlice라 JSON이 못 받는다 → 00:00 수집 때 예외로 앱이 꺼지고 수집이 안 돌았다. 배열로 바꿔 넘긴다.
+        if let d = try? JSONSerialization.data(withJSONObject: Array(Array(done).sorted().suffix(60))) { try? d.write(to: doneURL) }
         onDue?("schedule " + key)
     }
 
