@@ -80,8 +80,10 @@ class Schedule(unittest.TestCase):
 
     def test_timeline_rows(self):
         for time, title in (("00:10", "Knowledge 야간 집필"), ("사슬②", "Wiki 집필"), ("사슬③", "Wiki 검증"),
-                            ("06:00", "Threads 게시"), ("00:00", "Wiki 발행"), ("00:00", "인스타")):
+                            ("00:00", "Wiki 발행")):
             self.assertIn(f'time: "{time}", title: "{title}"', TIMELINE)
+        self.assertNotIn('title: "Threads 게시"', TIMELINE)
+        self.assertNotIn('title: "인스타"', TIMELINE)
 
     def test_install_waits_for_wiki_draft(self):
         self.assertIn('n.get("draft") == "running"', read(ROOT / "macos/scripts/install-app.sh"))
@@ -143,8 +145,9 @@ class BundleApproval(unittest.TestCase):
         self.assertIn('slug.hasPrefix("test-")', APPROVALS)
 
     def test_social_waits_for_wiki(self):
-        self.assertIn("JarvisWikiApprovals.socialCleared($0)", read(MAC / "JarvisInstagramPublisher.swift"))
-        self.assertIn("JarvisWikiApprovals.socialCleared(dir)", read(MAC / "JarvisThreadsPublisher.swift"))
+        # 2026-12-08: 인스타·Threads 게시 코드를 지웠다 (DECHIVE가 직접 올린다)
+        self.assertFalse((MAC / "JarvisInstagramPublisher.swift").exists())
+        self.assertFalse((MAC / "JarvisThreadsPublisher.swift").exists())
         self.assertIn('return load(slug)?.status == "published"', APPROVALS)
 
     def test_iphone_shows_bundle(self):

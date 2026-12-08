@@ -67,7 +67,7 @@ final class JarvisMissedPostNotice {
 
     func check() {
         guard !JarvisSNSPause.paused else { return }   // 긴급 정지 중이면 "놓침"이 아니다
-        let runs = JarvisInstagramPublisher.runs()
+        let runs = JarvisSNSRecords.runs()
         func approvedAt(_ dir: URL) -> Date? {
             guard let data = try? Data(contentsOf: dir.appendingPathComponent("approval.json")),
                   let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
@@ -75,19 +75,19 @@ final class JarvisMissedPostNotice {
             return ISO8601DateFormatter().date(from: at)
         }
         // 인스타: 아직 게시 안 된 승인 글
-        let igApproved = runs.filter { JarvisInstagramPublisher.status(of: $0) == "approved" && JarvisWikiApprovals.socialCleared($0) }.compactMap(approvedAt)
-        let igDays = Set(runs.compactMap { JarvisInstagramPublisher.record($0)?["day"] as? String })
+        let igApproved = runs.filter { JarvisSNSRecords.status(of: $0) == "approved" && JarvisWikiApprovals.socialCleared($0) }.compactMap(approvedAt)
+        let igDays = Set(runs.compactMap { JarvisSNSRecords.record($0)?["day"] as? String })
         if let day = Self.missed(Self.instagram, approvedAt: igApproved, recordedDays: igDays) {
             notify(Self.instagram, day: day)
         }
         // Threads: 승인됐고 threads.txt가 있는데 아직 안 올라간 글
         let thApproved = runs.filter { dir in
-            ["approved", "posted"].contains(JarvisInstagramPublisher.status(of: dir) ?? "")
+            ["approved", "posted"].contains(JarvisSNSRecords.status(of: dir) ?? "")
                 && FileManager.default.fileExists(atPath: dir.appendingPathComponent("threads.txt").path)
-                && JarvisThreadsPublisher.record(dir) == nil
+                && JarvisSNSRecords.threadsRecord(dir) == nil
                 && JarvisWikiApprovals.socialCleared(dir)
         }.compactMap(approvedAt)
-        let thDays = Set(runs.compactMap { JarvisThreadsPublisher.record($0)?["day"] as? String })
+        let thDays = Set(runs.compactMap { JarvisSNSRecords.threadsRecord($0)?["day"] as? String })
         if let day = Self.missed(Self.threads, approvedAt: thApproved, recordedDays: thDays) {
             notify(Self.threads, day: day)
         }

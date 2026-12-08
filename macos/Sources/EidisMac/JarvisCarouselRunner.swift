@@ -803,7 +803,7 @@ final class JarvisCarouselRunner: ObservableObject {
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
-    /// 게시 완료 기록 (JarvisInstagramPublisher가 호출). 같은 글을 다시 만들거나 게시하지 않도록 상태를 바꾼다.
+    /// 게시 완료 기록 (예전 인스타 게시기가 쓰던 것 · 2026-12-08 게시 코드 삭제). 같은 글을 다시 만들거나 게시하지 않도록 상태를 바꾼다.
     func markPosted(_ dir: URL) {
         guard let data = try? Data(contentsOf: dir.appendingPathComponent("meta.json")),
               var saved = try? JSONDecoder().decode(Meta.self, from: data) else { return }

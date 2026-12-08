@@ -8,9 +8,8 @@ SRC = ROOT / "macos/Sources/EidisMac"
 
 class ThreadsLengthGuard(unittest.TestCase):
     def setUp(self):
-        self.fix = (SRC / "JarvisThreadsFix.swift").read_text()
+        self.fix = (SRC / "JarvisThreadsLength.swift").read_text()
         self.runner = (SRC / "JarvisCarouselRunner.swift").read_text()
-        self.publisher = (SRC / "JarvisThreadsPublisher.swift").read_text()
         self.remote = (SRC / "JarvisSocialRemote.swift").read_text()
 
     def test_limit_and_count(self):
@@ -28,17 +27,8 @@ class ThreadsLengthGuard(unittest.TestCase):
         self.assertIn("for attempt in 1...3", self.fix)
         self.assertIn("Keep every caveat attached to a number or claim", self.fix)
 
-    def test_publisher_never_sends_too_long_text(self):
-        self.assertIn("guard let text = JarvisThreadsFix.postableText(dir) else", self.publisher)
-        self.assertIn("&& JarvisThreadsFix.postableText(dir) != nil", self.publisher)
-        self.assertIn("await JarvisThreadsFix.sweep()", self.publisher)
-
-    def test_shortened_text_needs_its_own_owner_approval(self):
-        self.assertIn('object["target"] as? String == "threadsFix"', self.remote)
-        self.assertIn('reply["threadFixes"] = JarvisThreadsFix.pendingList()', self.remote)
-        self.assertIn('fix["status"] as? String == "approved"', self.fix)
-        self.assertIn('fix["sourceDigest"] as? String == sha(source)', self.fix)
-
-
-if __name__ == "__main__":
-    unittest.main()
+    def test_publish_side_removed(self):
+        # 2026-12-08: 게시 전 줄인 글 승인·게시는 게시 코드와 함께 지웠다
+        self.assertFalse((SRC / "JarvisThreadsPublisher.swift").exists())
+        self.assertFalse((SRC / "JarvisThreadsFix.swift").exists())
+        self.assertNotIn("JarvisThreadsFix", self.remote)

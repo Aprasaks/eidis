@@ -38,10 +38,12 @@ class WorkRecordStays(unittest.TestCase):
         self.assertIn("dialogue.map(resetToHome)", overlay)
         self.assertIn("JarvisProjectBoard.shared.hide()", overlay)
 
-    def test_instagram_unknown_publish_is_checked(self):
-        pub = (SRC / "JarvisInstagramPublisher.swift").read_text(encoding="utf-8")
-        self.assertIn("static func findPosted(caption: String, since: Date, token: String)", pub)
-        self.assertIn("await self?.recoverUnknown()", pub)
+    def test_sns_publishers_removed(self):
+        # 2026-12-08 DECHIVE "둘다 싹 지워": 인스타·Threads 게시와 드라이브 보관함은 없다
+        self.assertFalse((SRC / "JarvisInstagramPublisher.swift").exists())
+        room = (SRC / "EidisWorkroom.swift").read_text(encoding="utf-8")
+        self.assertNotIn("archiveStatus", room)
+        self.assertNotIn("snsOps", room)
 
     def test_letter_and_ai_update_stream_through_wrapper(self):
         self.assertIn('env["LETTER_CLAUDE"] = EidisLive.wrapper.path', (SRC / "JarvisLetterDaily.swift").read_text())

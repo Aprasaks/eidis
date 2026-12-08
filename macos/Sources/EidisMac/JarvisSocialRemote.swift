@@ -105,8 +105,8 @@ enum JarvisSocialRemote {
                 "visualChecked": visualChecked,
                 // Threads 글 (승인 범위에 포함) — 없으면 빈 문자열
                 "threadText": (try? String(contentsOf: dir.appendingPathComponent("threads.txt"), encoding: .utf8)) ?? "",
-                // 게시 완료면 인스타 링크 (JarvisInstagramPublisher가 publish.json에 기록)
-                "permalink": (JarvisInstagramPublisher.record(dir)?["permalink"] as? String) ?? "",
+                // 게시 완료면 인스타 링크 (예전 게시 기록 publish.json)
+                "permalink": (JarvisSNSRecords.record(dir)?["permalink"] as? String) ?? "",
                 // 위키 묶음이면 slug (폰 SNS 탭에서는 승인 버튼 대신 "Wiki 탭에서 함께 승인" 안내)
                 "wikiSlug": meta.wikiSlug ?? ""
             ]
@@ -135,7 +135,6 @@ enum JarvisSocialRemote {
             "channels": await channels()
         ]
         if let carousel = latestCarousel() { reply["carousel"] = carousel }
-        reply["threadFixes"] = JarvisThreadsFix.pendingList()
         // 아이폰 위젯용 요약: 승인 대기 수, 22시 게시 예정 제목, YouTube 구독자 (성장 기록의 오늘 값)
         let queue = JarvisCarouselRunner.shared.approvalQueue()
         var summary: [String: Any] = ["waitingApprovals": queue.waiting]
@@ -167,16 +166,8 @@ enum JarvisSocialRemote {
         func reply(_ status: String) -> [String: Any] {
             ["kind": "socialApprovalResult", "requestID": requestID, "status": status]
         }
-        // 줄인 Threads 글만 따로 승인 (인스타 승인은 그대로)
-        if object["target"] as? String == "threadsFix" {
-            guard object["ownerApproved"] as? Bool == true,
-                  let runID = object["runID"] as? String,
-                  let digest = object["digest"] as? String,
-                  digest.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil,
-                  let decision = object["decision"] as? String,
-                  ["approve", "reject"].contains(decision) else { return reply("invalid") }
-            return reply(JarvisThreadsFix.decide(runID: runID, digest: digest, approve: decision == "approve"))
-        }
+        // 2026-12-08: 줄인 Threads 글 승인(threadsFix)은 게시 코드와 함께 지웠다
+        if object["target"] as? String == "threadsFix" { return reply("invalid") }
         guard object["ownerApproved"] as? Bool == true,
               let runID = object["runID"] as? String,
               let digest = object["digest"] as? String,

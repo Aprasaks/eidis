@@ -17,18 +17,10 @@ class GrowthThreadsCore(unittest.TestCase):
         self.assertIn("guard !row.isEmpty else { return }", src)
         self.assertIn("keyDecodingStrategy = .convertFromSnakeCase", src)
 
-    def test_threads_only_approved_digest_and_once(self):
-        src = read("JarvisThreadsPublisher.swift")
-        self.assertIn("JarvisCarouselRunner.contentDigest(of: dir) == approved", src)
-        self.assertIn("EidisNightChain.threadsWindow.contains(minutes)", src)   # 2026-12-04: 06:00~08:00
-        self.assertIn('Self.record(dir)?["result"] as? String == "publishing"', src)
-        self.assertIn('req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")', src)
-        self.assertIn("JarvisThreadsFix.postableText(dir)", src)
+    def test_threads_publisher_removed(self):
+        # 2026-12-08: Threads 게시 코드 삭제 · 제작(threads.txt)만 남음
+        self.assertNotIn("JarvisThreadsPublisher", read("JarvisCarouselRunner.swift"))
         runner = read("JarvisCarouselRunner.swift")
         self.assertIn('dir.appendingPathComponent("threads.txt")', runner)
         self.assertIn("## threads.txt", runner)
 
-
-
-if __name__ == "__main__":
-    unittest.main()

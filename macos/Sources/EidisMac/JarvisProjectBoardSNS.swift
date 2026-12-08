@@ -43,7 +43,7 @@ extension JarvisProjectBoard {
             out.append(SNSRun(dir: dir, title: m.title, status: m.status, started: m.startedAt, trigger: m.trigger,
                               review: review, ig: snsJSON(dir.appendingPathComponent("publish.json")),
                               th: snsJSON(dir.appendingPathComponent("threads-publish.json")),
-                              topic: JarvisThreadsPublisher.topic(dir),
+                              topic: JarvisSNSRecords.topic(dir),
                               hasThread: fm.fileExists(atPath: dir.appendingPathComponent("threads.txt").path)))
         }
         return out

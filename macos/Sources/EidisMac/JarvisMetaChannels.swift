@@ -66,7 +66,7 @@ enum JarvisMetaChannels {
         !token.contains(where: { $0.isWhitespace || $0.isNewline })
     }
 
-    /// Threads 게시용 토큰 (JarvisThreadsPublisher 전용 · 헤더로만 사용)
+    /// Threads 게시용 토큰 (예전 Threads 게시용 · 2026-12-08 게시 코드 삭제)
     nonisolated static func threadsToken() -> String? { read(threadsService) }
     /// Dechive WIKI 페이지 토큰과 페이지 ID (인사이트 조회용 · 읽기만)
     nonisolated static func facebookPageCredentials() -> (pageID: String, token: String)? {

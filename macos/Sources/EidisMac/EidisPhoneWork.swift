@@ -21,13 +21,6 @@ enum EidisPhoneWork {
 
     static func payload(_ r: EidisWorkroom.Report, now: Date = Date()) -> [String: Any] {
         let live = EidisWorkroom.livePayload(r, now: now)
-        let ops = EidisWorkroom.snsOps(now: now)
-        let minute = JarvisWikiNightShift.minutes(now)
-        let slots: [[String: Any]] = EidisWorkroom.snsSlots.map { channel, slot, start in
-            let state = ops.today["\(channel)-\(slot)"]?["state"] as? String
-                ?? (minute < start + 120 ? "wait" : "skipped")
-            return ["channel": channel, "slot": slot, "minute": start, "state": state]
-        }
         var out: [String: Any] = [
             "checkedAt": ISO8601DateFormatter().string(from: now),
             "head": live["head"] as? String ?? "",
@@ -37,8 +30,8 @@ enum EidisPhoneWork {
             "log": Array(r.log.suffix(6)).map { JarvisKnowledgeStats.short($0, 120) },
             "now": r.now.map(\.array),
             "chain": r.chain.map(\.array),
-            "sns": r.sns.map(\.array),
-            "slots": slots,
+            "sns": [[String]](),          // 2026-12-08 SNS 운영실 삭제 (폰 화면 호환용 빈 값)
+            "slots": [[String: Any]](),
             "workers": r.workers.map(\.array),
             "approvals": r.approvals,
             "waiting": r.waiting,

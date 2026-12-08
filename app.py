@@ -5,9 +5,7 @@ import os
 
 if __name__ == "__main__":
     server = make_server()
-    # 2026-12-08 DECHIVE "SNS는 전부 삭제해, 내가 따로 관리할게": @eidis.ai 스레드·인스타 운영 시간표(sns_ops)는 돌리지 않는다.
-    # 2026-12-06: 만든 것은 구글 드라이브에, 맥에는 코드·기록만 (jarvis/archive.py)
-    server.archive.start_loop()
+    # 2026-12-08 DECHIVE "둘다 싹 지워": SNS 운영(sns_ops)과 드라이브 보관함(archive) 코드를 지웠다.
     url = "http://127.0.0.1:8765"
     print("JARVIS Lab v0.1 시작:", url)
     print("종료: 터미널에서 Ctrl+C. 외부 네트워크로 공개되지 않습니다.")

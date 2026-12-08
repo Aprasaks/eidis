@@ -15,7 +15,7 @@ class PushContract(unittest.TestCase):
         self.assertNotIn("NSLog(pem", src)
         remote = (MAC / "JarvisSocialRemote.swift").read_text(encoding="utf-8")
         self.assertIn('"registerPushToken", JarvisPlanRemote.requestKind, JarvisPhoneChat.requestKind, JarvisStockBoard.phoneRequestKind, JarvisPhoneLearning.requestKind, JarvisSNSPause.requestKind, JarvisWikiApprovals.requestKind, JarvisLetterRemote.requestKind, JarvisLetterPhone.requestKind, JarvisRadioBoardRemote.requestKind]', remote)
-        for f in ("JarvisCarouselRunner.swift", "JarvisInstagramPublisher.swift", "JarvisThreadsPublisher.swift"):
+        for f in ("JarvisCarouselRunner.swift",):   # 2026-12-08 게시기 삭제
             self.assertIn("JarvisPushNotifier.shared.send(", (MAC / f).read_text(encoding="utf-8"))
 
     def test_iphone(self):

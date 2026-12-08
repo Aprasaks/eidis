@@ -2,13 +2,11 @@ import SwiftUI
 
 /// 대시보드 코어 주변의 "살아 있는" 빛 (장식이지만 실제 상태만 반영한다).
 /// - 에이전트가 실제로 실행 중이면 그 에이전트 색으로 천천히 맥동하고, 코어 아래에 작업 이름을 띄운다.
-///   (Claude 주황 · Gemini 하늘 · Codex 분홍, 캐러셀 제작·인스타/Threads 게시 중이면 Claude/자비스 색)
+///   (Claude 주황 · Gemini 하늘 · Codex 분홍, 캐러셀 제작 중이면 Claude 색)
 /// - 아무 것도 실행 중이 아니면 아무 것도 그리지 않는다 (기본 코어 그대로).
 struct JarvisCoreAura: View {
     @ObservedObject var agentBay: JarvisAgentTerminalBay
     @ObservedObject private var carousel = JarvisCarouselRunner.shared
-    @ObservedObject private var instagram = JarvisInstagramPublisher.shared
-    @ObservedObject private var threads = JarvisThreadsPublisher.shared
     let size: CGFloat
 
     private var activity: (color: Color, label: String)? {
@@ -17,8 +15,6 @@ struct JarvisCoreAura: View {
         }
         if agentBay.nightShiftRunning { return (JarvisAgentID.codex.workroomAccent, "CODEX · Knowledge 야간 집필") }
         if carousel.isRunning { return (JarvisAgentID.claude.workroomAccent, "CLAUDE · 캐러셀 " + carousel.stage.label) }
-        if instagram.publishing { return (Color(red: 0.46, green: 0.84, blue: 0.69), "EIDIS · 인스타 게시 중") }
-        if threads.publishing { return (Color(red: 0.46, green: 0.84, blue: 0.69), "EIDIS · Threads 게시 중") }
         return nil
     }
 

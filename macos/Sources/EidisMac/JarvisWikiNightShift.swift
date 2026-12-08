@@ -13,7 +13,7 @@ import Foundation
 ///               (JarvisCarouselRunner.startWikiBundle). 통과하면 편집실에 --publish 없이 검토 단계까지만 올린다.
 /// - 아침: 폰 승인 탭 Wiki에 묶음(위키 글 + 캐러셀 + Threads) 하나. 승인 한 번이 셋 모두를 덮는다 (digest 하나).
 /// - 00:00 위키 발행 (eidis_studio.py --publish → JarvisWikiPublisher가 dechive.wiki에 배포)
-///   이어서 인스타 (JarvisInstagramPublisher · 위키가 발행된 묶음만), 06:00 Threads.
+///   (인스타·Threads 게시는 2026-12-08에 지웠다 — DECHIVE가 직접 올린다.)
 /// - 23:59까지 승인되지 않으면 다음 00:00으로 넘어간다. 늦게 몰래 올리지 않는다.
 /// - 알림: 06:00 하나 (EidisNightChain: 밤새 한 일 + 승인 대기). 예전 08:00·20:00 알림은 없앴다.
 ///

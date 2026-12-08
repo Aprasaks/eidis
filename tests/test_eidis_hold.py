@@ -12,7 +12,7 @@ class EidisHoldSwitch(unittest.TestCase):
 
     def test_every_scheduled_entry_checks_hold(self):
         for name in ["EidisNightChain", "JarvisWikiNightShift", "JarvisCarouselRunner", "JarvisAIUpdateDaily",
-                     "JarvisThreadsPublisher", "JarvisInstagramPublisher", "JarvisAgentTerminalBay"]:
+                     "JarvisAgentTerminalBay"]:
             self.assertIn("EidisHold.active()", (SRC / f"{name}.swift").read_text(), name)
 
     def test_workroom_auto_checks_hold(self):
