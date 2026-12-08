@@ -243,9 +243,11 @@ class TrayBeltAndBubbleTest(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         html = (root / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
         for k in ['<div id="cbelt"><div id="cbeltin"><div id="ctrays"></div><div id="cmini"></div>', "function beltLayout()",
-                  "async function flyIn(", '<div id="sbub"></div>', '"휴~ 수집이 다 끝났어요!"', 'bubble("전 또 놀아야죠!"', "#sbub.on"]:
+                  "async function flyIn(", '<div id="sbub"></div>', "#sbub.on"]:
             self.assertIn(k, html)
         self.assertNotIn("const TRAY = (i) => ({ x: 70 + i * 218", html)
+        self.assertNotIn("전 또 놀아야죠", html)   # 12-08 말풍선 아웃트로는 뺐다 — 인사(wave)만
+        self.assertIn('<div class="cpane" style="display:none;left:1266px', html)   # 수집실 '새 후보' 칸 숨김
 
 
 class RecorderTest(unittest.TestCase):

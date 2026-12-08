@@ -760,7 +760,7 @@
       <div class="lbl">지난 수집</div><div class="mid" id="clast">—</div>
       <div class="lbl">수집처</div><div class="mid" id="cok">0 / 0</div>
       <div class="bar"><i id="cprog"></i></div></div>
-    <div class="cpane" style="left:1266px;width:104px"><h3>새 후보</h3><div class="big" id="cnewBig">0</div><div id="cnewList"></div></div>
+    <div class="cpane" style="display:none;left:1266px;width:104px"><h3>새 후보</h3><div class="big" id="cnewBig">0</div><div id="cnewList"></div></div>
     <div id="cdeck"></div><div id="cdots"></div>
   </div>
   <div id="cbelt"><div id="cbeltin"><div id="ctrays"></div><div id="cmini"></div></div></div><div id="cfront"></div><div id="cstat"></div>
@@ -2323,8 +2323,6 @@ void main() {
     clearTimeout(bubT); b.textContent = t; place(); b.className = "on";
     bubT = setTimeout(() => {
       b.className = "";
-      // 2026-12-08 "수집 끝 하면 바로 녹화 종료": 말풍선이 끝나면 앱에 알린다 (녹화 중일 때만 앱이 멈춘다)
-      if (t === "전 또 놀아야죠!") try { window.webkit?.messageHandlers?.eidisRec?.postMessage("collect-done"); } catch (_) {}
     }, sec * 1000);
   }
   function show(c) {
@@ -2435,11 +2433,10 @@ void main() {
     status(fresh.length ? `방금 정리한 ${fresh.length}건이 들어왔어요` : "새로 들어온 건 없어요 · 정리된 자료예요");
     fresh.forEach((c, i) => c.animate([{ opacity: 0, transform: "translate(-160px, -40px) scale(.7)" }, { opacity: 1, transform: "none" }],
                                       { duration: 650, delay: i * 140, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" }));
-    await enterE(me, fresh.length ? `방금 정리한 ${fresh.length}건이 들어왔어요` : "정리된 자료예요", "휴~ 수집이 다 끝났어요!");
-    // 2026-12-08 DECHIVE 아웃트로 "휴 수집이 다 끝났어요! 전 또 놀아야죠! 이렇게 하고 끝나야지" — 말풍선만 (소리·자막 없음)
-    await wait(1.2); if (me !== runId) return;
-    show("jump"); bubble("전 또 놀아야죠!", 3);
-    await wait(1.6); if (me === runId) show("idle");
+    // 2026-12-08 DECHIVE "수집실 끝나고 자료 정리되면 인사하고 끝내는 걸로 · 음성 다 빼고": 말풍선 없이 E가 들어와 손 흔들고 끝
+    await enterE(me, fresh.length ? `방금 정리한 ${fresh.length}건이 들어왔어요` : "정리된 자료예요");
+    if (me !== runId) return;
+    try { window.webkit?.messageHandlers?.eidisRec?.postMessage("collect-done"); } catch (_) {}   // 인사가 끝나면 녹화 멈춤
   }
   function close() {
     if (!open) return false;
