@@ -42,7 +42,9 @@ class WikiRoomContract(unittest.TestCase):
         self.assertIn('"GIT_TERMINAL_PROMPT": "0"', PUBLISHER)
         # one exporter only: the room asks the publisher instead of exporting itself
         self.assertIn("await JarvisWikiPublisher.shared.tick()", WIKI)
-        self.assertIn("Published revision \\(e.version)", PUBLISHER)
+        # 12/08: live check by revision ID (React splits "Published revision N" with <!-- -->)
+        self.assertIn("contains(e.revision.isEmpty ? e.id : e.revision)", PUBLISHER)
+        self.assertNotIn("Published revision", PUBLISHER)
 
     def test_graph_draws_cells_and_nerves_quietly(self):
         r = (MAC / "JarvisWikiNeuralRenderer.swift").read_text()

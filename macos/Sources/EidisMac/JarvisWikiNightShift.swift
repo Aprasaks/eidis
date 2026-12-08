@@ -153,6 +153,35 @@ final class JarvisWikiNightShift: ObservableObject {
     }
 
     /// 이미 있는 글(사이트 스냅샷)과 초안 폴더의 주제 이름 — Claude에게 주고, 후보 중복을 거른다.
+    // MARK: - 사이트 안 자리 (Topics·People, 2026-12-08)
+
+    nonisolated static let shelveScript = JarvisWikiStore.siteRepo.appendingPathComponent("scripts/shelve.py")
+
+    /// 검증 단계(Claude)가 읽을 이야기 묶음 목록: 묶음마다 slug·이름·설명과 글(entity_id·제목)을 읽는 순서대로.
+    nonisolated static func shelfListing() -> String {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+        p.arguments = ["-I", shelveScript.path, "--list"]
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = Pipe()
+        guard (try? p.run()) != nil else { return "(collections unavailable)\n" }
+        let out = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return p.terminationStatus == 0 ? String(decoding: out, as: UTF8.self) : "(collections unavailable)\n"
+    }
+
+    /// 00:00 발행 직후: 검증 단계가 남긴 shelf.json대로 그 글을 사이트의 묶음·종류에 넣는다(content/collections.json).
+    /// 발행기가 다음 회차에 content/를 스냅샷과 함께 커밋한다. shelf.json이 없거나 틀리면 글은 묶음 없이 그대로 공개된다.
+    nonisolated static func shelve(slug: String) async {
+        let shelf = drafts.appendingPathComponent(slug).appendingPathComponent("shelf.json")
+        guard FileManager.default.fileExists(atPath: shelf.path),
+              let entityId = ((JarvisWikiApprovals.state(slug)["published"] as? [String: Any])?["entity_id"] as? String)
+                ?? (JarvisWikiApprovals.state(slug)["entityId"] as? String) else { return }
+        let (ok, out) = await runPython([shelveScript.path, shelf.path, entityId], success: { code, _ in code == 0 })
+        NSLog("EIDIS wiki shelve %@: %@", ok ? "ok" : "failed", out.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
     nonisolated static func existingTopicNames() -> [String] {
         var names: [String] = []
         if let data = try? Data(contentsOf: siteSnapshot),
@@ -519,7 +548,7 @@ final class JarvisWikiNightShift: ObservableObject {
                 .flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
             let mediaFiles = (pkg?["media"] as? [[String: Any]] ?? []).compactMap { $0["file"] as? String }
                 .filter { !$0.contains("/") && fm.fileExists(atPath: work.appendingPathComponent($0).path) }
-            for name in ["article.md", "package.json", "factcheck.md", "image-candidate.json"] + mediaFiles {
+            for name in ["article.md", "package.json", "factcheck.md", "image-candidate.json", "shelf.json"] + mediaFiles {
                 let source = work.appendingPathComponent(name)
                 guard fm.fileExists(atPath: source.path) else { continue }
                 let target = dir.appendingPathComponent(name)
@@ -584,6 +613,7 @@ final class JarvisWikiNightShift: ObservableObject {
             if ok {
                 JarvisWikiApprovals.writeDecision(slug, ["publishedDay": today])
                 Self.removeTopic(slug: slug)
+                await Self.shelve(slug: slug)
                 JarvisCompletionNotices.shared.announce(agent: "WIKI", text: "위키 글 '\(item.title)'을 00:00에 발행했어요. 인스타는 곧, Threads는 06:00에 올라가요.",
                                                        pushTitle: "EIDIS · DECHIVE.WIKI", page: "approval")
                 await JarvisWikiPublisher.shared.tick()

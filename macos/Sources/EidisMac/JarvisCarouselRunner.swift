@@ -264,6 +264,9 @@ final class JarvisCarouselRunner: ObservableObject {
             // 3단계(다음 주제 후보)용: 이미 있는 글·초안 주제. 이 이름들은 후보로 내지 않는다.
             try JarvisWikiNightShift.existingTopicNames().joined(separator: "\n")
                 .write(to: dir.appendingPathComponent("existing-topics.txt"), atomically: true, encoding: .utf8)
+            // 4단계(자리)용: 사이트의 이야기 묶음(Topics)과 그 안의 글 순서 (2026-12-08).
+            try JarvisWikiNightShift.shelfListing()
+                .write(to: dir.appendingPathComponent("collections.txt"), atomically: true, encoding: .utf8)
             try Self.bundleRules.write(to: dir.appendingPathComponent("CLAUDE.md"), atomically: true, encoding: .utf8)
             if fm.fileExists(atPath: Self.styleReference.path) {
                 try fm.copyItem(at: Self.styleReference, to: dir.appendingPathComponent("reference/example-slides.html"))
@@ -452,7 +455,8 @@ final class JarvisCarouselRunner: ObservableObject {
             task = "CLAUDE.md의 '위키 검증' 절차를 순서대로 하세요. 1) draft/article.md와 draft/package.json의 모든 주장을 " +
                 "인용된 출처를 직접 열어 대조하고, 근거 없는 문장은 고치거나 지우고, draft/factcheck.md를 쓰세요(마지막 줄 FACTCHECK: PASS/FIXED/FAIL). " +
                 "2) 그림(media)이 없거나 라이선스가 불분명하면 Wikimedia Commons에서 공용·CC 그림을 찾아 image-candidate.json·media·그림 줄을 넣으세요. " +
-                "3) 같은 글에서 이어질 다음 위키 주제 3개를 next-topics.json에 쓰세요(웹을 더 열지 말 것). 인스타·Threads 파일은 만들지 마세요."
+                "3) 같은 글에서 이어질 다음 위키 주제 3개를 next-topics.json에 쓰세요(웹을 더 열지 말 것). " +
+                "4) collections.txt를 보고 이 글의 종류와 이야기 묶음 자리를 draft/shelf.json에 쓰세요. 인스타·Threads 파일은 만들지 마세요."
         case .draft:
             stage = .writing
             append("Claude Code 시작 · 격리 폴더 읽기/쓰기만 허용 (명령 실행·웹·게시 차단)")
@@ -1035,6 +1039,16 @@ final class JarvisCarouselRunner: ObservableObject {
     - domain은 그 주제 자체의 분야로 고른다(예: 사람이라도 컴퓨터 과학자면 technology, 철학자면 philosophy).
     - 형식(이 폴더 바로 아래 next-topics.json, JSON 배열 3개):
       [{"title": "…", "domain": "history|science|technology|philosophy|arts-culture|humanities|society|economics|health|life|earth|space", "note": "왜 이 글 다음에 읽을 만한지 영어 한 문장(160자 이하)"}]
+
+    ## 4단계 · 사이트 안 자리 (draft/shelf.json)
+    - 분야(domain)는 글마다 하나로 이미 정해져 있다. 여기서는 그와 별개로 두 가지를 정한다. 웹은 더 열지 않는다.
+    - 종류(kind): 글이 한 사람에 관한 것이면 "person", 책 한 권이면 "book", 논문·보고서 한 편이면 "paper", 그 밖(장소·사건·기계·개념)은 "general".
+    - 이야기 묶음(topic): collections.txt의 묶음은 분야를 가로지르는 하나의 이야기다. 이 글이 그 이야기의 다음 장으로 자연스러우면 그 slug를,
+      어느 것에도 맞지 않으면 "new"와 newTopic을 쓴다. 억지로 끼우지 않는다. 묶음이 하나 늘면 독자가 그 이야기를 처음부터 따라 읽을 수 있어야 한다.
+    - after: 읽는 순서에서 이 글 바로 앞에 올 글의 entity_id(collections.txt에 적힌 그 묶음의 글 중에서). 맨 끝이면 null.
+    - newTopic: slug는 영어 소문자-하이픈(예: "early-computing"), name은 60자 이하 영어 제목, description은 묶음 전체를 설명하는 영어 한 문장(20~220자).
+    - 형식(draft/shelf.json):
+      {"kind": "person|book|paper|general", "topic": "<기존 slug>" 또는 "new", "newTopic": {"slug": "…", "name": "…", "description": "…"}(new일 때만), "after": "<entity_id>" 또는 null}
     """
 
     /// Rules Claude reads inside the isolated run folder.

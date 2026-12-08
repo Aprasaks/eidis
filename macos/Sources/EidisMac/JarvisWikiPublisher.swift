@@ -106,7 +106,7 @@ final class JarvisWikiPublisher: ObservableObject {
 
     // MARK: - Snapshot diff
 
-    struct Entry: Equatable { let id: String; let title: String; let version: Int }
+    struct Entry: Equatable { let id: String; let title: String; let version: Int; var revision: String = "" }
 
     nonisolated static func readSnapshot(at url: URL) -> [String: Entry] {
         guard let data = try? Data(contentsOf: url),
@@ -116,7 +116,8 @@ final class JarvisWikiPublisher: ObservableObject {
         for e in entries {
             guard let id = e["entity_id"] as? String else { continue }
             let title = (e["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? id
-            map[id] = Entry(id: id, title: title, version: (e["version"] as? NSNumber)?.intValue ?? 0)
+            map[id] = Entry(id: id, title: title, version: (e["version"] as? NSNumber)?.intValue ?? 0,
+                            revision: e["revision_id"] as? String ?? "")
         }
         return map
     }
@@ -136,7 +137,8 @@ final class JarvisWikiPublisher: ObservableObject {
                 guard let url = URL(string: publicBase + "/knowledge/" + e.id),
                       let (data, response) = try? await URLSession.shared.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)),
                       (response as? HTTPURLResponse)?.statusCode == 200,
-                      String(decoding: data, as: UTF8.self).contains("Published revision \(e.version)") else { all = false; break }
+                      // 12/08: 글 페이지의 리비전 문구는 React가 숫자 앞에 <!-- -->를 끼워 한 번도 맞지 않았다. 리비전 ID로 본다.
+                      String(decoding: data, as: UTF8.self).contains(e.revision.isEmpty ? e.id : e.revision) else { all = false; break }
             }
             if all { return true }
         }
