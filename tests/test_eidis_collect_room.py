@@ -243,7 +243,7 @@ class TrayBeltAndBubbleTest(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         html = (root / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
         for k in ['<div id="cbelt"><div id="cbeltin"><div id="ctrays"></div><div id="cmini"></div>', "function beltLayout()",
-                  "async function flyIn(", '<div id="sbub"></div>', '"오늘 수집 끝!"', "#sbub.on"]:
+                  "async function flyIn(", '<div id="sbub"></div>', '"휴~ 수집이 다 끝났어요!"', 'bubble("전 또 놀아야죠!"', "#sbub.on"]:
             self.assertIn(k, html)
         self.assertNotIn("const TRAY = (i) => ({ x: 70 + i * 218", html)
 

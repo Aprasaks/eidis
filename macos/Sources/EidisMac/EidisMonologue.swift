@@ -94,6 +94,9 @@ final class EidisMonologue {
             self.said.append(line)
             Self.log(["stage": stage, "facts": facts, "line": line, "by": ok == nil ? "fallback" : "eidis",
                       "raw": thought ?? ""])
+            // 2026-12-08 DECHIVE "음성도 싹 빼자 · 자막은 나중에 편집하면서": 줄은 기록(monologue.jsonl)에만 남기고 소리 내지 않는다.
+            // 다시 말하게: defaults write dev.dechive.eidis eidis.monologue.speak -bool true
+            guard UserDefaults.standard.bool(forKey: "eidis.monologue.speak") else { return }
             let prev = self.speaking, voice = self.fallbackVoice
             self.speaking = Task { @MainActor in
                 await prev?.value

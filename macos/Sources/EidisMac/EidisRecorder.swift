@@ -54,10 +54,7 @@ final class EidisRecorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate
                 cfg.minimumFrameInterval = CMTime(value: 1, timescale: 30)
                 cfg.queueDepth = 6
                 cfg.showsCursor = false
-                cfg.capturesAudio = true                    // 이디스 혼잣말(이 앱 소리)
-                cfg.excludesCurrentProcessAudio = false
-                cfg.sampleRate = 48_000
-                cfg.channelCount = 2
+                cfg.capturesAudio = false                   // 2026-12-08 DECHIVE "음성도 싹 빼자": 소리 없이 화면만 (소리는 편집 때)
 
                 try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
                 let f = DateFormatter(); f.dateFormat = "yyyyMMdd-HHmmss"

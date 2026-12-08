@@ -2324,7 +2324,7 @@ void main() {
     bubT = setTimeout(() => {
       b.className = "";
       // 2026-12-08 "수집 끝 하면 바로 녹화 종료": 말풍선이 끝나면 앱에 알린다 (녹화 중일 때만 앱이 멈춘다)
-      if (t === "오늘 수집 끝!") try { window.webkit?.messageHandlers?.eidisRec?.postMessage("collect-done"); } catch (_) {}
+      if (t === "전 또 놀아야죠!") try { window.webkit?.messageHandlers?.eidisRec?.postMessage("collect-done"); } catch (_) {}
     }, sec * 1000);
   }
   function show(c) {
@@ -2405,7 +2405,7 @@ void main() {
     await $("sview").animate([{ transform: "scale(1.25)", filter: "blur(6px)" }, { transform: "none", filter: "none" }],
                              { duration: 1600, delay: 500, easing: "cubic-bezier(.3,0,.2,1)", fill: "forwards" }).finished;
   }
-  async function enterE(me, msg, say) {
+  async function enterE(me, msg, say) {   // say: 도착하며 띄울 말풍선
     pos = { x: 1720, y: 850 }; show("walkL");
     await walkTo(1390, 850, 170); if (me !== runId) return;
     show("wave"); status(msg); if (say) bubble(say);
@@ -2435,7 +2435,11 @@ void main() {
     status(fresh.length ? `방금 정리한 ${fresh.length}건이 들어왔어요` : "새로 들어온 건 없어요 · 정리된 자료예요");
     fresh.forEach((c, i) => c.animate([{ opacity: 0, transform: "translate(-160px, -40px) scale(.7)" }, { opacity: 1, transform: "none" }],
                                       { duration: 650, delay: i * 140, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" }));
-    await enterE(me, fresh.length ? `방금 정리한 ${fresh.length}건이 들어왔어요` : "정리된 자료예요", "오늘 수집 끝!");
+    await enterE(me, fresh.length ? `방금 정리한 ${fresh.length}건이 들어왔어요` : "정리된 자료예요", "휴~ 수집이 다 끝났어요!");
+    // 2026-12-08 DECHIVE 아웃트로 "휴 수집이 다 끝났어요! 전 또 놀아야죠! 이렇게 하고 끝나야지" — 말풍선만 (소리·자막 없음)
+    await wait(1.2); if (me !== runId) return;
+    show("jump"); bubble("전 또 놀아야죠!", 3);
+    await wait(1.6); if (me === runId) show("idle");
   }
   function close() {
     if (!open) return false;
