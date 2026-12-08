@@ -31,8 +31,15 @@ class WikiApprovals(unittest.TestCase):
         # 2026-12-08 DECHIVE: 날짜 칸·기타 없앰 → 펼치는 탭 다섯 개, 제목만, 끝까지 읽어야 승인·보류
         # 12-08 SNS 탭 뺌 (DECHIVE가 직접) → 네 개. 위키 보류도 버리지 않고 '보류'로 남김
         self.assertIn('case knowledge = "Knowledge", aiUpdate = "AI Update", wiki = "Wiki", letter = "Letter"\n', DASH)
-        self.assertIn('case .wiki(let w): onHold("wiki:" + w.slug)', DASH)
         self.assertNotIn('refreshWiki(action: "reject"', DASH[DASH.index("struct JARVISApprovalReader"):DASH.index("private struct JARVISReadEndKey")])
+        # 12-08 "전부 똑같이": 보류는 네 탭 모두 맥 한 곳에 기록 (폰 안 AppStorage 없음)
+        self.assertIn('case .review(let r, _, _): nearby.holdReview(r)', DASH)
+        self.assertIn('case .wiki(let w): nearby.refreshWiki(action: "hold", item: w)', DASH)
+        self.assertNotIn("jarvis.approval.knowledgeHeld", DASH)
+        mac = (ROOT / "macos/Sources/EidisMac/JarvisWikiApprovals.swift").read_text()
+        self.assertIn('action == "hold" || action == "holdReview"', mac)
+        self.assertIn('EidisApprovalHolds.set("wiki:" + slug, held: false)', mac)
+        self.assertIn('prefix: "review:"', (ROOT / "macos/Sources/EidisMac/JarvisMacNearbyCalendar.swift").read_text())
         self.assertIn("@State private var open: Tab?", DASH)
         self.assertIn("open = open == tab ? nil : tab", DASH)
         self.assertNotIn("dayStrip", DASH)

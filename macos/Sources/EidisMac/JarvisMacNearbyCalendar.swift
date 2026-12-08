@@ -104,8 +104,9 @@ final class JarvisMacNearbyCalendar: NSObject, ObservableObject {
         }
         // 2026-12-04: AI Update 초안도 같은 승인 목록에 (폰 앱은 그대로, 제목 앞에 "AI Update ·")
         // 2026-12-08: Knowledge 작업대 묶음(569 목록 없음 → topicNumber 없음, 글마다 따로 승인)
-        snapshot["reviews"] = Array(ordered.prefix(6)) + Array(Self.deskReviews().prefix(10))
-            + Array(JarvisAIUpdateDaily.phoneReviews().prefix(4))
+        // 2026-12-08: 보류는 맥 한 곳에 기록 (EidisApprovalHolds) → 목록에 '보류' 표시
+        snapshot["reviews"] = EidisApprovalHolds.mark(Array(ordered.prefix(6)) + Array(Self.deskReviews().prefix(10))
+            + Array(JarvisAIUpdateDaily.phoneReviews().prefix(10)), prefix: "review:")
         return snapshot
     }
 

@@ -287,7 +287,8 @@ struct JARVISMobileDataPageView: View {
 /// 승인 탭 (2026-12-08 DECHIVE 개편): 날짜 칸·기타 다 없애고, 아래로 펼치는 탭 다섯 개만.
 /// Knowledge · AI Update · Wiki · Letter → 누르면 승인할 글의 제목만. (2026-12-08 SNS 탭 뺌 — SNS는 DECHIVE가 직접)
 /// 제목을 누르면 미리보기 창이 뜨고, 맨 아래까지 다 읽어야 승인·보류 두 버튼이 나타난다.
-/// 보류는 버리지 않는다: 발행하지 않고 목록에 '보류'로 남아 나중에 다시 읽고 승인할 수 있다 (네 탭 모두 같음).
+/// 보류는 버리지 않는다: 발행하지 않고 목록에 '보류'로 남아 나중에 다시 읽고 승인할 수 있다.
+/// 네 탭 모두 같은 뜻, 기록은 맥 한 곳 (Knowledge·AI Update·Wiki: EidisApprovalHolds · Letter: 레터 초안 상태)
 struct JARVISApprovalInboxView: View {
     /// 날짜별 항목(JARVISApprovalEntry)이 쓰는 종류 이름 (SNS 화면이 아직 쓴다)
     enum Section: String, CaseIterable, Identifiable {
@@ -336,12 +337,6 @@ struct JARVISApprovalInboxView: View {
     @State private var open: Tab?
     @State private var reading: Item?
     @State private var publishedSlugs: Set<String>?
-    @AppStorage("jarvis.approval.knowledgeHeld") private var heldRaw = ""
-
-    private var held: Set<String> { Set(heldRaw.split(separator: "\n").map(String.init)) }
-    private func hold(_ id: String) {
-        heldRaw = (held.union([id])).sorted().joined(separator: "\n")
-    }
 
     /// 아직 공개 안 된 원고 (목차 순서). 공개 현황을 모르면 빈 목록이 아니라 nil.
     private var pendingReviews: [JARVISReviewArticle]? {
@@ -361,7 +356,7 @@ struct JARVISApprovalInboxView: View {
                 // 2026-12-08: 569 목록이 없어진 새 Knowledge(목차 번호 없음)는 글마다 따로 승인
                 let first = review.isAIUpdate || review.topicNumber == nil || review.id == firstKnowledge
                 return Row(id: review.id, title: review.isAIUpdate ? review.title : review.numberedTitle,
-                           tag: held.contains(review.id) ? "보류" : nil) {
+                           tag: review.held == true ? "보류" : nil) {
                     reading = .review(review, canPublish: first,
                                       note: first ? nil : "Knowledge는 목차 순서대로 발행해요. 앞 원고를 먼저 승인해 주세요.")
                 }
@@ -369,7 +364,7 @@ struct JARVISApprovalInboxView: View {
         case .wiki:
             return nearby.wikiItems.filter { ["ready", "failed"].contains($0.status) }.map { item in
                 Row(id: item.slug, title: item.title,
-                    tag: item.status == "failed" ? "발행 실패" : held.contains("wiki:" + item.slug) ? "보류" : nil) { reading = .wiki(item) }
+                    tag: item.status == "failed" ? "발행 실패" : item.held == true ? "보류" : nil) { reading = .wiki(item) }
             }
         case .letter:
             return nearby.letterDrafts.filter { $0.status != "approved" }.map { draft in
@@ -458,8 +453,7 @@ struct JARVISApprovalInboxView: View {
             Task { publishedSlugs = await JARVISMobileProjectsView.publishedSlugs() ?? publishedSlugs }
         }
         .sheet(item: $reading, onDismiss: { nearby.closeLetterPreview() }) { item in
-            JARVISApprovalReader(item: item, nearby: nearby,
-                                 onHold: { hold($0) }) { reading = nil }
+            JARVISApprovalReader(item: item, nearby: nearby) { reading = nil }
         }
     }
 
@@ -478,7 +472,6 @@ struct JARVISApprovalInboxView: View {
 struct JARVISApprovalReader: View {
     let item: JARVISApprovalInboxView.Item
     @ObservedObject var nearby: JARVISMobileNearbyCalendar
-    let onHold: (String) -> Void
     let close: () -> Void
     @State private var readAll = false
 
@@ -642,8 +635,9 @@ struct JARVISApprovalReader: View {
 
     private func holdTapped() {
         switch item {
-        case .review(let r, _, _): onHold(r.id)        // 발행하지 않고 목록에 '보류'로 남긴다
-        case .wiki(let w): onHold("wiki:" + w.slug)   // 2026-12-08: 위키도 버리지 않고 '보류'로 남김 (예전엔 reject = 버리기)
+        // 2026-12-08 네 탭 공통: 발행하지 않고 목록에 '보류'로 남긴다 (맥에 기록)
+        case .review(let r, _, _): nearby.holdReview(r)
+        case .wiki(let w): nearby.refreshWiki(action: "hold", item: w)
         case .carousel(let c): nearby.decideSocial(c, approve: false)
         case .threadFix(let f): nearby.decideThreadFix(f, approve: false)
         case .letter(let d): if d.status == "pending" { nearby.decideLetter(d, approve: false) }   // 이미 보류면 그대로
@@ -1008,6 +1002,8 @@ struct JARVISWikiDraft: Decodable, Identifiable {
     let failedStep: String?
     /// 맥에서 마지막으로 바뀐 시각 (ISO8601). 이전 맥 빌드에서는 없음.
     let updatedAt: String?
+    /// 2026-12-08 맥에 기록된 보류 (발행 안 함 · 목록에 남음)
+    let held: Bool?
 
     /// 날짜별 승인 보기에서 이 묶음이 속한 날 (서울). 마지막으로 만들어지거나 바뀐 날.
     var approvalDay: String { JARVISApprovalDates.day(updatedAt) }
@@ -1103,6 +1099,8 @@ struct JARVISReviewArticle: Decodable, Identifiable {
     let topicNumber: Int?
     let topicCode: String?
     let kind: String?
+    /// 2026-12-08 맥에 기록된 보류 (발행 안 함 · 목록에 남음)
+    let held: Bool?
     var id: String { slug + ":" + rev }
     /// 2026-12-04: AI Update 초안은 목차 순서와 상관없이 바로 발행할 수 있다
     var isAIUpdate: Bool { kind == "aiUpdate" }

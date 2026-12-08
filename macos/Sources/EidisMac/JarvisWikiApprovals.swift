@@ -29,6 +29,8 @@ final class JarvisWikiApprovals {
         var message: String?
         if action == "approve" || action == "reject" {
             message = decide(request, approve: action == "approve")
+        } else if action == "hold" || action == "holdReview" {
+            message = hold(request, review: action == "holdReview")
         } else if action == "retry" {
             message = retry(request)
         } else if action == "pickTopic" {
@@ -77,9 +79,24 @@ final class JarvisWikiApprovals {
             guard result == .approved else { return "캐러셀이 바뀌었거나 찾을 수 없어요. 새로고침한 뒤 다시 확인해 주세요." }
         }
         Self.writeDecision(slug, ["approvedDigest": digest, "approvedAt": stamp, "publishFailed": false])
+        EidisApprovalHolds.set("wiki:" + slug, held: false)
         let day = JarvisWikiNightShift.publishDay(approvedAt: now)
         _ = day
         return "'\(item.title)' 승인했어요. 다음 00:00에 dechive.wiki에 발행돼요."
+    }
+
+    /// 2026-12-08 보류 (네 탭 공통): 발행하지 않고 목록에 '보류'로 남긴다. 버리지 않는다.
+    ///   hold = 위키 글 · holdReview = Knowledge·AI Update 원고 (같은 통로·같은 기록 EidisApprovalHolds)
+    private func hold(_ request: [String: Any], review: Bool) -> String {
+        guard request["ownerApproved"] as? Bool == true,
+              let slug = request["slug"] as? String, Self.validSlug(slug) else { return "요청을 확인할 수 없어요." }
+        if review {
+            EidisApprovalHolds.set("review:" + slug, held: true)
+            return "보류했어요. 발행하지 않고 목록에 '보류'로 남겨 둘게요."
+        }
+        guard let item = Self.load(slug), ["ready", "failed"].contains(item.status) else { return "보류할 수 있는 글이 아니에요." }
+        EidisApprovalHolds.set("wiki:" + slug, held: true)
+        return "'\(item.title)' 보류했어요. 발행하지 않고 목록에 '보류'로 남겨 둘게요."
     }
 
     /// 제작 실패(01:00 초안 또는 02:00 검증·SNS)를 폰에서 다시 시작한다 (2026-12-01 DECHIVE 요청).
@@ -236,7 +253,7 @@ final class JarvisWikiApprovals {
             var row: [String: Any] = ["slug": item.slug, "title": item.title, "summary": item.summary,
                                       "domain": item.domain, "sources": item.sources,
                                       "claimCount": item.claimCount, "words": item.words,
-                                      "digest": item.digest, "status": item.status,
+                                      "digest": item.digest, "status": item.status, "held": EidisApprovalHolds.contains("wiki:" + item.slug),
                                       "updatedAt": ISO8601DateFormatter().string(from: item.updatedAt)]
             if let url = item.url { row["url"] = url }
             if let day = item.publishDay { row["publishDay"] = day }

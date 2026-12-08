@@ -719,7 +719,7 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
             guard let data, let reply = try? JSONDecoder().decode(JARVISWikiReply.self, from: data) else {
                 if !isList, data == nil {
                     self.queueDecision(object, expect: "wikiReply",
-                                       label: "위키 " + (action == "approve" ? "승인" : action == "reject" ? "보류" : action == "retry" ? "다시 하기" : "주제")
+                                       label: "위키 " + (action == "approve" ? "승인" : ["reject", "hold"].contains(action) ? "보류" : action == "retry" ? "다시 하기" : "주제")
                                            + (item.map { " · " + $0.title } ?? ""))
                     self.wikiStatus = Self.queuedNote
                     return
@@ -735,6 +735,26 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
             let failed = reply.items.filter { $0.status == "makeFailed" }.count
             self.wikiStatus = reply.message ?? (failed > 0 ? "제작 실패 \(failed)건 · 다시 하기를 누르면 이어서 만들어요"
                 : waiting == 0 ? "승인 대기 중인 위키 글 없음" : "승인 대기 \(waiting)편 · 승인하면 다음 00:00 발행 (맥이 꺼져 있어도 담아 둬요)")
+        }
+    }
+
+    /// 2026-12-08 Knowledge·AI Update 원고 보류: 위키와 같은 통로로 맥에 기록하고 목록을 다시 받는다 (꺼져 있으면 담아 둠)
+    func holdReview(_ review: JARVISReviewArticle) {
+        guard connected || remembered else { publishStatus = "맥북을 먼저 한 번 등록해 주세요"; return }
+        let requestID = UUID().uuidString
+        let object: [String: Any] = ["kind": "wikiRequest", "requestID": requestID, "action": "holdReview",
+                                     "slug": review.slug, "ownerApproved": true]
+        publishStatus = "보류를 맥으로 보내는 중…"
+        sendToMac(object, id: requestID, expect: "wikiReply", timeout: 30) { [weak self] data in
+            guard let self else { return }
+            guard let data else {
+                self.queueDecision(object, expect: "wikiReply", label: "보류 · " + review.title)
+                self.publishStatus = Self.queuedNote
+                return
+            }
+            let reply = try? JSONDecoder().decode(JARVISWikiReply.self, from: data)
+            self.publishStatus = reply?.message ?? "보류했어요."
+            self.refreshProjects()
         }
     }
 
