@@ -91,6 +91,8 @@ class Desk(unittest.TestCase):
         self.assertTrue(any("출처가 아닌 링크" in p for p in probs))
         rec = '---\ntitle: "x"\n---\nDECHIVE 기록일: 2026년 12월 8일 낮 12:00 KST'
         self.assertEqual(self.m.claims_problems("dechive", rec, card, "2026-12-08"), [])
+        img = "---\ntitle: \"x\"\n---\n![차트](assets/s/03-expert-tasks.webp)"
+        self.assertEqual(self.m.claims_problems("레터", img, card, "2026-12-08"), [])
 
     def test_letter_format(self):
         d = Path(self.tmp) / "pkg/letter"

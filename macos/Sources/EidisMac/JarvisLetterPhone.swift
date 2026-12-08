@@ -66,6 +66,8 @@ final class JarvisLetterPhone {
         var note: String?
         if JarvisLetterDaily.shared.running {
             note = "지금 오늘 자동 편집이 돌고 있어요. 끝나면 오늘 초안이 올라와요."
+        } else if EidisAIUpdateDesk.shared.running {
+            note = "AI Update 작업대가 레터 초안을 올리는 중일 수 있어요. 맥에 있는 기록으로 보여 드려요."   // 2026-12-08: 올리는 중 reset 하지 않게
         } else if sync, !busy {
             if await Self.shell("git fetch -q origin main && git reset -q --hard origin/main && git clean -qfd -e node_modules", in: work).code != 0 {
                 note = "깃허브에 연결하지 못해 맥에 있는 기록으로 보여 드려요."

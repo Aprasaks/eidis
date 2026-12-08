@@ -409,6 +409,7 @@ NUM = re.compile(r"\d[\d,.]*")
 
 def numbers(text: str) -> set[str]:
     """글 속 숫자 (두 자리 이상만 — '3가지' 같은 작은 수는 본다면 오탐이 많다). 링크 주소 안 숫자는 뺀다."""
+    text = re.sub(r"\]\([^)]*\)", "] ", text)          # 링크·그림 주소 (assets/<slug>/03-이름.webp 같은 번호)
     text = re.sub(r"https?://\S+", " ", text)
     out = set()
     for m in NUM.findall(text):
@@ -738,6 +739,20 @@ def main(argv=None) -> int:
     def arg(name, default=None):
         return argv[argv.index(name) + 1] if name in argv else default
     started = time.time()
+    if "--stage-letter" in argv:   # 이미 만든 묶음의 레터 원고만 검사해서 레터 초안으로 (python3 desk.py --stage-letter <폴더>)
+        folder = Path(arg("--stage-letter")).expanduser()
+        meta = json.loads((folder / "desk-meta.json").read_text())
+        card = json.loads((folder / "facts.json").read_text())
+        slug, key, day = meta["slug"], meta["key"], folder.name[:10]
+        lm = folder / "letter" / f"{slug}.ko.md"
+        probs = letter_problems(folder, slug) + (claims_problems("레터", lm.read_text(encoding="utf-8"), card, day) if lm.exists() else [])
+        for p in probs:
+            say(event="term", key=key, k="fail", t=p)
+        ok = not probs and stage_letter(key, folder, slug, day)
+        meta["letter"] = "승인 탭에 올림" if ok else "검사 실패" if probs else "올리기 실패"
+        write_meta(folder, meta)
+        say(event="finish", made=int(ok), dup=0, skip=0, unconfirmed=0, failed=int(not ok), seconds=round(time.time() - started, 1))
+        return 0 if ok else 1
     todo, skipped = pending(int(arg("--max", MAX_PER_RUN)), arg("--only"))
     done = existing()
     say(event="begin", existing=len(done), skipped=skipped,

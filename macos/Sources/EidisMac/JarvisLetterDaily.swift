@@ -47,6 +47,8 @@ final class JarvisLetterDaily {
     private func tick() {
         // 2026-12-04 밤 사슬 ④: 위키 검증·SNS가 끝나면 (00:10~06:00, EidisNightChain)
         guard EidisNightChain.mayStart(.letter), !running else { return }
+        // 2026-12-08 AI Update 작업대도 레터 저장소에 초안을 올린다 → 끝날 때까지 기다린다 (같은 저장소를 동시에 만지지 않게)
+        guard !EidisAIUpdateDesk.shared.running else { return }
         guard !JarvisCarouselRunner.shared.isRunning, !JarvisWikiNightShift.shared.drafting else { return }
         let day = JarvisWikiNightShift.dayKey()
         let record = Self.record(day)
