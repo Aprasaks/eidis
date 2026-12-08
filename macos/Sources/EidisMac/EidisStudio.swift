@@ -162,7 +162,8 @@ final class EidisStudio {
     }
 
     nonisolated static func json(_ o: Any) -> String {
-        guard let d = try? JSONSerialization.data(withJSONObject: o), let s = String(data: d, encoding: .utf8) else { return "null" }
+        // 키 순서를 고정해야 같은 기록을 같은 글로 안다 (아니면 현황이 2초마다 다시 그려져 깜빡인다)
+        guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]), let s = String(data: d, encoding: .utf8) else { return "null" }
         return s
     }
 }
