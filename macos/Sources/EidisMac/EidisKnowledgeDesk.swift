@@ -53,7 +53,7 @@ final class EidisKnowledgeDesk {
 
     @discardableResult
     func start(reason: String, dry: Bool = false) -> Bool {
-        guard !running, !JarvisCollector.shared.running, let script else { return false }
+        guard !running, !JarvisCollector.shared.running, !EidisAIUpdateDesk.shared.running, let script else { return false }
         running = true
         events = []
         startedAt = Date()
@@ -208,7 +208,7 @@ final class EidisKnowledgeDesk {
 }
 
 /// desk.py 출력에서 한 줄(JSON)씩 (파이프 읽기는 다른 스레드에서 온다)
-private final class DeskLineReader: @unchecked Sendable {
+final class DeskLineReader: @unchecked Sendable {
     private let lock = NSLock()
     private var buffer = Data()
     func feed(_ chunk: Data) -> [String] {

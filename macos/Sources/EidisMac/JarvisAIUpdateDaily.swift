@@ -96,6 +96,7 @@ final class JarvisAIUpdateDaily {
     }
 
     private func tick() async {
+        guard !EidisAIUpdateDesk.retiredBriefsWriter else { return }   // 2026-12-08 수집실 → AI Update 작업대로 바뀜
         guard !running, !EidisHold.active() else { return }
         let day = Self.dayKey()
         guard Self.shouldStart(record: Self.record(day), minute: Self.minutes(),

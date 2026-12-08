@@ -13,13 +13,20 @@ extension EidisStudio {
         let c = JarvisCollector.shared
         if c.running { return Self.collectorLive(c.events, running: true, started: c.startedAt, now: now) }
         // 2026-12-08 Knowledge 작업대: 돌고 있으면 그 일 (위 띠 "Dechive.dev - Knowledge")
+        // 2026-12-08 AI Update 작업대 (위 띠 "Dechive.dev - AI Update") — 수집 → AI Update → Knowledge 순서로 같은 화면
+        let a = EidisAIUpdateDesk.shared
+        if a.running { return EidisAIUpdateDesk.live(a.events, running: true, started: a.startedAt, now: now, thumb: { EidisLive.thumb($0, maxSide: 900) }) }
         let k = EidisKnowledgeDesk.shared
         if k.running { return EidisKnowledgeDesk.live(k.events, running: true, started: k.startedAt, now: now, thumb: { EidisLive.thumb($0, maxSide: 900) }) }
         let r = EidisWorkroom.report(video: nil, now: now)
         if !r.now.isEmpty { return Self.workLive(r, live: EidisWorkroom.livePayload(r, now: now)) }
-        // 쉬는 중: 수집과 Knowledge 중 더 최근에 끝난 것
-        if let kAt = EidisKnowledgeDesk.lastRunAt(), kAt > (c.startedAt ?? Self.lastRunAt() ?? .distantPast) {
-            var p = EidisKnowledgeDesk.live(k.lastEvents(), running: false, started: kAt, now: now, thumb: { EidisLive.thumb($0, maxSide: 900) })
+        // 쉬는 중: 수집 · AI Update · Knowledge 중 가장 최근에 끝난 것
+        let cAt = c.startedAt ?? Self.lastRunAt() ?? .distantPast
+        let aAt = EidisAIUpdateDesk.lastRunAt() ?? .distantPast, kAt0 = EidisKnowledgeDesk.lastRunAt() ?? .distantPast
+        if max(aAt, kAt0) > cAt {
+            var p = aAt > kAt0
+                ? EidisAIUpdateDesk.live(a.lastEvents(), running: false, started: aAt, now: now, thumb: { EidisLive.thumb($0, maxSide: 900) })
+                : EidisKnowledgeDesk.live(k.lastEvents(), running: false, started: kAt0, now: now, thumb: { EidisLive.thumb($0, maxSide: 900) })
             var m = p["mission"] as? [String: Any] ?? [:]
             m["tone"] = "idle"
             m["sub"] = [(m["sub"] as? String) ?? "", "다음 수집 " + JarvisCollector.nextSlot(now: now, times: JarvisCollector.times())].joined(separator: " · ")

@@ -1186,6 +1186,8 @@ final class JarvisOverlayConversation: ObservableObject {
         case "back": _ = closeProjectDetail()
         case _ where Self.testPhrases[name] != nil:                // 정해진 문장을 실제 질문 경로로 (아무 글이나 받지 않는다)
             runTestPhrase(name, Self.testPhrases[name]!)
+        case "aiUpdateDesk", "aiUpdateDeskDry":                       // 2026-12-08 AI Update 작업대 (Dry: 고르기·확인·사실 카드까지만)
+            if EidisAIUpdateDesk.shared.start(reason: "test", dry: name == "aiUpdateDeskDry") { EidisStudio.shared.openLive(reason: "aiUpdate") }
         case "knowledgeDesk", "knowledgeDeskDry":                     // 2026-12-08 Knowledge 작업대 (Dry: 겹침 판단·확인까지만)
             if EidisKnowledgeDesk.shared.start(reason: "test", dry: name == "knowledgeDeskDry") { EidisStudio.shared.openLive(reason: "knowledge") }
         case "live": EidisStudio.shared.openLive(reason: "test")        // 작업실 현황 화면 시험
@@ -1584,7 +1586,7 @@ final class JarvisOverlayConversation: ObservableObject {
             || (projectBoard.project == .youtube && JarvisYouTubeExpIntent.parse(command, expOpen: projectBoard.ytExp != nil) != nil)
             || (projectBoard.project == .radio && JarvisRadioIntent.parse(command, radioOpen: true) != nil)
             || (projectBoard.project == .sns && projectBoard.detailOpen && JarvisProjectBoard.snsScrollStep(command) != nil)
-            || EidisStudio.intent(command) != nil || EidisKnowledgeDesk.isRunRequest(command)
+            || EidisStudio.intent(command) != nil || EidisKnowledgeDesk.isRunRequest(command) || EidisAIUpdateDesk.isRunRequest(command)
             || JarvisTopicApprovalIntent.parse(command, pending: projectBoard.snapshot?.candidates.count ?? 0) != nil
             || JarvisRoomFocusIntent.parse(command) != nil || Self.isGenericPanelClose(command) { return nil }
         if let learned = JarvisSkillExamples.shared.canonical(for: command) { return learned }
@@ -1695,6 +1697,17 @@ final class JarvisOverlayConversation: ObservableObject {
             return EidisStudio.shared.answer(s)
         }
         // 2026-12-08 Knowledge 작업대: "Knowledge 작업 시작" → 수집실 Knowledge 칸의 새 개념을 승인 직전까지 만든다
+        if EidisAIUpdateDesk.isRunRequest(prompt) {                   // 2026-12-08 AI Update 작업대
+            if liveDashboard.isVisible { _ = liveDashboard.hide() }
+            let started = EidisAIUpdateDesk.shared.start(reason: "voice")
+            if started { EidisStudio.shared.openLive(reason: "aiUpdate") }
+            let outcome = started ? "네, AI Update 작업 시작할게요. 들어온 소식부터 공식 원문을 직접 확인할게요."
+                : (EidisAIUpdateDesk.shared.running ? "지금 AI Update 작업 중이에요. 작업실 현황에서 보여 드릴게요." : "지금은 시작할 수 없어요. 다른 작업이 끝나면 다시 말해 주세요.")
+            conversation.append(["role": "user", "content": String(prompt.prefix(500))])
+            conversation.append(["role": "assistant", "content": outcome])
+            trimConversation()
+            return outcome
+        }
         if EidisKnowledgeDesk.isRunRequest(prompt) {
             if liveDashboard.isVisible { _ = liveDashboard.hide() }
             let started = EidisKnowledgeDesk.shared.start(reason: "voice")
