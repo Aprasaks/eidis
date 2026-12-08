@@ -27,11 +27,18 @@ class WikiApprovals(unittest.TestCase):
         self.assertIn('"--publish"]', APPROVALS)
         self.assertNotIn("password", APPROVALS.lower().replace("비밀번호는 스크립트가", ""))
 
-    def test_approval_tab_has_three_tabs_and_starts_empty(self):
-        self.assertIn('case social = "SNS", knowledge = "Knowledge", wiki = "Wiki"', DASH)
-        self.assertIn("@State private var section: Section?", DASH)
-        self.assertIn("section = section == item ? nil : item", DASH)
-        self.assertIn("case nil:\n                EmptyView()", DASH)
+    def test_approval_tab_five_dropdowns_titles_then_read_to_end(self):
+        # 2026-12-08 DECHIVE: 날짜 칸·기타 없앰 → 펼치는 탭 다섯 개, 제목만, 끝까지 읽어야 승인·보류
+        self.assertIn('case knowledge = "Knowledge", aiUpdate = "AI Update", wiki = "Wiki", letter = "Letter", sns = "SNS"', DASH)
+        self.assertIn("@State private var open: Tab?", DASH)
+        self.assertIn("open = open == tab ? nil : tab", DASH)
+        self.assertNotIn("dayStrip", DASH)
+        self.assertNotIn("종류별 전체 보기", DASH)
+        self.assertIn("if readAll {", DASH)
+        self.assertIn("struct JARVISReadToEndScroll", DASH)
+        self.assertIn("readToEnd: true", DASH)
+        letter = (ROOT / "ios/JARVIS/Sources/JARVISLetterTabView.swift").read_text()
+        self.assertIn('draft.status != "approved", !readToEnd || readAll', letter)
         self.assertNotIn("memoryCandidates", DASH)
 
     def test_memory_candidates_moved_to_memory_tab(self):

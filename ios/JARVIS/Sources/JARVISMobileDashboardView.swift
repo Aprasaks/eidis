@@ -284,13 +284,11 @@ struct JARVISMobileDataPageView: View {
 }
 
 
-/// 승인 탭 (2026-11-29 DECHIVE 요청으로 개편): 위쪽 탭 SNS · Knowledge · Wiki.
-/// 처음에는 아무것도 펼치지 않고, 탭을 눌러야 그 내용을 보여 준다. 같은 탭을 다시 누르면 접힌다.
-/// - SNS: 이디스가 만든 캐러셀 미리보기 → 승인하면 00:00 인스타 · 06:00 Threads 자동 게시
-/// - Knowledge: 밤 작업이 만든 dechive.dev 원고 → 확인 후 발행
-/// - Wiki: 이디스가 준비한 dechive.wiki 글 → 승인하면 이디스 편집실 계정으로 발행
-/// (기억 후보는 기억 탭으로 옮겼다)
+/// 승인 탭 (2026-12-08 DECHIVE 개편): 날짜 칸·기타 다 없애고, 아래로 펼치는 탭 다섯 개만.
+/// Knowledge · AI Update · Wiki · Letter · SNS → 누르면 승인할 글의 제목만.
+/// 제목을 누르면 미리보기 창이 뜨고, 맨 아래까지 다 읽어야 승인·보류 두 버튼이 나타난다.
 struct JARVISApprovalInboxView: View {
+    /// 날짜별 항목(JARVISApprovalEntry)이 쓰는 종류 이름 (SNS 화면이 아직 쓴다)
     enum Section: String, CaseIterable, Identifiable {
         case social = "SNS", knowledge = "Knowledge", wiki = "Wiki"
         var id: String { rawValue }
@@ -302,191 +300,362 @@ struct JARVISApprovalInboxView: View {
             }
         }
     }
+
+    enum Tab: String, CaseIterable, Identifiable {
+        case knowledge = "Knowledge", aiUpdate = "AI Update", wiki = "Wiki", letter = "Letter", sns = "SNS"
+        var id: String { rawValue }
+    }
+
+    /// 미리보기 창에 띄울 것 하나
+    enum Item: Identifiable {
+        case review(JARVISReviewArticle, canPublish: Bool, note: String?)
+        case wiki(JARVISWikiDraft)
+        case carousel(JARVISSocialCarousel)
+        case threadFix(JARVISThreadFix)
+        var id: String {
+            switch self {
+            case .review(let r, _, _): "review:" + r.id
+            case .wiki(let w): "wiki:" + w.slug
+            case .carousel(let c): "sns:" + c.runID
+            case .threadFix(let f): "fix:" + f.runID
+            }
+        }
+    }
+
+    struct Row: Identifiable {
+        let id: String
+        let title: String
+        let tag: String?
+        let open: () -> Void
+    }
+
     @ObservedObject var nearby: JARVISMobileNearbyCalendar
-    @State private var section: Section?
-    /// 2026-12-03 DECHIVE: 날짜별로 승인 항목을 따로 본다. nil = 아직 고르지 않음(가장 최근 대기 날짜).
-    @State private var pickedDay: String?
-    /// 공개 CMS에 이미 올라간 Knowledge slug (발행된 원고는 대기에서 뺀다)
+    @State private var open: Tab?
+    @State private var reading: Item?
     @State private var publishedSlugs: Set<String>?
+    @AppStorage("jarvis.approval.knowledgeHeld") private var heldRaw = ""
 
-    private var entries: [JARVISApprovalEntry] {
-        JARVISApprovalEntry.collect(wiki: nearby.wikiItems, social: nearby.socialSnapshot,
-                                    reviews: nearby.projectSnapshot?.reviews ?? [], published: publishedSlugs)
+    private var held: Set<String> { Set(heldRaw.split(separator: "\n").map(String.init)) }
+    private func hold(_ review: JARVISReviewArticle) {
+        heldRaw = (held.union([review.id])).sorted().joined(separator: "\n")
     }
 
-    /// 항목이 있는 날짜 (최근 날짜가 왼쪽). 오늘은 항목이 없어도 늘 있다.
-    private var days: [String] {
-        Array(Set(entries.map(\.day) + [JARVISApprovalDates.today])).sorted(by: >)
+    /// 아직 공개 안 된 원고 (목차 순서). 공개 현황을 모르면 빈 목록이 아니라 nil.
+    private var pendingReviews: [JARVISReviewArticle]? {
+        guard let publishedSlugs else { return nil }
+        return (nearby.projectSnapshot?.reviews ?? [])
+            .filter { !publishedSlugs.contains($0.slug) }
+            .sorted { ($0.topicNumber ?? Int.max, $0.slug) < ($1.topicNumber ?? Int.max, $1.slug) }
     }
 
-    private var selectedDay: String {
-        if let pickedDay { return pickedDay }
-        return entries.filter(\.pending).map(\.day).max() ?? JARVISApprovalDates.today
+    private func rows(_ tab: Tab) -> [Row] {
+        switch tab {
+        case .knowledge, .aiUpdate:
+            guard let pending = pendingReviews else { return [] }
+            let list = pending.filter { $0.isAIUpdate == (tab == .aiUpdate) }
+            let firstKnowledge = pending.first { !$0.isAIUpdate }?.id
+            return list.map { review in
+                let first = review.isAIUpdate || review.id == firstKnowledge
+                return Row(id: review.id, title: review.isAIUpdate ? review.title : review.numberedTitle,
+                           tag: held.contains(review.id) ? "보류" : nil) {
+                    reading = .review(review, canPublish: first,
+                                      note: first ? nil : "Knowledge는 목차 순서대로 발행해요. 앞 원고를 먼저 승인해 주세요.")
+                }
+            }
+        case .wiki:
+            return nearby.wikiItems.filter { ["ready", "failed"].contains($0.status) }.map { item in
+                Row(id: item.slug, title: item.title, tag: item.status == "failed" ? "발행 실패" : nil) { reading = .wiki(item) }
+            }
+        case .letter:
+            return nearby.letterDrafts.filter { $0.status != "approved" }.map { draft in
+                Row(id: draft.id, title: draft.title, tag: draft.status == "held" ? "보류" : nil) {
+                    nearby.loadLetterPreview(draft)
+                }
+            }
+        case .sns:
+            var out: [Row] = []
+            if let c = nearby.socialSnapshot?.carousel, c.status == "review", !c.isWikiBundle {
+                out.append(Row(id: c.runID, title: c.title, tag: "인스타") { reading = .carousel(c) })
+            }
+            for fix in nearby.socialSnapshot?.threadFixes ?? [] {
+                out.append(Row(id: fix.runID, title: fix.title, tag: "Threads") { reading = .threadFix(fix) })
+            }
+            return out
+        }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            dayStrip
-            dayView(selectedDay)
-
-            Text("종류별 전체 보기")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(JARVISPalette.white.opacity(0.7))
-                .padding(.top, 10)
-            HStack(spacing: 8) {
-                ForEach(Section.allCases) { item in
+        VStack(spacing: 10) {
+            ForEach(Tab.allCases) { tab in
+                let list = rows(tab)
+                VStack(spacing: 0) {
                     Button {
-                        withAnimation(.easeInOut(duration: 0.2)) { section = section == item ? nil : item }
+                        withAnimation(.easeInOut(duration: 0.22)) { open = open == tab ? nil : tab }
                     } label: {
-                        Label(item.rawValue, systemImage: item.symbol)
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 11)
-                            .background(section == item ? JARVISPalette.gold : JARVISPalette.panel,
-                                        in: RoundedRectangle(cornerRadius: 11))
-                            .foregroundStyle(section == item ? JARVISPalette.black : .white)
+                        HStack {
+                            Text(tab.rawValue).font(.system(size: 16, weight: .semibold))
+                            Spacer()
+                            if !list.isEmpty {
+                                Text("\(list.count)").font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(JARVISPalette.black)
+                                    .padding(.horizontal, 8).padding(.vertical, 2)
+                                    .background(JARVISPalette.gold, in: Capsule())
+                            }
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 13, weight: .semibold))
+                                .rotationEffect(.degrees(open == tab ? 180 : 0))
+                                .foregroundStyle(JARVISPalette.muted)
+                        }
+                        .foregroundStyle(JARVISPalette.white)
+                        .padding(.horizontal, 16).padding(.vertical, 15)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityAddTraits(section == item ? .isSelected : [])
+                    .accessibilityAddTraits(open == tab ? .isSelected : [])
+
+                    if open == tab {
+                        Divider().overlay(Color.white.opacity(0.08))
+                        if list.isEmpty {
+                            Text(emptyText(tab))
+                                .font(.system(size: 13)).foregroundStyle(JARVISPalette.muted)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(16)
+                        }
+                        ForEach(list) { row in
+                            Button(action: row.open) {
+                                HStack(spacing: 8) {
+                                    Text(row.title).font(.system(size: 14)).multilineTextAlignment(.leading)
+                                        .foregroundStyle(JARVISPalette.white)
+                                    Spacer(minLength: 6)
+                                    if let tag = row.tag {
+                                        Text(tag).font(.system(size: 10, weight: .semibold))
+                                            .foregroundStyle(JARVISPalette.muted)
+                                    }
+                                    if tab == .letter && nearby.letterPreviewLoading == row.id.split(separator: "/").last.map(String.init) {
+                                        ProgressView().scaleEffect(0.7)
+                                    } else {
+                                        Image(systemName: "chevron.right").font(.system(size: 11))
+                                            .foregroundStyle(JARVISPalette.muted)
+                                    }
+                                }
+                                .padding(.horizontal, 16).padding(.vertical, 13)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            if row.id != list.last?.id { Divider().overlay(Color.white.opacity(0.06)).padding(.leading, 16) }
+                        }
+                    }
                 }
+                .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 15))
+                .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.white.opacity(0.1), lineWidth: 0.7))
             }
-            switch section {
-            case .social?:
-                pauseSwitch
-                JARVISMobileSocialView(nearby: nearby)
-            case .knowledge?:
-                JARVISMobileProjectsView(nearby: nearby)
-            case .wiki?:
-                JARVISWikiApprovalView(nearby: nearby)
-            case nil:
-                EmptyView()
+            if let note = statusNote {
+                Text(note).font(.system(size: 11)).foregroundStyle(JARVISPalette.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
             }
         }
-        .onChange(of: section) { _, now in if now == .social { nearby.refreshSNSPause() } }
         .onAppear {
             nearby.refreshWiki()
             nearby.refreshSocial()
             nearby.refreshProjects()
+            nearby.refreshLetterDrafts()
         }
         .task { publishedSlugs = await JARVISMobileProjectsView.publishedSlugs() ?? publishedSlugs }
         .onChange(of: nearby.publishRevision) { _, _ in
             Task { publishedSlugs = await JARVISMobileProjectsView.publishedSlugs() ?? publishedSlugs }
         }
-    }
-
-    // MARK: 날짜 띠
-
-    private var dayStrip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(days, id: \.self) { day in
-                    let items = entries.filter { $0.day == day }
-                    let pending = items.filter(\.pending).count
-                    let on = day == selectedDay
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) { pickedDay = day }
-                    } label: {
-                        VStack(spacing: 3) {
-                            Text(JARVISApprovalDates.chipTitle(day))
-                                .font(.system(size: 13, weight: on ? .semibold : .regular))
-                            Text(pending > 0 ? "대기 \(pending)" : items.isEmpty ? "없음" : "\(items.count)건")
-                                .font(.system(size: 10, weight: pending > 0 ? .semibold : .regular))
-                                .foregroundStyle(pending > 0 ? JARVISPalette.gold : JARVISPalette.white.opacity(0.55))
-                        }
-                        .foregroundStyle(JARVISPalette.white.opacity(on ? 1 : 0.75))
-                        .frame(minWidth: 62)
-                        .padding(.vertical, 9)
-                        .padding(.horizontal, 6)
-                        .background {
-                            // 밝은 하늘 위에서도 읽히게 짙은 유리를 깔고, 고른 날은 그 위를 밝힌다
-                            RoundedRectangle(cornerRadius: 14)
-                                .fill(JARVISPalette.panel)
-                                .overlay(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(on ? 0.16 : 0)))
-                                .overlay(RoundedRectangle(cornerRadius: 14)
-                                    .stroke(on ? JARVISPalette.gold.opacity(0.8) : Color.white.opacity(0.12), lineWidth: on ? 1 : 0.7))
-                        }
-                        .contentShape(RoundedRectangle(cornerRadius: 14))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(JARVISApprovalDates.longTitle(day)), 승인 대기 \(pending)건")
-                    .accessibilityAddTraits(on ? .isSelected : [])
-                }
+        .sheet(item: $reading) { item in
+            JARVISApprovalReader(item: item, nearby: nearby,
+                                 onHoldKnowledge: { hold($0) }) { reading = nil }
+        }
+        .fullScreenCover(isPresented: Binding(
+            get: { open == .letter && nearby.letterPreview != nil },
+            set: { if !$0 { nearby.closeLetterPreview() } })) {
+            if let preview = nearby.letterPreview {
+                JARVISLetterPreviewView(preview: preview,
+                                        draft: nearby.letterDrafts.first { $0.date == preview.date && $0.slug == preview.slug },
+                                        nearby: nearby,
+                                        onApprove: { draft in
+                                            nearby.closeLetterPreview()
+                                            nearby.decideLetter(draft, approve: true)
+                                        },
+                                        readToEnd: true)
             }
-            .padding(.vertical, 2)
         }
     }
 
-    // MARK: 하루치 승인 항목
+    private func emptyText(_ tab: Tab) -> String {
+        if (tab == .knowledge || tab == .aiUpdate) && pendingReviews == nil { return "공개 현황 확인 중…" }
+        return "승인할 글이 없어요."
+    }
 
-    @ViewBuilder private func dayView(_ day: String) -> some View {
-        let items = entries.filter { $0.day == day }
-        let pending = items.filter(\.pending).count
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(JARVISApprovalDates.longTitle(day)).font(.system(size: 18, weight: .semibold))
-                Spacer()
-                Text(items.isEmpty ? "" : "대기 \(pending) · 전체 \(items.count)")
-                    .font(.system(size: 11)).foregroundStyle(JARVISPalette.muted)
-            }
-            if items.isEmpty {
-                Text("이날은 승인할 항목이 없어요.")
-                    .font(.system(size: 13)).foregroundStyle(JARVISPalette.white.opacity(0.75))
+    /// 승인·보류 뒤 맥이 돌려준 한 줄 (가장 최근 것)
+    private var statusNote: String? {
+        nearby.publishStatus ?? nearby.socialDecisionStatus ?? nearby.letterMessage
+    }
+}
+
+/// 승인 미리보기 창: 맨 아래까지 읽어야 승인·보류가 나타난다.
+struct JARVISApprovalReader: View {
+    let item: JARVISApprovalInboxView.Item
+    @ObservedObject var nearby: JARVISMobileNearbyCalendar
+    let onHoldKnowledge: (JARVISReviewArticle) -> Void
+    let close: () -> Void
+    @State private var readAll = false
+
+    var body: some View {
+        NavigationStack {
+            JARVISReadToEndScroll(reachedEnd: $readAll) {
+                VStack(alignment: .leading, spacing: 14) { content }
+                    .padding()
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
-                    .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 15))
             }
-            if items.contains(where: { $0.kind == .wiki }) {
-                kindLabel(.wiki, count: items.filter { $0.kind == .wiki }.count)
-                JARVISWikiApprovalView(nearby: nearby, day: day)
-            }
-            if items.contains(where: { $0.kind == .social }) {
-                kindLabel(.social, count: items.filter { $0.kind == .social }.count)
-                JARVISMobileSocialView(nearby: nearby, onlyDay: day)
-            }
-            let reviews = items.filter { $0.kind == .knowledge }
-            if !reviews.isEmpty {
-                kindLabel(.knowledge, count: reviews.count)
-                ForEach(reviews) { entry in
-                    HStack(spacing: 10) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(entry.title).font(.subheadline.weight(.semibold))
-                            Text(entry.status).font(.caption).foregroundStyle(entry.pending ? JARVISPalette.gold : JARVISPalette.muted)
-                        }
-                        Spacer()
-                        Button("원고 확인") { withAnimation { section = .knowledge } }
-                            .buttonStyle(.borderedProminent).tint(JARVISPalette.gold).foregroundStyle(JARVISPalette.black)
-                            .font(.caption.weight(.semibold))
+            .navigationTitle(navTitle).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("닫기", action: close) } }
+            .safeAreaInset(edge: .bottom) { bottomBar }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private var navTitle: String {
+        switch item {
+        case .review(let r, _, _): r.isAIUpdate ? "AI Update" : "Knowledge"
+        case .wiki: "Wiki"
+        case .carousel: "SNS · 인스타"
+        case .threadFix: "SNS · Threads"
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch item {
+        case .review(let review, _, let note):
+            Text(review.isAIUpdate ? review.title : review.numberedTitle).font(.title2.bold())
+            if let note { Text(note).font(.caption).foregroundStyle(JARVISPalette.gold) }
+            ForEach(["cover.png", "body-01.png"], id: \.self) { name in
+                if let url = review.imageURL(name) {
+                    AsyncImage(url: url) { phase in
+                        if let image = phase.image { image.resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 10)) }
+                        else if phase.error != nil { Text("이미지 조회 실패: " + name).font(.caption) }
+                        else { ProgressView().frame(maxWidth: .infinity, minHeight: 120) }
                     }
-                    .padding(14)
-                    .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 13))
                 }
-                Text("Knowledge는 목차 순서대로 발행해요. 원고 확인을 누르면 아래 Knowledge 전체 화면이 열려요.")
-                    .font(.system(size: 10)).foregroundStyle(JARVISPalette.muted)
             }
+            Text(review.article).font(.body).textSelection(.enabled)
+        case .wiki(let w):
+            Text(w.title).font(.title2.bold())
+            if let data = w.image.flatMap({ Data(base64Encoded: $0) }), let image = UIImage(data: data) {
+                Image(uiImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 10))
+            }
+            if !w.summary.isEmpty { Text(w.summary).font(.subheadline).foregroundStyle(JARVISPalette.muted) }
+            Text(w.body).font(.callout).textSelection(.enabled)
+            if !w.sources.isEmpty {
+                Text("출처").font(.headline)
+                ForEach(Array(w.sources.enumerated()), id: \.offset) { i, s in
+                    Text("\(i + 1). " + s).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        case .carousel(let c):
+            Text(c.title).font(.title2.bold())
+            ForEach(Array(c.previews.enumerated()), id: \.offset) { i, b64 in
+                if let data = Data(base64Encoded: b64), let image = UIImage(data: data) {
+                    Image(uiImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 10))
+                        .accessibilityLabel("슬라이드 \(i + 1)")
+                }
+            }
+            if c.previews.count < c.slideCount {
+                Text("슬라이드 \(c.slideCount)장 중 \(c.previews.count)장 미리보기").font(.caption).foregroundStyle(JARVISPalette.muted)
+            }
+            Text("인스타 캡션").font(.headline)
+            Text(c.caption).font(.callout).textSelection(.enabled)
+            if let t = c.threadText, !t.isEmpty {
+                Text("Threads 글").font(.headline)
+                Text(t).font(.callout).textSelection(.enabled)
+            }
+        case .threadFix(let f):
+            Text(f.title).font(.title2.bold())
+            Text("\(f.originalCount)자 → \(f.count)자로 줄인 Threads 글").font(.caption).foregroundStyle(JARVISPalette.muted)
+            Text(f.text).font(.callout).textSelection(.enabled)
         }
     }
 
-    private func kindLabel(_ kind: Section, count: Int) -> some View {
-        Label("\(kind.rawValue) · \(count)", systemImage: kind.symbol)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(JARVISPalette.white.opacity(0.8))
-            .padding(.top, 4)
-    }
-
-    /// P6 A1 긴급 정지: 인스타·Threads 자동 게시를 한 번에 멈춘다 (맥 SNS 방과 같은 스위치)
-    private var pauseSwitch: some View {
-        Toggle(isOn: Binding(get: { nearby.snsPaused ?? false },
-                             set: { nearby.refreshSNSPause(set: $0) })) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("자동 게시 멈춤").font(.subheadline.weight(.semibold))
-                Text(nearby.snsPaused == true ? "멈춤 · 인스타·Threads 자동 게시 안 함" : "켜짐 · 승인된 글은 정해진 시간에 게시")
-                    .font(.caption).foregroundStyle(JARVISPalette.muted)
+    @ViewBuilder private var bottomBar: some View {
+        Group {
+            if readAll {
+                HStack(spacing: 10) {
+                    Button { holdTapped() } label: { Text("보류").frame(maxWidth: .infinity) }
+                        .buttonStyle(.bordered).controlSize(.large)
+                    Button { approveTapped() } label: { Text("승인").frame(maxWidth: .infinity) }
+                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .tint(JARVISPalette.gold).foregroundStyle(JARVISPalette.black)
+                        .disabled(!approvable)
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else {
+                Label("끝까지 읽으면 승인·보류가 나타나요", systemImage: "arrow.down")
+                    .font(.system(size: 12)).foregroundStyle(JARVISPalette.muted)
+                    .frame(maxWidth: .infinity).frame(height: 44)
             }
         }
-        .tint(.red)
-        .disabled(nearby.snsPaused == nil)
-        .padding(14)
-        .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 13))
+        .padding(.horizontal, 16).padding(.vertical, 10)
+        .background(.ultraThinMaterial)
+        .animation(.easeOut(duration: 0.25), value: readAll)
+    }
+
+    private var approvable: Bool {
+        switch item {
+        case .review(_, let ok, _): ok && nearby.canPublish && !nearby.publishing
+        case .wiki: nearby.wikiActing == nil
+        case .carousel, .threadFix: !nearby.socialDeciding
+        }
+    }
+
+    private func approveTapped() {
+        switch item {
+        case .review(let r, let ok, _): if ok { nearby.publish(r) }
+        case .wiki(let w): nearby.refreshWiki(action: "approve", item: w)
+        case .carousel(let c): nearby.decideSocial(c, approve: true)
+        case .threadFix(let f): nearby.decideThreadFix(f, approve: true)
+        }
+        close()
+    }
+
+    private func holdTapped() {
+        switch item {
+        case .review(let r, _, _): onHoldKnowledge(r)        // 발행하지 않고 목록에 '보류'로 남긴다
+        case .wiki(let w): nearby.refreshWiki(action: "reject", item: w)
+        case .carousel(let c): nearby.decideSocial(c, approve: false)
+        case .threadFix(let f): nearby.decideThreadFix(f, approve: false)
+        }
+        close()
+    }
+}
+
+private struct JARVISReadEndKey: PreferenceKey {
+    static let defaultValue: CGFloat = .infinity
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = min(value, nextValue()) }
+}
+
+/// 스크롤을 맨 아래까지 내렸는지 알려 주는 스크롤 (iOS 17: 맨 끝 표시의 화면 위치로 판단)
+struct JARVISReadToEndScroll<Content: View>: View {
+    @Binding var reachedEnd: Bool
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        GeometryReader { outer in
+            let bottom = outer.frame(in: .global).maxY
+            ScrollView {
+                VStack(spacing: 0) {
+                    content
+                    Color.clear.frame(height: 1)
+                        .background(GeometryReader { g in
+                            Color.clear.preference(key: JARVISReadEndKey.self, value: g.frame(in: .global).minY)
+                        })
+                }
+            }
+            .onPreferenceChange(JARVISReadEndKey.self) { y in
+                if y <= bottom + 4 { reachedEnd = true }
+            }
+        }
     }
 }
 

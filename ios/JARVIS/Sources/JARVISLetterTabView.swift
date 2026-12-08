@@ -748,12 +748,15 @@ struct JARVISLetterPreviewView: View {
     let draft: JARVISLetterDraft?
     @ObservedObject var nearby: JARVISMobileNearbyCalendar
     let onApprove: (JARVISLetterDraft) -> Void
+    /// 2026-12-08 승인 탭: 맨 아래까지 읽어야 승인·보류가 나타난다
+    var readToEnd = false
     @State private var images: [Int: UIImage] = [:]
+    @State private var readAll = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
             Color(red: 0.98, green: 0.975, blue: 0.965).ignoresSafeArea()
-            ScrollView {
+            JARVISReadToEndScroll(reachedEnd: $readAll) {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
                         Text("미리보기 · 아직 공개 안 됨").font(.system(size: 11, weight: .semibold))
@@ -782,7 +785,7 @@ struct JARVISLetterPreviewView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 110)
             }
-            if let draft, draft.status != "approved" {
+            if let draft, draft.status != "approved", !readToEnd || readAll {
                 HStack(spacing: 10) {
                     if draft.status == "pending" {
                         Button {
