@@ -9,12 +9,10 @@ private final class JarvisOverlayHotkey {
     private var hotkey: EventHotKeyRef?
     private var escapeHotkey: EventHotKeyRef?
     private var microphoneHotkey: EventHotKeyRef?
-    private var miniHotkey: EventHotKeyRef?
     private var handler: EventHandlerRef?
     var onPress: (() -> Void)?
     var onEscape: (() -> Void)?
     var onMicrophone: (() -> Void)?
-    var onMini: (() -> Void)?
 
     func install() -> Bool {
         var event = EventTypeSpec(eventClass: OSType(kEventClassKeyboard),
@@ -36,7 +34,6 @@ private final class JarvisOverlayHotkey {
                 case 51: key.onPress?()
                 case 52: key.onEscape?()
                 case 53: key.onMicrophone?()
-                case 54: key.onMini?()
                 default: break
                 }
             }
@@ -58,13 +55,6 @@ private final class JarvisOverlayHotkey {
         let identifier = EventHotKeyID(signature: 0x4A415256, id: 52)
         return RegisterEventHotKey(UInt32(kVK_Escape), 0, identifier,
             GetApplicationEventTarget(), 0, &escapeHotkey) == noErr
-    }
-
-    func installMini() -> Bool {
-        guard miniHotkey == nil else { return true }
-        let identifier = EventHotKeyID(signature: 0x4A415256, id: 54)
-        return RegisterEventHotKey(UInt32(kVK_ANSI_S), UInt32(cmdKey | optionKey),
-            identifier, GetApplicationEventTarget(), 0, &miniHotkey) == noErr
     }
 
     func uninstallEscape() {
@@ -89,8 +79,6 @@ private final class JarvisOverlayHotkey {
     func uninstall() {
         uninstallEscape()
         uninstallMicrophone()
-        if let miniHotkey { UnregisterEventHotKey(miniHotkey) }
-        miniHotkey = nil
         if let hotkey { UnregisterEventHotKey(hotkey) }
         if let handler { RemoveEventHandler(handler) }
         hotkey = nil
@@ -257,45 +245,6 @@ struct JarvisLoopingCore: NSViewRepresentable {
     }
 }
 
-
-/// The mini companion is intentionally just the gold core. It opens its
-/// conversation on click and stays visible as a wake-word standby surface.
-/// Dragging works on the core itself; hiding uses the existing mini shortcut.
-private struct JarvisMiniCoreView: View {
-    let videoURL: URL
-    let diameter: CGFloat
-    let openChat: () -> Void
-    let dragCore: (CGSize) -> Void
-    @State private var lastDragTranslation: CGSize = .zero
-
-    var body: some View {
-        Button(action: openChat) {
-            JarvisLoopingCore(videoURL: videoURL, compact: true)
-                .frame(width: diameter, height: diameter)
-                .clipShape(Circle())
-                .contentShape(Circle())
-                .allowsHitTesting(false)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("이디스 일상 채팅 열기")
-        .accessibilityIdentifier("jarvis-mini-open-chat")
-        .frame(width: diameter, height: diameter)
-        // A drag is different from a click; no visible handle is needed.
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 9)
-                .onChanged { value in
-                    let delta = CGSize(
-                        width: value.translation.width - lastDragTranslation.width,
-                        height: value.translation.height - lastDragTranslation.height
-                    )
-                    lastDragTranslation = value.translation
-                    dragCore(delta)
-                }
-                .onEnded { _ in lastDragTranslation = .zero }
-        )
-        .accessibilityIdentifier("jarvis-mini-core")
-    }
-}
 
 private struct JarvisSummonedView: View {
     let videoURL: URL
@@ -622,17 +571,12 @@ private struct JarvisSummonedView: View {
 
 @MainActor
 final class JarvisFullscreenOverlay: ObservableObject {
-    @Published private(set) var miniEnabled =
-        UserDefaults.standard.bool(forKey: "jarvis.mini.enabled")
     // Persistent opt-in: launch and wake restore the user-selected preference.
     @Published private(set) var dekaEnabled = false
     @Published private(set) var dekaArmed = false
     @Published private(set) var dekaStatus = "Jarvis 상시 대기 꺼짐"
     private let deka = JarvisDekaWake()
     private let dekaPreferenceKey = "jarvis.deka.autoStandby"
-    // One-time transition to mini-owned wake standby. The menu's subsequent
-    // explicit off selection is respected on future launches.
-    private let miniWakeMigrationKey = "jarvis.mini.autoWakeV1"
     private var dekaSleepObserver: NSObjectProtocol?
     private var dekaWakeObserver: NSObjectProtocol?
     private var dekaResumeTask: Task<Void,Never>?
@@ -651,9 +595,7 @@ final class JarvisFullscreenOverlay: ObservableObject {
         dekaMonitorTask?.cancel()
         dekaMonitorTask = nil
         dialogue?.endWakeSession()
-        miniDialogue?.endWakeSession()
         dialogue?.wakeStandbyEnabled = false
-        miniDialogue?.wakeStandbyEnabled = false
         if deka.armed { deka.stop(reason) }
         dekaStatus = reason
     }
@@ -678,20 +620,10 @@ final class JarvisFullscreenOverlay: ObservableObject {
         // Other macOS windows must not prevent standby.
         // At the three-screen desk the full HOME is the visible companion.
         // Don't spawn a second floating core just to arm the microphone.
-        let atHomeDesk = JarvisDisplayRoles.hasHouseholdArrangement()
-        if !atHomeDesk && !miniEnabled {
-            miniEnabled = true
-            UserDefaults.standard.set(true, forKey: "jarvis.mini.enabled")
-        }
-        if panel == nil && miniPanel == nil {
-            if atHomeDesk {
-                dekaStatus = "HOME 화면 연결 대기 중…"
-                return
-            }
-            showMini()
-        }
-        guard let voice = dialogue ?? miniDialogue else {
-            dekaStatus = "코어를 열 수 없습니다."; return
+        // 2026-12-08 DECHIVE "코어 싹 없애": 작은 금빛 코어 창은 없앴다. 상시 대기는 이디스 화면이 떠 있을 때만 듣는다
+        // (닫혀 있으면 ⌘⌥J로 부른다 · 화면을 열면 present()가 다시 켠다).
+        guard panel != nil, let voice = dialogue else {
+            dekaStatus = "이디스 화면이 열리면 상시 대기해요"; return
         }
         dekaEnabled = true
         bindDeka(voice)
@@ -710,8 +642,8 @@ final class JarvisFullscreenOverlay: ObservableObject {
     }
     private func reconcileDeka() async {
         guard dekaEnabled, !Task.isCancelled else { return }
-        guard let voice = dialogue ?? miniDialogue else {
-            pauseDeka("코어 전환 중"); return
+        guard let voice = dialogue else {
+            pauseDeka("화면 전환 중"); return
         }
         // Keep wake detection active while the AI thinks, invokes tools or
         // speaks. Otherwise a fresh "자비스" would be ignored precisely
@@ -727,13 +659,6 @@ final class JarvisFullscreenOverlay: ObservableObject {
 
     private var hotkey: JarvisOverlayHotkey?
     private var panel: JarvisOverlayPanel?
-    private var detachedChatPanel: JarvisOverlayPanel?
-    private var detachedChatCloseObserver: NSObjectProtocol?
-    private var miniPanel: JarvisOverlayPanel?
-    private var miniDialogue: JarvisOverlayConversation?
-    private var miniObservers: [NSObjectProtocol] = []
-    private var miniDiameter: CGFloat = 190
-    private var lastMiniToggle = Date.distantPast
     private var interactionMonitor: Any?
     private var lastScrollInput = Date.distantPast
     private var horizontalScrollTotal: CGFloat = 0
@@ -758,17 +683,12 @@ final class JarvisFullscreenOverlay: ObservableObject {
         deka.onFailure = { [weak self] reason in self?.stopDeka(reason) }
         deka.onHit = { [weak self] in
             guard let self, self.dekaEnabled,
-                  let voice=self.dialogue ?? self.miniDialogue else { return }
+                  let voice = self.dialogue else { return }
             // The wake has priority over current speech or unfinished replies.
             self.greetingTask?.cancel()
             self.greetingTask = nil
             self.greetingFallback.stop()
             ElevenLabsVoiceService.shared.stopSpeakingNow()
-            // The small always-on core opens only its companion chat.
-            // A wake event never promotes the mini into fullscreen.
-            if self.panel == nil && self.miniPanel != nil {
-                self.openMiniCasualChat()
-            }
             self.onPresentationChanged?(true)
             voice.beginDekaWakeTurn()
         }
@@ -797,23 +717,11 @@ final class JarvisFullscreenOverlay: ObservableObject {
         key.onPress = { [weak self] in self?.toggle() }
         key.onEscape = { [weak self] in self?.escapeOneStep() }
         key.onMicrophone = { [weak self] in self?.handleMicrophoneShortcut() }
-        key.onMini = { [weak self] in self?.toggleMini() }
         if key.install() {
             hotkey = key
             NSLog("JARVIS: Command-Option-J fullscreen shortcut registered")
-            NSLog("JARVIS: Command-Option-S mini shortcut registered=%@", key.installMini().description)
         } else {
             NSLog("JARVIS: Command-Option-J shortcut unavailable; overlay not activated")
-        }
-        if miniEnabled {
-            // The user opted into an always-ready mini companion. Adopt wake
-            // standby once, preserving any later manual microphone opt-out.
-            if !UserDefaults.standard.bool(forKey: miniWakeMigrationKey) &&
-               !ProcessInfo.processInfo.arguments.contains("--overlay-preview") {
-                UserDefaults.standard.set(true, forKey: miniWakeMigrationKey)
-                UserDefaults.standard.set(true, forKey: dekaPreferenceKey)
-            }
-            showMini()
         }
         if !ProcessInfo.processInfo.arguments.contains("--overlay-preview") {
             startPreferredDeka()
@@ -847,160 +755,9 @@ final class JarvisFullscreenOverlay: ObservableObject {
         if panel == nil { show() } else { dismiss() }
     }
 
-    func toggleMini() {
-        guard Date().timeIntervalSince(lastMiniToggle) > 0.35 else { return }
-        lastMiniToggle = Date()
-        miniEnabled.toggle()
-        UserDefaults.standard.set(miniEnabled, forKey: "jarvis.mini.enabled")
-        if miniEnabled {
-            // Turning on the companion is the user's explicit standby choice.
-            UserDefaults.standard.set(true, forKey: miniWakeMigrationKey)
-            UserDefaults.standard.set(true, forKey: dekaPreferenceKey)
-            if panel == nil { showMini() }
-            startPreferredDeka()
-        } else {
-            if panel == nil {
-                UserDefaults.standard.set(false, forKey: dekaPreferenceKey)
-                stopDeka("작은 코어 숨김 · 상시 대기 종료")
-            }
-            hideMini()
-        }
-    }
-
-    private func showMini() {
-        guard miniEnabled, panel == nil else { return }
-        if let miniPanel { miniPanel.orderFrontRegardless(); return }
-        guard let screen = NSScreen.main ?? NSScreen.screens.first,
-              let url = Bundle.main.url(forResource: "DECHIVE_FullHD_Loop",
-                                        withExtension: "mp4") else { return }
-        let preferences = UserDefaults.standard
-        let savedSize = preferences.object(forKey: "jarvis.mini.diameter") as? Double ?? 190
-        miniDiameter = CGFloat(savedSize.isFinite ? min(max(savedSize, 160), 340) : 190)
-        let size = NSSize(width: miniDiameter, height: miniDiameter)
-        var frame = Self.miniFrame(visible: screen.visibleFrame, size: size)
-        if let saved = preferences.string(forKey: "jarvis.mini.frame") {
-            let old = NSRectFromString(saved)
-            if let destination = NSScreen.screens.first(where: { $0.visibleFrame.intersects(old) }) {
-                frame = Self.clampMini(NSRect(x: old.minX, y: old.maxY-size.height,
-                    width: size.width, height: size.height), visible: destination.visibleFrame)
-            }
-        }
-        let mini = JarvisOverlayPanel(contentRect: frame,
-            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        mini.isOpaque = false
-        mini.backgroundColor = .clear
-        mini.hasShadow = false
-        mini.hidesOnDeactivate = false
-        mini.level = .floating
-        mini.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        mini.isMovableByWindowBackground = true
-        let voice = JarvisOverlayConversation()
-        voice.miniSingleTurn = true
-        bindDeka(voice)
-        voice.prepareMiniStandby()
-        voice.onMiniTurnEnded = { [weak self] in
-            if self?.panel == nil { self?.onPresentationChanged?(false) }
-        }
-        voice.onWorkspaceRequested = { [weak self] in self?.promoteMini() }
-        voice.onCasualChatModeChanged = { [weak self] enabled in
-            if enabled { self?.showDetachedChat() }
-            else { self?.closeDetachedChat() }
-        }
-        miniDialogue = voice
-        miniPanel = mini
-        mountMini(url: url)
-        miniObservers.append(NotificationCenter.default.addObserver(
-            forName: NSWindow.didMoveNotification, object: mini, queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in self?.saveMiniFrame() }
-        })
-        miniObservers.append(NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in self?.layoutMini() }
-        })
-        mini.orderFrontRegardless()
-        if hotkey?.installMicrophone() != true {
-            NSLog("JARVIS: mini Option-Space unavailable; chat microphone is available when opened")
-        }
-        NSLog("JARVIS: opt-in mini core shown")
-    }
-
-    private func mountMini(url: URL) {
-        guard let miniPanel, miniDialogue != nil else { return }
-        miniPanel.contentView = NSHostingView(rootView: JarvisMiniCoreView(
-            videoURL: url, diameter: miniDiameter,
-            openChat: { [weak self] in self?.openMiniCasualChat() },
-            dragCore: { [weak self] delta in self?.dragMiniCore(by: delta) }))
-    }
-
-    private func dragMiniCore(by delta: CGSize) {
-        guard let miniPanel else { return }
-        let frame = miniPanel.frame
-        let visible = (miniPanel.screen ?? NSScreen.main)?.visibleFrame ?? frame
-        let moved = NSRect(x: frame.minX + delta.width,
-                           y: frame.minY - delta.height,
-                           width: frame.width, height: frame.height)
-        miniPanel.setFrame(Self.clampMini(moved, visible: visible), display: true)
-    }
-
-    static func clampMini(_ frame: NSRect, visible: NSRect) -> NSRect {
-        NSRect(x: min(max(frame.minX,visible.minX),max(visible.minX,visible.maxX-frame.width)),
-               y: min(max(frame.minY,visible.minY),max(visible.minY,visible.maxY-frame.height)),
-               width: frame.width, height: frame.height)
-    }
-
-    static func miniFrame(visible: NSRect, size: NSSize) -> NSRect {
-        clampMini(NSRect(x: visible.maxX-size.width-22, y: visible.minY+24,
-                         width:size.width,height:size.height), visible:visible)
-    }
-
-    private func saveMiniFrame() {
-        guard let miniPanel else { return }
-        UserDefaults.standard.set(NSStringFromRect(miniPanel.frame), forKey: "jarvis.mini.frame")
-        UserDefaults.standard.set(Double(miniDiameter), forKey: "jarvis.mini.diameter")
-    }
-
-    private func layoutMini() {
-        guard let miniPanel else { return }
-        let old=miniPanel.frame
-        let height = miniDiameter
-        let proposed = NSRect(x:old.minX,y:old.maxY-height,width:miniDiameter,height:height)
-        let visible=(miniPanel.screen ?? NSScreen.main)?.visibleFrame ?? old
-        miniPanel.setFrame(Self.clampMini(proposed,visible:visible),display:true)
-        saveMiniFrame()
-    }
-
-    private func hideMini(preserveDialogue: Bool = false) {
-        pauseDeka("코어 전환 중")
-        guard let miniPanel else { return }
-        miniDialogue?.onCasualChatModeChanged = nil
-        miniDialogue?.setCasualChatMode(false)
-        closeDetachedChat()
-        saveMiniFrame()
-        for observer in miniObservers { NotificationCenter.default.removeObserver(observer) }
-        miniObservers.removeAll()
-        if !preserveDialogue {
-            miniDialogue?.cancel()
-            onPresentationChanged?(false)
-        }
-        miniDialogue = nil
-        miniPanel.orderOut(nil)
-        // K4 크래시: 버튼 동작 안에서 창 내용을 바로 지우면 SwiftUI가 클릭 처리를 끝내기 전에
-        // 버튼이 사라져 _ButtonGesture → MainActor.assumeIsolated 에서 죽었다. 다음 차례에 비운다.
-        DispatchQueue.main.async { miniPanel.contentView = nil }
-        self.miniPanel = nil
-        hotkey?.uninstallMicrophone()
-    }
-
-    private func promoteMini() {
-        guard panel == nil, let voice = miniDialogue else { return }
-        present(fullscreenDialogue: voice)
-    }
-
     private func handleMicrophoneShortcut() {
         pauseDeka("수동 마이크 전환")
-        guard panel != nil || miniPanel != nil, Date().timeIntervalSince(lastMicrophoneShortcut) > 0.25 else {
+        guard panel != nil, Date().timeIntervalSince(lastMicrophoneShortcut) > 0.25 else {
             return
         }
         lastMicrophoneShortcut = Date()
@@ -1010,16 +767,11 @@ final class JarvisFullscreenOverlay: ObservableObject {
             ElevenLabsVoiceService.shared.stopSpeakingNow()
             greetingFallback.stop()
         }
-        if let dialogue { dialogue.toggleMicrophone() }
-        else if let miniDialogue {
-            onPresentationChanged?(true)
-            miniDialogue.toggleMicrophone()
-        }
+        dialogue?.toggleMicrophone()
     }
 
     func show() {
-        if miniDialogue != nil { promoteMini() }
-        else { present(fullscreenDialogue: nil) }
+        present(fullscreenDialogue: nil)
     }
 
     /// "Hey JARVIS" 백그라운드 호출 (jarvis-mac://wake-dashboard · tools/wakeword/jarvis_wake_daemon.py).
@@ -1110,10 +862,7 @@ final class JarvisFullscreenOverlay: ObservableObject {
             NSLog("JARVIS: fullscreen video asset or active screen missing")
             return
         }
-        // Release the small video player before the fullscreen player starts.
-        // The opt-in preference is retained and the mini recreates on dismiss.
         let continuingActiveTurn = fullscreenDialogue?.wakeCaptureBusy == true
-        hideMini(preserveDialogue: fullscreenDialogue != nil)
         // Cancel a background study request before starting live interaction.
         onPresentationChanged?(true)
         let window = JarvisOverlayPanel(contentRect: screen.frame,
@@ -1130,10 +879,8 @@ final class JarvisFullscreenOverlay: ObservableObject {
         window.isMovable = false
         window.setFrame(screen.frame, display: true)
         let dialogue = fullscreenDialogue ?? JarvisOverlayConversation()
-        dialogue.miniSingleTurn = false
         bindDeka(dialogue)
         dialogue.onWorkspaceRequested = nil
-        dialogue.onMiniTurnEnded = nil
         // DevTools auto-connect asks the human through a Chrome-owned dialog.
         // Temporarily lower the screenSaver overlay so the user can see and
         // approve/deny that dialog. Never click or bypass it programmatically.
@@ -1170,7 +917,7 @@ final class JarvisFullscreenOverlay: ObservableObject {
         hiddenAppWindows = NSApp.windows.filter { $0 !== window && $0.isVisible }
         for oldWindow in hiddenAppWindows { oldWindow.orderOut(nil) }
         panel = window
-        // HOME owns the only wake listener when no floating mini is present.
+        // 이디스 화면이 상시 대기를 맡는다 (작은 코어 창은 2026-12-08에 없앴다)
         if !dekaEnabled && UserDefaults.standard.bool(forKey: dekaPreferenceKey) {
             startPreferredDeka()
         }
@@ -1183,9 +930,6 @@ final class JarvisFullscreenOverlay: ObservableObject {
         NSLog("JARVIS: panel created, frame=%@", NSStringFromRect(window.frame))
         interactionMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .scrollWheel]) { [weak self] event in
             guard let self, self.panel != nil else { return event }
-            // Text editing and scrolling in the detached chat belong only to
-            // that window, never to fullscreen navigation or core hotkeys.
-            if event.window === self.detachedChatPanel { return event }
             if event.type == .keyDown {
                 // Escape must win over animation, dialogue and other overlay states.
                 if event.keyCode == 53 {
@@ -1251,76 +995,6 @@ final class JarvisFullscreenOverlay: ObservableObject {
         }
     }
 
-    /// A standalone chat anchored to the MINI core. A wake hit opens this
-    /// panel but does not change the core window or promote fullscreen.
-    private func openMiniCasualChat() {
-        guard panel == nil, miniPanel != nil, let miniDialogue else { return }
-        miniDialogue.setCasualChatMode(true)
-    }
-
-    private func showDetachedChat() {
-        guard panel == nil, let miniPanel, let miniDialogue else { return }
-        if let existing = detachedChatPanel {
-            existing.orderFrontRegardless()
-            existing.makeKey()
-            return
-        }
-        guard let screen = miniPanel.screen ?? NSScreen.main ?? NSScreen.screens.first else { return }
-        let visible = screen.visibleFrame
-        let size = NSSize(width: min(550, max(390, visible.width * 0.37)),
-                          height: min(720, max(390, visible.height * 0.78)))
-        // Prefer the space to the left of the mini core. On narrow screens,
-        // use the opposite side and clamp to the visible desktop work area.
-        let left = miniPanel.frame.minX - size.width - 14
-        let right = miniPanel.frame.maxX + 14
-        let preferredX = left >= visible.minX + 8 ? left : right
-        let x = min(max(preferredX, visible.minX + 8),
-                    max(visible.minX + 8, visible.maxX - size.width - 8))
-        let y = min(max(miniPanel.frame.midY - size.height / 2, visible.minY + 8),
-                    max(visible.minY + 8, visible.maxY - size.height - 8))
-        let frame = NSRect(x: x, y: y, width: size.width, height: size.height)
-        let chat = JarvisOverlayPanel(contentRect: frame,
-            styleMask: [.titled, .closable, .resizable],
-            backing: .buffered, defer: false)
-        chat.title = "EIDIS / 일상 채팅"
-        chat.titlebarAppearsTransparent = true
-        chat.titleVisibility = .hidden
-        chat.backgroundColor = NSColor(calibratedRed: 0.035, green: 0.042, blue: 0.055, alpha: 1)
-        chat.isOpaque = true
-        chat.hasShadow = true
-        chat.hidesOnDeactivate = false
-        chat.isReleasedWhenClosed = false
-        chat.minSize = NSSize(width: 360, height: 390)
-        chat.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        chat.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
-        chat.contentView = NSHostingView(rootView: JarvisDetachedCasualChatView(dialogue: miniDialogue))
-        detachedChatPanel = chat
-        detachedChatCloseObserver = NotificationCenter.default.addObserver(
-            forName: NSWindow.willCloseNotification, object: chat, queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, self.detachedChatPanel === chat else { return }
-                self.miniDialogue?.setCasualChatMode(false)
-            }
-        }
-        chat.orderFrontRegardless()
-        chat.makeKey()
-        NSLog("JARVIS: mini casual chat opened beside active gold core")
-    }
-
-    private func closeDetachedChat() {
-        if let observer = detachedChatCloseObserver {
-            NotificationCenter.default.removeObserver(observer)
-            detachedChatCloseObserver = nil
-        }
-        guard let chat = detachedChatPanel else { return }
-        detachedChatPanel = nil
-        chat.orderOut(nil)
-        DispatchQueue.main.async { chat.contentView = nil }   // K4: 클릭 처리가 끝난 뒤 비운다
-        miniDialogue?.textInputFocused = false
-        NSLog("JARVIS: mini casual chat closed; mini core remains active")
-    }
-
     /// Two-finger horizontal trackpad swipe. Ignore vertical or small scrolls.
     private func handleHorizontalScroll(_ event: NSEvent) {
         let horizontal = CGFloat(event.scrollingDeltaX)
@@ -1376,7 +1050,6 @@ final class JarvisFullscreenOverlay: ObservableObject {
 
     func dismiss() {
         guard let window = panel else { return }
-        closeDetachedChat()
         dialogue?.onCasualChatModeChanged = nil
         pauseDeka("전체 화면 닫기 · 코어 전환")
         hotkey?.uninstallEscape()
@@ -1398,14 +1071,12 @@ final class JarvisFullscreenOverlay: ObservableObject {
         // releases video layer and pauses AVPlayerLooper — K4: 닫기 버튼 클릭 처리가 끝난 뒤에 비운다
         DispatchQueue.main.async { window.contentView = nil }
         onPresentationChanged?(false)
-        if miniEnabled { showMini() } else { stopDeka("코어 닫힘 · 상시 대기 종료") }
+        stopDeka("이디스 화면 닫힘 · 상시 대기 쉼")
     }
 
     func stop() {
-        closeDetachedChat()
         dialogue?.onCasualChatModeChanged = nil
         stopDeka()
-        hideMini()
         LocalSpeechListener.beforeCapture = nil
         dekaResumeTask?.cancel()
         dekaResumeTask = nil

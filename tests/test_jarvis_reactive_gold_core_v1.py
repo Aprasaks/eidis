@@ -58,10 +58,11 @@ class ReactiveCore(unittest.TestCase):
         self.assertIn('voice.beginDekaWakeTurn()', OVERLAY)
         self.assertIn("voice.wakeStandbyEnabled = dekaEnabled", OVERLAY)
 
-    def test_home_standby_does_not_spawn_second_mini(self):
-        self.assertIn("let atHomeDesk = JarvisDisplayRoles.hasHouseholdArrangement()", OVERLAY)
-        self.assertIn("if !atHomeDesk && !miniEnabled {", OVERLAY)
-        self.assertIn('dekaStatus = "HOME 화면 연결 대기 중…"', OVERLAY)
+    def test_standby_never_spawns_a_core_window(self):
+        # 2026-12-08 DECHIVE "코어 싹 없애": 작은 금빛 코어 창은 없다. 상시 대기는 이디스 화면이 떠 있을 때만.
+        self.assertNotIn("showMini", OVERLAY)
+        self.assertNotIn("miniEnabled", OVERLAY)
+        self.assertIn('dekaStatus = "이디스 화면이 열리면 상시 대기해요"', OVERLAY)
         self.assertIn("if !dekaEnabled && UserDefaults.standard.bool(forKey: dekaPreferenceKey)", OVERLAY)
 
 

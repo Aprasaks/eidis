@@ -113,14 +113,13 @@ final class JarvisOverlayConversation: ObservableObject {
     }
     // Controlled by SwiftUI FocusState; do not intercept Space while typing.
     var textInputFocused = false
-    var miniSingleTurn = false
     var wakeStandbyEnabled = false
     /// Explicitly visible command-center dictation; never starts offscreen.
     /// The shared speech recognizer is stopped when the dashboard disappears.
     @Published private(set) var dashboardDictationEnabled = false
     var onBeforeQuestion: (() -> Void)?
     private var singleTurnCapture: Bool {
-        miniSingleTurn || wakeTurn || (wakeStandbyEnabled && !dashboardDictationEnabled)
+        wakeTurn || (wakeStandbyEnabled && !dashboardDictationEnabled)
     }
 
     func setDashboardDictation(_ enabled: Bool) {
@@ -137,7 +136,6 @@ final class JarvisOverlayConversation: ObservableObject {
         }
     }
     var onWorkspaceRequested: (() -> Void)?
-    var onMiniTurnEnded: (() -> Void)?
 
     var wakeCaptureBusy: Bool {
         isListening || isThinking || isSpeaking || isActive || listeningTask != nil || listener.captureBusy || macVoice.isSpeaking
@@ -165,7 +163,7 @@ final class JarvisOverlayConversation: ObservableObject {
         status = text
     }
     func beginDekaWakeTurn() {
-        guard miniSingleTurn || wakeStandbyEnabled else { return }
+        guard wakeStandbyEnabled else { return }
         // An explicit "자비스" wake is an interruption: never wait for
         // Qwen, a pending tool reply, or spoken output to finish first.
         if wakeCaptureBusy {
@@ -202,10 +200,6 @@ final class JarvisOverlayConversation: ObservableObject {
         }
     }
 
-    func prepareMiniStandby() {
-        status = "대기 중 · 마이크 버튼 또는 Option+Space"
-    }
-
     /// HOME is an idle presence, not an automatically started conversation.
     /// Wake-word detection is managed by the shared lightweight listener.
     func prepareHomeStandby() {
@@ -224,7 +218,6 @@ final class JarvisOverlayConversation: ObservableObject {
         wakeSessionTurns = 0
         guard shouldEnd else { return }
         isActive = false
-        onMiniTurnEnded?()
     }
 
     private let listener = LocalSpeechListener()

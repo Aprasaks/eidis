@@ -26,11 +26,11 @@ class DekaStandby(unittest.TestCase):
         self.assertIn("voice.beginDekaWakeTurn()", UI)
 
     def test_both_windows_return_to_standby(self):
-        self.assertIn("let voice=self.dialogue ?? self.miniDialogue",UI)
+        self.assertIn("let voice = self.dialogue else { return }",UI)
         self.assertIn("bindDeka(voice)",UI)
         self.assertIn("bindDeka(dialogue)",UI)
-        self.assertIn("miniSingleTurn || wakeTurn || (wakeStandbyEnabled && !dashboardDictationEnabled)",CHAT)
-        self.assertIn("guard miniSingleTurn || wakeStandbyEnabled else { return }",CHAT)
+        self.assertIn("wakeTurn || (wakeStandbyEnabled && !dashboardDictationEnabled)",CHAT)
+        self.assertIn("guard wakeStandbyEnabled else { return }",CHAT)
         self.assertIn("if wakeCaptureBusy {",CHAT)
         self.assertIn("interruptCurrentReply()",CHAT)
         self.assertIn('answer = "네, DECHIVE."', CHAT)
@@ -42,7 +42,7 @@ class DekaStandby(unittest.TestCase):
         self.assertIn("dekaEnabled = false",UI)
         self.assertIn("deka.onFailure = { [weak self] reason in self?.stopDeka(reason) }",UI)
         self.assertIn("절전으로 상시 대기 일시정지",UI)
-        self.assertIn("func stop() {\n        closeDetachedChat()\n        dialogue?.onCasualChatModeChanged = nil\n        stopDeka()",UI)
+        self.assertIn("func stop() {\n        dialogue?.onCasualChatModeChanged = nil\n        stopDeka()",UI)
         self.assertIn("engine.inputNode.removeTap",WAKE)
         self.assertIn("epoch = UUID()",WAKE)
 if __name__=="__main__":unittest.main()

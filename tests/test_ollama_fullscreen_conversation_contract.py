@@ -29,7 +29,7 @@ class OllamaFullscreenConversationContract(unittest.TestCase):
                        'AVCaptureDevice.authorizationStatus(for: .audio)']:
             self.assertIn(needle, CHAT)
         for needle in ['dialogue?.cancel()', 'dialogue.prepareHomeStandby()',
-                       'if event.keyCode == 53', 'if let dialogue { dialogue.toggleMicrophone() }',
+                       'if event.keyCode == 53', 'dialogue?.toggleMicrophone()',
                        'jarvis-overlay-microphone', 'jarvis-overlay-text-input',
                        '.focused($isInputFocused)', 'dialogue.textInputFocused = focused',
                        'composerEditing: self.dialogue?.textInputFocused == true',

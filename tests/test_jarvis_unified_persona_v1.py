@@ -40,7 +40,7 @@ class UnifiedPersonaContract(unittest.TestCase):
         self.assertIn('response = try await respondCasually(command, token: token)', CHAT)
 
     def test_windows_share_conversation_and_learning_approval(self):
-        self.assertIn("JarvisDetachedCasualChatView(dialogue: miniDialogue)", WINDOW)
+        self.assertNotIn("JarvisDetachedCasualChatView", WINDOW)   # 코어 옆 채팅창은 코어와 함께 없앴다 (2026-12-08)
         self.assertIn("JarvisLearningIntent.parse(command)", CHAT)
         self.assertIn("await learning.observe(prompt, casualChat: fromChat)", CHAT)
         self.assertIn("JarvisPersona.systemGuidance", CHAT)

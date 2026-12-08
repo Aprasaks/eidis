@@ -7,34 +7,9 @@ CHAT = (ROOT / "macos/Sources/EidisMac/JarvisOverlayConversation.swift").read_te
 SCREEN = (ROOT / "macos/Sources/EidisMac/JarvisFullscreenOverlay.swift").read_text()
 LEARN = (ROOT / "macos/Sources/EidisMac/JarvisLearningMemory.swift").read_text()
 STREAM = (ROOT / "macos/Sources/EidisMac/JarvisOllamaTextStream.swift").read_text()
-DETACHED = (ROOT / "macos/Sources/EidisMac/JarvisDetachedCasualChatView.swift").read_text()
 
 
 class CasualConversationContract(unittest.TestCase):
-
-    def test_native_chat_is_detached_and_keeps_the_core_continuous(self):
-        for marker in (
-            'private var detachedChatPanel: JarvisOverlayPanel?',
-            'private func showDetachedChat()',
-            'private func closeDetachedChat()',
-            'chat.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]',
-            'chat.minSize = NSSize(width: 360, height: 390)',
-            'onCasualChatModeChanged = { [weak self] enabled in',
-            'closeDetachedChat()',
-            'persistentPlayback: corePlayback',
-        ):
-            self.assertIn(marker, SCREEN)
-        for marker in (
-            'struct JarvisDetachedCasualChatView: View',
-            'JarvisLearningReviewView(learning: dialogue.learning)',
-            'dialogue.dialogueTurns',
-            'dialogue.streamingAnswer',
-            'dialogue.submitTyped(text)',
-            'dialogue.setCasualChatMode(false)',
-        ):
-            self.assertIn(marker, DETACHED)
-        self.assertIn('onCasualChatModeChanged?(enabled)', CHAT)
-        self.assertNotIn('else if dialogue.casualChatMode {', SCREEN)
 
     def test_text_chat_is_nonexecuting_and_uses_genuine_ollama(self):
         for marker in (

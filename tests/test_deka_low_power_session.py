@@ -23,7 +23,6 @@ class LowPowerSession(unittest.TestCase):
         self.assertIn("self.wakeTurn && elapsed >= self.wakeSessionIdle && self.listener.transcript.isEmpty",CHAT)
         self.assertIn("self.finishMiniTurn()",CHAT)
         self.assertIn("dialogue?.endWakeSession()",UI)
-        self.assertIn("miniDialogue?.endWakeSession()",UI)
         self.assertIn("wakeSessionLimit = 600.0",CHAT)
     def test_presence_and_residency(self):
         self.assertIn("JarvisDialogueInput.presenceOrEnd(command)",CHAT)
