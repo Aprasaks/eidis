@@ -285,8 +285,9 @@ struct JARVISMobileDataPageView: View {
 
 
 /// 승인 탭 (2026-12-08 DECHIVE 개편): 날짜 칸·기타 다 없애고, 아래로 펼치는 탭 다섯 개만.
-/// Knowledge · AI Update · Wiki · Letter · SNS → 누르면 승인할 글의 제목만.
+/// Knowledge · AI Update · Wiki · Letter → 누르면 승인할 글의 제목만. (2026-12-08 SNS 탭 뺌 — SNS는 DECHIVE가 직접)
 /// 제목을 누르면 미리보기 창이 뜨고, 맨 아래까지 다 읽어야 승인·보류 두 버튼이 나타난다.
+/// 보류는 버리지 않는다: 발행하지 않고 목록에 '보류'로 남아 나중에 다시 읽고 승인할 수 있다 (네 탭 모두 같음).
 struct JARVISApprovalInboxView: View {
     /// 날짜별 항목(JARVISApprovalEntry)이 쓰는 종류 이름 (SNS 화면이 아직 쓴다)
     enum Section: String, CaseIterable, Identifiable {
@@ -302,7 +303,7 @@ struct JARVISApprovalInboxView: View {
     }
 
     enum Tab: String, CaseIterable, Identifiable {
-        case knowledge = "Knowledge", aiUpdate = "AI Update", wiki = "Wiki", letter = "Letter", sns = "SNS"
+        case knowledge = "Knowledge", aiUpdate = "AI Update", wiki = "Wiki", letter = "Letter"
         var id: String { rawValue }
     }
 
@@ -338,8 +339,8 @@ struct JARVISApprovalInboxView: View {
     @AppStorage("jarvis.approval.knowledgeHeld") private var heldRaw = ""
 
     private var held: Set<String> { Set(heldRaw.split(separator: "\n").map(String.init)) }
-    private func hold(_ review: JARVISReviewArticle) {
-        heldRaw = (held.union([review.id])).sorted().joined(separator: "\n")
+    private func hold(_ id: String) {
+        heldRaw = (held.union([id])).sorted().joined(separator: "\n")
     }
 
     /// 아직 공개 안 된 원고 (목차 순서). 공개 현황을 모르면 빈 목록이 아니라 nil.
@@ -367,7 +368,8 @@ struct JARVISApprovalInboxView: View {
             }
         case .wiki:
             return nearby.wikiItems.filter { ["ready", "failed"].contains($0.status) }.map { item in
-                Row(id: item.slug, title: item.title, tag: item.status == "failed" ? "발행 실패" : nil) { reading = .wiki(item) }
+                Row(id: item.slug, title: item.title,
+                    tag: item.status == "failed" ? "발행 실패" : held.contains("wiki:" + item.slug) ? "보류" : nil) { reading = .wiki(item) }
             }
         case .letter:
             return nearby.letterDrafts.filter { $0.status != "approved" }.map { draft in
@@ -377,15 +379,6 @@ struct JARVISApprovalInboxView: View {
                     reading = .letter(draft)
                 }
             }
-        case .sns:
-            var out: [Row] = []
-            if let c = nearby.socialSnapshot?.carousel, c.status == "review", !c.isWikiBundle {
-                out.append(Row(id: c.runID, title: c.title, tag: "인스타") { reading = .carousel(c) })
-            }
-            for fix in nearby.socialSnapshot?.threadFixes ?? [] {
-                out.append(Row(id: fix.runID, title: fix.title, tag: "Threads") { reading = .threadFix(fix) })
-            }
-            return out
         }
     }
 
@@ -457,7 +450,6 @@ struct JARVISApprovalInboxView: View {
         }
         .onAppear {
             nearby.refreshWiki()
-            nearby.refreshSocial()
             nearby.refreshProjects()
             nearby.refreshLetterDrafts()
         }
@@ -467,7 +459,7 @@ struct JARVISApprovalInboxView: View {
         }
         .sheet(item: $reading, onDismiss: { nearby.closeLetterPreview() }) { item in
             JARVISApprovalReader(item: item, nearby: nearby,
-                                 onHoldKnowledge: { hold($0) }) { reading = nil }
+                                 onHold: { hold($0) }) { reading = nil }
         }
     }
 
@@ -486,7 +478,7 @@ struct JARVISApprovalInboxView: View {
 struct JARVISApprovalReader: View {
     let item: JARVISApprovalInboxView.Item
     @ObservedObject var nearby: JARVISMobileNearbyCalendar
-    let onHoldKnowledge: (JARVISReviewArticle) -> Void
+    let onHold: (String) -> Void
     let close: () -> Void
     @State private var readAll = false
 
@@ -650,8 +642,8 @@ struct JARVISApprovalReader: View {
 
     private func holdTapped() {
         switch item {
-        case .review(let r, _, _): onHoldKnowledge(r)        // 발행하지 않고 목록에 '보류'로 남긴다
-        case .wiki(let w): nearby.refreshWiki(action: "reject", item: w)
+        case .review(let r, _, _): onHold(r.id)        // 발행하지 않고 목록에 '보류'로 남긴다
+        case .wiki(let w): onHold("wiki:" + w.slug)   // 2026-12-08: 위키도 버리지 않고 '보류'로 남김 (예전엔 reject = 버리기)
         case .carousel(let c): nearby.decideSocial(c, approve: false)
         case .threadFix(let f): nearby.decideThreadFix(f, approve: false)
         case .letter(let d): if d.status == "pending" { nearby.decideLetter(d, approve: false) }   // 이미 보류면 그대로

@@ -29,7 +29,10 @@ class WikiApprovals(unittest.TestCase):
 
     def test_approval_tab_five_dropdowns_titles_then_read_to_end(self):
         # 2026-12-08 DECHIVE: 날짜 칸·기타 없앰 → 펼치는 탭 다섯 개, 제목만, 끝까지 읽어야 승인·보류
-        self.assertIn('case knowledge = "Knowledge", aiUpdate = "AI Update", wiki = "Wiki", letter = "Letter", sns = "SNS"', DASH)
+        # 12-08 SNS 탭 뺌 (DECHIVE가 직접) → 네 개. 위키 보류도 버리지 않고 '보류'로 남김
+        self.assertIn('case knowledge = "Knowledge", aiUpdate = "AI Update", wiki = "Wiki", letter = "Letter"\n', DASH)
+        self.assertIn('case .wiki(let w): onHold("wiki:" + w.slug)', DASH)
+        self.assertNotIn('refreshWiki(action: "reject"', DASH[DASH.index("struct JARVISApprovalReader"):DASH.index("private struct JARVISReadEndKey")])
         self.assertIn("@State private var open: Tab?", DASH)
         self.assertIn("open = open == tab ? nil : tab", DASH)
         self.assertNotIn("dayStrip", DASH)
