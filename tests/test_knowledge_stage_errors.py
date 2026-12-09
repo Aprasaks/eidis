@@ -188,3 +188,18 @@ class RestageLoopTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StageOrderTests(unittest.TestCase):
+    """2026-12-09: 가져오기 스크립트는 디스크의 meta.json이 '승인 대기'여야 받는다.
+    올리기(stage) 전에 write_meta가 먼저 와야 한다 — 거꾸로면 매번 "Desk package is not waiting for approval"."""
+
+    def test_meta_is_written_before_stage(self):
+        src = (Path(__file__).resolve().parents[1] / "tools/knowledge/desk.py").read_text(encoding="utf-8")
+        body = src[src.index("def handle("):]
+        body = body[:body.index("\ndef ", 10)]
+        i_stage = body.index("staged, why = stage(key, folder)")
+        i_write = body.rindex("write_meta(folder, meta)", 0, i_stage)
+        i_state = body.rindex('meta.update(state="승인 대기"', 0, i_stage)
+        self.assertLess(i_state, i_write)
+        self.assertLess(i_write, i_stage)

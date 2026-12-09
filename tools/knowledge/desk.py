@@ -546,6 +546,9 @@ def handle(item: dict, pub: list[dict], cats: list[str], dry: bool) -> str:
     meta.update(state="승인 대기" + (" · 확인됨" if item.get("verdict") == "hold" else "") if ok else "실패", problems=problems)
     staged = False
     if ok:
+        # 2026-12-09: 올리기 전에 '승인 대기'를 파일에 먼저 쓴다. 가져오기 스크립트는 meta.json이 '승인 대기'인 묶음만 받는데,
+        # 예전엔 메모리에서만 바꾸고 올린 뒤에 써서 디스크는 '만드는 중' → "Desk package is not waiting for approval"로 전부 실패했다.
+        write_meta(folder, meta)
         staged, why = stage(key, folder)
         meta["phone"] = "승인 탭에 올림" if staged else "승인 탭에 못 올림"
         if not staged:
