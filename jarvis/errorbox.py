@@ -50,10 +50,17 @@ def reason_line(text: str) -> str:
     return (keep[-1] if keep else "원인 줄 없음 (종료 코드만 실패)")[:300]
 
 
+MAX_FIX_TRIES = 3   # 하루에 '못 고침'으로 끝난 고치기 시도는 이만큼까지 (같은 글에 claude -p를 끝없이 부르지 않게)
+
+
 def fixed_today(item: dict | None) -> bool:
-    """하루 한 번만 고친다: 오늘 '고치기' 기록이 있으면 True."""
+    """오늘은 더 고치지 않는가.
+    2026-12-09 DECHIVE "싹 고쳐": 실제로 고친 것('고침')만 하루 한 번으로 센다. 예전엔 '고치기'를 시도만 해도 세서,
+    글로 못 고치는 오류(작업대 버그)에 하루 기회를 써 버리고 진짜 고칠 수 있던 키워드 오류는 그냥 넘겼다.
+    못 고친 시도는 하루 MAX_FIX_TRIES번까지만."""
     day = now().date().isoformat()
-    return any(h.get("ev") == "고치기" and h.get("at", "")[:10] == day for h in (item or {}).get("history", []))
+    today = [h for h in (item or {}).get("history", []) if h.get("at", "")[:10] == day]
+    return any(h.get("ev") == "고침" for h in today) or sum(h.get("ev") == "고치기" for h in today) >= MAX_FIX_TRIES
 
 
 BACKOFF = [10 * 60, 30 * 60, 60 * 60, 3 * 3600, 6 * 3600]   # 일시적인 오류: 그대로 다시 하는 간격

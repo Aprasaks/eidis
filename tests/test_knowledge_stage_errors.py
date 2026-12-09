@@ -144,14 +144,34 @@ class LadderTests(unittest.TestCase):
                 it = lab.item("net")
             self.assertEqual(it["state"], "escalated"); self.assertEqual(len(lab.said), 1)
 
-    def test_fix_only_once_a_day(self):
+    def test_failed_fix_tries_are_capped_at_three_a_day(self):
+        # 2026-12-09: 못 고친 시도는 하루 기회를 다 쓰지 않는다 → 하루 3번까지
         with tempfile.TemporaryDirectory() as t:
             root = Path(t); d = make_pkg(root, "c")
             with Lab(root, []) as lab:
-                desk.ladder(d, json.loads((d / "meta.json").read_text()), "Error: Invalid thing")
-                desk.box().update("Knowledge", "c", "다시", "x", state="fixing")
-                desk.ladder(d, json.loads((d / "meta.json").read_text()), "Error: Invalid thing")
+                for _ in range(5):
+                    desk.ladder(d, json.loads((d / "meta.json").read_text()), "Error: Invalid thing")
+                    desk.box().update("Knowledge", "c", "다시", "x", state="fixing")
+            self.assertEqual(sum(c[0] == "fix" for c in lab.calls), 3)
+
+    def test_successful_fix_counts_once_a_day(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t); d = make_pkg(root, "c")
+            with Lab(root, [(False, "Error: Invalid thing")], fix_result=(True, "고침")) as lab:   # 고쳐도 올리기는 실패
+                for _ in range(3):
+                    desk.ladder(d, json.loads((d / "meta.json").read_text()), "Error: Invalid thing")
+                    desk.box().update("Knowledge", "c", "다시", "x", state="fixing")
             self.assertEqual(sum(c[0] == "fix" for c in lab.calls), 1)
+
+    def test_bug_error_does_not_use_up_the_day(self):
+        # 오늘 실제로 있었던 일: 작업대 버그(글로 못 고침) 뒤에 진짜 키워드 오류 → 그래도 고쳐 본다
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t); d = make_pkg(root, "c")
+            with Lab(root, []) as lab:
+                desk.ladder(d, json.loads((d / "meta.json").read_text()), "Error: Desk package is not waiting for approval")
+                lab.fix_result, lab.stage_results = (True, "키워드 줄임"), [(True, "")]
+                desk.ladder(d, json.loads((d / "meta.json").read_text()), "Error: Invalid keyword")
+            self.assertEqual(sum(c[0] == "fix" for c in lab.calls), 2)
 
 
 class RestageLoopTests(unittest.TestCase):
@@ -203,3 +223,26 @@ class StageOrderTests(unittest.TestCase):
         i_state = body.rindex('meta.update(state="승인 대기"', 0, i_stage)
         self.assertLess(i_state, i_write)
         self.assertLess(i_write, i_stage)
+
+
+class SwiftCacheTests(unittest.TestCase):
+    """2026-12-09: Codex 안전 구역은 ~/.cache/clang/ModuleCache 쓰기를 막는다 → swift 그림이 매번 처음엔 실패.
+    캐시를 묶음 안(.eidis/swift-cache)으로 알려 주고, 끝나면 지운다."""
+
+    def test_cache_is_inside_package_and_cleared(self):
+        with tempfile.TemporaryDirectory() as t:
+            folder = Path(t) / "pkg"
+            folder.mkdir()
+            env = desk.codex_swift_env(folder)
+            cache = Path(env["CLANG_MODULE_CACHE_PATH"])
+            self.assertTrue(cache.is_dir())
+            self.assertEqual(cache.relative_to(folder).parts[0], ".eidis")
+            desk.clear_swift_cache(folder)
+            self.assertFalse(cache.exists())
+
+    def test_run_codex_passes_the_cache(self):
+        src = (Path(__file__).resolve().parents[1] / "tools/knowledge/desk.py").read_text(encoding="utf-8")
+        body = src[src.index("def run_codex("):]
+        body = body[:body.index("\ndef ", 10)]
+        self.assertIn("env.update(codex_swift_env(folder))", body)
+        self.assertIn("clear_swift_cache(folder)", body)

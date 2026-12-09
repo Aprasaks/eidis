@@ -277,6 +277,19 @@ def codex_line(raw: str) -> tuple[str, str] | None:
 WATCH = ["article.md", "cover-text.json", "cover.png", "body-01.png", "body-01.layout.json", "report.md"]
 
 
+def codex_swift_env(folder: Path) -> dict:
+    """2026-12-09: Codex 안전 구역(workspace-write)은 swift의 기본 모듈 캐시(~/.cache/clang/ModuleCache) 쓰기를 막는다
+    → 본문 그림(swift draw…)이 매번 처음엔 "Operation not permitted"로 실패하고 Codex가 캐시 위치를 바꿔 가며 1~4번 다시 했다.
+    캐시를 묶음 안(.eidis/swift-cache, 안전 구역 안)으로 처음부터 알려 준다. 끝나면 지운다 (clear_swift_cache)."""
+    cache = folder / ".eidis" / "swift-cache"
+    cache.mkdir(parents=True, exist_ok=True)
+    return {"CLANG_MODULE_CACHE_PATH": str(cache)}
+
+
+def clear_swift_cache(folder: Path) -> None:
+    shutil.rmtree(folder / ".eidis" / "swift-cache", ignore_errors=True)
+
+
 def run_codex(key: str, folder: Path, prompt: str) -> int:
     if not os.access(CODEX, os.X_OK):
         say(event="term", key=key, k="fail", t="Codex 실행 파일이 없어요")
@@ -287,6 +300,7 @@ def run_codex(key: str, folder: Path, prompt: str) -> int:
             "--ephemeral", "--skip-git-repo-check", "--json", "-C", str(folder),
             "-o", str(folder / "result.md"), prompt]
     env = {k: v for k, v in os.environ.items() if k not in ("OPENAI_API_KEY", "GITHUB_TOKEN")}
+    env.update(codex_swift_env(folder))
     p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, cwd=str(folder), env=env)
     seen, started = set(), time.time()
     for raw in p.stdout:
@@ -302,7 +316,9 @@ def run_codex(key: str, folder: Path, prompt: str) -> int:
             p.kill()
             say(event="term", key=key, k="fail", t="60분 제한 · 중단")
             return 124
-    return p.wait()
+    code = p.wait()
+    clear_swift_cache(folder)
+    return code
 
 
 # MARK: 마무리 검사 (앱의 Knowledge 검사와 같은 도구)
@@ -647,8 +663,8 @@ def fix(folder: Path, why: str) -> tuple[bool, str]:
 
 
 def fixed_today(item: dict) -> bool:
-    day = now().date().isoformat()
-    return any(h.get("ev") == "고치기" and h.get("at", "")[:10] == day for h in item.get("history", []))
+    """오류함 공용 규칙: 실제로 고친 것만 하루 한 번 · 못 고친 시도는 하루 3번까지 (jarvis/errorbox.py)."""
+    return box().fixed_today(item)
 
 
 def ladder(folder: Path, meta: dict, why: str, force: bool = False) -> bool:
