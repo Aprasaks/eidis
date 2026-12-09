@@ -24,13 +24,15 @@ final class EidisNightChain {
     nonisolated static let snsRetired = true
 
     // MARK: 줄 (2026-12-08 DECHIVE "수집이 끝나는 즉시 작업대가 돌아가. ai update - knowledge - letter - wiki 순")
-    /// 수집 한 번 = 줄 하나. 00:00 수집 → "yyyyMMdd", 12:00 수집 → "yyyyMMdd-1200".
+    /// 수집 한 번 = 줄 하나. 00:00 수집(06:00 전 시작) → "yyyyMMdd", 낮 수집(06:00 뒤 시작) → "yyyyMMdd-1200".
     /// 레터·위키 초안·위키 검증은 시각이 아니라 이 줄마다 한 번씩 돈다 (마감 없음).
     nonisolated static let lineFile = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".jarvis-lab/line.json")
 
     nonisolated static func lineKey(startedAt: Date) -> String {
         let day = JarvisWikiNightShift.dayKey(startedAt)
-        return JarvisWikiNightShift.minutes(startedAt) < 12 * 60 ? day : day + "-1200"
+        // 2026-12-09: 기준을 12:00 → 06:00로. 낮 수집이 12시 전에 시작해도(예: 11:30) 자정 줄과 이름이 겹치지 않게 —
+        // 겹치면 레터·위키가 "이 줄은 이미 했다"며 점심 줄을 건너뛰었다.
+        return JarvisWikiNightShift.minutes(startedAt) < 6 * 60 ? day : day + "-1200"
     }
 
     /// 지금 줄 (아직 수집이 한 번도 안 끝났으면 nil → 레터·위키는 기다린다)
