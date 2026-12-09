@@ -381,48 +381,94 @@ struct JARVISApprovalInboxView: View {
     @State private var restaging: String?
     @State private var restageNote: [String: String] = [:]
 
-    /// 2026-12-09 DECHIVE "아이폰 승인탭에서 오류 보게 하고 다시 올리기": 승인 탭에 못 올라간 글 (있을 때만 맨 위에)
+    @State private var openError: String?
+
+    /// 2026-12-09 DECHIVE "아이폰 승인탭에서 오류 보게 하고 다시 올리기" → "확실히 알 수 있게":
+    /// 이디스 오류함 전체. 맨 위는 직접 보셔야 할 것, 그다음 이디스가 고치는/다시 하는 중, 맨 아래 혼자 해결한 것.
+    /// 칸을 누르면 이디스가 지금까지 한 일(시각 · 무엇)이 펼쳐진다.
     @ViewBuilder private var errorSection: some View {
-        let list = nearby.projectSnapshot?.stageErrors ?? []
+        let list = nearby.projectSnapshot?.errorBox ?? []
         if !list.isEmpty {
+            let mine = list.filter { $0.state == "escalated" }.count
+            let solved = list.filter { $0.state == "resolved" }.count
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                    Text("오류 · 승인 탭에 못 올라간 글").font(.system(size: 15, weight: .semibold)).foregroundStyle(JARVISPalette.white)
+                    Image(systemName: mine > 0 ? "exclamationmark.triangle.fill" : "checkmark.seal")
+                        .foregroundStyle(mine > 0 ? Color.orange : JARVISPalette.muted)
+                    Text("오류함").font(.system(size: 16, weight: .semibold)).foregroundStyle(JARVISPalette.white)
                     Spacer()
-                    Text("\(list.count)").font(.system(size: 13, weight: .bold)).foregroundStyle(.orange)
+                    Text(mine > 0 ? "직접 \(mine) · 혼자 해결 \(solved)" : "혼자 해결 \(solved) · 진행 \(list.count - solved)")
+                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(mine > 0 ? Color.orange : JARVISPalette.muted)
                 }
                 .padding(.horizontal, 16).padding(.vertical, 13)
                 ForEach(list) { e in
                     Divider().overlay(Color.white.opacity(0.06)).padding(.leading, 16)
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("Knowledge · " + e.title).font(.system(size: 14)).foregroundStyle(JARVISPalette.white)
-                        Text(e.error.isEmpty ? "원인 줄 없음" : e.error).font(.system(size: 11)).foregroundStyle(.orange.opacity(0.9)).lineLimit(3)
-                        HStack {
-                            Text(restageNote[e.slug] ?? e.status).font(.system(size: 11)).foregroundStyle(JARVISPalette.muted)
-                            Spacer()
-                            Button {
-                                restaging = e.slug
-                                restageNote[e.slug] = "다시 올리는 중…"
-                                nearby.restageKnowledge(e.slug) { ok, message in
-                                    restaging = nil
-                                    restageNote[e.slug] = message
-                                    nearby.refreshProjects()
-                                }
-                            } label: {
-                                if restaging == e.slug { ProgressView().controlSize(.small) }
-                                else { Text("다시 올리기").font(.system(size: 12, weight: .semibold)) }
-                            }
-                            .buttonStyle(.bordered).tint(JARVISPalette.gold)
-                            .disabled(restaging != nil)
-                        }
-                    }
-                    .padding(.horizontal, 16).padding(.vertical, 11)
+                    errorRow(e)
                 }
             }
             .background(JARVISPalette.panel, in: RoundedRectangle(cornerRadius: 15))
-            .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.orange.opacity(0.45), lineWidth: 0.9))
+            .overlay(RoundedRectangle(cornerRadius: 15).stroke(mine > 0 ? Color.orange.opacity(0.5) : Color.white.opacity(0.1), lineWidth: 0.9))
         }
+    }
+
+    private func errorRow(_ e: JARVISErrorItem) -> some View {
+        let color: Color = e.state == "escalated" ? .orange : e.state == "resolved" ? .green : JARVISPalette.gold
+        return VStack(alignment: .leading, spacing: 6) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { openError = openError == e.id ? nil : e.id }
+            } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Circle().fill(color).frame(width: 7, height: 7)
+                        Text(e.label).font(.system(size: 11, weight: .bold)).foregroundStyle(color)
+                        Text("· \(e.area) · \(e.kindLabel)").font(.system(size: 11)).foregroundStyle(JARVISPalette.muted)
+                        Spacer()
+                        Image(systemName: "chevron.down").font(.system(size: 10)).foregroundStyle(JARVISPalette.muted)
+                            .rotationEffect(.degrees(openError == e.id ? 180 : 0))
+                    }
+                    Text(e.title).font(.system(size: 14)).foregroundStyle(JARVISPalette.white).multilineTextAlignment(.leading)
+                    if e.state != "resolved" {
+                        Text(e.reason).font(.system(size: 11)).foregroundStyle(Color.orange.opacity(0.9)).lineLimit(openError == e.id ? 6 : 2)
+                    } else if let last = e.steps.last {
+                        Text(last).font(.system(size: 11)).foregroundStyle(Color.green.opacity(0.85)).lineLimit(2)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if openError == e.id {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("이디스가 한 일 · 시도 \(e.attempts)번 · 고침 \(e.fixes)번").font(.system(size: 10, weight: .semibold)).foregroundStyle(JARVISPalette.muted)
+                    ForEach(Array(e.steps.enumerated()), id: \.offset) { _, step in
+                        Text(step).font(.system(size: 11, design: .monospaced)).foregroundStyle(JARVISPalette.white.opacity(0.85))
+                    }
+                }
+                .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 8))
+            }
+            if e.area == "Knowledge" && e.state != "resolved" {
+                HStack {
+                    Text(restageNote[e.key] ?? "").font(.system(size: 11)).foregroundStyle(JARVISPalette.muted)
+                    Spacer()
+                    Button {
+                        restaging = e.key
+                        restageNote[e.key] = "다시 올리는 중…"
+                        nearby.restageKnowledge(e.key) { _, message in
+                            restaging = nil
+                            restageNote[e.key] = message
+                            nearby.refreshProjects()
+                        }
+                    } label: {
+                        if restaging == e.key { ProgressView().controlSize(.small) }
+                        else { Text("지금 다시 올리기").font(.system(size: 12, weight: .semibold)) }
+                    }
+                    .buttonStyle(.bordered).tint(JARVISPalette.gold)
+                    .disabled(restaging != nil)
+                }
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 11)
     }
 
     var body: some View {
@@ -1194,21 +1240,31 @@ struct JARVISProjectSnapshot: Decodable {
     let reviews: [JARVISReviewArticle]?
     /// 2026-12-08: 수집실 라디오 후보·블로그 재료 (승인 없이 제목만)
     let collectLanes: [String: [JARVISLaneItem]]?
-    /// 2026-12-09: 승인 탭에 못 올라간 Knowledge (맥이 자동으로 다시 올리는 중이거나, 자동이 끝나 직접 다시 올릴 것)
-    let stageErrors: [JARVISStageError]?
+    /// 2026-12-09: 이디스 오류함 — 이디스가 못 푼 것(DECHIVE 몫) + 다시 하는 중 + 혼자 푼 것
+    let errorBox: [JARVISErrorItem]?
 }
 
-struct JARVISStageError: Decodable, Identifiable {
-    let slug: String
+struct JARVISErrorItem: Decodable, Identifiable {
+    let id: String
+    let area: String
+    let key: String
     let title: String
-    let error: String
+    let state: String       // escalated · fixing · retrying · resolved
+    let kind: String        // transient · content
+    let reason: String
     let attempts: Int
+    let fixes: Int
     let next: String
-    var id: String { slug }
-    /// "자동으로 다시 올려요 · 09:13 (2번째)" 또는 "자동 다시 올리기 끝 · 5번 실패"
-    var status: String {
-        next.count >= 16 ? "자동으로 다시 올려요 · \(next.dropFirst(11).prefix(5)) (\(attempts + 1)번째)" : "자동 다시 올리기 끝 · \(attempts)번 실패"
+    let steps: [String]
+    var label: String {
+        switch state {
+        case "escalated": "직접 보셔야 해요"
+        case "fixing": "이디스가 고치는 중"
+        case "retrying": next.count >= 16 ? "자동으로 다시 · \(next.dropFirst(11).prefix(5))" : "자동으로 다시 하는 중"
+        default: "혼자 해결"
+        }
     }
+    var kindLabel: String { kind == "transient" ? "일시적인 오류" : "글 내용 오류" }
 }
 
 struct JARVISLaneItem: Decodable, Identifiable {

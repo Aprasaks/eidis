@@ -110,7 +110,7 @@ final class JarvisMacNearbyCalendar: NSObject, ObservableObject {
         // 2026-12-08 DECHIVE: 수집실 라디오 후보·블로그 재료도 폰에 — 승인 없이 제목만 본다
         snapshot["collectLanes"] = ["radio": Self.laneTitles("radio"), "blog": Self.laneTitles("blog")]
         // 2026-12-09 DECHIVE "아이폰 승인탭에서 오류 보게 하고 다시 올리기": 승인 탭에 못 올라간 Knowledge
-        snapshot["stageErrors"] = EidisKnowledgeRestage.errors()
+        snapshot["errorBox"] = EidisKnowledgeRestage.box()   // 오류함: 이디스가 못 푼 것 + 혼자 푼 것
         return snapshot
     }
 

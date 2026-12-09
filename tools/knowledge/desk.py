@@ -553,9 +553,9 @@ def handle(item: dict, pub: list[dict], cats: list[str], dry: bool) -> str:
     if ok:
         staged, why = stage(key, folder)
         meta["phone"] = "승인 탭에 올림" if staged else "승인 탭에 못 올림"
-        if not staged:   # 고리(restage)가 10분·30분·1시간·3시간·6시간 뒤에 다시 올린다
-            meta.update(stage_error=why, stage_attempts=1, stage_next=(now() + dt.timedelta(seconds=RESTAGE_BACKOFF[0])).isoformat(timespec="seconds"))
-            report_error("Knowledge", f"'{ov['title']}' 승인 탭 올리기 실패 · 자동으로 다시 올려요 · {why}", key, folder, speak=False)
+        if not staged:
+            write_meta(folder, meta)
+            staged = ladder(folder, meta, why)   # 오류함 사다리: 일시적이면 나중에 다시 · 내용 문제면 고쳐서 바로 다시
     write_meta(folder, meta)
     if ok:
         say(event="step", key=key, step="ready", st="done")
@@ -564,39 +564,128 @@ def handle(item: dict, pub: list[dict], cats: list[str], dry: bool) -> str:
     return ("made" if staged else "unstaged") if ok else "failed"
 
 
-ERRORS = HOME / ".jarvis-lab" / "errors.jsonl"   # 2026-12-09: 자동 작업 오류를 한곳에 (DECHIVE가 확인할 곳)
-
-
-def report_error(area: str, text: str, key: str, folder: Path | None = None, speak: bool = True) -> None:
-    """오류를 오류함(errors.jsonl)에 적고, speak면 이디스가 먼저 말하도록 알림(notices)에도 올린다."""
-    row = {"at": now().isoformat(timespec="seconds"), "area": area, "text": text, "key": key, "dir": str(folder) if folder else ""}
-    try:
-        ERRORS.parent.mkdir(parents=True, exist_ok=True)
-        with ERRORS.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
-    except OSError:
-        pass
-    if speak:
-        notice(text, "error-" + key + "-" + row["at"])
+def _lab(name: str):
+    """jarvis 패키지 모듈 (개발 폴더에선 저장소 뿌리, 앱 안에선 Resources/jarvis)."""
+    here = Path(__file__).resolve()
+    for root in (here.parent, here.parents[2] if len(here.parents) > 2 else here.parent):
+        if (root / "jarvis" / (name + ".py")).exists() and str(root) not in sys.path:
+            sys.path.insert(0, str(root))
+    return __import__("jarvis." + name, fromlist=[name])
 
 
 def notice(text: str, key: str) -> None:
-    """이디스 알림 (jarvis/notices.py — 개발 폴더에선 저장소 뿌리, 앱 안에선 Resources/jarvis)."""
+    """이디스가 먼저 말한다 (jarvis/notices.py · 08시 전이면 08시 뒤에)."""
     try:
-        here = Path(__file__).resolve()
-        for root in (here.parent, here.parents[2] if len(here.parents) > 2 else here.parent):
-            if (root / "jarvis" / "notices.py").exists() and str(root) not in sys.path:
-                sys.path.insert(0, str(root))
-        from jarvis import notices
-        notices.post("knowledge", text, key)
+        _lab("notices").post("knowledge", text, key)
     except Exception:
         pass
 
 
-# ── 승인 탭 다시 올리기 고리 (2026-12-09 DECHIVE "다시 올려도 올라간다는 거잖아 · 그럼 루프를 설계하는 게 맞지") ──
-# 올리기만 실패한 묶음(원고·그림·검사는 통과)을 정해진 간격으로 다시 올린다. 맥이 5분마다 --restage로 부른다.
-# 다섯 번 다 안 되면 그때 이디스가 말하고, 아이폰 승인 탭 '오류'에서 직접 다시 올린다(--restage --slug).
+def box():
+    return _lab("errorbox")
+
+
+# ── 오류함 사다리 (2026-12-09 DECHIVE "다시 올려도 올라간다는 거잖아 · 루프" → "어떻게 관리하는 게 나아" → "진행해 · 확실히 알 수 있게") ──
+# 승인 탭 올리기만 실패한 묶음(원고·그림·검사는 통과):
+#   일시적인 것   → 10분·30분·1시간·3시간·6시간 뒤 그대로 다시 (맥이 5분마다 --restage)
+#   글 내용 문제  → claude -p가 오류 줄이 가리키는 곳만 고친다 → 로컬 검사 통과 → 바로 다시 (하루 한 번)
+#   그래도 안 되면 → escalated: 이디스가 말하고 아이폰 승인 탭 '오류'에 'DECHIVE 몫'으로 남는다
+# 모든 단계가 오류함(~/.jarvis-lab/errors.json)에 한 줄씩 남는다 → 폰에서 무엇을 언제 어떻게 했는지 보인다.
+AREA = "Knowledge"
 RESTAGE_BACKOFF = [10 * 60, 30 * 60, 60 * 60, 3 * 3600, 6 * 3600]
+FIXABLE = ("article.md", "job.json", "cover-text.json")
+
+FIX_PROMPT = """너는 dechive.dev Knowledge 글 묶음을 사이트(Sanity)에 비공개 검토 초안으로 올리는 등록기의 오류를 고친다.
+등록기가 아래 오류로 거절했다. 오류가 가리키는 곳만 최소한으로 고쳐라.
+- 사실·주장·출처·숫자는 바꾸지 않는다. 형식(머리말 값, 길이, 링크 모양, 분류 이름, 표·각주 문법)만 고친다.
+- 고칠 수 있는 파일: article.md, job.json, cover-text.json. 그림은 못 고친다.
+- 오류가 글 밖 문제(로그인·권한·네트워크·사이트 쪽 중복 글·서버)이면 fixable=false.
+- edits의 old는 파일 안에 정확히 한 번 나오는 원문 그대로여야 한다.
+JSON 하나만 답한다: {"fixable": true|false, "why": "판단 한 문장", "note": "무엇을 고쳤는지 한 줄(사람이 읽을 말)",
+ "edits": [{"file": "article.md", "old": "원문", "new": "고친 문장"}]}"""
+
+
+def local_check(folder: Path) -> tuple[bool, str]:
+    """등록기의 로컬 검사(--mode check)만 — 사이트에 아무것도 보내지 않는다."""
+    cli, script = SITE / "node_modules/.bin/sanity", SITE / "scripts/jarvis-knowledge-import.mjs"
+    try:
+        out = subprocess.run([str(NODE), str(cli), "exec", str(script), "--with-user-token", "--", "--run-dir", str(folder), "--mode", "check"],
+                             capture_output=True, text=True, cwd=str(SITE), timeout=300)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return False, "Error: 로컬 검사를 못 돌림 · " + str(e)[:120]
+    return out.returncode == 0, "" if out.returncode == 0 else stage_error((out.stdout or "") + "\n" + (out.stderr or ""))
+
+
+def fix(folder: Path, why: str) -> tuple[bool, str]:
+    """claude -p가 고칠 곳을 고르고, 여기서 정확히 바꾼 뒤 로컬 검사. 검사에 떨어지면 원래대로 되돌린다."""
+    files = {n: (folder / n).read_text(encoding="utf-8") for n in FIXABLE if (folder / n).exists()}
+    prompt = FIX_PROMPT + "\n\n오류: " + why + "\n\n" + "\n\n".join(f"=== {n} ===\n{t}" for n, t in files.items())
+    try:
+        ans = ask(prompt, timeout=300)
+    except Exception as e:
+        return False, "고치기 판단 실패 · " + str(e)[:160]
+    if not ans.get("fixable") or not ans.get("edits"):
+        return False, "글로 고칠 문제가 아님 · " + str(ans.get("why", ""))[:200]
+    new = dict(files)
+    for e in ans["edits"]:
+        f, old, rep = e.get("file"), e.get("old", ""), e.get("new", "")
+        if f not in new or not old or new[f].count(old) != 1:
+            return False, f"고칠 자리를 정확히 못 찾음 ({f})"
+        new[f] = new[f].replace(old, rep)
+    backup = folder / "fix-backup" / now().strftime("%Y%m%d-%H%M%S")
+    backup.mkdir(parents=True, exist_ok=True)
+    for n, t in files.items():
+        (backup / n).write_text(t, encoding="utf-8")
+    for n, t in new.items():
+        if t != files[n]:
+            (folder / n).write_text(t, encoding="utf-8")
+    ok, err = local_check(folder)
+    if not ok:
+        for n, t in files.items():
+            (folder / n).write_text(t, encoding="utf-8")
+        return False, "고쳤지만 검사에 떨어져 되돌림 · " + err
+    (folder / "fix-note.txt").write_text(str(ans.get("note", "")) + "\n", encoding="utf-8")
+    return True, str(ans.get("note") or "형식을 고침")[:300]
+
+
+def fixed_today(item: dict) -> bool:
+    day = now().date().isoformat()
+    return any(h.get("ev") == "고치기" and h.get("at", "")[:10] == day for h in item.get("history", []))
+
+
+def ladder(folder: Path, meta: dict, why: str, force: bool = False) -> bool:
+    """실패 하나를 오류함 사다리에 태운다. 올라가면 True."""
+    b, key, slug = box(), meta.get("key", folder.name), slug_of(folder)
+    title = job_of(folder).get("title") or meta.get("concept") or slug
+    item = b.fail(AREA, slug, why, title=title, folder=str(folder))
+    if item["kind"] == "content" and not fixed_today(item):
+        b.update(AREA, slug, "고치기", "오류 줄을 보고 claude -p가 글을 고치는 중", state="fixing")
+        say(event="term", key=key, k="cmd", t="$ claude -p  # 오류 줄을 보고 글 고치기 · " + why[:80])
+        ok, note = fix(folder, why)
+        say(event="term", key=key, k="ok" if ok else "fail", t=("✓ 고침 · " if ok else "✗ 못 고침 · ") + note)
+        b.update(AREA, slug, "고침" if ok else "못 고침", note, fixes=int(item.get("fixes") or 0) + (1 if ok else 0))
+        if ok:
+            staged, why2 = stage(key, folder, tries=1)
+            if staged:
+                meta.update(phone="승인 탭에 올림", stage_error="", stage_next="", fixed=note)
+                write_meta(folder, meta)
+                b.resolve(AREA, slug, "고쳐서 올림 · " + note)
+                return True
+            why = why2
+            item = b.fail(AREA, slug, why, title=title, folder=str(folder))
+    n = int(item.get("attempts") or 1)
+    if item["kind"] == "transient" and n <= len(RESTAGE_BACKOFF) and not force:
+        nxt = (now() + dt.timedelta(seconds=RESTAGE_BACKOFF[n - 1])).isoformat(timespec="seconds")
+        meta.update(stage_error=why, stage_attempts=n, stage_next=nxt)
+        write_meta(folder, meta)
+        b.update(AREA, slug, "다시 예약", f"{nxt[11:16]}에 그대로 다시 올려요 ({n + 1}번째)", state="retrying", next=nxt)
+        return False
+    meta.update(stage_error=why, stage_attempts=n, stage_next="")
+    write_meta(folder, meta)
+    reason = "일시적인 오류가 계속돼요" if item["kind"] == "transient" else "글로 고쳐도 안 되는 오류예요"
+    b.escalate(AREA, slug, f"{reason} · {why}")
+    notice(f"'{title}'을 아이폰 승인 탭에 못 올렸어요. {reason}. 폰 승인 탭 오류 칸에서 보고 다시 올릴 수 있어요.", "escalate-" + slug + "-" + now().isoformat(timespec="minutes"))
+    return False
 
 
 def unstaged(root: Path | None = None) -> list[tuple[Path, dict]]:
@@ -625,12 +714,11 @@ def slug_of(folder: Path) -> str:
 
 
 def restage(force: str | None = None, root: Path | None = None) -> dict:
-    """때가 된 것(또는 force로 고른 slug)만 한 번씩 다시 올린다. 결과 {"ok": [...], "fail": [...], "wait": n}."""
+    """때가 된 것(또는 force로 고른 slug)만 다시. 결과 {"ok": [...], "fail": [...], "wait": n}."""
     res = {"ok": [], "fail": [], "wait": 0}
     t = now()
     for folder, meta in unstaged(root):
         slug, key = slug_of(folder), meta.get("key", folder.name)
-        n = int(meta.get("stage_attempts") or 1)
         due = meta.get("stage_next") and dt.datetime.fromisoformat(meta["stage_next"]) <= t
         if force and force != slug:
             continue
@@ -638,24 +726,37 @@ def restage(force: str | None = None, root: Path | None = None) -> dict:
             res["wait"] += 1
             continue
         ok, why = stage(key, folder, tries=1)
-        title = job_of(folder).get("title") or meta.get("concept") or slug
         if ok:
-            meta.update(phone="승인 탭에 올림", stage_error="", stage_next="", stage_attempts=n + 1)
+            meta.update(phone="승인 탭에 올림", stage_error="", stage_next="")
             write_meta(folder, meta)
-            notice(f"'{title}'을 다시 올려서 아이폰 승인 탭에 올라갔어요.", "restage-ok-" + slug)
+            box().resolve(AREA, slug, "다시 올려서 됨" + (" (폰 버튼)" if force else " (자동)"))
             res["ok"].append(slug)
-            continue
-        n += 1
-        left = n - 1 < len(RESTAGE_BACKOFF)
-        meta.update(stage_error=why, stage_attempts=n,
-                    stage_next=(t + dt.timedelta(seconds=RESTAGE_BACKOFF[n - 1])).isoformat(timespec="seconds") if left and not force else "")
-        write_meta(folder, meta)
-        res["fail"].append(slug)
-        if not left or force:
-            report_error("Knowledge", f"'{title}'을 승인 탭에 {n}번 올려도 안 됐어요 · {why} · 아이폰 승인 탭 오류에서 다시 올릴 수 있어요", key, folder)
+        elif ladder(folder, meta, why, force=bool(force)):
+            res["ok"].append(slug)
         else:
-            report_error("Knowledge", f"'{title}' 다시 올리기 {n}번째도 실패 · 다음 {meta['stage_next'][11:16]} · {why}", key, folder, speak=False)
+            res["fail"].append(slug)
+    daily_summary()
     return res
+
+
+def daily_summary() -> None:
+    """08시가 지나면 하루 한 번: 어제 오류 몇 건, 혼자 푼 것 몇 건 (오류가 있었던 날만)."""
+    t = now()
+    if t.hour < 8:
+        return
+    mark = DESK / "error-summary-day.txt"
+    day = (t - dt.timedelta(days=1)).date()
+    if mark.exists() and mark.read_text().strip() == day.isoformat():
+        return
+    mark.parent.mkdir(parents=True, exist_ok=True)
+    mark.write_text(day.isoformat())
+    try:
+        s = box().summary(day)
+    except Exception:
+        return
+    if s["total"]:
+        notice(f"어제 자동 작업 오류 {s['total']}건 — 혼자 해결 {s['solved']}건, 다시 하는 중 {s['pending']}건, 직접 보셔야 할 것 {s['escalated']}건이에요.",
+               "error-summary-" + day.isoformat())
 
 
 def main(argv=None) -> int:

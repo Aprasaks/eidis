@@ -49,87 +49,141 @@ class StageErrorTests(unittest.TestCase):
             self.assertIn("Category not unique", why)
             self.assertIn("2번째", (folder / "stage-error.log").read_text())
 
-    def test_report_error_writes_error_box(self):
-        with tempfile.TemporaryDirectory() as t:
-            box = Path(t) / "errors.jsonl"
-            with mock.patch.object(desk, "ERRORS", box), mock.patch("jarvis.notices.PATH", Path(t) / "notices.jsonl"):
-                desk.report_error("Knowledge", "못 올림", "c1", Path(t))
-            row = json.loads(box.read_text().splitlines()[0])
-            self.assertEqual(row["area"], "Knowledge")
-            self.assertTrue((Path(t) / "notices.jsonl").exists())
 
 
 def make_pkg(root: Path, slug: str, **meta):
     d = root / ("2026-12-09-" + slug); d.mkdir(parents=True)
     (d / "job.json").write_text(json.dumps({"slug": slug, "title": slug + " 글"}))
+    (d / "article.md").write_text('---\ntitle: "x"\nofficial_link_label: "아주 긴 이름"\n---\n본문\n')
     m = {"key": "c|" + slug, "state": "승인 대기", "phone": "승인 탭에 못 올림", "stage_attempts": 1}
     m.update(meta)
     (d / "meta.json").write_text(json.dumps(m, ensure_ascii=False))
     return d
 
 
-class RestageLoopTests(unittest.TestCase):
-    """2026-12-09 DECHIVE "다시 올려도 올라간다는 거잖아 · 그럼 루프를 설계하는 게 맞지" """
+class Lab:
+    """오류함·알림을 임시 폴더로 돌리고 올리기·고치기를 흉내 낸다."""
 
-    def run_restage(self, root, results, force=None, now="2026-12-09T10:00:00+09:00"):
-        calls = []
+    def __init__(self, root: Path, stage_results, fix_result=(False, "글로 고칠 문제가 아님"), now="2026-12-09T10:00:00+09:00"):
+        self.root, self.stage_results, self.fix_result = root, list(stage_results), fix_result
+        self.t = desk.dt.datetime.fromisoformat(now)
+        self.calls, self.said = [], []
+
+    def __enter__(self):
+        eb = desk.box()
 
         def fake_stage(key, folder, tries=2):
-            calls.append((folder.name, tries))
-            ok = results.pop(0)
+            self.calls.append(("stage", folder.name))
+            ok, why = self.stage_results.pop(0)
             if ok:
                 (folder / "sanity-stage.json").write_text("{}")
-            return ok, "" if ok else "Error: boom"
+            return ok, why
 
-        t = desk.dt.datetime.fromisoformat(now)
-        with mock.patch.object(desk, "stage", fake_stage), mock.patch.object(desk, "now", lambda: t), \
-             mock.patch.object(desk, "ERRORS", root / "errors.jsonl"), mock.patch.object(desk, "notice") as said:
-            res = desk.restage(force, root)
-        return res, calls, said
+        def fake_fix(folder, why):
+            self.calls.append(("fix", folder.name))
+            return self.fix_result
 
-    def test_only_due_packages_are_retried(self):
+        self.ps = [mock.patch.object(desk, "stage", fake_stage), mock.patch.object(desk, "fix", fake_fix),
+                   mock.patch.object(desk, "now", lambda: self.t), mock.patch.object(eb, "now", lambda: self.t),
+                   mock.patch.object(eb, "PATH", self.root / "errors.json"), mock.patch.object(desk, "DESK", self.root / "desk"),
+                   mock.patch.object(desk, "notice", lambda text, key: self.said.append(text)),
+                   mock.patch.object(desk, "say", lambda **k: None)]
+        for p in self.ps:
+            p.start()
+        self.box = eb
+        return self
+
+    def __exit__(self, *a):
+        for p in self.ps:
+            p.stop()
+
+    def item(self, slug):
+        return self.box.get("Knowledge", slug)
+
+
+class LadderTests(unittest.TestCase):
+    """2026-12-09 DECHIVE "어떻게 관리하는 게 나아" → 오류함 하나 + 같은 사다리"""
+
+    def test_transient_error_is_scheduled_not_fixed(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t); d = make_pkg(root, "net")
+            with Lab(root, []) as lab:
+                self.assertFalse(desk.ladder(d, json.loads((d / "meta.json").read_text()), "Error: fetch failed ECONNRESET"))
+                it = lab.item("net")
+            self.assertEqual(it["kind"], "transient"); self.assertEqual(it["state"], "retrying")
+            self.assertEqual(it["next"], "2026-12-09T10:10:00+09:00")
+            self.assertNotIn(("fix", d.name), lab.calls); self.assertEqual(lab.said, [])
+
+    def test_content_error_is_fixed_and_uploaded_then_resolved(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t); d = make_pkg(root, "label")
+            with Lab(root, [(True, "")], fix_result=(True, "공식 링크 이름을 60자 안으로 줄임")) as lab:
+                self.assertTrue(desk.ladder(d, json.loads((d / "meta.json").read_text()), "Error: Invalid official_link_label"))
+                it = lab.item("label")
+            self.assertEqual(it["state"], "resolved")
+            self.assertIn("고쳐서 올림 · 공식 링크 이름을 60자 안으로 줄임", it["history"][-1]["text"])
+            self.assertEqual([h["ev"] for h in it["history"]], ["실패", "고치기", "고침", "해결"])
+            self.assertEqual(json.loads((d / "meta.json").read_text())["phone"], "승인 탭에 올림")
+            self.assertEqual(lab.said, [])
+
+    def test_unfixable_content_error_goes_straight_to_dechive(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t); d = make_pkg(root, "dup")
+            with Lab(root, []) as lab:
+                desk.ladder(d, json.loads((d / "meta.json").read_text()), "Error: Existing Knowledge slug/ID; no overwrite performed")
+                it = lab.item("dup")
+            self.assertEqual(it["state"], "escalated")
+            self.assertEqual(len(lab.said), 1); self.assertIn("폰 승인 탭 오류 칸", lab.said[0])
+
+    def test_transient_gives_up_after_backoff(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t); d = make_pkg(root, "net")
+            with Lab(root, []) as lab:
+                for _ in range(len(desk.RESTAGE_BACKOFF) + 1):
+                    desk.ladder(d, json.loads((d / "meta.json").read_text()), "Error: 503 Service Unavailable")
+                it = lab.item("net")
+            self.assertEqual(it["state"], "escalated"); self.assertEqual(len(lab.said), 1)
+
+    def test_fix_only_once_a_day(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t); d = make_pkg(root, "c")
+            with Lab(root, []) as lab:
+                desk.ladder(d, json.loads((d / "meta.json").read_text()), "Error: Invalid thing")
+                desk.box().update("Knowledge", "c", "다시", "x", state="fixing")
+                desk.ladder(d, json.loads((d / "meta.json").read_text()), "Error: Invalid thing")
+            self.assertEqual(sum(c[0] == "fix" for c in lab.calls), 1)
+
+
+class RestageLoopTests(unittest.TestCase):
+    def test_only_due_packages_are_retried_and_success_resolves(self):
         with tempfile.TemporaryDirectory() as t:
             root = Path(t)
             make_pkg(root, "due", stage_next="2026-12-09T09:50:00+09:00")
             make_pkg(root, "later", stage_next="2026-12-09T10:30:00+09:00")
-            res, calls, _ = self.run_restage(root, [True])
+            with Lab(root, [(True, "")]) as lab:
+                lab.box.fail("Knowledge", "due", "Error: fetch failed")
+                res = desk.restage(None, root)
+                it = lab.item("due")
             self.assertEqual(res["ok"], ["due"]); self.assertEqual(res["wait"], 1)
-            self.assertEqual(calls, [("2026-12-09-due", 1)])
-            meta = json.loads((root / "2026-12-09-due/meta.json").read_text())
-            self.assertEqual(meta["phone"], "승인 탭에 올림")
-
-    def test_failure_backs_off_then_gives_up_and_speaks(self):
-        with tempfile.TemporaryDirectory() as t:
-            root = Path(t)
-            d = make_pkg(root, "x", stage_next="2026-12-09T09:00:00+09:00")
-            res, _, said = self.run_restage(root, [False])
-            meta = json.loads((d / "meta.json").read_text())
-            self.assertEqual(meta["stage_attempts"], 2)
-            self.assertEqual(meta["stage_next"], "2026-12-09T10:30:00+09:00")   # 두 번째 간격 30분
-            said.assert_not_called()
-            meta.update(stage_attempts=len(desk.RESTAGE_BACKOFF), stage_next="2026-12-09T09:00:00+09:00")
-            (d / "meta.json").write_text(json.dumps(meta, ensure_ascii=False))
-            self.run_restage(root, [False])
-            meta = json.loads((d / "meta.json").read_text())
-            self.assertEqual(meta["stage_next"], "")
-            self.assertTrue((root / "errors.jsonl").read_text().count("아이폰 승인 탭 오류에서 다시 올릴 수 있어요"))
+            self.assertEqual(it["state"], "resolved"); self.assertIn("자동", it["history"][-1]["text"])
 
     def test_phone_button_forces_one_slug_now(self):
         with tempfile.TemporaryDirectory() as t:
             root = Path(t)
             make_pkg(root, "a", stage_next="2026-12-09T11:00:00+09:00")
             make_pkg(root, "b", stage_next="2026-12-09T11:00:00+09:00")
-            res, calls, _ = self.run_restage(root, [True], force="b")
-            self.assertEqual(res["ok"], ["b"]); self.assertEqual([c[0] for c in calls], ["2026-12-09-b"])
+            with Lab(root, [(True, "")]) as lab:
+                res = desk.restage("b", root)
+            self.assertEqual(res["ok"], ["b"]); self.assertEqual(lab.calls, [("stage", "2026-12-09-b")])
 
-    def test_staged_or_unfinished_packages_are_ignored(self):
+    def test_daily_summary_once_after_8(self):
         with tempfile.TemporaryDirectory() as t:
             root = Path(t)
-            make_pkg(root, "staged", stage_next="2026-12-09T09:00:00+09:00")
-            (root / "2026-12-09-staged/sanity-stage.json").write_text("{}")
-            make_pkg(root, "broken", state="실패", stage_next="2026-12-09T09:00:00+09:00")
-            res, calls, _ = self.run_restage(root, [])
-            self.assertEqual(calls, [])
+            with Lab(root, [], now="2026-12-09T08:05:00+09:00") as lab:
+                with mock.patch.object(lab.box, "now", lambda: desk.dt.datetime.fromisoformat("2026-12-08T01:00:00+09:00")):
+                    lab.box.fail("Knowledge", "y", "Error: fetch failed"); lab.box.resolve("Knowledge", "y", "됨")
+                desk.daily_summary(); desk.daily_summary()
+            self.assertEqual(len(lab.said), 1); self.assertIn("혼자 해결 1건", lab.said[0])
 
 
 if __name__ == "__main__":

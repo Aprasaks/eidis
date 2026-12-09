@@ -34,15 +34,43 @@ enum EidisKnowledgeRestage {
         return out
     }
 
+    /// 이디스 오류함 (~/.jarvis-lab/errors.json · jarvis/errorbox.py) → 폰 승인 탭 '오류' 칸
+    /// 안 풀린 것 전부 + 36시간 안에 혼자 푼 것. 칸마다 지금까지 한 일(시각 · 무엇)을 최근 6줄.
+    nonisolated static func box(file: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".jarvis-lab/errors.json"),
+                                now: Date = Date()) -> [[String: Any]] {
+        guard let data = try? Data(contentsOf: file),
+              let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return [] }
+        let iso = ISO8601DateFormatter()
+        let order = ["escalated": 0, "fixing": 1, "retrying": 2, "resolved": 3]
+        let kept = rows.filter { r in
+            guard r["state"] as? String == "resolved" else { return true }
+            guard let u = r["updated"] as? String, let d = iso.date(from: u) else { return false }
+            return now.timeIntervalSince(d) < 36 * 3600
+        }
+        let sorted = kept.sorted { ($0["updated"] as? String ?? "") > ($1["updated"] as? String ?? "") }
+            .sorted { (order[$0["state"] as? String ?? ""] ?? 9) < (order[$1["state"] as? String ?? ""] ?? 9) }
+        return sorted.prefix(30).map { r in
+            let history = (r["history"] as? [[String: Any]] ?? []).suffix(6).map { h -> String in
+                let at = (h["at"] as? String ?? "")
+                let hm = at.count >= 16 ? String(at.dropFirst(11).prefix(5)) : ""
+                return "\(hm) \(h["ev"] as? String ?? "") · \(h["text"] as? String ?? "")"
+            }
+            return ["id": r["id"] as? String ?? "", "area": r["area"] as? String ?? "", "key": r["key"] as? String ?? "",
+                    "title": r["title"] as? String ?? "", "state": r["state"] as? String ?? "", "kind": r["kind"] as? String ?? "",
+                    "reason": r["reason"] as? String ?? "", "attempts": r["attempts"] as? Int ?? 0, "fixes": r["fixes"] as? Int ?? 0,
+                    "next": r["next"] as? String ?? "", "steps": Array(history)]
+        }
+    }
+
     nonisolated private static func json(_ url: URL) -> [String: Any]? {
         (try? Data(contentsOf: url)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
     }
 
-    /// 밤 사슬 30초 tick이 부른다: 5분에 한 번, 못 올라간 게 있고 다른 작업대가 안 돌 때만
+    /// 밤 사슬 30초 tick이 부른다: 5분에 한 번, Knowledge 작업대가 안 돌 때만
     static func tick(now: Date = Date()) async {
         guard now.timeIntervalSince(lastTick) >= interval else { return }
         lastTick = now
-        guard !errors().isEmpty, !EidisKnowledgeDesk.shared.running else { return }
+        guard !EidisKnowledgeDesk.shared.running else { return }   // 못 올라간 게 없어도 돈다: 08시 뒤 하루 오류 요약도 여기서
         _ = await run(slug: nil)
     }
 
