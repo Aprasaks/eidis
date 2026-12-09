@@ -45,7 +45,16 @@ final class EidisNightChain {
 
     /// 수집이 끝나면 새 줄을 연다 (JarvisCollector)
     nonisolated static func openLine(startedAt: Date) {
-        let j: [String: Any] = ["key": lineKey(startedAt: startedAt), "startedAt": startedAt.timeIntervalSince1970]
+        var key = lineKey(startedAt: startedAt)
+        // 2026-12-09 DECHIVE "칸 빗나가지 않게": 다른 수집(1시간 넘게 떨어진 시작)이 지금 줄과 같은 이름을 받으면
+        // 레터·위키가 "이미 했다"며 건너뛴다 → 시작 시각(HHmm)을 붙여 새 줄로 연다. 같은 수집을 다시 여는 건 그대로.
+        if let current = line(), current.key == key,
+           abs(current.startedAt.timeIntervalSince(startedAt)) > 3600 {
+            let f = DateFormatter(); f.timeZone = TimeZone(identifier: "Asia/Seoul"); f.dateFormat = "HHmm"
+            key = JarvisWikiNightShift.dayKey(startedAt) + "-" + f.string(from: startedAt)
+            NSLog("EIDIS line: 이름 겹침 피함 → %@", key)
+        }
+        let j: [String: Any] = ["key": key, "startedAt": startedAt.timeIntervalSince1970]
         try? FileManager.default.createDirectory(at: lineFile.deletingLastPathComponent(), withIntermediateDirectories: true)
         if let d = try? JSONSerialization.data(withJSONObject: j) { try? d.write(to: lineFile) }
     }
