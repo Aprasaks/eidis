@@ -15,27 +15,16 @@ struct JARVISEidisDayView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             header
-            nowCard
-            section("밤 · 만들고 발행", icon: "moon.stars", note: "23:55~08:00 맥 꼭 켜짐") {
-                ForEach(0..<10, id: \.self) { i in chainRow(i) }
-                Text("Codex가 한도에 걸리면 풀린 뒤 5분부터 ①② 를 돌리고, 그동안 ③~⑧ 이 먼저 돌아요. 단계가 포기 시각까지 시작을 못 하면 다음으로 넘어가요.")
-                    .font(.system(size: 11)).foregroundStyle(JARVISPalette.muted).padding(.top, 6)
-            }
-            section("아침", icon: "sunrise", note: "~08:00 맥 켜짐") {
-                chainRow(10)
-                chainRow(11)
-            }
-            section("낮 · 정해진 시각", icon: "sun.max", note: "±2시간 안에 켜지면 따라잡음") {
-                aiUpdateRow
-                ForEach(Self.slots, id: \.key) { slot in slotRow(slot) }
-            }
+            // 2026-12-09 DECHIVE: 워크플로우 설계를 n8n처럼 — 맥에서 도는 칸이 여기서 같이 움직인다.
+            // (예전 밤 사슬 12줄·SNS 칸 시간표는 12-08 체제와 달라 걷어냄: 수집 00:00·12:00 → 한 줄)
+            JARVISEidisFlowView(flow: snap?["flow"] as? [String: Any], connected: lastOK != nil && !failed)
             section("늘 도는 일", icon: "arrow.triangle.2.circlepath", note: "맥이 켜져 있는 동안") {
                 ForEach(Self.workers, id: \.name) { w in workerRow(w) }
             }
             section("내가 할 일", icon: "hand.tap", note: "맥 꺼져도 됨") {
                 approvalsRow
             }
-            Text("게시·발행(위키·인스타·Threads)은 실패해도 다시 하지 않아요. 승인 없이 올리는 것도 없어요.")
+            Text("발행은 실패해도 자동으로 다시 하지 않아요. 승인 없이 올리는 것도 없어요.")
                 .font(.system(size: 10)).foregroundStyle(JARVISPalette.white.opacity(0.42)).padding(.horizontal, 6)
         }
         .padding(.top, 22)
@@ -52,7 +41,7 @@ struct JARVISEidisDayView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("이디스의 하루").font(.system(size: 26, weight: .semibold))
-            Text("한국 시간 · 맥이 이 시간표대로 일해요").font(.system(size: 12)).foregroundStyle(JARVISPalette.muted)
+            Text(statusText).font(.system(size: 12)).foregroundStyle(JARVISPalette.muted)
         }
         .padding(.horizontal, 4)
     }
@@ -283,4 +272,318 @@ enum JARVISLiveWorkCleanup {
 
 private extension Array {
     subscript(eidis index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
+}
+
+// MARK: - 워크플로우 (2026-12-09 DECHIVE "n8n 도는 것처럼")
+
+/// 맥 EidisPhoneFlow가 보내는 노드들을 n8n 캔버스처럼 그린다.
+/// 점 격자 위 노드 카드 + 이어진 선. 지금 도는 노드로 들어가는 선에는 빛 점이 흘러가고, 노드는 테두리가 숨 쉬듯 빛난다.
+/// 끝난 노드는 초록 체크, 오류함이 붙잡은 노드는 보라(다시), 넘긴 노드는 빨강.
+struct JARVISEidisFlowView: View {
+    let flow: [String: Any]?
+    let connected: Bool
+
+    private var nodes: [[String: String]] {
+        if let n = flow?["nodes"] as? [[String: String]], !n.isEmpty { return n }
+        return Self.blueprint
+    }
+    private var errorbox: [String: String] {
+        (flow?["errorbox"] as? [String: String]) ?? ["id": "errorbox", "title": "오류함", "engine": "claude -p", "state": "wait", "detail": "모든 칸의 오류가 여기로"]
+    }
+    private var ladder: [String] { (flow?["ladder"] as? [String]) ?? ["다시 (10분~6시간)", "고쳐서 다시 (하루 3번)", "넘김 → 폰 오류함"] }
+    private var running: String { flow?["running"] as? String ?? "" }
+    private var log: [String] { (flow?["log"] as? [String]) ?? [] }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            topBar
+            canvas
+        }
+        .roomGlass(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private var topBar: some View {
+        let line = flow?["line"] as? String ?? ""
+        let live = !running.isEmpty
+        return HStack(spacing: 8) {
+            Image(systemName: "point.3.connected.trianglepath.dotted")
+                .font(.system(size: 13, weight: .semibold)).foregroundStyle(JARVISPalette.gold)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("한 줄 워크플로우").font(.system(size: 13, weight: .semibold))
+                Text(line.isEmpty ? "수집 한 번 = 한 줄" : "줄 " + line)
+                    .font(.system(size: 10, design: .monospaced)).foregroundStyle(JARVISPalette.muted)
+            }
+            Spacer()
+            HStack(spacing: 5) {
+                Circle().fill(live ? JARVISPalette.gold : (connected ? Self.green : JARVISPalette.muted))
+                    .frame(width: 7, height: 7)
+                    .modifier(Pulse(active: live))
+                Text(live ? "실행 중" : (connected ? "대기" : "설계도"))
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(live ? JARVISPalette.gold : JARVISPalette.muted)
+            }
+            .padding(.horizontal, 9).padding(.vertical, 4)
+            .background(Capsule().fill(Color.white.opacity(0.06)))
+        }
+        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
+    }
+
+    private var canvas: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(nodes.enumerated()), id: \.offset) { i, node in
+                if i > 0 {
+                    Connector(state: Self.edgeState(from: nodes[i - 1]["state"] ?? "", to: node["state"] ?? ""))
+                        .frame(height: 34)
+                }
+                NodeCard(node: node, icon: Self.icon(node["id"] ?? ""), log: node["state"] == "run" ? log : [])
+            }
+            branch.padding(.top, 18)
+        }
+        .padding(.horizontal, 14).padding(.bottom, 16).padding(.top, 4)
+        .background(DotGrid().opacity(0.5))
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(.horizontal, 6).padding(.bottom, 6)
+    }
+
+    /// 옆 가지: 어느 칸이든 실패하면 오류함 → 다시 → 고쳐서 다시 → 넘김
+    private var branch: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "arrow.turn.down.right").font(.system(size: 11)).foregroundStyle(JARVISPalette.muted)
+                Text("어느 칸이든 실패하면").font(.system(size: 11)).foregroundStyle(JARVISPalette.muted)
+            }
+            NodeCard(node: errorbox, icon: Self.icon("errorbox"), log: [])
+            HStack(spacing: 0) {
+                ForEach(Array(ladder.enumerated()), id: \.offset) { i, step in
+                    if i > 0 {
+                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(JARVISPalette.muted).padding(.horizontal, 3)
+                    }
+                    Text(step).font(.system(size: 10, weight: .medium)).lineLimit(2).multilineTextAlignment(.center)
+                        .foregroundStyle(i == 2 ? Self.red.opacity(0.9) : JARVISPalette.white.opacity(0.75))
+                        .padding(.horizontal, 7).padding(.vertical, 6).frame(maxWidth: .infinity)
+                        .background(RoundedRectangle(cornerRadius: 9).fill(Color.white.opacity(0.05)))
+                        .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.white.opacity(0.08), lineWidth: 0.5))
+                }
+            }
+        }
+    }
+
+    // MARK: 노드 카드
+
+    private struct NodeCard: View {
+        let node: [String: String]
+        let icon: String
+        let log: [String]
+
+        var body: some View {
+            let state = node["state"] ?? "wait"
+            let tint = JARVISEidisFlowView.engineColor(node["engine"] ?? "")
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 11) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 11, style: .continuous).fill(tint.opacity(state == "wait" ? 0.10 : 0.20))
+                        Image(systemName: icon).font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(tint.opacity(state == "wait" ? 0.5 : 1))
+                    }
+                    .frame(width: 40, height: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(node["title"] ?? "").font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(JARVISPalette.white.opacity(state == "wait" ? 0.6 : 1))
+                            Text(node["engine"] ?? "").font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(tint.opacity(0.9))
+                                .padding(.horizontal, 5).padding(.vertical, 1.5)
+                                .background(Capsule().fill(tint.opacity(0.12)))
+                        }
+                        Text(node["detail"] ?? "").font(.system(size: 11)).foregroundStyle(JARVISPalette.muted).lineLimit(2)
+                    }
+                    Spacer(minLength: 4)
+                    StateMark(state: state)
+                }
+                if !log.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(Array(log.enumerated()), id: \.offset) { i, line in
+                            Text("› " + line).font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(JARVISPalette.white.opacity(i == log.count - 1 ? 0.8 : 0.4)).lineLimit(1)
+                        }
+                    }
+                    .padding(.leading, 51)
+                }
+            }
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(red: 0.10, green: 0.11, blue: 0.13).opacity(0.92)))
+            .overlay(Border(state: state))
+            .shadow(color: state == "run" ? JARVISPalette.gold.opacity(0.35) : .clear, radius: 12)
+            .animation(.easeInOut(duration: 0.4), value: state)
+        }
+    }
+
+    private struct Border: View {
+        let state: String
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+            if state == "run" {
+                TimelineView(.animation) { t in
+                    let angle = t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4 * 360
+                    shape.stroke(AngularGradient(colors: [JARVISPalette.gold, JARVISPalette.gold.opacity(0.08), JARVISPalette.gold.opacity(0.08), JARVISPalette.gold],
+                                                 center: .center, angle: .degrees(angle)), lineWidth: 1.6)
+                }
+            } else {
+                shape.stroke(JARVISEidisFlowView.stateColor(state).opacity(state == "wait" ? 0.18 : 0.55), lineWidth: state == "wait" ? 0.6 : 1)
+            }
+        }
+    }
+
+    private struct StateMark: View {
+        let state: String
+        var body: some View {
+            switch state {
+            case "run":
+                TimelineView(.animation) { t in
+                    let a = t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.0) * 360
+                    Circle().trim(from: 0, to: 0.7).stroke(JARVISPalette.gold, style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+                        .rotationEffect(.degrees(a)).frame(width: 18, height: 18)
+                }
+            case "done": mark("checkmark.circle.fill", JARVISEidisFlowView.green)
+            case "fail": mark("exclamationmark.circle.fill", JARVISEidisFlowView.red)
+            case "retry": mark("arrow.triangle.2.circlepath.circle.fill", JARVISEidisFlowView.violet)
+            case "skip": mark("forward.circle", JARVISPalette.muted)
+            default: mark("circle.dotted", JARVISPalette.muted.opacity(0.6))
+            }
+        }
+        private func mark(_ name: String, _ color: Color) -> some View {
+            Image(systemName: name).font(.system(size: 18)).foregroundStyle(color)
+        }
+    }
+
+    // MARK: 선
+
+    /// 두 노드 사이 선. flow: 앞이 끝났고 뒤가 도는 중 → 빛 점이 흘러감. done: 초록 실선. 나머지: 흐린 점선.
+    private struct Connector: View {
+        enum Kind { case flow, done, idle, fail }
+        let state: Kind
+
+        var body: some View {
+            TimelineView(.animation(paused: state != .flow)) { t in
+                Canvas { ctx, size in
+                    let x = size.width / 2
+                    var path = Path()
+                    path.move(to: CGPoint(x: x, y: 0))
+                    path.addLine(to: CGPoint(x: x, y: size.height))
+                    switch state {
+                    case .done:
+                        ctx.stroke(path, with: .color(JARVISEidisFlowView.green.opacity(0.55)), lineWidth: 1.6)
+                    case .fail:
+                        ctx.stroke(path, with: .color(JARVISEidisFlowView.red.opacity(0.5)), style: StrokeStyle(lineWidth: 1.4, dash: [4, 4]))
+                    case .idle:
+                        ctx.stroke(path, with: .color(.white.opacity(0.16)), style: StrokeStyle(lineWidth: 1.2, dash: [3, 5]))
+                    case .flow:
+                        ctx.stroke(path, with: .color(JARVISPalette.gold.opacity(0.3)), lineWidth: 1.6)
+                        let p = t.date.timeIntervalSinceReferenceDate
+                        for k in 0..<3 {
+                            let u = (p / 1.2 + Double(k) / 3).truncatingRemainder(dividingBy: 1)
+                            let y = u * size.height
+                            let r = 2.6
+                            ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)),
+                                     with: .color(JARVISPalette.gold.opacity(0.95 - u * 0.4)))
+                        }
+                    }
+                    // 노드에 꽂히는 작은 원 (n8n 포트)
+                    for y in [CGFloat(1), size.height - 1] {
+                        ctx.fill(Path(ellipseIn: CGRect(x: x - 3.5, y: y - 3.5, width: 7, height: 7)),
+                                 with: .color(state == .idle ? .white.opacity(0.25) : (state == .flow ? JARVISPalette.gold : JARVISEidisFlowView.green).opacity(0.8)))
+                    }
+                }
+            }
+        }
+    }
+
+    private struct DotGrid: View {
+        var body: some View {
+            Canvas { ctx, size in
+                let step: CGFloat = 16
+                var y: CGFloat = 8
+                while y < size.height {
+                    var x: CGFloat = 8
+                    while x < size.width {
+                        ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: 1.4, height: 1.4)), with: .color(.white.opacity(0.10)))
+                        x += step
+                    }
+                    y += step
+                }
+            }
+        }
+    }
+
+    private struct Pulse: ViewModifier {
+        let active: Bool
+        @State private var on = false
+        func body(content: Content) -> some View {
+            content.opacity(active && on ? 0.35 : 1)
+                .animation(active ? .easeInOut(duration: 0.8).repeatForever(autoreverses: true) : .default, value: on)
+                .onAppear { on = true }
+        }
+    }
+
+    // MARK: 값
+
+    static let green = Color(red: 0.46, green: 0.84, blue: 0.69)
+    static let red = Color(red: 0.95, green: 0.42, blue: 0.40)
+    static let violet = Color(red: 0.62, green: 0.55, blue: 0.98)
+
+    private static func edgeState(from a: String, to b: String) -> Connector.Kind {
+        if b == "run" { return .flow }
+        if b == "fail" { return .fail }
+        if a == "done" && (b == "done" || b == "skip") { return .done }
+        return .idle
+    }
+
+    static func stateColor(_ s: String) -> Color {
+        switch s {
+        case "done": return green
+        case "fail": return red
+        case "retry": return violet
+        case "run": return JARVISPalette.gold
+        default: return .white
+        }
+    }
+
+    static func engineColor(_ e: String) -> Color {
+        switch e {
+        case "Codex": return Color(red: 0.36, green: 0.80, blue: 0.86)
+        case "claude -p": return Color(red: 0.88, green: 0.52, blue: 0.36)
+        case "DECHIVE": return JARVISPalette.gold
+        default: return Color(red: 0.62, green: 0.68, blue: 0.80)
+        }
+    }
+
+    static func icon(_ id: String) -> String {
+        switch id {
+        case "trigger": return "clock"
+        case "collect": return "tray.and.arrow.down"
+        case "aiupdate": return "bolt.horizontal"
+        case "knowledge": return "books.vertical"
+        case "letter": return "envelope"
+        case "wikiDraft": return "pencil.and.scribble"
+        case "wikiVerify": return "checkmark.seal"
+        case "approve": return "iphone"
+        case "publish": return "paperplane"
+        case "errorbox": return "exclamationmark.triangle"
+        default: return "circle"
+        }
+    }
+
+    /// 맥에 연결이 안 됐을 때 보여 줄 설계도 (상태는 모두 대기)
+    static let blueprint: [[String: String]] = [
+        ["id": "trigger", "title": "정해진 시각", "engine": "맥 시계", "state": "wait", "detail": "00:00 · 12:00"],
+        ["id": "collect", "title": "수집", "engine": "맥", "state": "wait", "detail": "뉴스·공식 원문 모으기"],
+        ["id": "aiupdate", "title": "AI Update", "engine": "claude -p", "state": "wait", "detail": "소식 → 사이트·레터 초안"],
+        ["id": "knowledge", "title": "Knowledge", "engine": "Codex", "state": "wait", "detail": "주제 → 글·그림 → 승인 탭"],
+        ["id": "letter", "title": "레터", "engine": "claude -p", "state": "wait", "detail": "기사 초안 3~5편 + 짧은 소식"],
+        ["id": "wikiDraft", "title": "위키 초안", "engine": "Codex", "state": "wait", "detail": "꼬리 무는 다음 주제 집필·그림"],
+        ["id": "wikiVerify", "title": "위키 검증", "engine": "claude -p", "state": "wait", "detail": "사실 확인 · 다음 주제 3개"],
+        ["id": "approve", "title": "폰 승인", "engine": "DECHIVE", "state": "wait", "detail": "승인 탭에서"],
+        ["id": "publish", "title": "발행", "engine": "맥", "state": "wait", "detail": "승인 즉시 · 실패해도 자동 재시도 안 함"]
+    ]
 }

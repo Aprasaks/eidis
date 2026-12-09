@@ -13,7 +13,10 @@ enum EidisPhoneWork {
     /// kind "workSnapshotRequest" → "workSnapshot"
     static func snapshot(requestID: String) async -> [String: Any] {
         let video = await JarvisYouTubeExperiments.request("/api/workroom").json
-        var out = payload(EidisWorkroom.report(video: video))
+        let report = EidisWorkroom.report(video: video)
+        var out = payload(report)
+        // 2026-12-09: n8n처럼 도는 워크플로우 그림 (EidisPhoneFlow)
+        out["flow"] = EidisPhoneFlow.payload(log: report.log.map { JarvisKnowledgeStats.short($0, 90) }, waiting: report.waiting)
         out["kind"] = "workSnapshot"
         out["requestID"] = requestID
         return out
