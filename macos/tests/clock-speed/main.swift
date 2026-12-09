@@ -27,12 +27,19 @@ import Foundation
         precondition(JarvisDialogueInput.command("자비스, 오늘 날씨 어때?") == "오늘 날씨 어때?")
         precondition(JarvisDialogueInput.command("jarvis 오늘 날짜 알려줘") == "오늘 날짜 알려줘")
         precondition(JarvisDialogueInput.command("자비스말로 중요해") == "자비스말로 중요해")
-        // 맥 기본은 영어: 이름만 부르면 "What can I help you with?"
-        precondition(JarvisDialogueInput.personalWakeGreeting("자비스")?.reply == "What can I help you with?")
-        precondition(JarvisDialogueInput.personalWakeGreeting(" 자비스야! ")?.reply == "What can I help you with?")
-        precondition(JarvisDialogueInput.personalWakeGreeting("이디스")?.reply == "What can I help you with?")
+        // 2026-12-07: 대화 언어 설정과 맞춘다 — 기본(비어 있음)은 한국어, "en"일 때만 영어. 한글 이름으로 부르면 언제나 한국어.
+        let languageKey = "jarvis.conversation.language"
+        let savedLanguage = UserDefaults.standard.string(forKey: languageKey)
+        let korean = "네, DECHIVE. 뭘 도와드릴까요?"
+        UserDefaults.standard.removeObject(forKey: languageKey)
+        precondition(JarvisDialogueInput.personalWakeGreeting("자비스")?.reply == korean)
+        precondition(JarvisDialogueInput.personalWakeGreeting(" 자비스야! ")?.reply == korean)
+        precondition(JarvisDialogueInput.personalWakeGreeting("Edith.")?.reply == korean)
+        UserDefaults.standard.set("en", forKey: languageKey)
+        precondition(JarvisDialogueInput.personalWakeGreeting("이디스")?.reply == korean)
         precondition(JarvisDialogueInput.personalWakeGreeting("Edith.")?.reply == "What can I help you with?")
         precondition(JarvisDialogueInput.personalWakeGreeting("Hey EIDIS")?.reply == "What can I help you with?")
+        if let savedLanguage { UserDefaults.standard.set(savedLanguage, forKey: languageKey) } else { UserDefaults.standard.removeObject(forKey: languageKey) }
         precondition(JarvisDialogueInput.personalWakeGreeting("Edith, open the dashboard") == nil)
         precondition(JarvisDialogueInput.command("Edith, open the dashboard") == "open the dashboard")
         precondition(JarvisDialogueInput.personalWakeGreeting("자비스 오늘 날씨 알려줘") == nil)

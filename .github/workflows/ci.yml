@@ -76,7 +76,7 @@ jobs:
           /tmp/jarvis-voice-decision
       - name: Test DECHIVE selective thinking and explicit thought memory (no mic)
         run: |
-          swiftc -parse-as-library -o /tmp/dechive-thinking-smoke macos/tests/thinking/main.swift macos/Sources/EidisMac/JarvisThinkingCore.swift macos/Sources/EidisMac/JarvisLocalModelConfiguration.swift
+          swiftc -parse-as-library -o /tmp/dechive-thinking-smoke macos/tests/thinking/main.swift macos/Sources/EidisMac/JarvisThinkingCore.swift macos/Sources/EidisMac/JarvisLocalModelConfiguration.swift macos/tests/support/EidisLLMStub.swift
           /tmp/dechive-thinking-smoke
       - name: Test Action Core explicit delegation and query parsing
         run: |
@@ -88,7 +88,7 @@ jobs:
           /tmp/dechive-research-smoke
       - name: Test Research 1.1 verification intents and shared model gate
         run: |
-          swiftc -parse-as-library -o /tmp/dechive-verification-smoke macos/tests/research/verification-smoke.swift macos/Sources/EidisMac/JarvisResearchVerification.swift macos/Sources/EidisMac/JarvisThinkingCore.swift macos/Sources/EidisMac/JarvisLocalModelConfiguration.swift
+          swiftc -parse-as-library -o /tmp/dechive-verification-smoke macos/tests/research/verification-smoke.swift macos/Sources/EidisMac/JarvisResearchVerification.swift macos/Sources/EidisMac/JarvisThinkingCore.swift macos/Sources/EidisMac/JarvisLocalModelConfiguration.swift macos/tests/support/EidisLLMStub.swift
           /tmp/dechive-verification-smoke
       - name: Test Browser Control 1.0 intent and safe navigation policy
         run: |
@@ -100,11 +100,11 @@ jobs:
           /tmp/dechive-voice-focus-smoke
       - name: Test English commands open the existing boards
         run: |
-          swiftc -parse-as-library -o /tmp/dechive-english-command-smoke macos/tests/english-command/main.swift macos/Sources/EidisMac/JarvisEnglishCommand.swift macos/Sources/EidisMac/JarvisSkills.swift macos/Sources/EidisMac/JarvisLocalModelConfiguration.swift
+          swiftc -parse-as-library -o /tmp/dechive-english-command-smoke macos/tests/english-command/main.swift macos/Sources/EidisMac/JarvisEnglishCommand.swift macos/Sources/EidisMac/JarvisSkills.swift macos/Sources/EidisMac/JarvisLocalModelConfiguration.swift macos/tests/support/EidisLLMStub.swift
           /tmp/dechive-english-command-smoke
       - name: Test live local Mac clock and safe fast-chat routing
         run: |
-          swiftc -parse-as-library -o /tmp/dechive-clock-speed-smoke macos/tests/clock-speed/main.swift macos/Sources/EidisMac/JarvisLocalClockAndRouting.swift
+          swiftc -parse-as-library -o /tmp/dechive-clock-speed-smoke macos/tests/clock-speed/main.swift macos/Sources/EidisMac/JarvisLocalClockAndRouting.swift macos/Sources/EidisMac/JarvisConversationLanguage.swift
           /tmp/dechive-clock-speed-smoke
       - name: Test fixed-command local Git reader
         run: |
