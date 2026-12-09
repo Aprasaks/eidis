@@ -402,13 +402,8 @@ STAGE_RETRY_WAIT = 60   # 2026-12-09: 새벽 7편이 한꺼번에 못 올라갔�
 
 
 def stage_error(text: str) -> str:
-    """노드 오류에서 사람이 읽을 한 줄만 (스택 줄 'at …'·'Node.js v…'는 뺀다)."""
-    lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
-    for l in lines:
-        if l.startswith("Error:") and "Script exited" not in l:
-            return l[:300]
-    keep = [l for l in lines if not l.startswith("at ") and not l.startswith("Node.js") and "Script exited" not in l and l not in ("^", "throw new Error(message);")]
-    return (keep[-1] if keep else "원인 줄 없음 (종료 코드만 실패)")[:300]
+    """노드 오류에서 사람이 읽을 한 줄만 (오류함 공용 규칙)."""
+    return box().reason_line(text)
 
 
 def stage(key: str, folder: Path, tries: int = 2) -> tuple[bool, str]:

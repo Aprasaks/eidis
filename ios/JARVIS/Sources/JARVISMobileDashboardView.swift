@@ -447,14 +447,14 @@ struct JARVISApprovalInboxView: View {
                 .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 8))
             }
-            if e.area == "Knowledge" && e.state != "resolved" {
+            if (e.area == "Knowledge" || (e.area == "AI Update" && (e.key.hasSuffix(":site") || e.key.hasSuffix(":letter")))) && e.state != "resolved" && e.state != "fixing" {
                 HStack {
                     Text(restageNote[e.key] ?? "").font(.system(size: 11)).foregroundStyle(JARVISPalette.muted)
                     Spacer()
                     Button {
                         restaging = e.key
                         restageNote[e.key] = "다시 올리는 중…"
-                        nearby.restageKnowledge(e.key) { _, message in
+                        nearby.restageKnowledge(e.key, area: e.area) { _, message in
                             restaging = nil
                             restageNote[e.key] = message
                             nearby.refreshProjects()

@@ -37,7 +37,10 @@ final class EidisAIUpdateDesk {
         return t.range(of: #"작업(을|를)?(시작|해|돌려|돌리|하자|해줘|부탁)"#, options: .regularExpression) != nil
     }
 
-    private var script: URL? {
+    private var script: URL? { Self.scriptURL }
+
+    /// 2026-12-09 오류함 다시 올리기(EidisKnowledgeRestage)도 같은 스크립트를 부른다
+    nonisolated static var scriptURL: URL? {
         if let bundled = Bundle.main.url(forResource: "aiupdate_desk", withExtension: "py") { return bundled }
         let dev = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../../tools/aiupdate/desk.py").standardizedFileURL

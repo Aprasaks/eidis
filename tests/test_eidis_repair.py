@@ -39,7 +39,7 @@ class RepairFinish(unittest.TestCase):
 
     def test_fixed_marks_workroom_and_install(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(repair.notices, "post") as post:
-            root = Path(tmp)
+            root = Path(tmp) / "workroom"   # 오류함은 root 한 칸 위(errors.json) → 임시 폴더 안에
             r = repair.Repairer(root)
             job = self._job(root)
             r.current = job
@@ -52,11 +52,14 @@ class RepairFinish(unittest.TestCase):
             self.assertTrue((root / "install-pending.json").exists())
             self.assertEqual(r.history()[-1]["state"], "fixed")
             self.assertIsNone(r.current)
-            self.assertIn("고쳤어요", post.call_args[0][1])
+            # 2026-12-09 오류함: 고친 것은 말하지 않고 오류함에 '고침'으로 (말은 못 고쳤을 때 · 아침 요약)
+            post.assert_not_called()
+            item = json.loads((root.parent / "errors.json").read_text(encoding="utf-8"))[-1]
+            self.assertEqual(item["history"][-1]["ev"], "고침")
 
     def test_unfixed_leaves_it_for_dechive(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(repair.notices, "post") as post:
-            root = Path(tmp)
+            root = Path(tmp) / "workroom"   # 오류함은 root 한 칸 위(errors.json) → 임시 폴더 안에
             r = repair.Repairer(root)
             job = self._job(root)
             (Path(job["folder"]) / "REPAIR.json").write_text(json.dumps({"fixed": False, "cause": "원인 불명"}), encoding="utf-8")
@@ -65,9 +68,11 @@ class RepairFinish(unittest.TestCase):
             self.assertFalse((root / "install-pending.json").exists())
             self.assertEqual(r.history()[-1]["state"], "failed")
             self.assertIn("못 고쳤어요", post.call_args[0][1])
+            item = json.loads((root.parent / "errors.json").read_text(encoding="utf-8"))[-1]
+            self.assertEqual(item["state"], "escalated")
 
     def test_start_refuses_bad_input_and_second_job(self):
-        r = repair.Repairer(Path(tempfile.mkdtemp()))
+        r = repair.Repairer(Path(tempfile.mkdtemp()) / "workroom")
         with self.assertRaises(ValueError):
             r.start("", "x", "20261205")
         r.current = {"id": "busy"}

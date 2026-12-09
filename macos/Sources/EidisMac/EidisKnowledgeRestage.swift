@@ -66,20 +66,27 @@ enum EidisKnowledgeRestage {
         (try? Data(contentsOf: url)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
     }
 
-    /// 밤 사슬 30초 tick이 부른다: 5분에 한 번, Knowledge 작업대가 안 돌 때만
+    /// 밤 사슬 30초 tick이 부른다: 5분에 한 번. 작업대마다 그 작업대가 안 돌 때만.
+    /// 2026-12-09 "전부 싹 고쳐": AI Update(사이트·레터 올리기)도 같은 사다리 — tools/aiupdate/desk.py --restage
     static func tick(now: Date = Date()) async {
         guard now.timeIntervalSince(lastTick) >= interval else { return }
         lastTick = now
-        guard !EidisKnowledgeDesk.shared.running else { return }   // 못 올라간 게 없어도 돈다: 08시 뒤 하루 오류 요약도 여기서
-        _ = await run(slug: nil)
+        if !EidisKnowledgeDesk.shared.running { _ = await run(area: "Knowledge", slug: nil) }   // 08시 뒤 하루 오류 요약도 여기서
+        if !EidisAIUpdateDesk.shared.running, !JarvisLetterDaily.shared.running { _ = await run(area: "AI Update", slug: nil) }
     }
 
-    /// 다시 올리기 한 번. slug가 있으면 그 글 하나만 바로 (폰 버튼). 결과 {"ok":[slug], "fail":[slug], "wait":n}
-    static func run(slug: String?) async -> [String: Any] {
-        guard !busy else { return ["error": "이미 다시 올리는 중이에요"] }
-        busy = true
-        defer { busy = false }
-        guard let script = EidisKnowledgeDesk.scriptURL else { return ["error": "작업대 스크립트가 없어요"] }
+    private static var busyAreas: Set<String> = []
+
+    nonisolated static func script(area: String) -> URL? {
+        area == "AI Update" ? EidisAIUpdateDesk.scriptURL : EidisKnowledgeDesk.scriptURL
+    }
+
+    /// 다시 올리기 한 번. slug가 있으면 그 글 하나만 바로 (폰 버튼). 결과 {"ok":[…], "fail":[…], "wait":n}
+    static func run(area: String = "Knowledge", slug: String?) async -> [String: Any] {
+        guard !busyAreas.contains(area) else { return ["error": "이미 다시 올리는 중이에요"] }
+        busyAreas.insert(area)
+        defer { busyAreas.remove(area) }
+        guard let script = script(area: area) else { return ["error": "작업대 스크립트가 없어요"] }
         let args = ["-u", script.path, "--restage"] + (slug.map { ["--slug", $0] } ?? [])
         let python = EidisKnowledgeDesk.pythonPath
         let out: String = await withCheckedContinuation { cont in
@@ -100,21 +107,37 @@ enum EidisKnowledgeRestage {
                 cont.resume(returning: String(decoding: data, as: UTF8.self))
             }
         }
+        // AI Update 작업대는 진행 줄(JSON)도 찍는다 → 마지막 줄이 결과
         let last = out.split(separator: "\n").last.map(String.init) ?? ""
         let res = (try? JSONSerialization.jsonObject(with: Data(last.utf8))) as? [String: Any] ?? ["error": "결과를 못 읽었어요"]
-        NSLog("EIDIS knowledge restage %@: %@", slug ?? "auto", last)
+        NSLog("EIDIS restage %@ %@: %@", area, slug ?? "auto", last)
         return res
     }
 
-    /// 아이폰 '다시 올리기' 요청
+    @MainActor private final class Pending { var result: [String: Any]? }
+
+    /// 아이폰 '지금 다시 올리기' 요청 {area, slug}. 고치기(claude -p)가 길어지면 75초에 먼저 답하고 결과는 오류함에.
     static func handle(_ request: [String: Any], requestID: String) async -> [String: Any] {
-        guard let slug = request["slug"] as? String, !slug.isEmpty, slug.range(of: #"^[a-z0-9-]{1,120}$"#, options: .regularExpression) != nil else {
+        let area = (request["area"] as? String) == "AI Update" ? "AI Update" : "Knowledge"
+        let raw = (request["slug"] as? String ?? "")
+        let slug = String(raw.split(separator: ":").first ?? "")
+        guard !slug.isEmpty, slug.range(of: #"^[a-z0-9-]{1,120}$"#, options: .regularExpression) != nil else {
             return ["kind": "knowledgeRestageReply", "requestID": requestID, "ok": false, "message": "잘못된 요청"]
         }
-        let res = await run(slug: slug)
-        let ok = (res["ok"] as? [String] ?? []).contains(slug)
+        let pending = Pending()
+        Task { pending.result = await run(area: area, slug: slug) }
+        for _ in 0..<75 {
+            if pending.result != nil { break }
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+        }
+        guard let res = pending.result else {
+            return ["kind": "knowledgeRestageReply", "requestID": requestID, "ok": false,
+                    "message": "이디스가 고치는 중이에요 · 결과는 오류함에 나와요"]
+        }
+        let ok = (res["ok"] as? [String] ?? []).contains { $0 == slug || $0.hasPrefix(slug + ":") }
+        let item = EidisErrorBox.read().first { ($0["area"] as? String) == area && (($0["key"] as? String) ?? "").hasPrefix(slug) }
         let message = ok ? "승인 탭에 올라갔어요" : (res["error"] as? String)
-            ?? (errors().first { $0["slug"] as? String == slug }?["error"] as? String).map { "또 실패 · " + $0 } ?? "다시 올리지 못했어요"
+            ?? (item?["reason"] as? String).map { "또 실패 · " + $0 } ?? "다시 올리지 못했어요"
         return ["kind": "knowledgeRestageReply", "requestID": requestID, "ok": ok, "message": message]
     }
 }

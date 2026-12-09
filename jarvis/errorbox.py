@@ -39,6 +39,47 @@ def classify(reason: str) -> str:
     return "transient" if TRANSIENT.search(reason or "") else "content"
 
 
+def reason_line(text: str) -> str:
+    """노드·파이썬 오류 출력에서 사람이 읽을 한 줄만 (스택 'at …' · 'Node.js v…' · 'Script exited' 줄은 뺀다)."""
+    lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
+    for l in lines:
+        if l.startswith("Error:") and "Script exited" not in l:
+            return l[:300]
+    keep = [l for l in lines if not l.startswith("at ") and not l.startswith("Node.js") and "Script exited" not in l
+            and l not in ("^", "throw new Error(message);") and not l.startswith("file://")]
+    return (keep[-1] if keep else "원인 줄 없음 (종료 코드만 실패)")[:300]
+
+
+def fixed_today(item: dict | None) -> bool:
+    """하루 한 번만 고친다: 오늘 '고치기' 기록이 있으면 True."""
+    day = now().date().isoformat()
+    return any(h.get("ev") == "고치기" and h.get("at", "")[:10] == day for h in (item or {}).get("history", []))
+
+
+BACKOFF = [10 * 60, 30 * 60, 60 * 60, 3 * 3600, 6 * 3600]   # 일시적인 오류: 그대로 다시 하는 간격
+
+
+def next_after(attempts: int) -> str:
+    """n번째 실패 뒤 다음 시도 시각 ("" = 간격을 다 썼다 → 넘길 때)."""
+    if attempts < 1 or attempts > len(BACKOFF):
+        return ""
+    return (now() + dt.timedelta(seconds=BACKOFF[attempts - 1])).isoformat(timespec="seconds")
+
+
+def area_of(name: str) -> str:
+    """작업실 줄 이름 → 오류함 칸 이름 (맥 EidisErrorBox.area와 같게)."""
+    n = (name or "").strip()
+    if n.startswith("위키"):
+        return "위키"
+    if n.startswith("레터"):
+        return "레터"
+    if n.startswith("AI Update"):
+        return "AI Update"
+    if n.startswith("Knowledge"):
+        return "Knowledge"
+    return "작업실"
+
+
 def _read(path: Path) -> list[dict]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))

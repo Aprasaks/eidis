@@ -548,18 +548,24 @@ FIX = """# AI Update 작업대 — 검사에서 떨어진 것만 고치기
 
 # MARK: 7. 승인 대기로 올리기
 
-def stage_site(key: str, folder: Path) -> bool:
+def stage_site(key: str, folder: Path) -> tuple[bool, str]:
+    """dechive.dev 비공개 초안으로 올리기. (올라감, 오류 한 줄) — 전문은 stage-<mode>.log."""
     for mode in ("check", "stage"):
-        out = subprocess.run([str(NODE), str(SITE / "node_modules/.bin/sanity"), "exec", str(SITE / "scripts/jarvis-ai-update-import.mjs"),
-                              "--with-user-token", "--", "--run-dir", str(folder), "--mode", mode],
-                             cwd=str(SITE), capture_output=True, text=True, timeout=600)
+        try:
+            out = subprocess.run([str(NODE), str(SITE / "node_modules/.bin/sanity"), "exec", str(SITE / "scripts/jarvis-ai-update-import.mjs"),
+                                  "--with-user-token", "--", "--run-dir", str(folder), "--mode", mode],
+                                 cwd=str(SITE), capture_output=True, text=True, timeout=600)
+        except subprocess.TimeoutExpired:
+            say(event="term", key=key, k="fail", t=f"[FAIL] Sanity {mode} · 10분 안에 끝나지 않음")
+            return False, "Error: 10분 안에 끝나지 않았어요"
         (folder / f"stage-{mode}.log").write_text(out.stdout + out.stderr)
         if out.returncode != 0:
-            say(event="term", key=key, k="fail", t=f"[FAIL] Sanity {mode} · " + (out.stderr or out.stdout).strip()[-140:])
-            return False
+            err = box().reason_line(out.stdout + "\n" + out.stderr)
+            say(event="term", key=key, k="fail", t=f"[FAIL] Sanity {mode} · " + err)
+            return False, err
     ok = (folder / "sanity-stage.json").exists()
     say(event="term", key=key, k="ok" if ok else "fail", t="[OK] dechive.dev 비공개 초안 → 아이폰 AI Update 탭" if ok else "[FAIL] 초안 기록 없음")
-    return ok
+    return ok, "" if ok else "Error: 초안 기록(sanity-stage.json)이 안 생김"
 
 
 def git(*a, check=True):
@@ -569,12 +575,12 @@ def git(*a, check=True):
     return out
 
 
-def stage_letter(key: str, folder: Path, slug: str, day: str) -> bool:
+def stage_letter(key: str, folder: Path, slug: str, day: str) -> tuple[bool, str]:
     """레터 저장소에 초안(pending)으로: editorial/daily/<날짜>/<slug>.ko.md · images.json · assets/<slug>/ · drafts.json.
     레터 편집기가 매일 하는 '초안 올리기'와 같다 — 사이트에는 아무것도 공개되지 않고, 아이폰 Letter 탭에서 승인해야 게시된다."""
     if not (LETTER / ".git").exists():
         say(event="term", key=key, k="fail", t="[FAIL] 레터 저장소 없음")
-        return False
+        return False, "레터 저장소 없음"
     src = folder / "letter"
     try:
         git("pull", "-q", "--rebase", "origin", "main")
@@ -582,7 +588,7 @@ def stage_letter(key: str, folder: Path, slug: str, day: str) -> bool:
         dd.mkdir(parents=True, exist_ok=True)
         if (dd / f"{slug}.ko.md").exists():
             say(event="term", key=key, k="fail", t="[FAIL] 레터에 같은 slug 초안이 이미 있음")
-            return False
+            return False, "레터에 같은 slug 초안이 이미 있음"
         shutil.copy2(src / f"{slug}.ko.md", dd / f"{slug}.ko.md")
         shutil.copy2(src / f"{slug}.images.json", dd / f"{slug}.images.json")
         shutil.copytree(src / "assets" / slug, dd / "assets" / slug, dirs_exist_ok=True)
@@ -607,14 +613,138 @@ def stage_letter(key: str, folder: Path, slug: str, day: str) -> bool:
         (folder / "letter-stage.json").write_text(json.dumps({"day": day, "slug": slug, "title": title,
                                                                "at": now().isoformat(timespec="seconds")}, ensure_ascii=False))
         say(event="term", key=key, k="ok", t="[OK] 레터 초안(pending) → 아이폰 Letter 탭")
-        return True
+        return True, ""
     except Exception as e:
         say(event="term", key=key, k="fail", t="[FAIL] " + str(e)[:180])
         git("reset", "-q", "--hard", "origin/main", check=False)
-        return False
+        return False, str(e)[:300]
     finally:
         git("reset", "-q", "--hard", "HEAD", check=False)
         git("clean", "-qfd", "-e", "node_modules", check=False)
+
+
+# MARK: 오류함 사다리 (2026-12-09 DECHIVE "전부 싹 고쳐" — Knowledge와 같은 규칙, jarvis/errorbox.py)
+# 사이트(dechive.dev 비공개 초안)·레터(pending 초안) 올리기가 실패하면:
+#   일시적인 것 → 10분·30분·1시간·3시간·6시간 뒤 그대로 다시 (desk-meta의 site_next / letter_next)
+#   내용 문제   → 글쓴이(claude -p)가 오류 줄만 고치고 검사 통과하면 바로 다시 (하루 한 번)
+#   그래도 안 되면 → DECHIVE 몫 (폰 승인 탭 오류함 · 이디스가 말함). 공개·게시는 하지 않는다.
+AREA = "AI Update"
+WHERE = {"site": "dechive.dev", "letter": "레터"}
+
+
+def _lab(name: str):
+    here = Path(__file__).resolve()
+    for root in (here.parent, here.parents[2] if len(here.parents) > 2 else here.parent):
+        if (root / "jarvis" / (name + ".py")).exists() and str(root) not in sys.path:
+            sys.path.insert(0, str(root))
+    return __import__("jarvis." + name, fromlist=[name])
+
+
+def box():
+    return _lab("errorbox")
+
+
+def notice(text: str, key: str) -> None:
+    try:
+        _lab("notices").post("ai-update", text, key)
+    except Exception:
+        pass
+
+
+def give_up(key: str, title: str, folder: Path, why: str) -> None:
+    """사다리에 태울 수 없는 실패(글쓰기·검사 실패): 바로 DECHIVE 몫으로 오류함에."""
+    b = box()
+    b.fail(AREA, key, why, title=title, folder=str(folder))
+    b.escalate(AREA, key, why)
+    notice(f"AI Update '{title}'을 만들지 못했어요. 폰 승인 탭 오류함에 남겨 뒀어요.", "au-giveup-" + key + "-" + now().isoformat(timespec="minutes"))
+
+
+def stage_again(folder: Path, meta: dict, part: str) -> tuple[bool, str]:
+    key, slug = meta.get("key", folder.name), meta.get("slug", folder.name)
+    if part == "site":
+        return stage_site(key, folder)
+    return stage_letter(key, folder, slug, folder.name[:10])
+
+
+def fix_part(folder: Path, meta: dict, part: str, why: str) -> tuple[bool, str]:
+    """글쓴이에게 오류 줄만 고치게 하고 그 부분 검사를 다시 돌린다."""
+    key, slug = meta.get("key", folder.name), meta.get("slug", folder.name)
+    probs = [("레터 · " if part == "letter" else "사이트 형식: ") + why]
+    try:
+        run_writer(key, folder, FIX.format(name=folder.name, letter=LETTER, probs="- " + probs[0]))
+    except Exception as e:
+        return False, "고치기를 못 돌림 · " + str(e)[:160]
+    if part == "site":
+        ok, txt = site_check(folder)
+        return ok, "사이트 형식 검사 통과" if ok else "고쳤지만 검사에 떨어짐 · " + box().reason_line(txt)
+    left = letter_problems(folder, slug)
+    return not left, "레터 형식 검사 통과" if not left else "고쳤지만 레터 검사에 떨어짐 · " + left[0][:160]
+
+
+def ladder(folder: Path, meta: dict, part: str, why: str, force: bool = False) -> bool:
+    b, slug = box(), meta.get("slug", folder.name)
+    ek, title = f"{slug}:{part}", f"{meta.get('title') or slug} · {WHERE[part]}"
+    item = b.fail(AREA, ek, why, title=title, folder=str(folder))
+    if item["kind"] == "content" and not b.fixed_today(item):
+        b.update(AREA, ek, "고치기", "오류 줄을 보고 글쓴이(claude -p)가 고치는 중", state="fixing")
+        ok, note = fix_part(folder, meta, part, why)
+        b.update(AREA, ek, "고침" if ok else "못 고침", note, fixes=int(item.get("fixes") or 0) + (1 if ok else 0))
+        if ok:
+            staged, why2 = stage_again(folder, meta, part)
+            if staged:
+                meta.update({part: "승인 탭에 올림", part + "_next": "", part + "_error": ""})
+                write_meta(folder, meta)
+                b.resolve(AREA, ek, "고쳐서 올림 · " + note)
+                return True
+            why = why2
+            item = b.fail(AREA, ek, why, title=title, folder=str(folder))
+    nxt = b.next_after(int(item.get("attempts") or 1)) if item["kind"] == "transient" and not force else ""
+    meta.update({part: "올리기 실패", part + "_next": nxt, part + "_error": why})
+    write_meta(folder, meta)
+    if nxt:
+        b.update(AREA, ek, "다시 예약", f"{nxt[11:16]}에 그대로 다시 올려요", state="retrying", next=nxt)
+        return False
+    reason = "일시적인 오류가 계속돼요" if item["kind"] == "transient" else "고쳐도 안 되는 오류예요"
+    b.escalate(AREA, ek, f"{reason} · {why}")
+    notice(f"AI Update '{meta.get('title') or slug}'을 {WHERE[part]} 승인 탭에 못 올렸어요. {reason}. 폰 승인 탭 오류함에서 볼 수 있어요.",
+           "au-escalate-" + ek + "-" + now().isoformat(timespec="minutes"))
+    return False
+
+
+def restage(force: str | None = None, root: Path | None = None) -> dict:
+    res = {"ok": [], "fail": [], "wait": 0}
+    t = now()
+    for mf in sorted((root or RUNS).glob("*/desk-meta.json")):
+        folder = mf.parent
+        try:
+            meta = json.loads(mf.read_text())
+        except (OSError, ValueError):
+            continue
+        slug = meta.get("slug", folder.name)
+        for part in ("site", "letter"):
+            if meta.get(part) != "올리기 실패" or (part == "site" and (folder / "sanity-stage.json").exists()) \
+                    or (part == "letter" and (folder / "letter-stage.json").exists()):
+                continue
+            nxt = meta.get(part + "_next") or ""
+            if force and force != slug:
+                continue
+            if not force and not (nxt and dt.datetime.fromisoformat(nxt) <= t):
+                res["wait"] += 1
+                continue
+            ok, why = stage_again(folder, meta, part)
+            if ok:
+                meta.update({part: "승인 탭에 올림", part + "_next": "", part + "_error": ""})
+                write_meta(folder, meta)
+                box().resolve(AREA, f"{slug}:{part}", "다시 올려서 됨" + (" (폰 버튼)" if force else " (자동)"))
+                res["ok"].append(f"{slug}:{part}")
+            elif ladder(folder, meta, part, why, force=bool(force)):
+                res["ok"].append(f"{slug}:{part}")
+            else:
+                res["fail"].append(f"{slug}:{part}")
+        if any(meta.get(p) == "승인 탭에 올림" for p in ("site", "letter")) and str(meta.get("state", "")).startswith("실패"):
+            meta["state"] = "승인 대기"
+            write_meta(folder, meta)
+    return res
 
 
 # MARK: 한 건
@@ -697,6 +827,7 @@ def handle(item: dict, done: list[str], dry: bool, letter: bool, upload: bool = 
         write_meta(folder, meta)
         say(event="package", key=key, state="실패", dir=str(folder), site=False, letter=False)
         remember(key, state="실패", dir=str(folder))
+        give_up(slug + ":write", meta.get("title") or slug, folder, "글쓰기가 끝나지 못함 · " + meta["problems"][0])
         return "failed"
     say(event="step", key=key, step="write", st="done")
 
@@ -718,10 +849,23 @@ def handle(item: dict, done: list[str], dry: bool, letter: bool, upload: bool = 
         write_meta(folder, meta)
         say(event="package", key=key, state=meta["state"], dir=str(folder), site=False, letter=False)
         return "dry"
-    staged_site = site_ok and stage_site(key, folder)
-    staged_letter = letter_ok and stage_letter(key, folder, slug, day)
+    staged_site, site_err = stage_site(key, folder) if site_ok else (False, "")
+    staged_letter, letter_err = stage_letter(key, folder, slug, day) if letter_ok else (False, "")
     meta["site"] = "승인 탭에 올림" if staged_site else ("검사 실패" if not site_ok else "올리기 실패")
     meta["letter"] = "승인 탭에 올림" if staged_letter else ("안 함" if not letter else ("검사 실패" if not letter_ok else "올리기 실패"))
+    meta["state"] = "승인 대기" if staged_site or staged_letter else "실패"
+    if staged_site != staged_letter and (staged_site or staged_letter):
+        meta["state"] += " · " + ("dechive만" if staged_site else "레터만")
+    write_meta(folder, meta)
+    # 오류함 사다리 (2026-12-09): 올리기만 실패 → 일시적이면 나중에 다시 · 내용 문제면 고쳐서 바로 다시 · 검사 실패는 DECHIVE 몫
+    if site_ok and not staged_site:
+        staged_site = ladder(folder, meta, "site", site_err)
+    if letter_ok and not staged_letter:
+        staged_letter = ladder(folder, meta, "letter", letter_err)
+    if not site_ok:
+        give_up(slug + ":site-check", meta.get("title") or slug, folder, "dechive.dev 검사를 고쳐도 통과 못 함 · " + (site_probs[0] if site_probs else ""))
+    if letter and not letter_ok:
+        give_up(slug + ":letter-check", meta.get("title") or slug, folder, "레터 검사를 고쳐도 통과 못 함 · " + (letter_probs[0] if letter_probs else ""))
     meta["state"] = "승인 대기" if staged_site or staged_letter else "실패"
     if staged_site != staged_letter and (staged_site or staged_letter):
         meta["state"] += " · " + ("dechive만" if staged_site else "레터만")
@@ -739,6 +883,9 @@ def main(argv=None) -> int:
     def arg(name, default=None):
         return argv[argv.index(name) + 1] if name in argv else default
     started = time.time()
+    if "--restage" in argv:      # 오류함 사다리: 때가 된 올리기 실패를 다시 (맥이 5분마다 · 폰 버튼은 --slug)
+        print(json.dumps(restage(arg("--slug")), ensure_ascii=False), flush=True)
+        return 0
     if "--stage-letter" in argv:   # 이미 만든 묶음의 레터 원고만 검사해서 레터 초안으로 (python3 desk.py --stage-letter <폴더>)
         folder = Path(arg("--stage-letter")).expanduser()
         meta = json.loads((folder / "desk-meta.json").read_text())
@@ -748,7 +895,7 @@ def main(argv=None) -> int:
         probs = letter_problems(folder, slug) + (claims_problems("레터", lm.read_text(encoding="utf-8"), card, day) if lm.exists() else [])
         for p in probs:
             say(event="term", key=key, k="fail", t=p)
-        ok = not probs and stage_letter(key, folder, slug, day)
+        ok = not probs and stage_letter(key, folder, slug, day)[0]
         meta["letter"] = "승인 탭에 올림" if ok else "검사 실패" if probs else "올리기 실패"
         write_meta(folder, meta)
         say(event="finish", made=int(ok), dup=0, skip=0, unconfirmed=0, failed=int(not ok), seconds=round(time.time() - started, 1))

@@ -40,17 +40,35 @@ final class EidisRepair {
 
         let previous = seenBefore
         seenBefore = Set(r.problems.map(\.key))
+        // 2026-12-09 오류함: 두 번 연속 보인 실패는 오류함에 · 사라진 것은 '해결'로 닫는다 (Knowledge는 작업대가 직접 적는다)
+        EidisErrorBox.resolveGone(stillFailing: seenBefore, day: day)
+        for p in r.problems where previous.contains(p.key) && p.key != "Knowledge" {
+            let open = EidisErrorBox.get(EidisErrorBox.area(p.key), EidisErrorBox.key(p.key, day: day))
+            if open == nil || open?["state"] as? String == "resolved" || open?["reason"] as? String != p.detail {
+                if open?["state"] as? String != "escalated" { EidisErrorBox.fail(name: p.key, day: day, reason: p.detail) }
+            }
+        }
         for p in r.problems where previous.contains(p.key) {
             // Codex 한도 때문이면 고칠 게 아니라 기다릴 일 (2026-12-05)
             if EidisCodexLimit.codexKeys.contains(p.key), EidisCodexLimit.active() { continue }
             // ① 처음 실패면 그냥 한 번 더 (코드는 안 건드린다: 한도·잠깐 끊김·명령 실수는 대부분 여기서 끝난다)
             if EidisRetry.keys.contains(p.key), !EidisRetry.did(p.key, day: day, by: "auto"),
                await EidisRetry.run(p.key, day: day, by: "auto", detail: p.detail) {
+                EidisErrorBox.note(name: p.key, day: day, ev: "다시", text: "그대로 한 번 더 돌림", state: "retrying")
                 return
             }
             // ② 한 번 더 해도 실패(또는 다시 할 수 없는 역)면 수리공
             let key = "eidis.repair.tried.\(day).\(p.key)"
-            guard !UserDefaults.standard.bool(forKey: key) else { continue }
+            guard !UserDefaults.standard.bool(forKey: key) else {
+                // 수리까지 했는데 또 실패 → DECHIVE 몫 (한 번만)
+                let box = EidisErrorBox.get(EidisErrorBox.area(p.key), EidisErrorBox.key(p.key, day: day))
+                if p.key != "Knowledge", !Self.repairRunning(), let st = box?["state"] as? String, st != "escalated", st != "resolved" {
+                    EidisErrorBox.escalate(name: p.key, day: day, why: "다시 하고 고쳐도 실패 · " + p.detail)
+                    EidisErrorBox.speak(text: "\(p.key)는 다시 하고 고쳐도 안 됐어요. 폰 승인 탭 오류함에 남겨 뒀어요.",
+                                       key: "box-escalate-\(day)-\(p.key)")
+                }
+                continue
+            }
             let (reply, error) = await JarvisYouTubeExperiments.request("/api/workroom/repair",
                 ["name": p.key, "detail": p.detail, "day": day, "time": p.time])
             if reply?["started"] as? Bool == true {
@@ -58,6 +76,9 @@ final class EidisRepair {
                 NSLog("EIDIS repair started: \(p.key)")
             } else {
                 NSLog("EIDIS repair not started: \(p.key) · \(error ?? "?")")
+                if p.key != "Knowledge" {
+                    EidisErrorBox.note(name: p.key, day: day, ev: "수리 못 부름", text: error ?? "서버 응답 없음")
+                }
             }
             return                                                // 한 번에 하나
         }

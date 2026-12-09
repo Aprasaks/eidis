@@ -769,10 +769,10 @@ final class JARVISMobileNearbyCalendar: NSObject, ObservableObject {
     @Published private(set) var snsPaused: Bool?
 
     /// 승인 탭 오류 → 맥에 "그 Knowledge를 승인 탭에 다시 올려" (비공개 검토 초안까지만 · 공개 아님)
-    func restageKnowledge(_ slug: String, completion: @escaping (Bool, String) -> Void) {
+    func restageKnowledge(_ slug: String, area: String = "Knowledge", completion: @escaping (Bool, String) -> Void) {
         guard connected || remembered else { completion(false, "Mac 연결 필요"); return }
         let id = UUID().uuidString
-        sendToMac(["kind": "knowledgeRestage", "requestID": id, "slug": slug], id: id, expect: "knowledgeRestageReply", timeout: 90) { data in
+        sendToMac(["kind": "knowledgeRestage", "requestID": id, "slug": slug, "area": area], id: id, expect: "knowledgeRestageReply", timeout: 90) { data in
             let reply = data.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
             DispatchQueue.main.async {
                 completion(reply?["ok"] as? Bool ?? false, reply?["message"] as? String ?? "맥이 답하지 않았어요")

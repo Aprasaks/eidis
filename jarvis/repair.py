@@ -26,7 +26,7 @@ import subprocess
 import threading
 import time
 
-from . import notices
+from . import errorbox, notices
 from .youtube_proposer import SECRET_WORDS, claude_executable
 
 HOME = Path.home()
@@ -136,12 +136,25 @@ def brief(name: str, detail: str, day: str, when: str) -> str:
 """
 
 
+
+def _box(write) -> None:
+    """오류함 기록이 수리공을 넘어뜨리지 않게."""
+    try:
+        write()
+    except Exception:  # noqa: BLE001
+        pass
+
 class Repairer:
     def __init__(self, root: Path | None = None):
         self.root = root or ROOT
         self.lock = threading.Lock()
         self.proc: subprocess.Popen | None = None
         self.current: dict | None = None
+
+    @property
+    def box_path(self) -> Path:
+        """오류함 (~/.jarvis-lab/errors.json — 작업실 root의 한 칸 위 · 시험에선 임시 폴더)"""
+        return self.root.parent / "errors.json"
 
     @property
     def list_path(self) -> Path:
@@ -179,7 +192,11 @@ class Repairer:
             self.current = job
             self._record(job)
         threading.Thread(target=self._run, args=(job,), daemon=True, name="eidis-repair").start()
-        notices.post("repair", f"{name}에서 오류가 나서 제가 고쳐 볼게요.", "repair-start-" + job_id)
+        # 2026-12-09 오류함: 시작은 말하지 않고 오류함에 '고치는 중'으로만 (말은 못 고쳤을 때 · 아침 요약에서)
+        box = self.box_path
+        _box(lambda: errorbox.update(errorbox.area_of(name), name + ":" + day, "고치기",
+                                     "이디스 수리공(claude -p)이 원인을 찾아 고치는 중", path=box,
+                                     title=f"{name} · {day[4:6]}/{day[6:]}", state="fixing"))
         return job
 
     def _run(self, job: dict) -> None:
@@ -247,9 +264,15 @@ class Repairer:
             _write(self.root / "fixes.json", fixes[-200:])
             if out.get("needs_install") is True:
                 _write(self.root / "install-pending.json", {"at": _now(), "repair": job["id"], "note": job["note"]})
-            notices.post("repair", f"{job['name']} 오류를 고쳤어요. {job['note']}"[:300], "repair-done-" + job["id"])
+            # 고친 뒤 맥이 그 단계를 한 번 더 돌린다 → 작업실에서 실패가 사라지면 맥이 '해결'로 닫는다
+            area, key, box = errorbox.area_of(job["name"]), job["name"] + ":" + job["day"], self.box_path
+            _box(lambda: errorbox.update(area, key, "고침", job["note"] or "코드를 고침", path=box, state="retrying",
+                                         fixes=int((errorbox.get(area, key, box) or {}).get("fixes") or 0) + 1))
         else:
-            notices.post("repair", f"{job['name']} 오류는 제가 못 고쳤어요. {job['cause']}"[:300], "repair-fail-" + job["id"])
+            _box(lambda: errorbox.escalate(errorbox.area_of(job["name"]), job["name"] + ":" + job["day"],
+                                           "이디스가 못 고침 · " + (job["cause"] or "원인 못 찾음"), self.box_path))
+            notices.post("repair", f"{job['name']} 오류는 제가 못 고쳤어요. {job['cause']} 폰 승인 탭 오류함에 남겨 뒀어요."[:300],
+                         "repair-fail-" + job["id"])
 
     def _kill(self) -> None:
         proc = self.proc
