@@ -23,6 +23,41 @@ class GoogleYouTubeContract(unittest.TestCase):
         for scope in ("youtube.upload", "auth/youtube\"", "youtubepartner"):
             self.assertNotIn(scope, src)
 
+    def test_transient_network_error_retried(self):
+        # 2026-12-10: 깨어난 직후 한 번의 망 오류로 수집이 실패하지 않게.
+        from urllib.error import URLError, HTTPError
+
+        class Ok:
+            status = 200
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self, n): return b'{"ok": true}'
+
+        with patch.object(yt, "time") as fake_time, \
+             patch.object(yt, "urlopen", side_effect=[URLError("down"), Ok()]) as http:
+            self.assertEqual(yt._request_json("https://example.invalid"), {"ok": True})
+        self.assertEqual(http.call_count, 2)
+        fake_time.sleep.assert_called_once()
+
+        with patch.object(yt, "time"), \
+             patch.object(yt, "urlopen", side_effect=URLError("down")) as http:
+            with self.assertRaisesRegex(yt.YouTubeConnectionError, r"\(network\)"):
+                yt._request_json("https://example.invalid")
+        self.assertEqual(http.call_count, 3)
+
+        # 400 같은 확정 오류와 인증 코드 교환은 다시 하지 않는다.
+        bad = HTTPError("u", 400, "bad", {}, None)
+        with patch.object(yt, "time"), patch.object(yt, "urlopen", side_effect=bad) as http:
+            with self.assertRaisesRegex(yt.YouTubeConnectionError, r"\(400\)"):
+                yt._request_json("https://example.invalid")
+        self.assertEqual(http.call_count, 1)
+        with patch.object(yt, "time"), \
+             patch.object(yt, "urlopen", side_effect=URLError("down")) as http:
+            with self.assertRaises(yt.YouTubeConnectionError):
+                yt._request_json("https://example.invalid",
+                                 post={"grant_type": "authorization_code"})
+        self.assertEqual(http.call_count, 1)
+
     def test_pkce_state_and_local_loopback(self):
         connector = yt.GoogleYouTubeConnection()
         fake = {"client_id": "test-client", "client_secret": "not-a-real-secret"}

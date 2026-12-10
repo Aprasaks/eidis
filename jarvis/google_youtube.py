@@ -119,6 +119,9 @@ def _client():
         raise YouTubeConnectionError("JARVIS Google OAuth 클라이언트 파일이 없습니다.") from exc
 
 
+RETRY_DELAYS = (3, 10)   # 일시적인 망 오류 뒤 다시 해 보기 전 기다리는 초
+
+
 def _request_json(url: str, *, post: dict | None = None, token: str | None = None):
     if post is None:
         request = Request(url, headers={"Accept": "application/json"})
@@ -129,17 +132,27 @@ def _request_json(url: str, *, post: dict | None = None, token: str | None = Non
             "Accept": "application/json"})
     if token is not None:
         request.add_header("Authorization", "Bearer " + token)
-    try:
-        with urlopen(request, timeout=12) as response:
-            if response.status != 200:
-                raise YouTubeConnectionError("Google API가 요청을 거절했습니다.")
-            raw = response.read(700_000)
-        return json.loads(raw)
-    except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as exc:
-        # Never include exception/response body, which may contain private data.
-        code = getattr(exc, "code", None)
-        label = str(code) if isinstance(code, int) else "network"
-        raise YouTubeConnectionError("Google API 연결 실패 (" + label + ").") from None
+    # 2026-12-10: Mac이 막 깨어나 망이 아직 안 붙었을 때 한 번의 URLError로 수집이 통째로
+    # 실패하던 것 — 망 오류·429·5xx는 잠깐 쉬고 두 번 더 해 본다. 인증 코드 교환은 한 번만.
+    one_shot = post is not None and post.get("grant_type") == "authorization_code"
+    delays = () if one_shot else RETRY_DELAYS
+    for attempt in range(len(delays) + 1):
+        try:
+            with urlopen(request, timeout=12) as response:
+                if response.status != 200:
+                    raise YouTubeConnectionError("Google API가 요청을 거절했습니다.")
+                raw = response.read(700_000)
+            return json.loads(raw)
+        except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as exc:
+            # Never include exception/response body, which may contain private data.
+            code = getattr(exc, "code", None)
+            transient = (not isinstance(exc, json.JSONDecodeError)
+                         and (not isinstance(code, int) or code == 429 or code >= 500))
+            if transient and attempt < len(delays):
+                time.sleep(delays[attempt])
+                continue
+            label = str(code) if isinstance(code, int) else "network"
+            raise YouTubeConnectionError("Google API 연결 실패 (" + label + ").") from None
 
 
 class GoogleYouTubeConnection:
