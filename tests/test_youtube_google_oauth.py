@@ -85,6 +85,25 @@ class GoogleYouTubeContract(unittest.TestCase):
                 connector.finish({"code": ["fake-code"], "state": ["wrong"]})
             remote.assert_not_called()
 
+    def test_rejected_refresh_token_says_reconnect(self):
+        # 2026-12-11: 토큰 갱신 400(invalid_grant)은 '연결 실패 (400)' 대신 재연결 안내로
+        connector = yt.GoogleYouTubeConnection()
+        fake = {"client_id": "test-client", "client_secret": "not-a-real-secret"}
+        with patch.object(yt, "_client", return_value=fake), \
+             patch.object(yt, "_find_token", return_value="old-refresh"), \
+             patch.object(yt, "_request_json",
+                          side_effect=yt.YouTubeConnectionError("Google API 연결 실패 (400).")):
+            with self.assertRaises(yt.YouTubeConnectionError) as caught:
+                connector._access()
+        self.assertIn("다시 연결", str(caught.exception))
+        with patch.object(yt, "_client", return_value=fake), \
+             patch.object(yt, "_find_token", return_value="old-refresh"), \
+             patch.object(yt, "_request_json",
+                          side_effect=yt.YouTubeConnectionError("Google API 연결 실패 (network).")):
+            with self.assertRaises(yt.YouTubeConnectionError) as caught:
+                connector._access()
+        self.assertIn("(network)", str(caught.exception))
+
     def test_unconfigured_credentials_have_safe_status(self):
         with tempfile.TemporaryDirectory() as d, patch.object(
             yt, "CONFIG", Path(d) / "no-config.json"

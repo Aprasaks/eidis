@@ -238,12 +238,20 @@ class GoogleYouTubeConnection:
         if refresh_token is None:
             raise YouTubeConnectionError("먼저 Google 계정을 연결해 주세요.")
         client = _client()
-        reply = _request_json(TOKEN_ENDPOINT, post={
-            "client_id": client["client_id"],
-            "client_secret": client["client_secret"],
-            "refresh_token": refresh_token,
-            "grant_type": "refresh_token",
-        })
+        try:
+            reply = _request_json(TOKEN_ENDPOINT, post={
+                "client_id": client["client_id"],
+                "client_secret": client["client_secret"],
+                "refresh_token": refresh_token,
+                "grant_type": "refresh_token",
+            })
+        except YouTubeConnectionError as exc:
+            # 2026-12-11: 토큰 창구의 400/401은 refresh token이 거절된 것(invalid_grant — Testing 상태 앱은
+            # 승인 7일 뒤 만료)인데 'Google API 연결 실패 (400)'으로만 떠 망 문제처럼 보였다 → 재연결이 필요하다고 바로 말한다.
+            if "(400)" in str(exc) or "(401)" in str(exc):
+                raise YouTubeConnectionError(
+                    "Google 인증이 만료되었습니다 (토큰 갱신 거절). Google 계정을 다시 연결해 주세요.") from None
+            raise
         access_token = reply.get("access_token")
         if not access_token:
             raise YouTubeConnectionError("Google 인증이 만료되었습니다. 재연결해 주세요.")
