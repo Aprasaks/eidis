@@ -1,28 +1,56 @@
-# EIDIS
+<p align="center">
+  <img src="docs/readme/eidis-icon.png" width="120" alt="EIDIS app icon" />
+</p>
 
-**Every Idea, Documented, Indexed, Structured.**
+<h1 align="center">EIDIS</h1>
 
-EIDIS is the AI that runs the DECHIVE archive. It lives on a Mac, reports to an iPhone, and does the daily work of collecting, drafting and filing, so that the human in the loop only has to decide.
+<p align="center"><b>Every Idea, Documented, Indexed, Structured.</b></p>
 
-> AI creates answers. Humans verify them.
+<p align="center">
+EIDIS is the AI that runs the DECHIVE archive. It lives on a Mac, reports to an iPhone,<br />
+and does the daily work of collecting, drafting and filing, so that the human in the loop only has to decide.
+</p>
+
+<p align="center">
+  <img src="docs/readme/d-checks-e.png" width="360" alt="D, the human, catches a mistake made by E, the AI" />
+</p>
+
+<p align="center"><i>AI creates answers. Humans verify them.</i></p>
 
 ---
 
 ## Who does what
 
-**DECHIVE (the human)**
-
-- Sets the rules every job follows, and rewrites them when a result is wrong
-- Reads each draft to the end on the iPhone, then approves it or holds it
-- Judges the results, not the steps
-- Keeps the final say on anything that can't be undone: deleting, money, sending mail, posting to social media
-
-**EIDIS (the AI)**
-
-- Collects from the sources, twice a day
-- Sorts what it found, drafts the pieces, and checks its own work before asking
-- Publishes only what DECHIVE approved
-- Notices when something changes or breaks, and says so without being asked
+<table>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <img src="docs/readme/dechive-d.png" width="140" alt="D, DECHIVE" /><br />
+      <b>DECHIVE</b> · the human
+    </td>
+    <td width="50%" valign="top" align="center">
+      <img src="docs/readme/eidis-e.png" width="140" alt="E, EIDIS" /><br />
+      <b>EIDIS</b> · the AI
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <ul>
+        <li>Sets the rules every job follows, and rewrites them when a result is wrong</li>
+        <li>Reads each draft to the end on the iPhone, then approves it or holds it</li>
+        <li>Judges the results, not the steps</li>
+        <li>Keeps the final say on anything that can't be undone: deleting, money, sending mail, posting to social media</li>
+      </ul>
+    </td>
+    <td valign="top">
+      <ul>
+        <li>Collects from the sources, twice a day</li>
+        <li>Sorts what it found, drafts the pieces, and checks its own work before asking</li>
+        <li>Publishes only what DECHIVE approved</li>
+        <li>Notices when something changes or breaks, and says so without being asked</li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
 ---
 
