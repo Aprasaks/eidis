@@ -62,7 +62,7 @@ final class EidisKnowledgeDesk {
         NSLog("EIDIS knowledge desk: start (%@)", reason)
         let p = Process()
         p.executableURL = URL(fileURLWithPath: python)
-        p.arguments = ["-u", script.path] + (dry ? ["--dry"] : [])
+        p.arguments = ["-B", "-u", script.path] + (dry ? ["--dry"] : [])
         var env = ProcessInfo.processInfo.environment
         env["PYTHONIOENCODING"] = "utf-8"
         env.removeValue(forKey: "GITHUB_TOKEN")

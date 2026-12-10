@@ -133,7 +133,7 @@ final class JarvisCollector {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: python)
         // forget: 시험용 — 지난 기록에서 몇 곳의 항목을 잊어 새 후보처럼 다시 나오게 한다 (jarvis-mac://collect?forget=8)
-        p.arguments = ["-u", script.path, "--next", Self.nextSlot(now: Date(), times: Self.times())]
+        p.arguments = ["-B", "-u", script.path, "--next", Self.nextSlot(now: Date(), times: Self.times())]
             + (forget > 0 ? ["--forget", String(forget)] : [])
         var env = ProcessInfo.processInfo.environment
         env["PYTHONIOENCODING"] = "utf-8"

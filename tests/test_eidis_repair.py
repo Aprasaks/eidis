@@ -187,3 +187,14 @@ class RepairPerError(unittest.TestCase):
         self.assertIn("tried.contains(errorMark(detail)) || tried.count >= maxRepairsPerDay", SWIFT)
         self.assertIn("if tried.isEmpty { return legacy }", SWIFT)
         self.assertNotIn("UserDefaults.standard.set(true, forKey: key)", SWIFT)
+
+
+class NoBytecodeInBundle(unittest.TestCase):
+    """2026-12-11: 앱 안 Python이 __pycache__를 번들에 써서 서명이 깨지고 새 빌드 설치가 거부됐다."""
+
+    def test_app_python_never_writes_pyc(self):
+        src = ROOT / "macos/Sources/EidisMac"
+        self.assertIn('setenv("PYTHONDONTWRITEBYTECODE", "1", 1)', (src / "EidisMacApp.swift").read_text(encoding="utf-8"))
+        self.assertIn('["-B", "-u", script.path, "--next"', (src / "JarvisCollector.swift").read_text(encoding="utf-8"))
+        for f in ("EidisKnowledgeDesk.swift", "EidisAIUpdateDesk.swift"):
+            self.assertIn('["-B", "-u", script.path]', (src / f).read_text(encoding="utf-8"))

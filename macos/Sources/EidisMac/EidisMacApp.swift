@@ -9,6 +9,10 @@ import WebKit
 struct EidisMacApp: App {
     @NSApplicationDelegateAdaptor(JarvisAppLifecycle.self) private var lifecycle
 
+    /// 2026-12-11: 수집기·작업대가 앱 안 Resources의 .py를 돌리며 __pycache__를 번들 안에 써서 서명이 깨졌고
+    /// (sealed resource is missing or invalid), 설치 스크립트가 새 빌드 설치를 거부했다 → 앱이 띄우는 모든 Python은 .pyc를 쓰지 않는다.
+    init() { setenv("PYTHONDONTWRITEBYTECODE", "1", 1) }
+
     var body: some Scene {
         // A summoned assistant should not spawn its legacy dashboard on startup.
         // macOS 15+ supports native suppression before a window is ever shown.
