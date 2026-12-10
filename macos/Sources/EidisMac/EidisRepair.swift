@@ -58,8 +58,12 @@ final class EidisRepair {
                 return
             }
             // ② 한 번 더 해도 실패(또는 다시 할 수 없는 역)면 수리공
+            // 2026-12-11: 예전엔 '오늘 이 역 수리함' 한 칸이라, 12/10 14시 망 오류를 고친 뒤 20:41에 난 다른 오류(400)가
+            // 다시·수리 없이 바로 넘김이 됐다 → 오류 내용마다 따로 센다. 같은 역은 하루 최대 3번까지만 수리공을 부른다.
             let key = "eidis.repair.tried.\(day).\(p.key)"
-            guard !UserDefaults.standard.bool(forKey: key) else {
+            let triedList = UserDefaults.standard.stringArray(forKey: key + ".errors") ?? []
+            guard !Self.alreadyRepaired(detail: p.detail, tried: triedList,
+                                         legacy: UserDefaults.standard.object(forKey: key) as? Bool == true) else {
                 // 수리까지 했는데 또 실패 → DECHIVE 몫 (한 번만)
                 let box = EidisErrorBox.get(EidisErrorBox.area(p.key), EidisErrorBox.key(p.key, day: day))
                 if p.key != "Knowledge", !Self.repairRunning(), let st = box?["state"] as? String, st != "escalated", st != "resolved" {
@@ -72,7 +76,7 @@ final class EidisRepair {
             let (reply, error) = await JarvisYouTubeExperiments.request("/api/workroom/repair",
                 ["name": p.key, "detail": p.detail, "day": day, "time": p.time])
             if reply?["started"] as? Bool == true {
-                UserDefaults.standard.set(true, forKey: key)
+                UserDefaults.standard.set(triedList + [Self.errorMark(p.detail)], forKey: key + ".errors")
                 NSLog("EIDIS repair started: \(p.key)")
             } else {
                 NSLog("EIDIS repair not started: \(p.key) · \(error ?? "?")")
@@ -82,6 +86,21 @@ final class EidisRepair {
             }
             return                                                // 한 번에 하나
         }
+    }
+
+    /// 하루에 같은 역을 수리공에게 맡기는 최대 횟수 (오류 내용이 매번 달라도 끝없이 부르지 않게)
+    nonisolated static let maxRepairsPerDay = 3
+
+    /// 오류 한 줄을 비교용으로 줄인다: 앞뒤 공백을 빼고 앞 160자만.
+    nonisolated static func errorMark(_ detail: String) -> String {
+        String(detail.trimmingCharacters(in: .whitespacesAndNewlines).prefix(160))
+    }
+
+    /// 이 오류로 오늘 이미 수리공을 불렀나 (또는 오늘 한도를 다 썼나) → 그렇다면 다시 부르지 않고 DECHIVE 몫으로 넘긴다.
+    /// legacy: 예전 방식(역마다 한 칸) 표시만 있는 날은 무슨 오류였는지 모르니 수리한 것으로 본다.
+    nonisolated static func alreadyRepaired(detail: String, tried: [String], legacy: Bool) -> Bool {
+        if tried.isEmpty { return legacy }
+        return tried.contains(errorMark(detail)) || tried.count >= maxRepairsPerDay
     }
 
     /// 수리공이 도는 중이면 밤 사슬은 다음 단계를 시작하지 않는다 (같은 파일을 동시에 만지지 않게).

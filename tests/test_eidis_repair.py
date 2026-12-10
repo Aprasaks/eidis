@@ -175,3 +175,15 @@ class NoFakeFixes(unittest.TestCase):
 
     def test_wiki_codex_can_find_node(self):
         self.assertIn("let nodeDir = (JarvisAIUpdateDaily.node as NSString).deletingLastPathComponent", self.wiki)
+
+
+class RepairPerError(unittest.TestCase):
+    """2026-12-11: 같은 날 다른 오류가 나면 다시 수리 사다리를 탄다 (12/10 20:41 유튜브 400이 바로 넘김이 된 일)."""
+
+    def test_mark_is_per_error_with_daily_cap(self):
+        self.assertIn('stringArray(forKey: key + ".errors")', SWIFT)
+        self.assertIn('set(triedList + [Self.errorMark(p.detail)], forKey: key + ".errors")', SWIFT)
+        self.assertIn("maxRepairsPerDay = 3", SWIFT)
+        self.assertIn("tried.contains(errorMark(detail)) || tried.count >= maxRepairsPerDay", SWIFT)
+        self.assertIn("if tried.isEmpty { return legacy }", SWIFT)
+        self.assertNotIn("UserDefaults.standard.set(true, forKey: key)", SWIFT)
