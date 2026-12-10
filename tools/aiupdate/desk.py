@@ -38,6 +38,17 @@ import subprocess
 import sys
 import time
 import urllib.parse as up
+
+_here = os.path.dirname(os.path.abspath(__file__))
+for _d in (_here, os.path.dirname(_here)):   # 저장소: tools/costlog.py · 앱: Resources/costlog.py
+    if os.path.isfile(os.path.join(_d, "costlog.py")) and _d not in sys.path:
+        sys.path.insert(0, _d)
+try:
+    import costlog  # noqa: E402
+except ImportError:  # 비용 기록이 없어도 작업은 돈다
+    import types
+    costlog = types.SimpleNamespace(claude=lambda *a, **k: None, codex=lambda *a, **k: None,
+                                    add_codex_usage=lambda *a, **k: None)
 import urllib.request as ur
 from pathlib import Path
 
@@ -166,7 +177,7 @@ def clean_env(claude: str) -> dict:
     return env
 
 
-def ask(prompt: str, tools: bool = False, timeout: int = 300) -> dict:
+def ask(prompt: str, tools: bool = False, timeout: int = 300, step: str = "") -> dict:
     claude = claude_executable()
     if not claude:
         raise RuntimeError("claude 실행 파일 없음")
@@ -178,9 +189,12 @@ def ask(prompt: str, tools: bool = False, timeout: int = 300) -> dict:
         args += ["--max-turns", "1", "--disallowedTools", "Bash Edit Write WebFetch WebSearch Read Glob Grep"]
     out = subprocess.run(args, capture_output=True, text=True, timeout=timeout, env=clean_env(claude), cwd=str(HOME))
     try:
-        text = json.loads(out.stdout).get("result", "")
+        data = json.loads(out.stdout)
     except json.JSONDecodeError:
+        costlog.claude("ai-update", step or ("웹 확인" if tools else "판단"), None, ok=False)
         raise RuntimeError("claude 응답을 읽지 못함: " + (out.stderr or out.stdout)[-300:])
+    costlog.claude("ai-update", step or ("웹 확인" if tools else "판단"), data)
+    text = data.get("result", "")
     m = re.search(r"\{.*\}", text, re.S)
     if not m:
         raise RuntimeError("JSON이 없음: " + text[:300])
@@ -379,9 +393,15 @@ def run_writer(key: str, folder: Path, prompt: str) -> int:
     log = open(folder / "writer.log", "w", encoding="utf-8")
     p = subprocess.Popen(args, cwd=str(LAB), env=clean_env(claude), stdout=subprocess.PIPE, stderr=log, text=True)
     seen = set()
+    final: dict | None = None
     deadline = time.time() + WRITE_TIMEOUT
     for line in p.stdout:
         log.write(line)
+        if '"type":"result"' in line.replace(" ", ""):
+            try:
+                final = json.loads(line)
+            except json.JSONDecodeError:
+                pass
         t = claude_line(line)
         if t:
             say(event="term", key=key, k=t[0], t=t[1])
@@ -399,6 +419,7 @@ def run_writer(key: str, folder: Path, prompt: str) -> int:
             break
     code = p.wait()
     log.close()
+    costlog.claude("ai-update", "글쓰기", final, key=key, ok=code == 0 and bool(final) and not final.get("is_error"))
     return code
 
 

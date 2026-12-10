@@ -38,6 +38,17 @@ import subprocess
 import sys
 import time
 import urllib.parse as up
+
+_here = os.path.dirname(os.path.abspath(__file__))
+for _d in (_here, os.path.dirname(_here)):   # 저장소: tools/costlog.py · 앱: Resources/costlog.py
+    if os.path.isfile(os.path.join(_d, "costlog.py")) and _d not in sys.path:
+        sys.path.insert(0, _d)
+try:
+    import costlog  # noqa: E402
+except ImportError:  # 비용 기록이 없어도 작업은 돈다
+    import types
+    costlog = types.SimpleNamespace(claude=lambda *a, **k: None, codex=lambda *a, **k: None,
+                                    add_codex_usage=lambda *a, **k: None)
 import urllib.request as ur
 from pathlib import Path
 
@@ -147,7 +158,7 @@ def claude_executable():
     return shutil.which("claude")
 
 
-def ask(prompt: str, tools: bool = False, timeout: int = 300) -> dict:
+def ask(prompt: str, tools: bool = False, timeout: int = 300, step: str = "") -> dict:
     claude = claude_executable()
     if not claude:
         raise RuntimeError("claude 실행 파일 없음")
@@ -161,9 +172,12 @@ def ask(prompt: str, tools: bool = False, timeout: int = 300) -> dict:
         args += ["--max-turns", "1", "--disallowedTools", "Bash Edit Write WebFetch WebSearch Read Glob Grep"]
     out = subprocess.run(args, capture_output=True, text=True, timeout=timeout, env=env, cwd=str(HOME))
     try:
-        text = json.loads(out.stdout).get("result", "")
+        data = json.loads(out.stdout)
     except json.JSONDecodeError:
+        costlog.claude("knowledge", step or ("웹 확인" if tools else "판단"), None, ok=False)
         raise RuntimeError("claude 응답을 읽지 못함: " + (out.stderr or out.stdout)[-300:])
+    costlog.claude("knowledge", step or ("웹 확인" if tools else "판단"), data)
+    text = data.get("result", "")
     m = re.search(r"\{.*\}", text, re.S)
     if not m:
         raise RuntimeError("JSON이 없음: " + text[:300])
@@ -303,7 +317,12 @@ def run_codex(key: str, folder: Path, prompt: str) -> int:
     env.update(codex_swift_env(folder))
     p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, cwd=str(folder), env=env)
     seen, started = set(), time.time()
+    usage: dict = {}
     for raw in p.stdout:
+        try:
+            costlog.add_codex_usage(usage, json.loads(raw))
+        except (json.JSONDecodeError, AttributeError):
+            pass
         line = codex_line(raw.strip())
         if line:
             say(event="term", key=key, k=line[0], t=line[1])
@@ -315,8 +334,10 @@ def run_codex(key: str, folder: Path, prompt: str) -> int:
         if time.time() - started > CODEX_TIMEOUT:
             p.kill()
             say(event="term", key=key, k="fail", t="60분 제한 · 중단")
+            costlog.codex("knowledge", "원고·그림", usage, time.time() - started, key=key, ok=False)
             return 124
     code = p.wait()
+    costlog.codex("knowledge", "원고·그림", usage, time.time() - started, key=key, ok=code == 0)
     clear_swift_cache(folder)
     return code
 

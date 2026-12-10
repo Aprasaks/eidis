@@ -29,6 +29,17 @@ import urllib.parse as up
 import urllib.request as ur
 from pathlib import Path
 
+_here = os.path.dirname(os.path.abspath(__file__))
+for _d in (_here, os.path.dirname(_here)):   # 저장소: tools/costlog.py · 앱: Resources/costlog.py
+    if os.path.isfile(os.path.join(_d, "costlog.py")) and _d not in sys.path:
+        sys.path.insert(0, _d)
+try:
+    import costlog  # noqa: E402
+except ImportError:  # 비용 기록이 없어도 작업은 돈다
+    import types
+    costlog = types.SimpleNamespace(claude=lambda *a, **k: None, codex=lambda *a, **k: None,
+                                    add_codex_usage=lambda *a, **k: None)
+
 LANES = {   # 2026-12-07 DECHIVE: SNS는 뺀다(이디스의 일기·릴스로 따로). AI Update가 중심 — 레터와 dechive.dev AI Update가 여기서 본다.
     "ai_update": "AI Update", "knowledge": "Knowledge", "radio": "라디오 후보", "blog": "블로그 재료",
     "impact": "우리 쪽 영향", "drop": "제외",
@@ -70,9 +81,12 @@ def ask_claude(prompt, timeout=240):
                           "--disallowedTools", "Bash Edit Write WebFetch WebSearch Read Glob Grep", "--no-session-persistence"],
                          capture_output=True, text=True, timeout=timeout, env=env, cwd=str(Path.home()))
     try:
-        text = json.loads(out.stdout).get("result", "")
+        data = json.loads(out.stdout)
     except json.JSONDecodeError:
+        costlog.claude("collector", "분배·검수", None, ok=False)
         raise RuntimeError("claude 응답을 읽지 못함: " + (out.stderr or out.stdout)[-300:])
+    costlog.claude("collector", "분배·검수", data)
+    text = data.get("result", "")
     m = re.search(r"\[.*\]", text, re.S)
     if not m:
         raise RuntimeError("JSON 배열이 없음: " + text[:300])
@@ -280,7 +294,13 @@ def ask_claude_web(prompt, timeout=420):
     out = subprocess.run([claude, "-p", prompt, "--output-format", "json", "--max-turns", "12", "--no-session-persistence",
                           "--allowedTools", "WebSearch WebFetch", "--disallowedTools", "Bash Edit Write Read Glob Grep NotebookEdit"],
                          capture_output=True, text=True, timeout=timeout, env=env, cwd=str(Path.home()))
-    text = json.loads(out.stdout).get("result", "")
+    try:
+        data = json.loads(out.stdout)
+    except json.JSONDecodeError:
+        costlog.claude("collector", "다시 찾기", None, ok=False)
+        raise RuntimeError("claude 응답을 읽지 못함: " + (out.stderr or out.stdout)[-300:])
+    costlog.claude("collector", "다시 찾기", data)
+    text = data.get("result", "")
     m = re.search(r"\{.*\}", text, re.S)
     if not m:
         raise RuntimeError("JSON이 없음: " + text[:200])
