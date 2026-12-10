@@ -152,9 +152,9 @@ class CollectRoomSceneTest(unittest.TestCase):
     def test_room_page_has_collect_scene(self):
         html = (ROOM / "eidis-room.html").read_text()
         for needle in ('id="coll"', "eidis.collect = { event", 'mainview.id = "mainview"',
-                       "collect_day.jpg", "collect_night.jpg", "typeSide", "async function phase2", 'id="crev"', "검수 중"):
+                       "collect_day.jpg", "collect_night.jpg", "async function phase2", 'id="crev"', "검수 중"):
             self.assertIn(needle, html)
-        for f in ("collect_day.jpg", "collect_golden.jpg", "collect_dusk.jpg", "collect_night.jpg", "e_typeSide.mov", "e_typeSide.webm"):
+        for f in ("collect_day.jpg", "collect_golden.jpg", "collect_dusk.jpg", "collect_night.jpg"):
             self.assertTrue((ROOM / f).exists(), f)
 
     def test_app_routes_voice_and_url(self):
@@ -217,56 +217,34 @@ class StudioLiveScreenTest(unittest.TestCase):
         self.assertIn("last-events.jsonl", collector)
 
 
-class MonologueTest(unittest.TestCase):
-    """2026-12-08 이디스 혼잣말: 큰 단계마다 진짜 기록으로 한 줄을 생각해 ElevenLabs로. 지어낸 숫자는 버린다."""
-
-    def test_monologue_wired_and_guarded(self):
-        root = Path(__file__).resolve().parents[1]
-        mono = (root / "macos/Sources/EidisMac/EidisMonologue.swift").read_text(encoding="utf-8")
-        coll = (root / "macos/Sources/EidisMac/JarvisCollector.swift").read_text(encoding="utf-8")
-        voice = (root / "macos/Sources/EidisMac/ElevenLabsVoiceService.swift").read_text(encoding="utf-8")
-        html = (root / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
-        self.assertIn("EidisMonologue.shared.feed(line)", coll)
-        self.assertIn("func speakMonologue(", voice)
-        self.assertIn("explicitlyPreviewed: true", voice.split("func speakMonologue(")[1][:400])
-        for k in ["numbers(line).isSubset(of: numbers(facts))", "claude-haiku-5-5", "deadline: .now() + 8",
-                  "monologue.jsonl", "주인님", "eidis.monologue.enabled"]:
-            self.assertIn(k, mono)
-        self.assertNotIn('id="csay"', html)   # 자막은 넣지 않는다 (12-08 DECHIVE)
-        self.assertNotIn("eidis.collect.say", mono)
-
-
 class TrayBeltAndBubbleTest(unittest.TestCase):
-    """2026-12-08 쟁반 줄은 보이는 화면 안·E 앞 창에서, 넘치면 캐러셀. 작업실로 넘어오면 E 위에 '오늘 수집 끝!' 말풍선."""
+    """2026-12-08 쟁반 줄은 보이는 화면 안에서, 넘치면 캐러셀. (12-10 E 위 말풍선은 E와 함께 삭제)"""
 
     def test_belt_and_bubble(self):
         root = Path(__file__).resolve().parents[1]
         html = (root / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
         for k in ['<div id="cbelt"><div id="cbeltin"><div id="ctrays"></div><div id="cmini"></div>', "function beltLayout()",
-                  "async function flyIn(", '<div id="sbub"></div>', "#sbub.on"]:
+                  "async function flyIn("]:
             self.assertIn(k, html)
         self.assertNotIn("const TRAY = (i) => ({ x: 70 + i * 218", html)
         self.assertNotIn("전 또 놀아야죠", html)   # 12-08 말풍선 아웃트로는 뺐다 — 인사(wave)만
         self.assertIn('<div class="cpane" style="display:none;left:1266px', html)   # 수집실 '새 후보' 칸 숨김
 
 
-class RecorderTest(unittest.TestCase):
-    """2026-12-08 녹화: 왼쪽 아래 REC 버튼, 12:00 정시 수집은 저절로 녹화, '오늘 수집 끝!' 말풍선이 끝나면 멈춤. 이 앱 창·소리만."""
+class NoCharacterTest(unittest.TestCase):
+    """2026-12-10 DECHIVE "이디스 캐릭터 전부 지워 · 혼잣말도 전부": 3D E·동작 영상·혼잣말·REC 녹화를 지웠다. 수집·작업실 장면은 그대로."""
 
-    def test_recorder_wired(self):
+    def test_character_monologue_recorder_gone(self):
         root = Path(__file__).resolve().parents[1]
-        rec = (root / "macos/Sources/EidisMac/EidisRecorder.swift").read_text(encoding="utf-8")
-        ov = (root / "macos/Sources/EidisMac/JarvisFullscreenOverlay.swift").read_text(encoding="utf-8")
-        room = (root / "macos/Sources/EidisMac/JarvisRoom.swift").read_text(encoding="utf-8")
-        html = (root / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
-        for k in ['SCContentFilter(display: display, including: me', "SCRecordingOutput(", 'hasSuffix(" 12:00")', "maxSeconds", "Movies/EIDIS"]:
-            self.assertIn(k, rec)
-        self.assertIn("EidisRecorder.shouldAutoRecord(reason: reason)", ov)
-        self.assertIn('name: "eidisRec"', room)
-        self.assertIn('if what == "rec" { EidisRecorder.shared.toggle() }', room)
-        for k in ['<div id="recbtn">', 'return "rec";', 'postMessage("collect-done")', "e.recIntro = async", "right: 58px; bottom: 26px",
-                  "body.recording #recbtn i { background: #ff3b3b"]:
+        src = root / "macos/Sources/EidisMac"
+        self.assertFalse((src / "EidisMonologue.swift").exists())
+        self.assertFalse((src / "EidisRecorder.swift").exists())
+        self.assertEqual(list(ROOM.glob("e_*")), [])
+        html = (ROOM / "eidis-room.html").read_text(encoding="utf-8")
+        for k in ['id="ebot"', 'id="cbot"', 'id="sbot"', 'id="sbub"', 'id="recbtn"', "e.recIntro", "eidisRec", '"e_" +', "eidis?.e?."]:
+            self.assertNotIn(k, html)
+        for k in ("eidis.collect = { event", "eidis.studio", 'id="coll"', 'id="studio"'):
             self.assertIn(k, html)
-        self.assertNotIn('Label("채팅", systemImage: "text.bubble")', ov)   # 채팅 버튼 자리 = REC
-        self.assertIn("await EidisRecorder.shared.begin(", ov)
-        self.assertTrue(rec.count("shouldAutoRecord") >= 1 and "12:00" in rec)
+        swift = "\n".join(f.read_text(encoding="utf-8") for f in src.glob("*.swift"))
+        for k in ("EidisMonologue", "EidisRecorder", "speakMonologue", "RecSignal"):
+            self.assertNotIn(k, swift)

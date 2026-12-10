@@ -277,12 +277,6 @@
   #dash .mini .wait, #dash .mini .skip { opacity: .45; }
   #dash .mini .fixed { color: rgb(140,200,255); }
   /* 2026-12-06 DECHIVE: "화면에 모니터 있잖아, 모니터를 누르면 작업실 화면으로" (2026-12-08부터 새 작업실) — 누르면 모니터 화면이 잠깐 빛난다 */
-  /* 2026-12-07 E: 3D로 만든 모니터 머리 E가 방 바닥에서 논다 (무대 좌표 그대로, 보드보다 뒤) */
-  #ebot { position: absolute; left: 0; top: 0; width: 0; height: 0; transition: opacity .6s ease; }
-  #ebot.away { opacity: 0; }
-  #ebot video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; }
-  #ebot video.on { opacity: 1; }
-  #ebot .esh { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(40,25,10,.36), rgba(40,25,10,0)); }
   #monglow { position: absolute; left: 128px; top: 488px; width: 236px; height: 206px; border-radius: 10px; opacity: 0;
              background: radial-gradient(closest-side, rgba(190,210,255,.55), rgba(150,170,255,.18) 70%, transparent);
              box-shadow: 0 0 60px rgba(170,190,255,.6); }
@@ -503,34 +497,12 @@
   #cdots s.ok { background: #ffcf7a; box-shadow: 0 0 5px rgba(255, 207, 122, .8); }
   #cdots s.new { background: #ff9a5a; box-shadow: 0 0 9px #ff9a5a; transform: scale(1.3); }
   #cdots s.bad { background: #ff7b7b; }
-  #cbot { position: absolute; left: 0; top: 0; }
-  #cbot video { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
-  #cbot video.on { opacity: 1; }
-  #csh { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(40, 25, 10, .35), rgba(40, 25, 10, 0)); }
   #cbloom { position: absolute; border-radius: 50%; opacity: 0; mix-blend-mode: screen;
             background: radial-gradient(closest-side, rgba(170, 225, 255, .9), rgba(120, 200, 255, .25) 55%, rgba(120, 200, 255, 0)); }
   /* 2단계: 화면 앞 카드 · 칸별 쟁반 · 검수 창 */
   #cfront, #ctrays, #cmini, #cbelt, #cbeltin { position: absolute; inset: 0; }
-  /* 2026-12-08 DECHIVE 녹화 버튼: 옛 채팅 버튼 자리(오른쪽 아래). 평소 회색 · E가 밟고 점프하면 빨강 = 녹화 중 */
-  #recbtn { position: fixed; right: 58px; bottom: 26px; z-index: 50; display: flex; align-items: center; gap: 8px; padding: 9px 16px 9px 12px;
-            border-radius: 20px; background: rgba(20, 24, 34, .62); border: 1px solid rgba(255, 255, 255, .25); color: #fff;
-            font: 700 14px -apple-system, sans-serif; letter-spacing: 1px; pointer-events: none; transition: opacity .3s;
-            -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-  #recbtn i { width: 12px; height: 12px; border-radius: 50%; background: #9a9a9a; transition: background .2s, box-shadow .2s; }
-  #recbtn { color: rgba(255, 255, 255, .7); }
-  body.recording #recbtn { color: #fff; border-color: rgba(255, 90, 90, .8); background: rgba(120, 10, 10, .55); }
-  body.recording #recbtn i { background: #ff3b3b; box-shadow: 0 0 10px #ff3b3b; animation: recblink 1.2s steps(1) infinite; }
-  @keyframes recblink { 50% { opacity: .35; } }
-  #recbtn.stomp { animation: recstomp .35s ease-out; } @keyframes recstomp { 40% { transform: scaleY(.8) translateY(4px); } }
-  #recbtn.tap { animation: rectap .3s; } @keyframes rectap { 50% { transform: scale(.9); } }
 
   #cbeltin { will-change: transform; }
-  /* 2026-12-08 DECHIVE: 작업실 E 머리 위 말풍선 ("오늘 수집 끝!") */
-  #sbub { position: absolute; transform: translate(-50%, -100%) scale(.6); opacity: 0; pointer-events: none; white-space: nowrap; z-index: 6;
-          padding: 12px 22px; border-radius: 22px; background: #fffaf0; color: #3a2410; font: 700 26px "Apple SD Gothic Neo", -apple-system, sans-serif;
-          box-shadow: 0 8px 22px rgba(0, 0, 0, .35); transition: opacity .25s, transform .35s cubic-bezier(.2, 1.4, .4, 1); }
-  #sbub::after { content: ""; position: absolute; left: 50%; bottom: -12px; margin-left: -12px; border: 12px solid transparent; border-bottom: 0; border-top-color: #fffaf0; }
-  #sbub.on { opacity: 1; transform: translate(-50%, -100%) scale(1); }
   .fcard { position: absolute; box-sizing: border-box; padding: 9px 11px; border-radius: 10px; background: rgba(20, 30, 50, .58);
            -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border: 1px solid rgba(170, 215, 255, .5); color: #eef6ff; overflow: hidden;
            box-shadow: 0 8px 24px rgba(0, 0, 0, .35), 0 0 18px rgba(110, 190, 255, .3); animation: ffloat 3.2s ease-in-out infinite alternate;
@@ -649,9 +621,6 @@
   #sstat b.hold { color: #ffcf7a; } #sstat b.bp { color: #ffd98a; } #sstat b.drop { color: rgba(220, 220, 235, .7); }
   #sstat span { font-size: 11px; opacity: .7; }
   #sstat .times { grid-column: 1 / -1; margin: 2px 0 0; font-size: 12px; opacity: .65; }
-  #sbot { position: absolute; left: 0; top: 0; }
-  #sbot video { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
-  #sbot video.on { opacity: 1; }
   #sdet { position: absolute; left: 486px; top: 170px; width: 700px; box-sizing: border-box; padding: 22px 28px; border-radius: 18px;
           background: rgba(16, 14, 40, .86); border: 1px solid rgba(205, 190, 255, .4); box-shadow: 0 20px 70px rgba(0, 0, 0, .5);
           backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); opacity: 0; transform: translateY(16px) scale(.97); transition: opacity .3s, transform .3s; }
@@ -776,7 +745,7 @@
   #sdet .stamp.pass { color: #2f9a58; } #sdet .stamp.hold { color: #c27a14; } #sdet .stamp.reject { color: #c9433f; }
 </style>
 <canvas id="c"></canvas>
-<div id="stage"><div id="ebot"><div class="esh"></div></div><div id="monglow"></div><div id="board"></div><div id="focus" hidden></div></div>
+<div id="stage"><div id="monglow"></div><div id="board"></div><div id="focus" hidden></div></div>
 <div id="coll"><div id="cprep"><h2>작업 준비중<i></i></h2><p></p><div class="bar"></div><small></small></div><div id="cstage"><div id="cview">
   <img data-w="0" src="collect_day.jpg"><img data-w="1" src="collect_golden.jpg"><img data-w="2" src="collect_dusk.jpg"><img data-w="3" src="collect_night.jpg">
   <div id="cwall">
@@ -789,11 +758,10 @@
     <div id="cdeck"></div><div id="cdots"></div>
   </div>
   <div id="cbelt"><div id="cbeltin"><div id="ctrays"></div><div id="cmini"></div></div></div><div id="cfront"></div><div id="cstat"></div>
-  <div id="csh"></div><div id="cbloom"></div><div id="cbot"></div>
+  <div id="cbloom"></div>
   <div id="crev"></div>
 </div></div></div>
-<div id="recbtn"><i></i>REC</div>
-<div id="studio"><div id="sstage"><div id="sview"></div><div id="slive"><div id="lmis"></div><div id="lprev"></div><div id="lfiles"></div><div id="lflow"></div><div id="lterm"></div></div><div id="shead"><h2>작업실</h2><div id="ssub"></div></div><div id="ssay"></div><div id="scols"></div><div id="sstat"></div><div id="sclock"><b></b><span></span></div><div id="stabs"><b data-v="data" class="on">자료</b><b data-v="live">현황</b></div><div id="sbot"></div><div id="sbub"></div><div id="sdet"></div></div></div>
+<div id="studio"><div id="sstage"><div id="sview"></div><div id="slive"><div id="lmis"></div><div id="lprev"></div><div id="lfiles"></div><div id="lflow"></div><div id="lterm"></div></div><div id="shead"><h2>작업실</h2><div id="ssub"></div></div><div id="ssay"></div><div id="scols"></div><div id="sstat"></div><div id="sclock"><b></b><span></span></div><div id="stabs"><b data-v="data" class="on">자료</b><b data-v="live">현황</b></div><div id="sdet"></div></div></div>
 <div id="dash" hidden></div>
 <div id="voice" data-s="idle"><div class="said"></div><canvas id="wave" width="1240" height="128"></canvas><div class="who"></div></div>
 <div id="dbg" hidden></div>
@@ -1563,15 +1531,8 @@ void main() {
       boardEl.classList.add("closing"); boardEl.classList.remove("open");
     },
     altitude: () => sunAltitude(clock()),
-    rec: (on) => document.body.classList.toggle("recording", !!on),
     // 2026-12-06: 앱이 누른 자리(화면 px)를 물어본다 → 책상 위 모니터면 "monitor" (앱이 새 작업실로 간다). 상세 화면이 떠 있으면 없음.
     hit(x, y) {
-      // 2026-12-08 녹화 버튼 (숨어 있어도 같은 자리를 누르면 멈춘다)
-      const rb = document.getElementById("recbtn").getBoundingClientRect();
-      if (x >= rb.left - 6 && x <= rb.right + 6 && y >= rb.top - 6 && y <= rb.bottom + 6) {
-        const b = document.getElementById("recbtn"); b.classList.remove("tap"); void b.offsetWidth; b.classList.add("tap");
-        return "rec";
-      }
       // 2026-12-08 새 작업실이 떠 있으면 카드를 눌렀는지 본다 (장면이 직접 펼친다)
       if (eidis.studio && eidis.studio.isOpen()) return eidis.studio.hit(x, y);
       if (!dashEl.hidden) return "";
@@ -1700,148 +1661,6 @@ void main() {
 })();
 </script>
 <script>
-// ── 2026-12-07 DECHIVE: "이디스 안에서 이디스를 놀게 하자" ──
-// 3D E(Blender, ~/Desktop/eidis-brand/e-3d/anim_e.py)를 투명 영상으로 방 바닥에 얹는다.
-//  - 혼자 있을 때: 서성이기·걷기·점프·투덜, 밤이나 오래 조용하면 꾸벅꾸벅
-//  - "Hey EIDIS"(eidis.wake): 깜짝 놀라 쳐다보고 손 흔든 뒤 듣는 자세 → release 되면 다시 혼자 논다
-//  - 보드가 열리면 한 번 폴짝, 상세 창이 화면을 덮으면 잠깐 숨는다
-//  - 해 높이에 맞춰 밝기·색을 방에 맞춘다
-//  끄기: 주소에 ?e=0 · 시험: eidis.e.act("wave") / eidis.e.go(x, y)
-(() => {
-  if (new URLSearchParams(location.search).get("e") === "0") return;
-  const CLIPS = ["idle", "wave", "walk", "walkL", "surprise", "grumble", "doze", "jump"];
-  const el = document.getElementById("ebot"), sh = el.querySelector(".esh"), dash = document.getElementById("dash");
-  // 클립 한 장(346×438)에서 E의 발밑과 키
-  const FOOT_X = .5, FOOT_Y = .918, BODY_H = .646;
-  const SPOTS = [[1150, 745], [945, 702], [1025, 800], [1320, 765]];       // 러그·창가 바닥·앞쪽·러그 오른쪽
-  const sizeAt = (y) => 175 * (y - 470) / 250;                             // 뒤로 갈수록 작게 (y=720에서 키 175)
-  const hevc = document.createElement("video").canPlayType('video/mp4; codecs="hvc1"') !== "";
-  const V = {};
-  for (const c of CLIPS) {
-    const v = document.createElement("video");
-    Object.assign(v, { muted: true, loop: true, playsInline: true, preload: "auto" });
-    v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
-    el.appendChild(v); V[c] = v;
-    // Safari(WKWebView)는 투명 HEVC, 그 밖(크롬 시험)은 투명 VP9
-    const file = "e_" + c + (hevc ? ".mov" : ".webm");
-    fetch(file).then((r) => r.blob()).then((b) => { v.src = URL.createObjectURL(new Blob([b], { type: hevc ? "video/quicktime" : "video/webm" })); })
-      .catch(() => {});
-  }
-  let pos = { x: SPOTS[0][0], y: SPOTS[0][1] }, cur = null, mode = "auto", token = 0, lastWake = Date.now();
-  function place() {
-    const h = sizeAt(pos.y), fh = h / BODY_H, fw = fh * 346 / 438;
-    Object.assign(el.style, { left: (pos.x - fw * FOOT_X) + "px", top: (pos.y - fh * FOOT_Y) + "px", width: fw + "px", height: fh + "px" });
-    const sw = h * .62;
-    Object.assign(sh.style, { width: sw + "px", height: sw * .22 + "px", left: (fw * FOOT_X - sw / 2) + "px", top: (fh * FOOT_Y - sw * .11) + "px" });
-  }
-  function show(c, from = 0) {
-    const v = V[c]; if (!v) return;
-    try { v.currentTime = from; } catch (_) {}
-    v.play().catch(() => {});
-    if (cur && cur !== c) { const o = V[cur]; setTimeout(() => { if (cur !== o.dataset.c) { o.classList.remove("on"); o.pause(); } }, 60); }
-    v.dataset.c = c; v.classList.add("on"); cur = c;
-  }
-  const sleep = (s, t) => new Promise((r) => setTimeout(() => r(t === token), s * 1000));
-  function walkTo(x, y, t) {
-    show(x < pos.x ? "walkL" : "walk");
-    const from = { ...pos }, d = Math.hypot(x - from.x, y - from.y), dur = d / (34 * sizeAt(from.y) / 175) * 1000, t0 = performance.now();
-    return new Promise((done) => (function step(now) {
-      if (t !== token) return done(false);
-      const k = Math.min(1, (now - t0) / dur);
-      pos = { x: from.x + (x - from.x) * k, y: from.y + (y - from.y) * k }; place();
-      k < 1 ? requestAnimationFrame(step) : done(true);
-    })(t0));
-  }
-  // 해 높이 → 밝기·색 (방 그림의 낮·황금·노을·밤 섞기와 같은 기준)
-  const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  function light() {
-    const alt = window.eidis?.altitude ? eidis.altitude() : 30;
-    const g = smooth(15, 4, alt), k = smooth(4, -2, alt), n = smooth(-2, -9, alt);
-    const W = [1 - g, g * (1 - k), g * k * (1 - n), g * k * n];
-    const b = W[0] + W[1] * .93 + W[2] * .76 + W[3] * .66, sp = W[1] * .22 + W[2] * .3 + W[3] * .32, sat = 1 + W[3] * .1;   // 밤엔 방 조명처럼 따뜻하게
-    el.style.filter = `brightness(${b.toFixed(3)}) sepia(${sp.toFixed(3)}) saturate(${sat.toFixed(3)})`;
-    return W;
-  }
-  // 혼자 놀기
-  async function auto() {
-    const t = ++token; mode = "auto";
-    while (t === token) {
-      // 2026-12-07 DECHIVE "이디스 자꾸 잠 ㅋㅋ": 졸기는 가끔만 — 밤 0~6시 또는 30분 넘게 조용할 때, 그때도 네 번에 한 번, 10~16초
-      const W = light(), h = new Date().getHours(), late = W[3] > .5 && h < 6, quiet = Date.now() - lastWake > 30 * 60 * 1000;
-      const r = Math.random();
-      if ((late || quiet) && r < .25) { show("doze"); if (!await sleep(10 + Math.random() * 6, t)) return; continue; }
-      if (r < .5) { show("idle"); if (!await sleep(6 + Math.random() * 6, t)) return; }
-      else if (r < .78) {
-        const near = SPOTS.filter(([x, y]) => Math.hypot(x - pos.x, y - pos.y) > 60);
-        const [x, y] = near[Math.floor(Math.random() * near.length)];
-        if (!await walkTo(x, y, t)) return;
-      } else if (r < .9) { show("jump"); if (!await sleep(2, t)) return; }
-      else { show("grumble"); if (!await sleep(4, t)) return; }
-    }
-  }
-  // 부른 뒤 대화가 끝나고 조용해지면(20초) 다시 혼자 논다
-  let calmTimer = 0;
-  const calmLater = (s = 20) => { clearTimeout(calmTimer); calmTimer = setTimeout(() => { if (mode === "attend") auto(); }, s * 1000); };
-  async function attend() {
-    const t = ++token; mode = "attend"; lastWake = Date.now(); light(); calmLater(25);
-    show("surprise", .55);
-    if (!await sleep(1.9, t)) return;
-    show("wave");
-    if (!await sleep(2.5, t)) return;
-    show("idle");
-  }
-  async function hop() {
-    if (mode !== "attend") return;
-    const t = ++token; show("jump");
-    if (!await sleep(2, t)) return;
-    show("idle");
-  }
-  // 상세 창이 화면을 덮으면 숨는다
-  setInterval(() => el.classList.toggle("away", !dash.hidden && dash.classList.contains("open")), 400);
-  setInterval(light, 30000);
-  // 방 스크립트의 eidis 신호에 E를 붙인다
-  const hook = () => {
-    const e = window.eidis;
-    if (!e) return setTimeout(hook, 200);
-    const wrap = (name, fn) => { const o = e[name]; e[name] = function (...a) { const r = o?.apply(this, a); try { fn(...a); } catch (_) {} return r; }; };
-    wrap("wake", () => attend());
-    wrap("release", () => setTimeout(() => { if (mode === "attend") auto(); }, 1500));
-    wrap("showBoard", () => hop());
-    wrap("voice", (v) => {   // 듣기·생각·말하는 동안은 계속 쳐다보고, 끝나면 20초 뒤 다시 논다
-      if (typeof v === "string") { try { v = JSON.parse(v); } catch (_) { v = {}; } }
-      if (mode !== "attend") return;
-      if ((v?.state || "idle") === "idle") calmLater(20); else clearTimeout(calmTimer);
-    });
-    e.e = { act: (c) => { ++token; mode = "test"; show(c); }, go: (x, y) => walkTo(x, y, ++token), auto, attend };
-    // 2026-12-08 DECHIVE "이디스 첫화면에 REC를 놓고(회색) 이디스가 그 위에서 점프하면 빨간색으로 바뀌면 녹화되는 걸로"
-    e.recIntro = async () => {
-      const b = document.getElementById("recbtn"), red = () => { e.rec(true); b.classList.remove("stomp"); void b.offsetWidth; b.classList.add("stomp"); };
-      const roomShown = !(e.studio && e.studio.isOpen()) && !document.getElementById("coll")?.classList.contains("in") && dash.hidden;
-      if (!roomShown) return red();
-      const st = document.getElementById("stage"), m = new DOMMatrix(getComputedStyle(st).transform), r = b.getBoundingClientRect();
-      const tx = (r.left + r.width / 2 - m.e) / m.a, ty = (r.top + 4 - m.f) / m.d;   // REC 윗변 = E 발밑
-      const t = ++token; mode = "test"; light();
-      // 빨리 걸어간다 (평소 걸음은 너무 느려서 4배)
-      show(tx < pos.x ? "walkL" : "walk");
-      const from = { ...pos }, dur = Math.min(2600, Math.hypot(tx - from.x, ty - from.y) / 150 * 1000), t0 = performance.now();
-      await new Promise((done) => (function step(now) {
-        if (t !== token) return done();
-        const k = Math.min(1, (now - t0) / dur), q = k * k * (3 - 2 * k);
-        pos = { x: from.x + (tx - from.x) * q, y: from.y + (ty - from.y) * q }; place();
-        k < 1 ? requestAnimationFrame(step) : done();
-      })(t0));
-      if (t !== token) return red();
-      show("jump");
-      await sleep(.75, t); red();          // 밟는 순간 빨강
-      if (!await sleep(1.4, t)) return;
-      show("idle");
-    };
-  };
-  place(); light(); hook();
-  setTimeout(auto, 1200);
-})();
-</script>
-<script>
 // ── 2026-12-07 DECHIVE: 수집실 ("여기서 맥에서 직접 돌아가는 걸 다 보여줄거야") ──
 // Mac 수집기(tools/collector/run_collect.py)가 한 곳 끝낼 때마다 앱이 eidis.collect.event(줄)로 넘겨준다.
 //  begin → 방의 E가 왼쪽 둥근 벽으로 걸어가고 시선이 밀고 들어가 수집실로 → E가 오른쪽 아래에 책상째 비스듬히 앉아 타자
@@ -1850,7 +1669,7 @@ void main() {
 // 시험: eidis.collect.demo()  (최근 결과 없이 가짜 36곳으로 재생)
 (() => {
   const $ = (id) => document.getElementById(id);
-  const coll = $("coll"), cst = $("cstage"), view = $("cview"), bot = $("cbot"), csh = $("csh");
+  const coll = $("coll"), cst = $("cstage"), view = $("cview");
   // 방(캔버스+무대)을 한 겹으로 감싸서 통째로 밀고 들어갈 수 있게 한다
   const mainview = document.createElement("div"); mainview.id = "mainview";
   const cv = $("c"), stage = $("stage");
@@ -1873,7 +1692,7 @@ void main() {
   }
   addEventListener("resize", fit); fit();
 
-  // 해 높이 → 수집실 그림 넷 섞기 + E 밝기 (방과 같은 기준)
+  // 해 높이 → 수집실 그림 넷 섞기 (방과 같은 기준)
   const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   function light() {
     const alt = window.eidis?.altitude ? eidis.altitude() : 30;
@@ -1881,52 +1700,16 @@ void main() {
     const W = [1 - g, g * (1 - k), g * k * (1 - n), g * k * n];
     let acc = W[0];
     view.querySelectorAll("img").forEach((im) => { const i = +im.dataset.w; if (i) { acc += W[i]; im.style.opacity = acc > 1e-4 ? (W[i] / acc).toFixed(3) : 0; } });
-    const b = W[0] + W[1] * .95 + W[2] * .82 + W[3] * .74, sp = W[1] * .18 + W[2] * .24 + W[3] * .26;
-    bot.style.filter = `brightness(${b.toFixed(3)}) sepia(${sp.toFixed(3)})`;
   }
   setInterval(() => { if (coll.classList.contains("in")) light(); }, 30000);
 
-  // ── 수집실의 E ──
-  const CLIPS = ["idle", "walk", "walkL", "typeSide", "jump", "wave", "grumble"];
-  const ANCHOR = { typeSide: [.636, .842] };                 // 책상이 들어가게 자른 클립은 발밑 자리가 다르다
-  const hevc = document.createElement("video").canPlayType('video/mp4; codecs="hvc1"') !== "";
-  const V = {};
-  let loaded = false;
-  function load() {
-    if (loaded) return; loaded = true;
-    for (const c of CLIPS) {
-      const v = document.createElement("video");
-      Object.assign(v, { muted: true, loop: true, playsInline: true, preload: "auto" });
-      v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
-      bot.appendChild(v); V[c] = v;
-      fetch("e_" + c + (hevc ? ".mov" : ".webm")).then((r) => r.blob())
-        .then((b) => { v.src = URL.createObjectURL(new Blob([b], { type: hevc ? "video/quicktime" : "video/webm" })); }).catch(() => {});
-    }
-  }
-  const sizeAt = (y) => .61 * (y - 430);                    // 수집실 바닥 원근 (쿠션 크기로 맞춤)
+  // 2026-12-10 DECHIVE "이디스 캐릭터 전부 지워": 수집실에 E는 없다. 장면 순서·시간은 그대로 두려고 걷기는 기다림만 남긴다.
+  const sizeAt = (y) => .61 * (y - 430);
   let pos = { x: 230, y: 860 }, clip = "idle";
-  function place() {
-    const [fx, fy] = ANCHOR[clip] || [.5, .918], h = sizeAt(pos.y), fh = h / .646, fw = fh * 346 / 438;
-    Object.assign(bot.style, { left: pos.x - fw * fx + "px", top: pos.y - fh * fy + "px", width: fw + "px", height: fh + "px" });
-    const typing = clip === "typeSide", sw = h * (typing ? 1.15 : .6);
-    Object.assign(csh.style, { width: sw + "px", height: sw * .2 + "px", left: pos.x - sw / 2 + "px", top: pos.y - sw * .1 + (typing ? h * .1 : 0) + "px" });
-  }
-  function show(c) {
-    clip = c;
-    for (const [n, v] of Object.entries(V)) {
-      if (n === c) { try { v.currentTime = 0; } catch (_) {} v.play().catch(() => {}); }
-      v.classList.toggle("on", n === c);
-    }
-    place();
-  }
+  const load = () => {}, show = (c) => { clip = c; };
   function walkTo(x, y, speed = 75) {
-    show(x < pos.x ? "walkL" : "walk");
-    const from = { ...pos }, d = Math.hypot(x - from.x, y - from.y), dur = d / speed * 1000, t0 = performance.now();
-    return new Promise((done) => (function step(now) {
-      const k = Math.min(1, (now - t0) / dur);
-      pos = { x: from.x + (x - from.x) * k, y: from.y + (y - from.y) * k }; place();
-      k < 1 ? requestAnimationFrame(step) : done();
-    })(t0));
+    const d = Math.hypot(x - pos.x, y - pos.y); pos = { x, y };
+    return wait(d / speed);
   }
   async function bloom() {   // 책상이 빛으로 나타나고 사라진다
     const b = $("cbloom"), h = sizeAt(pos.y) * 1.7;
@@ -2320,8 +2103,6 @@ void main() {
     load(); light(); coll.classList.add("in");
     coll.getAnimations().forEach((a) => a.cancel()); mainview.getAnimations().forEach((a) => a.cancel()); view.getAnimations().forEach((a) => a.cancel());
     pos = { x: 230, y: 860 }; show("idle");
-    // 방의 E가 둥근 벽 쪽으로 걸어간다
-    try { window.eidis?.e?.go(790, 690); } catch (_) {}
     await wait(2.2); if (me !== runId) return;
     const r = stage.getBoundingClientRect(), sc = r.width / 1672, ox = r.left + ARCH.x * sc, oy = r.top + ARCH.y * sc, z = 2.3;
     mainview.animate([{ transform: "none", filter: "none", opacity: 1 },
@@ -2343,7 +2124,6 @@ void main() {
     mainview.getAnimations().forEach((x) => x.cancel());
     mainview.animate([{ opacity: 0, filter: "blur(4px)" }, { opacity: 1, filter: "none" }], { duration: 1200, easing: "ease" });
     a.finished.then(() => { if (state === "off") coll.classList.remove("in"); });
-    try { window.eidis?.e?.auto(); } catch (_) {}
   }
   async function begin(ev) {
     const me = ++runId; state = "work";
@@ -2414,7 +2194,7 @@ void main() {
 // 시험: eidis.studio.demo()
 (() => {
   const $ = (id) => document.getElementById(id);
-  const root = $("studio"), sst = $("sstage"), bot = $("sbot"), det = $("sdet");
+  const root = $("studio"), sst = $("sstage"), det = $("sdet");
   const wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
   const VERD = { pass: ["통과", "pass"], hold: ["확인 필요", "hold"], reject: ["반려", "reject"] };
@@ -2424,52 +2204,12 @@ void main() {
   }
   addEventListener("resize", fit); fit();
 
-  // ── 작업실의 E (수집실과 같은 클립) ──
-  const CLIPS = ["idle", "walk", "walkL", "wave", "jump"];
-  const hevc = document.createElement("video").canPlayType('video/mp4; codecs="hvc1"') !== "";
-  const V = {}; let loadedClips = false, clip = "idle", pos = { x: 1390, y: 850 };
-  function loadClips() {
-    if (loadedClips) return; loadedClips = true;
-    for (const c of CLIPS) {
-      const v = document.createElement("video");
-      Object.assign(v, { muted: true, loop: true, playsInline: true, preload: "auto" });
-      v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
-      bot.appendChild(v); V[c] = v;
-      fetch("e_" + c + (hevc ? ".mov" : ".webm")).then((r) => r.blob())
-        .then((b) => { v.src = URL.createObjectURL(new Blob([b], { type: hevc ? "video/quicktime" : "video/webm" })); }).catch(() => {});
-    }
-  }
-  const H = 250;   // 작업실 E 키 (원근 없이 한 자리)
-  function place() {
-    const fh = H / .646, fw = fh * 346 / 438;
-    Object.assign(bot.style, { left: pos.x - fw * .5 + "px", top: pos.y - fh * .918 + "px", width: fw + "px", height: fh + "px" });
-    const b = $("sbub"); if (b) Object.assign(b.style, { left: pos.x + "px", top: pos.y - H - 18 + "px" });   // 말풍선은 E 머리 위를 따라간다
-  }
-  // 2026-12-08 DECHIVE "수집 다 돼서 다음 장면 넘어가면 오늘 수집 끝! 하고 이디스 위에 말풍선": 자막 말고 E 머리 위 말풍선
-  let bubT = 0;
-  function bubble(t, sec = 4) {
-    const b = $("sbub"); if (!b) return;
-    clearTimeout(bubT); b.textContent = t; place(); b.className = "on";
-    bubT = setTimeout(() => {
-      b.className = "";
-    }, sec * 1000);
-  }
-  function show(c) {
-    clip = c;
-    for (const [n, v] of Object.entries(V)) {
-      if (n === c) { try { v.currentTime = 0; } catch (_) {} v.play().catch(() => {}); }
-      v.classList.toggle("on", n === c);
-    }
-    place();
-  }
+  // 2026-12-10 DECHIVE "이디스 캐릭터 전부 지워": 작업실에도 E·말풍선은 없다. 걷기는 기다림만 남긴다.
+  let bubT = 0, pos = { x: 1390, y: 850 };
+  const loadClips = () => {}, show = () => {}, bubble = () => {};
   function walkTo(x, y, speed = 160) {
-    show(x < pos.x ? "walkL" : "walk");
-    const from = { ...pos }, d = Math.hypot(x - from.x, y - from.y), dur = Math.max(1, d / speed * 1000), t0 = performance.now();
-    return new Promise((done) => (function step(now) {
-      const k = Math.min(1, (now - t0) / dur);
-      pos = { x: from.x + (x - from.x) * k, y: from.y + (y - from.y) * k }; place();
-      k < 1 ? requestAnimationFrame(step) : done();
-    })(t0));
+    const d = Math.hypot(x - pos.x, y - pos.y); pos = { x, y };
+    return wait(d / speed);
   }
 
   // ── 자료 그리기 ──
@@ -2518,7 +2258,6 @@ void main() {
   // ── 들어가기 · 나가기 ──
   const mainview = () => $("mainview");
   async function fromRoom(me) {
-    try { window.eidis?.e?.go(360, 770); } catch (_) {}   // 방의 E가 책상 모니터 앞으로
     await wait(2); if (me !== runId) return;
     const mv = mainview(), st = $("stage");
     if (mv && st) {
@@ -2565,16 +2304,14 @@ void main() {
     // 2026-12-08 DECHIVE "수집실 끝나고 자료 정리되면 인사하고 끝내는 걸로 · 음성 다 빼고": 말풍선 없이 E가 들어와 손 흔들고 끝
     await enterE(me, fresh.length ? `방금 정리한 ${fresh.length}건이 들어왔어요` : "정리된 자료예요");
     if (me !== runId) return;
-    try { window.webkit?.messageHandlers?.eidisRec?.postMessage("collect-done"); } catch (_) {}   // 인사가 끝나면 녹화 멈춤
   }
   function close() {
     if (!open) return false;
-    runId++; open = false; det.className = ""; clearTimeout(bubT); $("sbub") && ($("sbub").className = "");
+    runId++; open = false; det.className = ""; clearTimeout(bubT);
     const a = root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1100, easing: "ease", fill: "forwards" });
     const mv = mainview();
     if (mv) { mv.getAnimations().forEach((x) => x.cancel()); mv.animate([{ opacity: 0, filter: "blur(4px)" }, { opacity: 1, filter: "none" }], { duration: 1100, easing: "ease" }); }
     a.finished.then(() => { if (!open) root.classList.remove("in"); });
-    try { window.eidis?.e?.auto(); } catch (_) {}
     return true;
   }
   // 앱이 누른 자리(화면 px)를 넘겨준다: 카드 → 상세, 상세 밖 → 상세 닫기

@@ -795,17 +795,13 @@ final class JarvisFullscreenOverlay: ObservableObject {
     }
 
     /// 2026-12-07 수집실 (jarvis-mac://collect): 방을 띄우고 이 Mac에서 수집기를 돌린다.
-    /// 방의 E가 수집실로 걸어 들어가 한 곳씩 확인하는 모습은 장면(eidis.collect)이 그린다.
-    func startCollection(reason: String, forget: Int = 0, record: Bool = false) {
+    /// 수집실로 들어가 한 곳씩 확인하는 모습은 장면(eidis.collect)이 그린다. (2026-12-10 E 캐릭터·녹화 삭제)
+    func startCollection(reason: String, forget: Int = 0) {
         let visible = panel?.isVisible == true
         if !visible { show() }
         if let dialogue, dialogue.liveDashboard.isVisible { _ = dialogue.liveDashboard.hide() }
         Task { @MainActor in
             if !visible { try? await Task.sleep(for: .milliseconds(1_500)) }   // 방 장면이 뜰 시간
-            // 2026-12-08 DECHIVE "12시 되면 녹화 버튼 누르고 수집하는 거야": 녹화부터 켜고 1초 뒤 수집
-            if (record || EidisRecorder.shouldAutoRecord(reason: reason)) && !JarvisCollector.shared.running {
-                await EidisRecorder.shared.begin(reason: reason.hasPrefix("schedule") ? "12시 수집" : "수집 시험")   // E가 REC 밟는 인트로까지
-            }
             JarvisCollector.shared.start(reason: reason, forget: forget)
         }
     }

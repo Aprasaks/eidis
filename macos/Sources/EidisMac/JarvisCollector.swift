@@ -204,7 +204,6 @@ final class JarvisCollector {
 
     private static func send(_ line: String) {
         shared.events.append(line)
-        EidisMonologue.shared.feed(line)   // 2026-12-08 이디스 혼잣말 (큰 단계마다 한 줄 · ElevenLabs)
         JarvisRoomScene.Bridge.run("eidis.collect && eidis.collect.event(\(line))")
     }
 

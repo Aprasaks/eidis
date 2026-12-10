@@ -98,7 +98,6 @@ struct JarvisRoomBackdrop: View {
                 .onTapGesture(coordinateSpace: .local) { point in
                     bridge.hit(point) { what in
                         if what == "monitor" { onMonitor() }
-                        if what == "rec" { EidisRecorder.shared.toggle() }   // 2026-12-08 왼쪽 아래 ● REC
                         // 2026-12-08 새 작업실: 카드를 누르면 그 카드 상세 (장면이 직접 펼친다)
                     }
                 }
@@ -166,8 +165,6 @@ struct JarvisRoomScene: NSViewRepresentable {
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(context.coordinator, forURLScheme: "eidis-room")
         config.suppressesIncrementalRendering = true
-        config.mediaTypesRequiringUserActionForPlayback = []   // 2026-12-07 E 동작 영상(소리 없음)이 저절로 재생되게
-        config.userContentController.add(RecSignal(), name: "eidisRec")   // 2026-12-08 장면 → 앱: "수집 끝" 말풍선이 끝나면 녹화 멈춤
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
         web.setValue(false, forKey: "drawsBackground")      // 뜨기 전 하얀 번쩍임 없이 정지 그림이 보이게
@@ -186,14 +183,6 @@ struct JarvisRoomScene: NSViewRepresentable {
         guard let command, command != c.lastCommand else { return }
         c.lastCommand = command
         web.evaluateJavaScript("window.eidis && \(command.js)")
-    }
-
-    /// 장면이 보내는 녹화 신호 ("collect-done"만 받는다)
-    @MainActor final class RecSignal: NSObject, WKScriptMessageHandler {
-        func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard message.body as? String == "collect-done" else { return }
-            EidisRecorder.shared.collectDone()   // 2026-12-09 assumeIsolated 빼고 클래스를 MainActor로
-        }
     }
 
     final class Coordinator: NSObject, WKURLSchemeHandler, WKNavigationDelegate {
@@ -241,7 +230,6 @@ struct JarvisRoomScene: NSViewRepresentable {
             loaded = true
             syncBoard(webView)
             syncVoice(webView)
-            webView.evaluateJavaScript("window.eidis && eidis.rec && eidis.rec(\(EidisRecorder.shared.recording))")
         }
 
         func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
