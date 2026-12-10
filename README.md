@@ -29,21 +29,19 @@ EIDIS is the AI that runs the DECHIVE archive. It lives on a Mac, reports to an 
 ## How a day runs
 
 ```mermaid
-flowchart LR
+flowchart TD
     T([00:00 / 12:00]) --> C[Collect]
-    C --> A[AI Update]
-    A --> K[Knowledge]
-    K --> L[LETTER]
-    L --> WD[Wiki draft]
-    WD --> WV[Wiki check]
-    WV --> P{{iPhone approval}}
+    C --> S[Sort and review]
+    S --> D
+    subgraph D [The day line]
+        direction LR
+        A[AI Update] --> K[Knowledge] --> L[LETTER] --> WD[Wiki draft] --> WV[Wiki check]
+    end
+    D --> P{{iPhone approval}}
     P -->|approve| PUB([Publish])
     P -->|hold| H([Kept, not published])
-    C -. failure .-> E[[Error box]]
-    A -. failure .-> E
-    K -. failure .-> E
-    L -. failure .-> E
-    WD -. failure .-> E
+    D -. any failure .-> E[[Error box]]
+    E -. fixed .-> D
 ```
 
 1. **Collect.** At 00:00 and 12:00 EIDIS reads its source list, drops pages that are not real news (no date, index pages, site roots), and keeps the rest.
