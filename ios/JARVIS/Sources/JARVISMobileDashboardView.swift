@@ -3,7 +3,7 @@ import SwiftUI
 /// Touch and voice both navigate to the same real data surfaces.
 /// A view being available never implies that the Mac data is connected.
 enum JARVISMobilePage: String, CaseIterable, Identifiable {
-    case core, dashboard, alarm, calendar, letter, eidisday, youtube, tableTennis, traffic, approval, memory, stocks, projects, knowledge, social, news, system
+    case core, dashboard, alarm, calendar, letter, eidisday, gunsan, youtube, tableTennis, traffic, approval, memory, stocks, projects, knowledge, social, news, system
 
     var id: String { rawValue }
 
@@ -34,6 +34,7 @@ enum JARVISMobilePage: String, CaseIterable, Identifiable {
         case .tableTennis: "탁구"
         case .traffic: "트래픽"
         case .eidisday: "이디스의 하루"
+        case .gunsan: "군산닷컴 답사"
         case .alarm: "알람"
         case .approval: "승인"
         case .memory: "기억"
@@ -56,6 +57,7 @@ enum JARVISMobilePage: String, CaseIterable, Identifiable {
         case .tableTennis: "figure.table.tennis"
         case .traffic: "chart.bar.xaxis"
         case .eidisday: "book.closed"
+        case .gunsan: "map"
         case .alarm: "alarm"
         case .approval: "checkmark.seal"
         case .memory: "brain.head.profile"
@@ -78,6 +80,7 @@ enum JARVISMobilePage: String, CaseIterable, Identifiable {
         case .tableTennis: "군산탁구.com 방문자"
         case .traffic: "내 사이트 전체 방문자"
         case .eidisday: "이디스 하루 시간표 · 지금 하는 일"
+        case .gunsan: "현장에서 찍고 재 올 것"
         case .alarm: "이디스 기상 알람"
         case .approval: "승인 기다리는 게시물"
         case .memory: "기획서와 주식"
@@ -100,6 +103,7 @@ enum JARVISMobilePage: String, CaseIterable, Identifiable {
         case .tableTennis: "군산탁구.com 방문 기록 · 사이트가 직접 셈"
         case .traffic: "사이트 방문 기록 · dechive.dev/t.js · 네이버 공개 수"
         case .eidisday: "맥 이디스 작업실 · 4초마다 확인"
+        case .gunsan: "이 아이폰에만 저장"
         case .alarm: "EIDIS 자체 알람 · iPhone 시스템"
         case .approval: "SNS 캐러셀 · 지식 글 승인"
         case .memory: "맥 이디스 기획서 · 주식"

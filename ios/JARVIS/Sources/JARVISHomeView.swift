@@ -86,6 +86,8 @@ struct JARVISHomeView: View {
                             JARVISTableTennisView()
                         } else if selectedPage == .traffic {
                             JARVISTrafficView()
+                        } else if selectedPage == .gunsan {
+                            JARVISGunsanFieldView()
                         } else if selectedPage == .eidisday {
                             JARVISEidisDayView(nearby: nearby)
                         } else if selectedPage == .letter {
@@ -282,6 +284,7 @@ struct JARVISHomeView: View {
         case .social: page = .social
         case .chat: withAnimation(.easeOut(duration: 0.3)) { chatOpen = true }; return
         case .youtube: page = .youtube
+        case .tea: page = .gunsan               // 탁자 찻잔: 군산닷컴 답사 수첩 (2026-12-10)
         }
         if let page { withAnimation(.easeInOut(duration: 0.35)) { selectedPage = page } }
     }

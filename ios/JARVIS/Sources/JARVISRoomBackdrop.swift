@@ -109,7 +109,7 @@ struct JARVISRoomBackdrop: View {
 /// 방 안에서 누를 수 있는 것들. 그림(room_portrait.jpg 941x1672)에 그려진 물건 위에
 /// 보이지 않는 누르는 자리만 둔다 (2026-12-03 DECHIVE: 글씨·덧그림 없이 그림 그대로).
 enum JARVISRoomSpot: String, CaseIterable, Identifiable {
-    case calendar, clock, stocks, chat, traffic, approval, letter, book, tableTennis, youtube, social
+    case calendar, clock, stocks, chat, traffic, approval, letter, book, tableTennis, youtube, social, tea
     var id: String { rawValue }
 
     /// 그림 픽셀 기준 누르는 자리 (x, y, 폭, 높이)
@@ -126,6 +126,7 @@ enum JARVISRoomSpot: String, CaseIterable, Identifiable {
         case .tableTennis: CGRect(x: 336, y: 1218, width: 164, height: 72)  // 바닥의 탁구채 → 탁구
         case .youtube: CGRect(x: 105, y: 330, width: 160, height: 205)      // 유튜브 액자
         case .social: CGRect(x: 318, y: 405, width: 122, height: 173)       // SNS 액자
+        case .tea: CGRect(x: 160, y: 1290, width: 145, height: 125)         // 탁자 위 찻잔 → 군산닷컴 답사 수첩
         }
     }
 
@@ -142,6 +143,7 @@ enum JARVISRoomSpot: String, CaseIterable, Identifiable {
         case .traffic: "사이트 트래픽"
         case .youtube: "유튜브"
         case .social: "SNS"
+        case .tea: "군산닷컴 답사"
         }
     }
 }
