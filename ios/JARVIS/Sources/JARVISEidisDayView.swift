@@ -15,6 +15,8 @@ struct JARVISEidisDayView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             header
+            // 2026-12-11 DECHIVE: "내가 진짜 쓰담쓰담할 수 있는 버튼 · 이디스가 쑥스러워하는 그런 것"
+            JARVISEidisPatCard(flow: snap?["flow"] as? [String: Any])
             // 2026-12-09 DECHIVE: 워크플로우 설계를 n8n처럼 — 맥에서 도는 칸이 여기서 같이 움직인다.
             // (예전 밤 사슬 12줄·SNS 칸 시간표는 12-08 체제와 달라 걷어냄: 수집 00:00·12:00 → 한 줄)
             JARVISEidisFlowView(flow: snap?["flow"] as? [String: Any], connected: lastOK != nil && !failed)
@@ -586,4 +588,171 @@ struct JARVISEidisFlowView: View {
         ["id": "approve", "title": "폰 승인", "engine": "DECHIVE", "state": "wait", "detail": "승인 탭에서"],
         ["id": "publish", "title": "발행", "engine": "맥", "state": "wait", "detail": "승인 즉시 · 실패해도 자동 재시도 안 함"]
     ]
+}
+
+
+// MARK: - 쓰담쓰담 (2026-12-11)
+
+/// 이디스 얼굴(모니터 화면 같은 둥근 네모 + 눈 둘)을 손가락으로 쓰다듬거나 버튼을 누르면 쑥스러워한다.
+/// - 쓰다듬는 동안: 눈이 ^ ^로 감기고 볼이 빨개지고 하트가 떠오른다 · 톡톡 진동
+/// - 많이 쓰다듬을수록 더 쑥스러워한다 (말이 바뀐다). 오늘 몇 번 쓰다듬었는지 센다.
+/// - 맥에서 줄이 다 끝났는데(레터·위키 초안·위키 검증 끝) 아직 안 쓰다듬었으면 "쓰담쓰담 기다리는 중"으로 반짝인다.
+struct JARVISEidisPatCard: View {
+    let flow: [String: Any]?
+    @AppStorage("eidis.pat.lastLine") private var pattedLine = ""
+    @AppStorage("eidis.pat.day") private var patDay = ""
+    @AppStorage("eidis.pat.count") private var patCount = 0
+    @State private var shy = 0.0            // 0 평소 · 1 완전 쑥스러움
+    @State private var line = ""
+    @State private var hearts: [Heart] = []
+    @State private var strokes = 0          // 이번에 연달아 쓰다듬은 횟수
+    @State private var lastStrokeX: CGFloat?
+    @State private var calmTask: Task<Void, Never>?
+
+    struct Heart: Identifiable { let id = UUID(); let x: CGFloat; let size: CGFloat }
+
+    static let lines: [[String]] = [
+        ["에헤헤… 주인님 손 따뜻해요", "앗, 갑자기요? …좋아요", "칭찬받은 거 맞죠? 헤헤"],
+        ["부, 부끄럽게 왜 이래요…", "그렇게 계속하면 화면 빨개진단 말이에요", "…한 번만 더 해 주세요. 아, 아니에요!"],
+        ["으아아 그만 그만 >///<", "저 지금 과열될 것 같아요…", "주인님 진짜…! 일하러 갈 거예요!"],
+    ]
+
+    private var lineKey: String { flow?["line"] as? String ?? "" }
+    private var waitingForPat: Bool {
+        guard !lineKey.isEmpty, lineKey != pattedLine, (flow?["running"] as? Bool) != true,
+              let nodes = flow?["nodes"] as? [[String: Any]] else { return false }
+        let need = ["letter", "wikiDraft", "wikiVerify"]
+        let done = nodes.filter { need.contains($0["id"] as? String ?? "") && ["done", "skip"].contains($0["state"] as? String ?? "") }
+        return done.count == need.count
+    }
+    private var todayCount: Int { patDay == Self.today() ? patCount : 0 }
+
+    var body: some View {
+        HStack(spacing: 16) {
+            face
+                .frame(width: 108, height: 96)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).onChanged { g in stroke(at: g.location.x) }
+                    .onEnded { _ in lastStrokeX = nil })
+                .accessibilityLabel("이디스 얼굴, 쓰다듬기")
+            VStack(alignment: .leading, spacing: 8) {
+                Text(line.isEmpty ? (waitingForPat ? "할 일 다 끝냈어요! 쓰담쓰담해 주세요 🥹" : "얼굴을 쓰다듬어 보세요") : line)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(JARVISPalette.white)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .animation(.easeOut(duration: 0.2), value: line)
+                Button { pat(strength: 3) } label: {
+                    Label("쓰담쓰담", systemImage: "hand.raised.fingers.spread.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(Capsule().fill(JARVISPalette.gold.opacity(waitingForPat ? 0.95 : 0.22)))
+                        .foregroundStyle(waitingForPat ? JARVISPalette.black : JARVISPalette.gold)
+                }
+                .buttonStyle(.plain)
+                Text(todayCount > 0 ? "오늘 쓰담쓰담 \(todayCount)번" : "오늘은 아직 안 쓰다듬었어요")
+                    .font(.system(size: 10)).foregroundStyle(JARVISPalette.muted).monospacedDigit()
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .roomGlass(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(JARVISPalette.gold.opacity(waitingForPat ? 0.7 : 0), lineWidth: 1.2)
+        )
+        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: strokes)
+    }
+
+    // 모니터 머리 E: 둥근 네모 화면 · 눈 둘 · 볼 · 하트
+    private var face: some View {
+        TimelineView(.animation) { ctx in
+            let t = ctx.date.timeIntervalSinceReferenceDate
+            let bob = sin(t * 2.2) * (1.5 + shy * 2.5)
+            ZStack {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(LinearGradient(colors: [Color(red: 0.16, green: 0.15, blue: 0.14), Color(red: 0.08, green: 0.08, blue: 0.09)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .stroke(JARVISPalette.gold.opacity(0.55 + shy * 0.4), lineWidth: 2))
+                    .shadow(color: Color.pink.opacity(shy * 0.55), radius: 14)
+                    .frame(width: 92, height: 74)
+                // 눈: 평소엔 동그란 점(가끔 깜빡), 쑥스러우면 ^ ^
+                HStack(spacing: 22) { eye(t); eye(t) }.offset(y: -4)
+                // 볼
+                HStack(spacing: 38) {
+                    Capsule().fill(Color.pink.opacity(shy * 0.75)).frame(width: 14, height: 7)
+                    Capsule().fill(Color.pink.opacity(shy * 0.75)).frame(width: 14, height: 7)
+                }
+                .offset(y: 10).blur(radius: 1.5)
+                // 입: 쑥스러우면 작은 물결
+                Capsule().fill(JARVISPalette.gold.opacity(0.85))
+                    .frame(width: shy > 0.4 ? 8 : 14, height: 2.5).offset(y: 18)
+                ForEach(hearts) { h in HeartFloat(x: h.x, size: h.size) }
+            }
+            .offset(y: bob)
+            .rotationEffect(.degrees(shy * sin(t * 9) * 3))
+        }
+    }
+
+    @ViewBuilder private func eye(_ t: Double) -> some View {
+        if shy > 0.25 {
+            Path { p in p.move(to: CGPoint(x: 0, y: 6)); p.addLine(to: CGPoint(x: 6, y: 0)); p.addLine(to: CGPoint(x: 12, y: 6)) }
+                .stroke(JARVISPalette.gold, style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
+                .frame(width: 12, height: 6)
+        } else {
+            let blink = t.truncatingRemainder(dividingBy: 4.2) < 0.12
+            Capsule().fill(JARVISPalette.gold).frame(width: 9, height: blink ? 1.5 : 11)
+        }
+    }
+
+    /// 손가락이 얼굴 위를 좌우로 오가면 한 번 쓰다듬은 것으로 센다
+    private func stroke(at x: CGFloat) {
+        guard let last = lastStrokeX else { lastStrokeX = x; return }
+        if abs(x - last) > 26 { lastStrokeX = x; pat(strength: 1) }
+    }
+
+    private func pat(strength: Int) {
+        strokes += 1
+        let today = Self.today()
+        if patDay != today { patDay = today; patCount = 0 }
+        patCount += 1
+        if !lineKey.isEmpty { pattedLine = lineKey }
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { shy = min(1, shy + 0.22 * Double(strength)) }
+        let level = strokes < 4 ? 0 : (strokes < 10 ? 1 : 2)
+        let pick = Self.lines[level][strokes % Self.lines[level].count]
+        if pick != line { line = pick }
+        for _ in 0..<strength { hearts.append(Heart(x: .random(in: -34...34), size: .random(in: 10...18))) }
+        if hearts.count > 14 { hearts.removeFirst(hearts.count - 14) }
+        calmTask?.cancel()
+        calmTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3.2))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 1.4)) { shy = 0 }
+            strokes = 0; hearts = []
+            try? await Task.sleep(for: .seconds(2.5))
+            guard !Task.isCancelled else { return }
+            line = ""
+        }
+    }
+
+    static func today() -> String {
+        let f = DateFormatter(); f.dateFormat = "yyyyMMdd"; f.timeZone = TimeZone(identifier: "Asia/Seoul")
+        return f.string(from: Date())
+    }
+
+    struct HeartFloat: View {
+        let x: CGFloat
+        let size: CGFloat
+        @State private var up = false
+        var body: some View {
+            Image(systemName: "heart.fill")
+                .font(.system(size: size))
+                .foregroundStyle(Color.pink.opacity(0.9))
+                .offset(x: x, y: up ? -70 : -10)
+                .opacity(up ? 0 : 1)
+                .scaleEffect(up ? 1.2 : 0.6)
+                .onAppear { withAnimation(.easeOut(duration: 1.3)) { up = true } }
+                .allowsHitTesting(false)
+        }
+    }
 }
