@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Network
 
 /// EIDIS 밤 사슬 (2026-12-04 DECHIVE: "자정부터 아침 6시까지 돌아가는 걸로 싹 정리").
 ///
@@ -328,9 +329,12 @@ final class EidisNightChain {
         }
     }
 
-    func wakePhone(reason: String) async {
+    func wakePhone(reason: String, deferred: Bool = false) async {
         guard Date().timeIntervalSince(lastWake) > 20 * 60 else { return }
         lastWake = Date()
+        // 2026-12-11 12:37: 맥이 깨어난 뒤 1분 넘게 네트워크가 없어 다섯 번 모두 "실패(0)" (응답 없음).
+        // → 먼저 네트워크가 붙을 때까지 최대 2분 기다리고, 그래도 응답이 없으면 5분 뒤 한 번 더 보낸다.
+        await Self.waitForNetwork(timeout: 120)
         var result = await JarvisPushNotifier.shared.sendWake()
         // 12/04 09:35: 맥이 막 깨어나 네트워크가 아직 없어 "실패(0)" → 15초 간격으로 재시도.
         // 2026-12-07: 두 번으론 부족한 경우 확인 → 네 번으로 늘리고, 여러 기기 중 하나만 실패해도 재시도하게 고침(hasPrefix→contains).
@@ -338,12 +342,40 @@ final class EidisNightChain {
             try? await Task.sleep(for: .seconds(15))
             result = await JarvisPushNotifier.shared.sendWake()
         }
+        if result.contains("실패(0)"), !deferred {
+            NSLog("EIDIS phone wake (%@): %@ · 5분 뒤 다시", reason, result)
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(5 * 60))
+                EidisNightChain.shared.lastWake = .distantPast
+                await EidisNightChain.shared.wakePhone(reason: reason + "-retry", deferred: true)
+            }
+            return
+        }
         NSLog("EIDIS phone wake (%@): %@", reason, result)
         // 밤에 실제로 갔는지 아침에 볼 수 있게 남긴다 (최근 20개)
         var log = (try? JSONSerialization.jsonObject(with: Data(contentsOf: Self.phoneWakeLog))) as? [[String: Any]] ?? []
         log.append(["at": ISO8601DateFormatter().string(from: Date()), "reason": reason, "result": result])
         if let data = try? JSONSerialization.data(withJSONObject: Array(log.suffix(20)), options: [.prettyPrinted]) {
             try? data.write(to: Self.phoneWakeLog, options: .atomic)
+        }
+    }
+
+    /// 네트워크 경로가 "satisfied"가 되면 바로, 아니면 timeout초 뒤에 돌아온다.
+    nonisolated static func waitForNetwork(timeout: TimeInterval) async {
+        let monitor = NWPathMonitor()
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            let lock = NSLock()
+            var finished = false
+            func finish() {
+                lock.lock(); defer { lock.unlock() }
+                guard !finished else { return }
+                finished = true
+                monitor.cancel()
+                done.resume()
+            }
+            monitor.pathUpdateHandler = { if $0.status == .satisfied { finish() } }
+            monitor.start(queue: DispatchQueue(label: "eidis.phoneWake.net"))
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { finish() }
         }
     }
 
