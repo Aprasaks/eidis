@@ -33,3 +33,15 @@ class PatButton(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HomeAfterLine(unittest.TestCase):
+    """2026-12-12 DECHIVE: 작업이 끝나면 원래 첫 화면(방)으로 돌아간다."""
+    def test_line_done_closes_work_screens(self):
+        src = (ROOT / "macos/Sources/EidisMac/EidisPatDone.swift").read_text(encoding="utf-8")
+        self.assertIn('"eidis.homeAfter." + line.key', src)          # 줄마다 한 번
+        self.assertIn("EidisStudio.shared.close()", src)
+        self.assertIn("eidis.collect.leave()", src)
+        self.assertIn("goHome(line: line, now: now", src)
+        home = src.split("static func homeDue")[1].split("}")[0]
+        self.assertNotIn("quietUntilMinute", home)                  # 새벽 줄도 끝나면 바로

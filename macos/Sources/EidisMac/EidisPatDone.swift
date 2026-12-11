@@ -30,9 +30,30 @@ enum EidisPatDone {
         return true
     }
 
+    /// 2026-12-12 DECHIVE "작업 끝나면 작업 끝나면서 원래 화면 첫화면으로 돌아가게 해":
+    /// 한 줄이 다 끝나면(도는 일 없음) 작업실·수집실 화면을 닫고 방 첫 화면으로 — 줄마다 한 번, 새벽에도 바로.
+    nonisolated static func homeDue(startedAt: Date, now: Date, stepsDone: Bool, anythingRunning: Bool, alreadyDone: Bool) -> Bool {
+        guard !alreadyDone, stepsDone, !anythingRunning else { return false }
+        return now.timeIntervalSince(startedAt) < maxAge && now.timeIntervalSince(startedAt) > 5 * 60
+    }
+
+    @MainActor
+    static func goHome(line: (key: String, startedAt: Date), now: Date, stepsDone: Bool, running: Bool) {
+        let key = "eidis.homeAfter." + line.key
+        guard homeDue(startedAt: line.startedAt, now: now, stepsDone: stepsDone, anythingRunning: running,
+                      alreadyDone: UserDefaults.standard.bool(forKey: key)) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        NSLog("EIDIS line %@ done → back to the room's first screen", line.key)
+        EidisStudio.shared.close()
+        JarvisRoomScene.Bridge.run("eidis.collect && eidis.collect.state && eidis.collect.state() !== 'off' && eidis.collect.leave()")
+    }
+
     @MainActor
     static func tick(now: Date = Date()) {
         guard let line = EidisNightChain.line() else { return }
+        let stepsDoneNow = [EidisNightChain.Step.letter, .wikiDraft, .wikiVerify].allSatisfy { EidisNightChain.done($0, now: now) }
+        let runningNow = !EidisWorkroom.report(video: nil, now: now).now.filter { !$0.name.contains("영상") }.isEmpty
+        goHome(line: line, now: now, stepsDone: stepsDoneNow, running: runningNow)
         let key = "eidis.patDone." + line.key
         let sent = UserDefaults.standard.bool(forKey: key)
         guard !sent else { return }
