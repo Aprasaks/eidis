@@ -55,3 +55,17 @@ class WakeDaemonDarkScreen(unittest.TestCase):
         src = (ROOT / "tools/wakeword/jarvis_wake_daemon.py").read_text(encoding="utf-8")
         self.assertIn("def builtin_mic():", src)
         self.assertIn("sd.InputStream(device=mic,", src)
+
+
+class WakeOnlyForOwnerVoice(unittest.TestCase):
+    """2026-12-11 DECHIVE: 혼자 켜짐(14:08 'hey eidis 1.00') → 호출어도 형 목소리일 때만."""
+    def test_every_wake_word_checks_owner_voice(self):
+        src = (ROOT / "tools/wakeword/jarvis_wake_daemon.py").read_text(encoding="utf-8")
+        self.assertIn("class OwnerVoice:", src)
+        self.assertIn("OWNER_THRESHOLD = 0.20", src)
+        self.assertIn("accepted, score = owner.check(recent)", src)
+        self.assertIn("not owner voice", src)
+        # 세 호출어 모두 확인을 거친 word로만 켠다
+        for word in ('if word == "jarvis":', 'elif word == "hey eidis":', 'elif word == "eidis":'):
+            self.assertIn(word, src)
+        self.assertNotIn("np.save", src)        # 목소리를 파일로 남기지 않음

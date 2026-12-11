@@ -21,7 +21,14 @@
   AND a fresh crash report appeared (waits up to 30 s for it); only then it relaunches JARVIS in the background.
   A normal quit (no crash report) is respected and JARVIS stays closed.
 
+- Owner voice (2026-12-11): a wake word only counts when the last ~2.5 s sound like the owner.
+  The recent audio is compared in memory with ~/.jarvis-lab/speaker/owner-voice-v1.npz
+  (voice_id.py, same model the app uses for commands). TV, videos and other people stay asleep.
+  Threshold 0.20: the owner's 42 "Hey EIDIS" clips (2026-12-01) score 0.24–0.45, noise about -0.1.
+  If the profile or model can't load, the log says so and wake words work as before.
+
 Run: ~/.jarvis-lab/speaker/venv/bin/python -I jarvis_wake_daemon.py
+(voice_id.py must sit next to this file, or in ../speaker as in the repo)
 """
 import pathlib
 import subprocess
@@ -49,10 +56,42 @@ PREROLL = 20                       # frames kept before the gate opens (1.6 s)
 HANGOVER = 12                      # frames the gate stays open after the last loud frame (1 s)
 OPEN_FRAMES = 2                    # loud frames in a row needed to open the gate (160 ms)
 MIN_LEVEL = 180.0                  # never open below this RMS (int16), even in a silent room
+OWNER_THRESHOLD = 0.20             # owner-voice similarity needed to wake (see docstring)
+OWNER_FRAMES = 32                  # audio checked for the owner's voice (2.56 s, ends at the hit)
 
 
 def log(*parts):
     print(time.strftime("%H:%M:%S"), *parts, flush=True)
+
+
+class OwnerVoice:
+    """Is the recent audio the owner's voice? Runs only on a wake-word hit, never stores audio."""
+
+    def __init__(self):
+        self.model = self.owner = None
+        here = pathlib.Path(__file__).resolve().parent
+        for extra in (here, here.parent / "speaker"):
+            if (extra / "voice_id.py").exists() and str(extra) not in sys.path:
+                sys.path.insert(0, str(extra))
+        try:
+            from voice_id import VoiceID, load_profile
+            self.owner = load_profile()
+            self.model = VoiceID()
+            log("owner voice check on")
+        except Exception as error:  # profile missing / model missing → wake words as before
+            log(f"owner voice check off: {type(error).__name__}")
+
+    def check(self, frames):
+        """(accepted, score). Too short, clipped or silent audio is not the owner."""
+        if self.model is None:
+            return True, None
+        try:
+            from voice_id import similarity
+            pcm = np.concatenate(list(frames))
+            score = similarity(self.owner, self.model.embed(pcm, min_seconds=0.25))
+        except ValueError:
+            return False, None
+        return bool(np.isfinite(score) and score >= OWNER_THRESHOLD), score
 
 
 CRASH_DIR = pathlib.Path.home() / "Library/Logs/DiagnosticReports"
@@ -132,6 +171,8 @@ def main():
     models = [str(MODEL)] + ([str(EIDIS_MODEL)] if EIDIS_MODEL.exists() else []) \
         + ([str(HEY_EIDIS_MODEL)] if HEY_EIDIS_MODEL.exists() else [])
     model = Model(wakeword_models=models, inference_framework="onnx")
+    owner = OwnerVoice()
+    recent = deque(maxlen=OWNER_FRAMES)
     hey_streak = 0
     last_hit = 0.0
     guard = CrashGuard()
@@ -151,6 +192,7 @@ def main():
         while True:
             frames, _ = stream.read(CHUNK)
             pcm = frames[:, 0].copy()
+            recent.append(pcm)
             heard = max(heard, float(np.abs(pcm).max()))
             rms = float(np.sqrt(np.mean(pcm.astype(np.float32) ** 2)))
             loud = rms > max(MIN_LEVEL, noise * 2.5)
@@ -173,14 +215,29 @@ def main():
                 hey_eidis = float(scores.get(HEY_EIDIS_MODEL.stem, 0.0))
                 hey_streak = hey_streak + 1 if hey_eidis >= HEY_EIDIS_THRESHOLD else 0
                 now = time.time()
+                word = None
                 if jarvis >= THRESHOLD and now - last_hit > COOLDOWN:
+                    word = "jarvis"
+                elif hey_streak >= HEY_EIDIS_FRAMES and now - last_hit > COOLDOWN:
+                    word = "hey eidis"
+                elif eidis >= EIDIS_THRESHOLD and now - last_hit > COOLDOWN:
+                    word = "eidis"
+                if word:
+                    accepted, score = owner.check(recent)
+                    if not accepted:
+                        # 형 목소리가 아니면(TV·영상·다른 사람) 켜지지 않는다
+                        last_hit, hey_streak = now, 0
+                        log(f"{word} ignored · not owner voice ({'-' if score is None else f'{score:.2f}'})")
+                        model.reset()
+                        word = None
+                if word == "jarvis":
                     # "Hey JARVIS" → 흰빛→금빛 코어 · Welcome home · 대시보드
                     last_hit = now
                     log(f"wake {jarvis:.2f}")
                     wake_display()
                     subprocess.run(["/usr/bin/open", "jarvis-mac://wake-dashboard"], check=False)
                     model.reset()
-                elif hey_streak >= HEY_EIDIS_FRAMES and now - last_hit > COOLDOWN:
+                elif word == "hey eidis":
                     # "Hey EIDIS" → "Hey JARVIS"와 같은 전체 켜기 (코어 생성 · Welcome home · 대시보드)
                     last_hit = now
                     hey_streak = 0
@@ -188,7 +245,7 @@ def main():
                     wake_display()
                     subprocess.run(["/usr/bin/open", "jarvis-mac://wake-dashboard"], check=False)
                     model.reset()
-                elif eidis >= EIDIS_THRESHOLD and now - last_hit > COOLDOWN:
+                elif word == "eidis":
                     # "이디스" → "What can I help you with?" 후 바로 듣기
                     last_hit = now
                     log(f"eidis {eidis:.2f}")
