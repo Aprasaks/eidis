@@ -198,3 +198,13 @@ class NoBytecodeInBundle(unittest.TestCase):
         self.assertIn('["-B", "-u", script.path, "--next"', (src / "JarvisCollector.swift").read_text(encoding="utf-8"))
         for f in ("EidisKnowledgeDesk.swift", "EidisAIUpdateDesk.swift"):
             self.assertIn('["-B", "-u", script.path]', (src / f).read_text(encoding="utf-8"))
+
+
+class InstallWaitsForDesks(unittest.TestCase):
+    """2026-12-11 12:42: 자동 설치가 막 시작한 AI Update 작업대를 죽였다 — 수집기·작업대도 '도는 일'로 본다."""
+
+    def test_desks_count_as_running(self):
+        for k in ("if JarvisCollector.shared.running {", "if EidisAIUpdateDesk.shared.running {", "if EidisKnowledgeDesk.shared.running {"):
+            self.assertIn(k, ROOM)
+        self.assertIn("guard r.now.isEmpty else", SWIFT)
+        self.assertLess(SWIFT.index("guard r.now.isEmpty else"), SWIFT.index("if installIfPending()"))

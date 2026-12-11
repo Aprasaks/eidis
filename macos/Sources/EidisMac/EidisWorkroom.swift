@@ -57,6 +57,17 @@ enum EidisWorkroom {
         for step in EidisNightChain.Step.allCases where EidisNightChain.running(step) {
             r.now.append(Row(time: "", name: number(step) + " " + step.label, tone: .run, detail: liveDetail(step)))
         }
+        // 2026-12-11: 수집기·AI Update 작업대·Knowledge 작업대도 '도는 일'이다. 빠져 있어서 12:42:06에 수집이 끝나 AI Update
+        // 작업대가 막 시작했는데, 12초 뒤 수리공의 자동 설치가 "도는 일 없음"으로 보고 앱을 다시 켜 작업대가 죽었다.
+        if JarvisCollector.shared.running {
+            r.now.append(Row(time: "", name: "수집", tone: .run, detail: "수집 · 거르기 · 칸 나누기 · 검수"))
+        }
+        if EidisAIUpdateDesk.shared.running {
+            r.now.append(Row(time: "", name: "AI Update 작업대", tone: .run, detail: "후보 → 초안 (승인 직전까지)"))
+        }
+        if EidisKnowledgeDesk.shared.running {
+            r.now.append(Row(time: "", name: "Knowledge 작업대", tone: .run, detail: "후보 → 초안 (승인 직전까지)"))
+        }
         if JarvisAgentTerminalBay.shared.isAnyRunning, !EidisNightChain.running(.knowledge) {
             r.now.append(Row(time: "", name: "Knowledge 작업 줄", tone: .run, detail: JarvisAgentTerminalBay.shared.nightShiftStatus))
         }
