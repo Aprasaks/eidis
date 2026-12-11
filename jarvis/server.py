@@ -46,6 +46,9 @@ class JarvisHandler(BaseHTTPRequestHandler):
     tools: ToolRunner
     youtube: GoogleYouTubeConnection
     server_version = "JARVIS-Lab/0.1"
+    # 2026-12-11: 이 서버는 한 번에 한 연결만 받는다. 구글 연결 뒤 브라우저가 열어 두고 아무것도 안 보내는 연결(미리 연결)에
+    # 소켓 읽기가 끝없이 걸려 서버 전체(작업실·수리·유튜브·뒤 작업 tick)가 멈췄다 → 조용한 연결은 10초 뒤 끊는다.
+    timeout = 10
 
     def _json(self, status: int, payload: dict) -> None:
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
