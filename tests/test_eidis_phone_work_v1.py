@@ -37,10 +37,15 @@ class EidisPhoneWork(unittest.TestCase):
         widget = (ROOT / "ios/JARVISWidget/JARVISWidget.swift").read_text()
         self.assertNotIn("ActivityConfiguration", widget)
 
-    def test_chain_rows_match_mac_order(self):
-        # EidisWorkroom.report: 위키 발행, 인스타, 8단계, Threads, 폰 알람 = 12줄
-        self.assertIn("rows.count == Self.chain.count", DAY)
-        self.assertEqual(DAY.count('        ("0') + DAY.count('        ("~0'), 12)
+    def test_no_sns_rows_left(self):
+        # 2026-12-12 DECHIVE "싹 지우고": 12-08에 없앤 SNS가 화면에 남아 있던 줄까지 삭제
+        for gone in ("인스타 @dechive.wiki", "Threads @dechive.wiki", "@eidis.ai 스레드", "SNS 팔로워 기록", "static let chain:", "slotRow"):
+            self.assertNotIn(gone, DAY)
+        room = (ROOT / "macos/Sources/EidisMac/EidisWorkroom.swift").read_text(encoding="utf-8")
+        for gone in ('name: "인스타"', 'name: "Threads"', '["SNS", ', "SNS 팔로워 기록", "@eidis.ai", "nextThread()"):
+            self.assertNotIn(gone, room)
+        self.assertIn("static let retiredSteps: Set<EidisNightChain.Step> = [.sns, .topicScout]", room)
+        self.assertIn("where !Self.retiredSteps.contains(step)", room)
 
     def test_book_spot(self):
         self.assertIn('case .book: CGRect(x: 318, y: 1362, width: 300, height: 104)', ROOM)

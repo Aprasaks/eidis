@@ -7,7 +7,7 @@ import AVFoundation
 ///   ElevenLabsVoiceService.synthesize 를 거치며, 둘 다 여기로 먼저 보낸다.
 /// - 서버: ~/.jarvis-lab/tts/jarvis_tts_server.py (venv: ~/.jarvis-lab/tts/venv). 꺼져 있으면 자비스가 띄운다.
 /// - 서버를 쓸 수 없을 때만 Mac 내장 음성으로 대체한다.
-/// - ElevenLabs는 지우지 않고 선택 사항으로 남긴다 (UserDefaults "jarvis.voice.engine" = "elevenlabs").
+/// - 2026-12-12부터 기본 목소리는 ElevenLabs다. Kokoro는 UserDefaults "jarvis.voice.engine" = "kokoro"일 때만 쓴다.
 @MainActor
 final class JarvisKokoroVoice {
     static let shared = JarvisKokoroVoice()
@@ -20,8 +20,9 @@ final class JarvisKokoroVoice {
     private var server: Process?
     private var generation = 0
 
-    /// 기본은 Kokoro. 사용자가 명시적으로 ElevenLabs를 고른 경우만 false.
-    var isPrimary: Bool { UserDefaults.standard.string(forKey: "jarvis.voice.engine") != "elevenlabs" }
+    /// 2026-12-12 DECHIVE "이디스가 말하는 거 elevenlabs api 써서 말하게 해, 내가 설정해 놓은 여자 목소리":
+    /// 기본은 ElevenLabs(저장된 Voice ID). Kokoro는 사용자가 엔진을 "kokoro"로 직접 고른 경우만.
+    var isPrimary: Bool { UserDefaults.standard.string(forKey: "jarvis.voice.engine") == "kokoro" }
     var isPlaying: Bool { player?.isPlaying == true }
     /// 코어 반응 효과용 음량 (0~1)
     var level: Float {

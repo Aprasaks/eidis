@@ -49,3 +49,12 @@ class DechiveName(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ElevenLabsIsDefaultVoice(unittest.TestCase):
+    """2026-12-12 DECHIVE: 이디스는 ElevenLabs(형이 고른 여자 목소리)로 말한다. Kokoro는 직접 고를 때만."""
+    def test_elevenlabs_default(self):
+        kokoro = (MAC / "JarvisKokoroVoice.swift").read_text(encoding="utf-8")
+        self.assertIn('var isPrimary: Bool { UserDefaults.standard.string(forKey: "jarvis.voice.engine") == "kokoro" }', kokoro)
+        overlay = (MAC / "JarvisFullscreenOverlay.swift").read_text(encoding="utf-8")
+        self.assertIn("JarvisConversationLanguage.english, JarvisKokoroVoice.shared.isPrimary, await JarvisKokoroVoice.shared.speak(line)", overlay)

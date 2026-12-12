@@ -13,7 +13,7 @@ HTML = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encodi
 class WorkRecordStays(unittest.TestCase):
     def test_reads_every_area(self):
         for must in ("EidisNightChain.Step.allCases", "EidisNightChain.running(step)", "nightShiftStatus",
-                     "threads-publish.json", "publish.json", "knowledgeWaitingCount()", "approvalQueue()",
+                     "knowledgeWaitingCount()",   # 2026-12-12 Threads·SNS 승인 줄 삭제
                      "youtube/state.json", "naver-blog/state.json", "phoneWakeLog"):
             self.assertIn(must, ROOM, must)
 

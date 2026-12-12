@@ -132,36 +132,12 @@ struct JARVISEidisDayView: View {
             .background(Capsule().fill(color.opacity(0.16)))
     }
 
-    private func chainRow(_ i: Int) -> some View {
-        let fixed = Self.chain[i]
-        let rows = (snap?["chain"] as? [[String]]) ?? []
-        let mac = rows.count == Self.chain.count ? rows[i] : nil
-        let macDetail = (mac?[eidis: 3] ?? "").trimmingCharacters(in: .whitespaces)
-        return line(time: fixed.time, name: fixed.name,
-                    detail: macDetail.isEmpty ? fixed.detail : macDetail,
-                    tone: mac?[eidis: 2] ?? (snap == nil ? nil : "wait"))
-    }
-
     private var aiUpdateRow: some View {
         let w = ((snap?["workers"] as? [[String]]) ?? []).first { ($0[eidis: 1] ?? "").contains("AI Update") }
         let running = ((snap?["now"] as? [[String]]) ?? []).contains { ($0[eidis: 1] ?? "").contains("AI Update") }
         let detail = running ? "공식 원문 확인 · 그림 · 초안 쓰는 중" : (w.map { "마지막 " + ($0[eidis: 0] ?? "") } ?? "하루 최대 2편 → 승인 탭")
         return line(time: "08~22시", name: "AI Update 초안", detail: detail,
                     tone: running ? "run" : (w?[eidis: 2] == "fail" ? "fail" : nil))
-    }
-
-    private func slotRow(_ slot: (key: String, time: String, name: String)) -> some View {
-        let s = ((snap?["slots"] as? [[String: Any]]) ?? []).first { "\($0["channel"] ?? "")-\($0["slot"] ?? "")" == slot.key }
-        let state = s?["state"] as? String
-        let tone: String? = switch state {
-        case "done": "done"
-        case "running": "run"
-        case "failed": "fail"
-        case "skipped": "skip"
-        case "wait": "wait"
-        default: nil
-        }
-        return line(time: slot.time, name: slot.name, detail: "", tone: tone)
     }
 
     private func workerRow(_ w: (every: String, name: String, detail: String, match: String)) -> some View {
@@ -199,35 +175,9 @@ struct JARVISEidisDayView: View {
         JARVISReplyCache.load("workSnapshot").flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
     }
 
-    // MARK: 고정 시간표 (맥 EidisNightChain · EidisWorkroom.report의 chain 12줄과 같은 순서)
-
-    static let chain: [(time: String, name: String, detail: String)] = [
-        ("00:00", "위키 발행", "승인된 글 → dechive.wiki"),
-        ("00:00", "인스타 @dechive.wiki", "위키 발행 뒤 · 01:00까지"),
-        ("00:10", "① Knowledge", "Codex · 01:10 넘으면 다음"),
-        ("~02:10", "② 위키 초안", "Codex"),
-        ("~03:30", "③ 위키 검증", "Claude · 초안 확인 + 캐러셀"),
-        ("~05:00", "④ 레터", "Claude · 기사 초안 + briefs"),
-        ("~05:20", "⑤ SNS", "Claude · 캐러셀 + Threads 글"),
-        ("~05:30", "⑥ 유튜브", "@dechive 하루 수집·분석"),
-        ("~05:45", "⑦ 새 주제", "로컬 Qwen"),
-        ("~06:00", "⑧ 기억 후보", "로컬 Qwen · 폰 대화 정리"),
-        ("06:00", "Threads @dechive.wiki", "승인된 글 · 하루 1번"),
-        ("06:00", "아침 알림", "밤새 한 일 + 승인 대기")
-    ]
-
-    static let slots: [(key: String, time: String, name: String)] = [
-        ("threads-am", "08:30", "@eidis.ai 스레드"),
-        ("threads-noon", "12:30", "@eidis.ai 스레드"),
-        ("instagram-daily", "19:00", "@eidis.ai 인스타"),
-        ("threads-pm", "20:30", "@eidis.ai 스레드"),
-        ("threads-night", "22:30", "@eidis.ai 스레드")
-    ]
-
     static let workers: [(every: String, name: String, detail: String, match: String)] = [
         ("1분", "먼저 말 걸기", "일정 10분 전·비 예보 · 00~08시엔 조용", ""),
         ("2분", "위키 공개 반영", "맥 DB → GitHub → Vercel", ""),
-        ("1시간", "SNS 팔로워 기록", "", "팔로워"),
         ("3시간", "네이버 블로그 방문자", "", "네이버"),
         ("6시간", "유튜브 가벼운 수집", "", "유튜브 숫자")
     ]

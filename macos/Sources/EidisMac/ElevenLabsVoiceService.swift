@@ -504,7 +504,7 @@ final class ElevenLabsVoiceService: ObservableObject {
         guard !Task.isCancelled else { return }
         let phrase = KoreanSpeechText.normalize(text).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !phrase.isEmpty else { return }
-        // 자비스 기본 목소리는 Kokoro "Heart" (무료). ElevenLabs는 사용자가 엔진을 직접 고른 경우만 쓴다.
+        // 2026-12-12: 기본 목소리는 ElevenLabs. Kokoro는 엔진을 "kokoro"로 직접 고른 경우만 (그때는 여기서 Mac/Kokoro로).
         if JarvisKokoroVoice.shared.isPrimary && !explicitlyPreviewed {
             fallback.speak(text, rateOverride: isSummonGreeting ? Self.summonFallbackRate : nil)
             return

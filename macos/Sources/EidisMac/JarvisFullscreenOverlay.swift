@@ -829,7 +829,7 @@ final class JarvisFullscreenOverlay: ObservableObject {
             try? await Task.sleep(for: .milliseconds(400))
             let line = JarvisConversationLanguage.english ? "What can I help you with?" : "네, DECHIVE. 뭘 도와드릴까요?"
             let voice = self?.wakeVoice
-            if JarvisConversationLanguage.english, await JarvisKokoroVoice.shared.speak(line) {
+            if JarvisConversationLanguage.english, JarvisKokoroVoice.shared.isPrimary, await JarvisKokoroVoice.shared.speak(line) {
             } else {
                 voice?.speak(line)
             }

@@ -5,8 +5,8 @@ import Foundation
 /// 이 기록은 현 체제가 계속 쓴다 — 수리공(EidisRepair)이 오류를 찾고, 폰 작업 탭(EidisPhoneWork)이 읽는다.
 ///
 /// - 지금: 실제로 돌고 있는 일 (밤 사슬 단계 · 게시 중 · 영상 작업 · Knowledge 작업 줄)
-/// - 밤 사슬: 그날 00:00 발행 → ①~⑧ → 06:00 Threads·폰 알람. 끝났으면 결과 한 줄, 실패면 이유 한 줄
-/// - 오늘 밤 예약: 승인된 위키·인스타·Threads가 언제 나가는지
+/// - 밤 사슬: 그날 00:00 발행 → 단계들 → 06:00 폰 알람. 끝났으면 결과 한 줄, 실패면 이유 한 줄
+/// - 오늘 밤 예약: 승인된 위키가 언제 나가는지 (2026-12-12 남은 인스타·Threads·SNS 줄 삭제 — 12-08 "SNS는 전부 삭제")
 /// - 승인 대기 · 늘 도는 일(마지막으로 돈 시각) · 문제
 /// 모두 실제 기록 파일과 앱 상태에서 읽는다. 기록이 없으면 "대기"·"기록 없음"으로만 쓰고 추정하지 않는다.
 @MainActor
@@ -105,7 +105,7 @@ enum EidisWorkroom {
 
         // ── 밤 사슬 (그날 00:00 ~ 06:00)
         r.chain.append(wikiPublishRow(day: day, minute: minute))
-        for step in EidisNightChain.Step.allCases {
+        for step in EidisNightChain.Step.allCases where !Self.retiredSteps.contains(step) {
             let row = stepRow(step, day: day, iso: iso, minute: minute)
             if row.tone == .done || row.tone == .skip { r.chainDone += 1 }
             r.chain.append(row)
@@ -118,17 +118,13 @@ enum EidisWorkroom {
         let approvedWiki = wikiDrafts().filter { ($0["approvedAt"] as? String) != nil && $0["published"] == nil && $0["dryRun"] as? Bool != true }
         r.tonight.append(Row(time: "00:00", name: "위키 발행", tone: approvedWiki.isEmpty ? .skip : .wait,
                              detail: approvedWiki.isEmpty ? "승인된 글 없음" : approvedWiki.compactMap { $0["title"] as? String }.joined(separator: ", ")))
-        let ig = JarvisCarouselRunner.shared.approvalQueue().approvedTitle
-        r.tonight.append(Row(time: "00:00", name: "인스타", tone: ig == nil ? .skip : .wait, detail: ig.map { short($0, 50) } ?? "승인된 캐러셀 없음"))
-        let thread = nextThread()
-        r.tonight.append(Row(time: "06:00", name: "Threads", tone: thread == nil ? .skip : .wait, detail: thread.map { short($0, 50) } ?? "승인된 글 없음"))
-        r.tonight.append(Row(time: "00:10", name: "밤 사슬", tone: .wait, detail: "Knowledge부터 기억 후보까지 8단계"))
+        let steps = EidisNightChain.Step.allCases.filter { !Self.retiredSteps.contains($0) }.count
+        r.tonight.append(Row(time: "00:10", name: "밤 사슬", tone: .wait, detail: "Knowledge부터 기억 후보까지 \(steps)단계"))
 
         // ── 승인 대기
         let letter = EidisNightChain.letterLine().pending
         r.approvals = [["Knowledge", "\(JarvisWikiNightShift.knowledgeWaitingCount())"],
                        ["위키", "\(JarvisWikiApprovals.waitingCount())"],
-                       ["SNS", "\(JarvisCarouselRunner.shared.approvalQueue().waiting)"],
                        ["레터", "\(letter)"],
                        ["AI Update", "\(JarvisAIUpdateDaily.phoneReviews().count)"],   // 2026-12-05: 폰엔 2편 대기인데 작업실은 0이었다
                        ["기억 후보", "\(JarvisPhoneLearning.shared.ranNight(iso) ? JarvisPhoneLearning.shared.lastNightCount : 0)"]]
@@ -368,9 +364,6 @@ enum EidisWorkroom {
         let naverErr = (naver["last_error"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         rows.append(Row(time: (naver["last_run_epoch"] as? Double).map { ago(Date(timeIntervalSince1970: $0), now) } ?? "기록 없음",
                         name: "네이버 블로그 방문자", tone: naverErr == nil ? .done : .fail, detail: naverErr.map { "오류 · " + short($0, 50) } ?? "3시간마다"))
-        if let m = modified(lab.appendingPathComponent("growth/daily.json")) {
-            rows.append(Row(time: ago(m, now), name: "SNS 팔로워 기록", tone: .done, detail: "인스타·Threads·페이스북 숫자"))
-        }
         if let wake = (try? JSONSerialization.jsonObject(with: Data(contentsOf: EidisNightChain.phoneWakeLog))) as? [[String: Any]], let last = wake.last {
             let ok = (last["result"] as? String ?? "").hasPrefix("전송")
             rows.append(Row(time: date(last["at"]).map { ago($0, now) } ?? "", name: "폰 깨우기", tone: ok ? .done : .fail,
@@ -397,12 +390,14 @@ enum EidisWorkroom {
         return rows
     }
 
+    /// 2026-12-12: 더 이상 돌지 않는 단계 (SNS는 12-08 삭제, 새 주제는 끝난 단계) — 작업실·폰에 줄로 안 보인다
+    static let retiredSteps: Set<EidisNightChain.Step> = [.sns, .topicScout]
+
     // MARK: 다음 예약
 
     private static func nextScheduled(minute: Int, now: Date) -> String {
-        let marks: [(Int, String)] = [(23 * 60 + 56, "폰 깨우기"), (0, "위키 발행 · 인스타"), (10, "밤 사슬 시작"), (6 * 60, "Threads · 폰 알람"),
-                                      (510, "@eidis.ai 스레드"), (750, "@eidis.ai 스레드"), (1140, "@eidis.ai 인스타"),
-                                      (1230, "@eidis.ai 스레드"), (1350, "@eidis.ai 스레드")]
+        let marks: [(Int, String)] = [(23 * 60 + 56, "폰 깨우기"), (0, "수집 · 위키 발행"), (10, "밤 사슬 시작"), (6 * 60, "폰 알람"),
+                                      (12 * 60, "낮 수집")]
         let upcoming = marks.map { m, label -> (Int, String) in
             var wait = m - minute
             if wait <= 0 { wait += 24 * 60 }
@@ -508,18 +503,6 @@ enum EidisWorkroom {
             .filter { $0.lastPathComponent.hasPrefix(day) }
             .compactMap { json($0.appendingPathComponent("meta.json")) }
             .first { $0["trigger"] as? String == "sns" }
-    }
-
-    private static func nextThread() -> String? {
-        JarvisSNSRecords.runs().reversed().first { dir in
-            ["approved", "posted"].contains(JarvisSNSRecords.status(of: dir) ?? "")
-                && FileManager.default.fileExists(atPath: dir.appendingPathComponent("threads.txt").path)
-                && !FileManager.default.fileExists(atPath: dir.appendingPathComponent("threads-publish.json").path)
-        }.map { title(of: $0) }
-    }
-
-    private static func title(of dir: URL) -> String {
-        short(json(dir.appendingPathComponent("meta.json"))?["title"] as? String ?? dir.lastPathComponent, 40)
     }
 
     static func json(_ url: URL) -> [String: Any]? {
