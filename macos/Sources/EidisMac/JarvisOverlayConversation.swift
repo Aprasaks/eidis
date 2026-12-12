@@ -410,12 +410,27 @@ final class JarvisOverlayConversation: ObservableObject {
     func listenAfterRewake() {
         lastWakeAt = Date()
         rewakeCount += 1
-        if isListening || isThinking || isSpeaking || listeningTask != nil {
+        if isListening || isThinking || isSpeaking || listeningTask != nil || dialogueTask != nil {
             interruptCurrentReply()
             isListening = false
             liveTranscript = ""
         }
-        activateListening()
+        // 2026-12-12 DECHIVE: 깨우면 항상 호출 인사(EidisWakeGreeting) — 인사(ElevenLabs, 두 번째부터는 캐시 재생)가 끝난 뒤 듣는다
+        isSpeaking = true
+        answer = JarvisConversationLanguage.wakeAcknowledgment
+        let token = generation
+        dialogueTask = Task { [weak self] in
+            guard let self else { return }
+            await self.elevenLabs.speakWakeAcknowledgment(fallback: self.macVoice)
+            guard token == self.generation, !Task.isCancelled else { return }
+            await self.elevenLabs.waitForOutputToFinish(fallback: self.macVoice)
+            guard token == self.generation, !Task.isCancelled else { return }
+            self.isSpeaking = false
+            do { try await Task.sleep(for: .milliseconds(250)) } catch { return }   // 자기 목소리 메아리를 받아 적지 않게
+            guard token == self.generation, !Task.isCancelled else { return }
+            self.dialogueTask = nil
+            self.activateListening()
+        }
     }
 
     private func interruptCurrentReply() {

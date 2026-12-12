@@ -104,7 +104,7 @@ jobs:
           /tmp/dechive-english-command-smoke
       - name: Test live local Mac clock and safe fast-chat routing
         run: |
-          swiftc -parse-as-library -o /tmp/dechive-clock-speed-smoke macos/tests/clock-speed/main.swift macos/Sources/EidisMac/JarvisLocalClockAndRouting.swift macos/Sources/EidisMac/JarvisConversationLanguage.swift
+          swiftc -parse-as-library -o /tmp/dechive-clock-speed-smoke macos/tests/clock-speed/main.swift macos/Sources/EidisMac/JarvisLocalClockAndRouting.swift macos/Sources/EidisMac/JarvisConversationLanguage.swift macos/Sources/EidisMac/EidisWakeGreeting.swift
           /tmp/dechive-clock-speed-smoke
       - name: Test fixed-command local Git reader
         run: |

@@ -58,3 +58,14 @@ class ElevenLabsIsDefaultVoice(unittest.TestCase):
         self.assertIn('var isPrimary: Bool { UserDefaults.standard.string(forKey: "jarvis.voice.engine") == "kokoro" }', kokoro)
         overlay = (MAC / "JarvisFullscreenOverlay.swift").read_text(encoding="utf-8")
         self.assertIn("JarvisConversationLanguage.english, JarvisKokoroVoice.shared.isPrimary, await JarvisKokoroVoice.shared.speak(line)", overlay)
+
+
+class WakeGreetingMaster(unittest.TestCase):
+    """2026-12-12 DECHIVE: 키면 항상 '어서 오세요, 주인님.' 하고 나서 듣는다."""
+    def test_wake_greets_then_listens(self):
+        self.assertIn('"어서 오세요, 주인님."', (MAC / "EidisWakeGreeting.swift").read_text(encoding="utf-8"))
+        self.assertIn("EidisWakeGreeting.line(english: english)", (MAC / "JarvisConversationLanguage.swift").read_text(encoding="utf-8"))
+        chat = (MAC / "JarvisOverlayConversation.swift").read_text(encoding="utf-8")
+        body = chat.split("func listenAfterRewake() {")[1].split("\n    }\n")[0]
+        self.assertIn("speakWakeAcknowledgment(fallback: self.macVoice)", body)
+        self.assertLess(body.index("waitForOutputToFinish"), body.index("self.activateListening()"))
