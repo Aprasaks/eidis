@@ -61,7 +61,7 @@ final class LocalSpeechListener: ObservableObject {
 
     // 대화 언어 설정에 따라 영어(en-US) 또는 한국어(ko-KR) 인식 (JarvisConversationLanguage)
     private let recognizer = SFSpeechRecognizer(locale: JarvisConversationLanguage.speechLocale)
-    private let engine = AVAudioEngine()
+    private var engine = AVAudioEngine()   // 2026-12-12: 마이크 형식이 바뀌면 새로 만든다 (EidisAudioTap)
     private var audioRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
     private let audioRelay = JarvisSpeechAudioRelay()
@@ -139,6 +139,8 @@ final class LocalSpeechListener: ObservableObject {
         }
 
         do {
+            if tapInstalled { stopAudio() }
+            engine = EidisAudioTap.freshIfStale(engine, who: "listen")
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0 else {
@@ -154,13 +156,13 @@ final class LocalSpeechListener: ObservableObject {
                 return
             }
             voiceIDCapture = capture
-            input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+            try EidisAudioTap.installTap(on: input, format: format) { buffer, _ in
                 relay.append(buffer)
                 capture?.append(buffer)
                 meter.ingest(buffer)
             }
             tapInstalled = true
-            engine.prepare()
+            try EidisAudioTap.prepare(engine)
             try engine.start()
             let name = AVCaptureDevice.default(for: .audio)?.localizedName ?? "이름 확인 불가"
             activeMicrophone = "Mac 입력: \(String(name.prefix(70))) · \(Int(format.sampleRate))Hz"
@@ -237,7 +239,7 @@ final class LocalSpeechListener: ObservableObject {
         if engine.isRunning { engine.stop() }
         inputMeter.reset()
         if tapInstalled {
-            engine.inputNode.removeTap(onBus: 0)
+            EidisAudioTap.removeTap(engine)
             tapInstalled = false
         }
     }

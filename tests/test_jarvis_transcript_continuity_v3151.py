@@ -29,7 +29,7 @@ class SpeechContinuityContract(unittest.TestCase):
         self.assertIn("recognitionEpoch == epoch", SPEECH)
         self.assertIn("self.transcript = self.assembled.receive(", SPEECH)
         self.assertIn("audioRelay.replace(with: request)", SPEECH)
-        self.assertIn("input.installTap(onBus: 0", SPEECH)
+        self.assertIn("EidisAudioTap.installTap(on: input", SPEECH)  # 2026-12-12 guarded tap
         self.assertIn("let relay = audioRelay", SPEECH)
         self.assertIn("assembled.reset()", SPEECH)
         self.assertIn("sessionId = UUID()", SPEECH)

@@ -43,6 +43,6 @@ class DekaStandby(unittest.TestCase):
         self.assertIn("deka.onFailure = { [weak self] reason in self?.stopDeka(reason) }",UI)
         self.assertIn("절전으로 상시 대기 일시정지",UI)
         self.assertIn("func stop() {\n        dialogue?.onCasualChatModeChanged = nil\n        stopDeka()",UI)
-        self.assertIn("engine.inputNode.removeTap",WAKE)
+        self.assertIn("EidisAudioTap.removeTap(engine)",WAKE)  # 2026-12-12 guarded tap
         self.assertIn("epoch = UUID()",WAKE)
 if __name__=="__main__":unittest.main()

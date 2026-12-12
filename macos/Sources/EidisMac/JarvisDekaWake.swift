@@ -59,7 +59,7 @@ final class DekaPCMRelay: @unchecked Sendable {
     @Published private(set) var status = "Jarvis 상시 대기 꺼짐"
     /// Incremented only after a verified wake hit; never from raw background sound.
     @Published private(set) var activationSequence = 0
-    private let engine = AVAudioEngine()
+    private var engine = AVAudioEngine()   // 2026-12-12: 마이크 형식이 바뀌면 새로 만든다 (EidisAudioTap)
     private var tapInstalled = false
     private var process: Process?
     private var relay: DekaPCMRelay?
@@ -137,8 +137,11 @@ final class DekaPCMRelay: @unchecked Sendable {
     }
     private func startAudio(id: UUID) {
         guard epoch == id, armed, let input else { return }
+        if tapInstalled { EidisAudioTap.removeTap(engine); tapInstalled = false }
+        engine = EidisAudioTap.freshIfStale(engine, who: "wake")
         let node = engine.inputNode
         let source = node.outputFormat(forBus: 0)
+        guard source.sampleRate > 0 else { fail("데카 마이크 형식 확인 실패"); return }
         guard let relay = DekaPCMRelay(handle: input.fileHandleForWriting, source: source, onFailure: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self, self.epoch == id else { return }
@@ -146,9 +149,10 @@ final class DekaPCMRelay: @unchecked Sendable {
             }
         }) else { fail("데카 마이크 변환 실패"); return }
         self.relay = relay
-        node.installTap(onBus: 0, bufferSize: 1024, format: source) { buffer,_ in relay.append(buffer) }
+        do { try EidisAudioTap.installTap(on: node, format: source) { buffer,_ in relay.append(buffer) } }
+        catch { fail("Jarvis 마이크 연결 오류 · 상시 대기 종료"); return }
         tapInstalled = true
-        do { engine.prepare(); try engine.start() }
+        do { try EidisAudioTap.prepare(engine); try engine.start() }
         catch { fail("Jarvis 마이크 시작 실패"); return }
         update("호출 대기 · Jarvis")
         deadline?.cancel()
@@ -162,7 +166,7 @@ final class DekaPCMRelay: @unchecked Sendable {
         epoch = UUID()
         deadline?.cancel(); deadline = nil
         if engine.isRunning { engine.stop() }
-        if tapInstalled { engine.inputNode.removeTap(onBus: 0); tapInstalled = false }
+        if tapInstalled { EidisAudioTap.removeTap(engine); tapInstalled = false }
         relay?.close(); relay = nil
         try? input?.fileHandleForWriting.close()
         output?.fileHandleForReading.readabilityHandler = nil

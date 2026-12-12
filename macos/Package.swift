@@ -5,6 +5,8 @@ let package = Package(
     name: "EidisMac",
     platforms: [.macOS("15.0")],
     targets: [
-        .executableTarget(name: "EidisMac", path: "Sources/EidisMac")
+        // 2026-12-12: Objective-C exception catcher (AVAudioEngine taps) — see EidisObjCGuard.h
+        .target(name: "EidisObjCGuard", path: "Sources/EidisObjCGuard"),
+        .executableTarget(name: "EidisMac", dependencies: ["EidisObjCGuard"], path: "Sources/EidisMac")
     ]
 )
