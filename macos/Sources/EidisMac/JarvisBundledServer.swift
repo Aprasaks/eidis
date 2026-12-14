@@ -198,6 +198,12 @@ final class JarvisAppLifecycle: NSObject, NSApplicationDelegate {
         fullscreen.start()
         // 2026-12-08 수집실: 하루 두 번(00:00 · 12:00) 스스로 수집실로 간다
         JarvisCollector.shared.onDue = { [weak self] reason in self?.fullscreen.startCollection(reason: reason) }
+        // 2026-12-14 아침 알람 · 브리핑 (05:30 준비 · 06:00 알람 · 06:30 폰 예비 알람)
+        EidisMorning.shared.showRoom = { [weak self] in self?.fullscreen.morningShowRoom() }
+        EidisMorning.shared.listen = { [weak self] in self?.fullscreen.morningListen() }
+        EidisMorning.shared.stopListening = { [weak self] in self?.fullscreen.morningStopListening() }
+        EidisMorning.shared.speak = { [weak self] lines in self?.fullscreen.morningSpeak(lines) }
+        EidisMorning.shared.start()
         JarvisCollector.shared.startSchedule()
         JarvisAgentTerminalBay.shared.startNightScheduler()
         // SNS: DECHIVE.WIKI carousel draft at 01:30 KST, after Knowledge ends (review only, never posts).
@@ -244,6 +250,17 @@ final class JarvisAppLifecycle: NSObject, NSApplicationDelegate {
             let name = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first(where: { $0.name == "name" })?.value ?? ""
             fullscreen.openBoard(named: name)
+        }
+        // 아침 알람 시험: jarvis-mac://morning?do=prepare|ring|brief (정해진 셋만)
+        for url in urls where url.scheme == "jarvis-mac" && url.host == "morning" {
+            let what = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "do" })?.value ?? ""
+            switch what {
+            case "prepare": Task { await EidisMorning.shared.prepare() }
+            case "ring": EidisMorning.shared.ring()
+            case "brief": EidisMorning.shared.speak?(EidisMorning.loadBriefing()?.lines ?? ["오늘 브리핑 파일이 아직 없어요."])
+            default: break
+            }
         }
         // "이디스" 호출어: 대시보드 없이 "What can I help you with?" → 바로 듣기
         for url in urls where url.scheme == "jarvis-mac" && url.host == "wake-eidis" {

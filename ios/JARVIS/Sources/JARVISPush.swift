@@ -32,6 +32,18 @@ final class JARVISPushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotifi
     /// 맥이 꺼져 있을 때 폰에 담아 둔 승인·보류를 이때 보낸다 (JARVISOutbox). 화면은 띄우지 않는다.
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
                      fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        // 2026-12-14 아침 알람: 맥에서 깼으면 그날 06:30 예비 알람만 지운다 (JARVISMorningBackup)
+        if let day = userInfo["cancelMorningBackup"] as? String {
+            Task { @MainActor in
+                if #available(iOS 26.0, *) {
+                    JARVISMorningBackup.cancel(day: day)
+                    await JARVISMorningBackup.topUp()
+                }
+                completionHandler(.newData)
+            }
+            return
+        }
+        if #available(iOS 26.0, *) { Task { @MainActor in await JARVISMorningBackup.topUp() } }
         guard userInfo["flushOutbox"] as? Bool == true else { completionHandler(.noData); return }
         Task { @MainActor in
             if let nearby = JARVISMobileNearbyCalendar.current {

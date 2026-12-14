@@ -15,7 +15,7 @@ class AlarmContract(unittest.TestCase):
     def test_alarmkit_authorization_and_system_scheduling(self):
         self.assertIn('import AlarmKit', STORE)
         self.assertIn('requestAuthorization()', STORE)
-        self.assertIn('manager.schedule(id: spec.id, configuration: configuration)', STORE)
+        self.assertIn('manager.schedule(id: id, configuration: configuration)', STORE)
         self.assertIn('manager.cancel(id: id)', STORE)
         self.assertIn('try manager.alarms', STORE)
         self.assertIn('schedule: schedule', STORE)

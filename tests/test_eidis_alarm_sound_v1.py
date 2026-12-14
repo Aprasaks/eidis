@@ -11,7 +11,7 @@ CAF = ROOT / "ios/JARVIS/Resources/eidis_wake.caf"
 
 class AlarmSound(unittest.TestCase):
     def test_named_sound_bundled(self):
-        self.assertIn(".named(JARVISAlarmSound.resolved(spec.sound))", STORE)
+        self.assertIn(".named(JARVISAlarmSound.resolved(sound))", STORE)
         for name in ["eidis_wake.caf", "luna_0600.caf", "luna_0630.caf"]:
             self.assertEqual(PBX.count(f"{name} in Resources"), 2)
             self.assertIn(f'"{name}"', DOMAIN)

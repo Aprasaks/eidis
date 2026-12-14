@@ -433,6 +433,53 @@ final class JarvisOverlayConversation: ObservableObject {
         }
     }
 
+    /// 2026-12-14 아침 알람: 인사 없이 바로 듣기 (알람 소리가 끝난 뒤 EidisMorning이 부른다)
+    func listenForMorning() {
+        guard !isListening, listeningTask == nil else { return }
+        if isSpeaking || isThinking || dialogueTask != nil { interruptCurrentReply() }
+        liveTranscript = ""
+        activateListening()
+    }
+
+    /// 2026-12-14 아침 알람: 알람이 다시 울리기 전에 듣기를 멈춘다 (알람 소리를 받아 적지 않게)
+    func stopListeningForMorning() {
+        guard isListening || listeningTask != nil || isThinking else { return }
+        interruptCurrentReply()
+        isListening = false
+        liveTranscript = ""
+    }
+
+    /// 2026-12-14 아침 브리핑: 줄마다 ElevenLabs로 말하고(줄당 600자 안쪽), 끝나면 질문을 듣는다.
+    func speakMorningBriefing(_ lines: [String]) {
+        if isListening || isThinking || isSpeaking || listeningTask != nil || dialogueTask != nil {
+            interruptCurrentReply()
+            isListening = false
+            liveTranscript = ""
+        }
+        isSpeaking = true
+        let token = generation
+        dialogueTask = Task { [weak self] in
+            guard let self else { return }
+            for line in lines where !line.isEmpty {
+                guard token == self.generation, !Task.isCancelled else { return }
+                self.answer = line
+                self.lastSpokenReply = line
+                self.lastSpokenAt = Date()
+                await self.elevenLabs.speak(String(line.prefix(590)), fallback: self.macVoice)
+                guard token == self.generation, !Task.isCancelled else { return }
+                await self.elevenLabs.waitForOutputToFinish(fallback: self.macVoice)
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+            guard token == self.generation, !Task.isCancelled else { return }
+            self.isSpeaking = false
+            self.lastSpokenAt = Date()
+            do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+            guard token == self.generation, !Task.isCancelled else { return }
+            self.dialogueTask = nil
+            self.activateListening()
+        }
+    }
+
     private func interruptCurrentReply() {
         bargeMonitor?.cancel()
         bargeMonitor = nil
@@ -657,6 +704,20 @@ final class JarvisOverlayConversation: ObservableObject {
                     self.activateListening()
                 } else {
                     self.finishMiniTurn()
+                }
+                return
+            }
+            // 2026-12-14 아침 알람이 울리는 중: "일어났어 · 응 · 알아…"만 받고, 다른 말은 흘려듣고 다시 듣는다
+            if EidisMorning.shared.ringing {
+                self.liveTranscript = ""
+                if EidisMorning.isAwakeAnswer(questionText) {
+                    NSLog("EIDIS morning: awake answer heard")
+                    EidisMorning.shared.answered(how: "voice")
+                } else {
+                    NSLog("EIDIS morning: heard something else while ringing")
+                    do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+                    guard token == self.generation, !Task.isCancelled, EidisMorning.shared.ringing else { return }
+                    self.activateListening()
                 }
                 return
             }

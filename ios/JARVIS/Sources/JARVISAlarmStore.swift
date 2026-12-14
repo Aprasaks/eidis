@@ -45,6 +45,11 @@ enum JARVISAlarmSystem {
             schedule = .relative(.init(time: time, repeats: .weekly(days)))
         }
 
+        try await scheduleAlarm(id: spec.id, schedule: schedule, title: spec.title, sound: spec.sound)
+    }
+
+    /// 2026-12-14: 예비 알람(JARVISMorningBackup)도 같은 모양으로 건다.
+    static func scheduleAlarm(id: UUID, schedule: Alarm.Schedule, title: String, sound: String?) async throws {
         // iOS 26.1+ owns the system stop/X control. It cannot be renamed.
         // Add a DISTINCT owner-confirmed wake-up action instead of claiming
         // a generic stop means the user has actually gotten out of bed.
@@ -55,14 +60,14 @@ enum JARVISAlarmSystem {
         let alert: AlarmPresentation.Alert
         if #available(iOS 26.1, *) {
             alert = AlarmPresentation.Alert(
-                title: LocalizedStringResource(stringLiteral: spec.title),
+                title: LocalizedStringResource(stringLiteral: title),
                 secondaryButton: awakeButton,
                 secondaryButtonBehavior: .custom
             )
         } else {
             // Prior to 26.1, the stop label is actually customizable.
             alert = AlarmPresentation.Alert(
-                title: LocalizedStringResource(stringLiteral: spec.title),
+                title: LocalizedStringResource(stringLiteral: title),
                 stopButton: AlarmButton(text: "끄기", textColor: .white,
                                         systemImageName: "stop.fill"),
                 secondaryButton: awakeButton,
@@ -76,12 +81,12 @@ enum JARVISAlarmSystem {
         let configuration = AlarmManager.AlarmConfiguration<JARVISAlarmMetadata>.alarm(
             schedule: schedule,
             attributes: attributes,
-            secondaryIntent: JARVISWakeConfirmationIntent(alarmID: spec.id.uuidString),
+            secondaryIntent: JARVISWakeConfirmationIntent(alarmID: id.uuidString),
             // 2026-12-07 주인님: 알람마다 고른 소리 (JARVISAlarmSound, 앱 안 파일)
-            sound: JARVISAlarmSound.resolved(spec.sound) == JARVISAlarmSound.systemDefault
-                ? .default : .named(JARVISAlarmSound.resolved(spec.sound))
+            sound: JARVISAlarmSound.resolved(sound) == JARVISAlarmSound.systemDefault
+                ? .default : .named(JARVISAlarmSound.resolved(sound))
         )
-        _ = try await manager.schedule(id: spec.id, configuration: configuration)
+        _ = try await manager.schedule(id: id, configuration: configuration)
     }
 
     static func remove(_ id: UUID) throws {

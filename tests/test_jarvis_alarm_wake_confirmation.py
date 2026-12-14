@@ -15,7 +15,7 @@ class JARVISWakeButtonTests(unittest.TestCase):
         self.assertIn('systemImageName: "checkmark.circle.fill"', STORE)
         self.assertIn('secondaryButton: awakeButton', STORE)
         self.assertIn('secondaryButtonBehavior: .custom', STORE)
-        self.assertIn('secondaryIntent: JARVISWakeConfirmationIntent(alarmID: spec.id.uuidString)', STORE)
+        self.assertIn('secondaryIntent: JARVISWakeConfirmationIntent(alarmID: id.uuidString)', STORE)
         self.assertIn('if #available(iOS 26.1, *)', STORE)
         self.assertIn('AlarmPresentation.Alert(', STORE)
         self.assertIn('import AppIntents', INTENT)

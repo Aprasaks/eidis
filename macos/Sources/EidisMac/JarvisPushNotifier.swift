@@ -100,6 +100,32 @@ final class JarvisPushNotifier: ObservableObject {
         return results.joined(separator: ", ")
     }
 
+    /// 2026-12-14 아침 알람: 맥에서 "일어났어" 하면 폰의 06:30 예비 알람(AlarmKit)을 그날 것만 취소한다.
+    /// 조용한 푸시라 폰이 못 받을 수도 있다 → 그러면 예비 알람이 울린다 (안전한 쪽).
+    @discardableResult
+    func sendCancelMorningBackup(day: String) async -> String {
+        let targets = devices()
+        guard !targets.isEmpty, let jwt = jwtToken(),
+              let data = try? JSONSerialization.data(withJSONObject: ["aps": ["content-available": 1], "cancelMorningBackup": day])
+        else { return "보낼 수 없음" }
+        var results: [String] = []
+        for device in targets {
+            let host = device.environment == "production" ? "api.push.apple.com" : "api.sandbox.push.apple.com"
+            guard let url = URL(string: "https://\(host)/3/device/\(device.token)") else { continue }
+            var req = URLRequest(url: url)
+            req.httpMethod = "POST"
+            req.httpBody = data
+            req.timeoutInterval = 15
+            req.setValue("bearer " + jwt, forHTTPHeaderField: "authorization")
+            req.setValue(Self.topic, forHTTPHeaderField: "apns-topic")
+            req.setValue("background", forHTTPHeaderField: "apns-push-type")
+            req.setValue("5", forHTTPHeaderField: "apns-priority")
+            let status = (try? await URLSession.shared.data(for: req)).flatMap { ($0.1 as? HTTPURLResponse)?.statusCode } ?? 0
+            results.append(status == 200 ? "전송됨" : "실패(\(status))")
+        }
+        return results.joined(separator: ", ")
+    }
+
     /// ES256 JWT (Apple 권장: 20~60분마다 갱신)
     private func jwtToken() -> String? {
         if let cached = cachedJWT, Date().timeIntervalSince(cached.made) < 40 * 60 { return cached.token }

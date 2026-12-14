@@ -794,6 +794,22 @@ final class JarvisFullscreenOverlay: ObservableObject {
         }
     }
 
+    /// 2026-12-14 아침 알람: 방을 (인사·연출 없이) 띄우고 앞으로 가져온다
+    func morningShowRoom() {
+        if panel?.isVisible != true { show() }
+        NSApp.activate(ignoringOtherApps: true)
+        if let dialogue, dialogue.liveDashboard.isVisible { _ = dialogue.liveDashboard.hide() }
+    }
+    func morningListen() { dialogue?.listenForMorning() }
+    func morningStopListening() { dialogue?.stopListeningForMorning() }
+    func morningSpeak(_ lines: [String]) {
+        morningShowRoom()
+        Task { @MainActor [weak self] in
+            if self?.dialogue == nil { try? await Task.sleep(for: .milliseconds(1_200)) }
+            self?.dialogue?.speakMorningBriefing(lines)
+        }
+    }
+
     /// 2026-12-07 수집실 (jarvis-mac://collect): 방을 띄우고 이 Mac에서 수집기를 돌린다.
     /// 수집실로 들어가 한 곳씩 확인하는 모습은 장면(eidis.collect)이 그린다. (2026-12-10 E 캐릭터·녹화 삭제)
     func startCollection(reason: String, forget: Int = 0) {

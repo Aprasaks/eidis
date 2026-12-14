@@ -19,7 +19,7 @@ class OwnerAddressContract(unittest.TestCase):
                 if path.name == 'EidisPatDone.swift':
                     continue
                 # 2026-12-12 DECHIVE: 깨우면 항상 "어서 오세요, 주인님." — 호출 인사로 직접 정함
-                if path.name == 'EidisWakeGreeting.swift':
+                if path.name in ('EidisWakeGreeting.swift', 'EidisMorning.swift', 'EidisMorningNews.swift'):  # 2026-12-14 아침 알람·브리핑 (DECHIVE 지정 호칭)
                     continue
                 with self.subTest(file=str(path.relative_to(ROOT))):
                     self.assertNotIn('주인님', path.read_text(encoding='utf-8'))

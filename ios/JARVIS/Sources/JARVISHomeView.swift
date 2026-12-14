@@ -169,6 +169,7 @@ struct JARVISHomeView: View {
             nearby.setForeground(scenePhase == .active)
             await calendar.rescheduleUpcomingReminders()
             alarms.refresh()
+            if #available(iOS 26.0, *) { await JARVISMorningBackup.topUp() }   // 2026-12-14 06:30 예비 알람 7일치
         }
         .onChange(of: messages.count) { _, _ in JARVISChatLine.save(messages) }
         .onChange(of: calendar.localRevision) { _, _ in
@@ -185,6 +186,7 @@ struct JARVISHomeView: View {
             if phase == .active {
                 nearby.sync()
                 alarms.refresh()
+                if #available(iOS 26.0, *) { Task { await JARVISMorningBackup.topUp() } }
                 // 2026-12-06: 맥이 켜져 있으면 맥 없이 쓸 기억 묶음을 받아 두고, 밖에서 한 대화는 맥으로
                 Task { try? await Task.sleep(for: .seconds(3)); nearby.refreshChatContext(); nearby.syncOfflineChats() }
             }
