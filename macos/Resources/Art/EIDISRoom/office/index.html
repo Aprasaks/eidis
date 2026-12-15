@@ -359,7 +359,17 @@ function shootingStar() {
     s.style.transform = `translate(${X}px, ${Y}px) rotate(160deg)`; requestAnimationFrame(step); };
   requestAnimationFrame(step); setTimeout(shootingStar, rand(7000, 15000));
 }
+// 2026-12-16 가볍게: 무언가 움직일 때(카드 비행·걷기·반짝이)는 초당 30번, 조용할 땐 초당 12번만 그린다
+let lastDraw = 0, lastMotion = 0, motionKey = '';
 function render(t) {
+  requestAnimationFrame(render);
+  let key = '';
+  for (const c of CARDS) key += `${c._x | 0},${c._y | 0},${((c._s ?? 1) * 50) | 0},${((c._sx ?? 1) * 50) | 0};`;
+  for (const a of ACTORS) key += `${a.x | 0},${a.y | 0},${a.cur};`;
+  if (key !== motionKey || ACTORS.some(a => a.walking) || FX.some(p => p.hue !== 40)) { motionKey = key; lastMotion = t; }
+  const gap = t - lastMotion < 1200 ? 1000 / 30 : 1000 / 12;
+  if (t - lastDraw < gap - 2) return;
+  lastDraw = t;
   // 카메라: 천천히 떠다니고, 마우스 쪽으로 살짝 기운다
   const tx = Math.sin(t / 5200) * .7 + Math.sin(t / 2300) * .15 + cam.mx * .5;
   const ty = Math.sin(t / 6100) * .5 + cam.my * .4;
@@ -376,13 +386,20 @@ function render(t) {
   const eb = document.getElementById('errbook'); const [ex, ey] = project(620, 755);
   eb.style.transform = `translate(${ex}px, ${ey}px) rotate(-8deg)`;
   const [mx, my] = project(40, 455); document.getElementById('monHot').style.transform = `translate(${mx}px, ${my}px) rotate(-4deg)`;
-  requestAnimationFrame(render);
 }
 
 // ───────── 반짝이 (카드 꼬리·터짐·떠다니는 먼지) ─────────
 const FX = [], fxc = document.getElementById('fx').getContext('2d');
 function spark(x, y, n = 1, spd = .4, life = 700, hue = 42) {
   for (let i = 0; i < n; i++) FX.push({ x, y, vx: rand(-spd, spd), vy: rand(-spd, spd) - .15, t0: performance.now(), life: life * rand(.6, 1.2), r: rand(1.2, 3.2), hue });
+}
+const GLOW = new Map();
+function glow(hue) {
+  let g = GLOW.get(hue); if (g) return g;
+  g = document.createElement('canvas'); g.width = g.height = 64; const x = g.getContext('2d');
+  const r = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, `hsla(${hue},100%,85%,1)`); r.addColorStop(1, `hsla(${hue},100%,60%,0)`);
+  x.fillStyle = r; x.fillRect(0, 0, 64, 64); GLOW.set(hue, g); return g;
 }
 function drawFX(t) {
   fxc.clearRect(0, 0, W, H); fxc.globalCompositeOperation = 'lighter';
@@ -391,10 +408,9 @@ function drawFX(t) {
     if (a <= 0) { FX.splice(i, 1); continue; }
     p.x += p.vx; p.y += p.vy;
     const [X, Y] = project(p.x, p.y);
-    const g = fxc.createRadialGradient(X, Y, 0, X, Y, p.r * 4);
-    g.addColorStop(0, `hsla(${p.hue},100%,85%,${a})`); g.addColorStop(1, `hsla(${p.hue},100%,60%,0)`);
-    fxc.fillStyle = g; fxc.beginPath(); fxc.arc(X, Y, p.r * 4, 0, Math.PI * 2); fxc.fill();
+    const rr = p.r * 4; fxc.globalAlpha = a; fxc.drawImage(glow(p.hue), X - rr, Y - rr, rr * 2, rr * 2);
   }
+  fxc.globalAlpha = 1;
   // 잠잘 때 머리 위 Zzz
   fxc.globalCompositeOperation = 'source-over'; fxc.textAlign = 'center';
   for (let i = ZZ.length - 1; i >= 0; i--) {
@@ -408,7 +424,7 @@ function drawFX(t) {
   }
 }
 // 방 안을 떠다니는 금빛 먼지
-setInterval(() => { if (FX.length < 260) FX.push({ x: rand(200, 1500), y: rand(150, 700), vx: rand(-.15, .15), vy: rand(-.2, -.05), t0: performance.now(), life: rand(3000, 6000), r: rand(.8, 1.8), hue: 40 }); }, 160);
+setInterval(() => { if (FX.length < 90) FX.push({ x: rand(200, 1500), y: rand(150, 700), vx: rand(-.15, .15), vy: rand(-.2, -.05), t0: performance.now(), life: rand(3000, 6000), r: rand(.8, 1.8), hue: 40 }); }, 400);
 
 // ───────── 마법으로 나는 카드 ─────────
 function newCard(at) { const c = card(at); c._s = 1; c._seed = Math.random() * 9; return c; }

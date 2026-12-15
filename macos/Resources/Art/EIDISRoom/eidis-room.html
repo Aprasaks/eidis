@@ -689,7 +689,14 @@ void main() {
                            304.4 - 0.31068 * 288 * Math.cos(th) + 0.95052 * 54.5 * Math.sin(th)];
   let inkKey = "";
 
-  Promise.all(TEX.map(([, f]) => load(f))).then((imgs) => {
+  // 2026-12-16 가볍게: 사무실 화면일 땐 옛 방 그림 4장을 올리지도, 매 프레임 계산하지도 않는다 (사무실이 따로 그린다)
+  (OFFICE ? Promise.resolve(null) : Promise.all(TEX.map(([, f]) => load(f)))).then((imgs) => {
+    if (!imgs) {
+      cv.width = cv.height = 1;
+      const lose = gl.getExtension("WEBGL_lose_context"); if (lose) lose.loseContext();
+      document.documentElement.dataset.ready = "1";
+      return;
+    }
     imgs.forEach((im, i) => {
       gl.activeTexture(gl.TEXTURE0 + i);
       const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -749,7 +756,7 @@ void main() {
       gl.uniform1f(U.uCloudDim, cloud);
       gl.uniform1f(U.uTheta, theta);
       gl.uniform4f(U.uW, W[0], W[1], W[2], W[3]);
-      if (!OFFICE) gl.drawArrays(gl.TRIANGLES, 0, 3);   // 사무실일 땐 방 그림을 그리지 않는다 (사무실이 따로 그린다)
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (DEBUG) dbg.textContent = `${date.toLocaleTimeString("ko-KR")}  해 ${alt.toFixed(1)}°  낮${W[0].toFixed(2)} 황금${W[1].toFixed(2)} 노을${W[2].toFixed(2)} 밤${W[3].toFixed(2)}`;
     }
     requestAnimationFrame(frame);
