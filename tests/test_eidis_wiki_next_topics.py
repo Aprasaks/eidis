@@ -40,8 +40,6 @@ class WikiNextTopicsTests(unittest.TestCase):
         self.assertNotIn("인스타", board)
         self.assertNotIn("Threads", board)
         html = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
-        self.assertIn('if (d.kind === "wiki") { dashEl.classList.remove("letter"); return renderWikiDash(d); }', html)
-        self.assertIn("flowSVG(d.flow || [], false)", html)
 
     def test_wiki_state_opens_hierarchy_in_any_order(self):
         conv = (MAC / "JarvisOverlayConversation.swift").read_text(encoding="utf-8")

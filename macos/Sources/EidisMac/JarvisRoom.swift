@@ -73,6 +73,8 @@ struct JarvisRoomBackdrop: View {
     var level: () -> Double = { 0 }
     /// 책상 위 모니터를 누르면 (2026-12-06 DECHIVE: "모니터를 누르면 작업실 화면으로 넘어가게")
     var onMonitor: () -> Void = {}
+    /// 2026-12-16 보드는 모달이 됐다: 모달 밖을 눌러 닫으면 앱의 보드 상태도 함께 닫는다 (같은 걸 다시 불러도 다시 뜨게)
+    var onModalClosed: () -> Void = {}
     @State private var bridge = JarvisRoomScene.Bridge()
     @State private var fallback: NSImage? = JarvisRoom.fallbackImage()
     @State private var command: JarvisRoomScene.Command?
@@ -105,6 +107,7 @@ struct JarvisRoomBackdrop: View {
                 .onTapGesture(coordinateSpace: .local) { point in
                     bridge.hit(point) { what in
                         if what == "monitor" { onMonitor() }
+                        if what == "modal-closed" { onModalClosed() }
                         // 2026-12-08 새 작업실: 카드를 누르면 그 카드 상세 (장면이 직접 펼친다)
                     }
                 }

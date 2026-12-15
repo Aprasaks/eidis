@@ -164,8 +164,6 @@ class RadioBoardWiringTest(unittest.TestCase):
         phone = (ROOT / "macos/Sources/EidisMac/JarvisPhoneChat.swift").read_text(encoding="utf-8")
         self.assertIn('addIdea(memo, source: "phone")', phone)
         html = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text(encoding="utf-8")
-        self.assertIn('d.kind === "radio"', html)
-        self.assertIn("function renderRadioDash", html)
 
 
 if __name__ == "__main__":

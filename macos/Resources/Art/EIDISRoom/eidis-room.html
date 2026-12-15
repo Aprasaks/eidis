@@ -21,107 +21,8 @@
   /* 창유리 보드: 밝고 투명한 유리. 방 그림과 같은 좌표(1672x941)의 무대 위에 있어서 시선이 다가가면 함께 움직인다 */
   #stage { position: fixed; left: 0; top: 0; width: 1672px; height: 941px; transform-origin: 0 0; pointer-events: none;
            --ink: 255, 255, 255; --halo: 4, 8, 20; --warn: 255, 196, 120; --good: 150, 226, 170; --glass: .2; --edge: .6; --bb: 1.3; }
-  #board { position: absolute; left: 772px; top: 146px; width: 636px; box-sizing: border-box; padding: 26px 30px 24px;
-           border-radius: 26px; color: rgb(var(--ink)); font-family: "OnglippDaelong", "Apple SD Gothic Neo", -apple-system, sans-serif;
-           background: linear-gradient(160deg, rgba(255,255,255,calc(var(--glass) + .10)), rgba(255,255,255,var(--glass)) 55%, rgba(255,255,255,calc(var(--glass) * .7)));
-           -webkit-backdrop-filter: blur(20px) saturate(1.4) brightness(var(--bb)); backdrop-filter: blur(20px) saturate(1.4) brightness(var(--bb));
-           box-shadow: inset 0 0 0 1px rgba(255,255,255,var(--edge)), inset 0 1px 0 rgba(255,255,255,.85), inset 0 0 40px rgba(255,250,240,.12), 0 0 50px rgba(255,236,210,.16);
-           opacity: 0; filter: blur(14px); transform: scale(.93); clip-path: circle(0% at 50% 50%);
-           transition: opacity .7s ease, filter .9s ease, transform 1s cubic-bezier(.2,.8,.2,1), clip-path 1s cubic-bezier(.3,.7,.2,1); }
-  #board.open { opacity: 1; filter: blur(0); transform: scale(1); clip-path: circle(80% at 50% 50%); }
-  #board.closing { transition: opacity .55s ease .15s, filter .5s ease, transform .6s ease, clip-path .65s cubic-bezier(.6,0,.8,.4); }
-  #board .eyebrow { font-size: 15px; letter-spacing: .14em; text-transform: uppercase; opacity: .78; font-weight: 600; }
-  #board .hero { display: flex; align-items: baseline; gap: 16px; margin: 8px 0 4px; }
-  #board .big { font-size: 66px; font-weight: 300; letter-spacing: -.02em; line-height: 1.05; }
-  #board .glyph { font-size: 40px; opacity: .9; }
-  #board .sub { font-size: 21px; opacity: .88; margin-bottom: 14px; }
-  #board .metrics { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-  #board .chip { padding: 8px 14px; border-radius: 14px; background: rgba(255,255,255,calc(var(--glass) * .9 + .06));
-                 box-shadow: inset 0 0 0 1px rgba(255,255,255,calc(var(--edge) * .6)); font-size: 16px; }
-  #board .chip b { font-weight: 600; margin-left: 6px; }
-  #board .strip { display: flex; justify-content: space-between; padding: 12px 6px 2px; border-top: 1px solid rgba(var(--ink), .22); }
-  #board .strip div { text-align: center; font-size: 16px; line-height: 1.55; min-width: 64px; }
-  #board .strip .g { font-size: 22px; }
-  #board .rows { border-top: 1px solid rgba(var(--ink), .22); }
-  #board .row { display: grid; grid-template-columns: 96px 1fr auto; gap: 14px; align-items: baseline; padding: 11px 4px;
-                border-bottom: 1px solid rgba(var(--ink), .12); font-size: 20px; }
-  #board .row .a { opacity: .75; font-variant-numeric: tabular-nums; font-size: 18px; }
-  #board .row .c { opacity: .8; font-size: 17px; font-variant-numeric: tabular-nums; }
-  #board .row .c.up { color: rgb(255, 120, 110); opacity: 1; } #board .row .c.down { color: rgb(110, 170, 255); opacity: 1; }
-  #board .row:last-child { border-bottom: 0; }
-  /* 프로젝트 보드: 이름 칸이 길다 + 이디스 진단 */
-  #board[data-kind="project"] .row { grid-template-columns: 132px 1fr auto; }
-  #board[data-kind="project"] .row .c.down { color: rgb(226, 128, 46); }
-  #board[data-kind="project"] .row .c.up { color: rgb(70, 150, 110); }
-  #board[data-kind="project"] .row .b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #board .insight { margin-top: 14px; padding: 14px 16px 13px; border-radius: 16px; background: rgba(255,255,255,calc(var(--glass) * .9 + .08));
-                    box-shadow: inset 0 0 0 1px rgba(255,255,255,calc(var(--edge) * .6)); opacity: 0; transform: translateY(8px);
-                    transition: opacity .6s ease, transform .7s ease; }
-  #board.open .insight { opacity: 1; transform: none; transition-delay: 1.1s; }
-  #board .insight .who { font-size: 13px; font-weight: 700; letter-spacing: .14em; opacity: .75; display: flex; align-items: center; gap: 8px; }
-  #board .insight .who::before { content: ""; width: 9px; height: 9px; border-radius: 50%;
-                                 background: radial-gradient(circle, #fff 0 30%, rgba(255,210,150,.9) 60%, transparent 72%); box-shadow: 0 0 10px rgba(255,220,170,.9); }
-  #board .insight p { margin: 7px 0 0; font-size: 19px; line-height: 1.5; }
-  #board .insight .next { font-weight: 600; }
-  #board .insight .next::before { content: "다음 → "; opacity: .7; font-weight: 500; }
   /* 2026-12-02 손글씨: 나눔손글씨 펜 (SIL OFL 1.1 · NanumPenScript-OFL.txt) */
   @font-face { font-family: "OnglippDaelong"; src: url("OwnglyphDaelong-Rg.ttf") format("truetype"); font-weight: normal; font-display: block; }
-  /* 2026-12-02 하늘 보드: 카드 없이, 궤도와 EIDIS 글자가 사라진 그 자리에 글이 쓰인다 */
-  #board.sky { left: 694px; top: 166px; width: 780px; padding: 0; text-align: center; word-break: keep-all;
-               font-family: "OnglippDaelong", "Apple SD Gothic Neo", sans-serif; font-weight: normal; background: none; border-radius: 0;
-               -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; clip-path: none; transform: none;
-               text-shadow: 0 1px 2px rgba(var(--halo), .55), 0 0 22px rgba(var(--halo), .45); }
-  #board.sky::before { content: ""; position: absolute; inset: -70px -90px; z-index: -1; opacity: 0; transition: opacity 1.2s ease;
-                       background: radial-gradient(closest-side, rgba(var(--halo), .42), rgba(var(--halo), 0)); }
-  #board.sky.open::before { opacity: 1; }
-  #board.sky.open { filter: none; }
-  #board.sky .eyebrow { opacity: 0; letter-spacing: .6em; transition: opacity .9s ease .2s, letter-spacing 1.4s cubic-bezier(.2,.8,.2,1) .2s; }
-  #board.sky.open .eyebrow { opacity: .8; letter-spacing: .12em; }
-  #board.sky .eyebrow { font-size: 24px; font-weight: normal; text-transform: none; }
-  #board.sky .say { margin: 12px auto 0; max-width: 740px; font-size: 54px; font-weight: normal; line-height: 1.12; letter-spacing: -.005em;
-                    opacity: 0; filter: blur(10px); letter-spacing: .08em; transition: opacity 1s ease .35s, filter 1.1s ease .35s, letter-spacing 1.4s cubic-bezier(.2,.8,.2,1) .35s; }
-  #board.sky.open .say { opacity: 1; filter: blur(0); letter-spacing: -.005em; }
-  #board.sky .say em { font-style: normal; color: rgb(var(--warn)); }
-  #board.sky .line { height: 1px; margin: 26px auto 22px; width: 92%; transform: scaleX(0); opacity: .9;
-                     background: linear-gradient(90deg, rgba(var(--ink), 0), rgba(var(--ink), .85) 50%, rgba(var(--ink), 0));
-                     box-shadow: 0 0 12px rgba(255, 230, 190, .8); transition: transform 1.1s cubic-bezier(.2,.8,.2,1) .05s; }
-  #board.sky.open .line { transform: scaleX(1); }
-  #board.sky .facts { display: flex; justify-content: center; gap: 0; }
-  #board.sky .fact { padding: 0 34px; border-left: 1px solid rgba(var(--ink), .22); opacity: 0; transform: translateY(10px);
-                     transition: opacity .7s ease, transform .8s ease; transition-delay: calc(.9s + var(--i, 0) * .12s); }
-  #board.sky .fact:first-child { border-left: 0; }
-  #board.sky.open .fact { opacity: 1; transform: none; }
-  #board.sky .fact b { display: block; font-size: 70px; font-weight: normal; line-height: 1.05; font-variant-numeric: tabular-nums; }
-  #board.sky .fact b.down { color: rgb(var(--warn)); } #board.sky .fact b.up { color: rgb(var(--good)); }
-  #board.sky .fact span { display: block; margin-top: 2px; font-size: 24px; opacity: .82; }
-  /* 위키: 숫자 아래 분야별 수 (2026-12-03) */
-  #board.sky .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; margin: 20px auto 0; max-width: 720px;
-                      opacity: 0; transition: opacity .8s ease 1.25s; }
-  #board.sky.open .chips { opacity: 1; }
-  #board.sky .chips span { font-size: 23px; white-space: nowrap; }
-  #board.sky .chips span b { font-weight: normal; margin-left: 6px; font-variant-numeric: tabular-nums; }
-  #board.sky .chips span.zero { opacity: .38; }
-  #board.sky .next { margin-top: 22px; font-size: 28px; opacity: 0; transition: opacity .8s ease 1.5s; }
-  #board.sky.open .next { opacity: .95; }
-  #board.sky .next::before { content: "다음 →  "; opacity: .65; }
-  #board .empty { padding: 18px 4px 6px; font-size: 19px; opacity: .8; }
-  #board .row, #board .strip div, #board .chip { opacity: 0; transform: translateY(8px); transition: opacity .5s ease, transform .6s ease; }
-  #board.open .row, #board.open .strip div, #board.open .chip { opacity: 1; transform: none; transition-delay: calc(.55s + var(--i, 0) * .07s); }
-  /* 확대: 고른 항목이 보드에서 떨어져 나와 시야 앞으로 다가온다. 보드는 뒤로 물러난다 */
-  #board { transition-property: opacity, filter, transform, clip-path; }
-  #board.open.recede { opacity: .5; filter: blur(3px); transform: scale(.965) translateY(-8px); transition-duration: .6s; transition-delay: 0s; }
-  #board .row.sel, #board .strip div.sel { background: rgba(255,255,255,.18); border-radius: 12px; }
-  #focus { position: absolute; left: 506px; top: 236px; width: 660px; box-sizing: border-box; padding: 30px 36px 30px; border-radius: 30px;
-           color: rgb(var(--ink)); font-family: "OnglippDaelong", "Apple SD Gothic Neo", -apple-system, sans-serif; transform-origin: 0 0;
-           background: linear-gradient(160deg, rgba(255,255,255,calc(var(--glass) + .18)), rgba(255,255,255,calc(var(--glass) + .06)));
-           -webkit-backdrop-filter: blur(24px) saturate(1.45) brightness(var(--bb)); backdrop-filter: blur(24px) saturate(1.45) brightness(var(--bb));
-           box-shadow: inset 0 0 0 1px rgba(255,255,255,calc(var(--edge) + .1)), inset 0 1px 0 rgba(255,255,255,.9), 0 30px 90px rgba(255,236,210,.22); }
-  #focus .eyebrow { font-size: 15px; letter-spacing: .14em; opacity: .75; font-weight: 600; }
-  #focus .title { font-size: 36px; font-weight: 500; margin: 10px 0 4px; line-height: 1.25; }
-  #focus .big { font-size: 54px; font-weight: 300; letter-spacing: -.01em; margin-bottom: 16px; font-variant-numeric: tabular-nums; }
-  #focus .line { display: grid; grid-template-columns: 120px 1fr; padding: 11px 2px; border-top: 1px solid rgba(var(--ink), .18); font-size: 21px; }
-  #focus .line span:first-child { opacity: .7; font-size: 18px; }
-  #focus .note { margin-top: 14px; font-size: 19px; line-height: 1.55; opacity: .85; white-space: pre-wrap; }
   /* 듣기 · 생각 · 말하기 (2026-12-02 DECHIVE: "버튼 같은 건 이상해"). 틀도 버튼도 없이, 방에 떠 있는 빛의 물결과 글자.
      물결은 목소리 크기에 맞춰 일렁이고(듣기), 빛이 한 줄을 따라 흐르고(생각), 부드럽게 숨 쉰다(말하기). */
   #voice { position: fixed; left: 50%; bottom: 4.2vh; transform: translateX(-50%); width: min(72vw, 1240px);
@@ -140,320 +41,13 @@
   #voice canvas { width: 620px; height: 64px; margin-top: 2px; }
   #voice .who { margin-top: -4px; color: rgba(255, 242, 222, .9); font-size: 12px; font-weight: 600; letter-spacing: .42em; padding-left: .42em;
                 text-shadow: 0 0 2px rgba(45, 28, 12, .55), 0 1px 10px rgba(45, 28, 12, .5); }
-  /* 상세 대시보드 (2026-12-03 DECHIVE: "상세정보 보여줘" → 화면 거의 전체에 투명 대시보드). 방이 비쳐 보이는 어두운 유리 한 장 */
-  #dash { position: fixed; left: 50%; top: 50%; width: 1600px; height: 770px; box-sizing: border-box; padding: 30px 40px 28px;
-          transform-origin: 50% 50%; pointer-events: none; color: #fff; font-family: "OnglippDaelong", "Apple SD Gothic Neo", sans-serif;
-          border-radius: 34px; background: linear-gradient(170deg, rgba(14, 18, 30, .46), rgba(10, 12, 22, .30));
-          -webkit-backdrop-filter: blur(22px) saturate(1.25); backdrop-filter: blur(22px) saturate(1.25);
-          box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), inset 0 1px 0 rgba(255,255,255,.35), 0 40px 120px rgba(0,0,0,.25);
-          opacity: 0; filter: blur(12px); transition: opacity .7s ease, filter .8s ease; --warn: 255, 190, 110; --good: 150, 226, 170; }
-  #dash.open { opacity: 1; filter: blur(0); }
-  #dash .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 30px; padding-bottom: 18px; border-bottom: 1px solid rgba(255,255,255,.2); }
-  #dash .eyebrow { font-size: 25px; opacity: .72; }
-  #dash .say { font-size: 40px; line-height: 1.15; margin-top: 4px; max-width: 760px; word-break: keep-all; }
-  #dash .say em { font-style: normal; color: rgb(var(--warn)); }
-  #dash .kpis { display: flex; }
-  #dash .kpi { padding: 0 26px; border-left: 1px solid rgba(255,255,255,.2); text-align: center; min-width: 120px; }
-  #dash .kpi:first-child { border-left: 0; }
-  #dash .kpi b { display: block; font-size: 54px; font-weight: normal; line-height: 1; font-variant-numeric: tabular-nums; }
-  #dash .kpi b small { font-size: 26px; opacity: .7; margin-left: 4px; }
-  #dash .kpi span { display: block; font-size: 22px; opacity: .8; margin-top: 4px; }
-  #dash .kpi i { display: block; font-style: normal; font-size: 19px; opacity: .55; }
-  #dash .down { color: rgb(var(--warn)); } #dash .up { color: rgb(var(--good)); }
-  #dash .body { display: grid; grid-template-columns: 590px 1fr 430px; gap: 34px; padding-top: 18px; height: 590px; }
-  #dash .body > div { min-width: 0; }
-  #dash h3 { margin: 0 0 8px; font-size: 26px; font-weight: normal; opacity: .75; display: flex; justify-content: space-between; align-items: baseline; }
-  #dash h3 small { font-size: 20px; opacity: .8; }
-  #dash .cats { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
-  #dash .cat { display: grid; grid-template-columns: 1fr auto; align-items: baseline; padding: 5px 0 6px; font-size: 20px; }
-  #dash .cat .n { opacity: .7; font-variant-numeric: tabular-nums; font-size: 19px; }
-  #dash .cat .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #dash .cat .bar { grid-column: 1 / 3; height: 5px; border-radius: 3px; background: rgba(255,255,255,.14); margin-top: 3px; overflow: hidden; }
-  #dash .cat .bar i { display: block; height: 100%; border-radius: 3px; background: rgba(255, 236, 206, .9); width: 0; transition: width 1.1s cubic-bezier(.2,.8,.2,1); }
-  #dash .cat.zero { opacity: .5; }
-  #dash .tl { position: relative; }
-  #dash .tl svg { display: block; width: 100%; height: 190px; overflow: visible; }
-  #dash .tl text { fill: #fff; font-family: "OnglippDaelong", sans-serif; }
-  #dash .sec { margin-bottom: 22px; }
-  #dash .list div { display: grid; grid-template-columns: 82px 1fr; padding: 5px 0; font-size: 21px; border-top: 1px solid rgba(255,255,255,.1); }
-  #dash .list div:first-child { border-top: 0; }
-  #dash .list .c { opacity: .6; font-variant-numeric: tabular-nums; font-size: 19px; }
-  #dash .list .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #dash .rec div { grid-template-columns: 1fr auto; gap: 12px; }
-  #dash .rec .c { text-align: right; }
-  #dash .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  #dash .chips span { padding: 3px 12px 4px; border-radius: 12px; font-size: 20px; background: rgba(255, 190, 110, .14); box-shadow: inset 0 0 0 1px rgba(255, 190, 110, .45); }
-  #dash .cand { padding: 10px 14px 11px; border-radius: 16px; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); margin-bottom: 9px; }
-  #dash .cand .tt { font-size: 24px; line-height: 1.15; }
-  #dash .cand .tt b { font-weight: normal; opacity: .6; margin-right: 8px; }
-  #dash .cand .mt { font-size: 18px; opacity: .65; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #dash .cand .rs { font-size: 19px; opacity: .85; margin-top: 2px; }
-  #dash .none { font-size: 21px; opacity: .6; padding: 4px 0; }
-  #dash .ask { font-size: 21px; margin-top: 4px; color: rgb(var(--good)); }
-  #dash .sec, #dash .cat { opacity: 0; transform: translateY(8px); transition: opacity .5s ease, transform .6s ease; }
-  #dash.open .sec, #dash.open .cat { opacity: 1; transform: none; transition-delay: calc(.35s + var(--i, 0) * .045s); }
-  /* 2026-12-04 탁구협회 상세 (DECHIVE: 창문은 회원 수·하루 방문자, 상세는 트래픽·서버 정상 수준) */
-  #dash.tt .body { grid-template-columns: 560px 1fr 470px; }
-  #dash.tt .wk svg { display: block; width: 100%; height: 230px; overflow: visible; }
-  #dash.tt .wk text { fill: #fff; font-family: "OnglippDaelong", sans-serif; }
-  #dash.tt .rank div { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 6px 0; font-size: 22px; border-top: 1px solid rgba(255,255,255,.1); }
-  #dash.tt .rank div:first-child { border-top: 0; }
-  #dash.tt .rank .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #dash.tt .rank .bar { grid-column: 1 / 3; height: 5px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: -2px; }
-  #dash.tt .rank .bar i { display: block; height: 100%; background: rgba(255, 236, 206, .85); border-radius: 3px; }
-  #dash.tt .rank .c { opacity: .7; font-variant-numeric: tabular-nums; }
-  #dash.tt .level { padding: 14px 18px; border-radius: 18px; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
-  #dash.tt .level b { display: block; font-size: 34px; font-weight: normal; }
-  #dash.tt .level span { font-size: 20px; opacity: .7; }
-  #dash.tt .srv div { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: baseline; padding: 8px 0; font-size: 21px; border-top: 1px solid rgba(255,255,255,.1); }
-  #dash.tt .srv div:first-child { border-top: 0; }
-  #dash.tt .srv .v { font-variant-numeric: tabular-nums; opacity: .85; }
-  #dash.tt .srv .s { min-width: 92px; text-align: right; }
-  #dash.tt .notes p { margin: 0 0 8px; font-size: 21px; line-height: 1.35; opacity: .9; }
-  /* 레터 상세 (2026-12-03 DECHIVE: 구독자 이메일 · 승인 기사 · 자동화가 도는 모습) */
-  #dash.letter .body { grid-template-columns: 380px 1fr 560px; }
-  #dash .subs div { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 6px 0; font-size: 22px; border-top: 1px solid rgba(255,255,255,.1); }
-  #dash .subs div:first-child { border-top: 0; }
-  #dash .subs .c { opacity: .6; font-size: 19px; font-variant-numeric: tabular-nums; }
-  #dash .subs .new { color: rgb(var(--good)); }
-  #dash .arts div { display: grid; grid-template-columns: 62px 1fr; gap: 10px; padding: 5px 0; font-size: 21px; border-top: 1px solid rgba(255,255,255,.1); }
-  #dash .arts div:first-child { border-top: 0; }
-  #dash .arts .c { opacity: .6; font-size: 19px; font-variant-numeric: tabular-nums; }
-  #dash .arts .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #dash .arts .today .c { color: rgb(var(--good)); opacity: 1; }
-  #dash .flow svg { display: block; width: 100%; height: 560px; overflow: visible; }
-  /* 유튜브 상세 (2026-12-03 DECHIVE: 28일 흐름 · 유입 · 최근 영상 성적 · 롱폼 이탈 그래프 · 시청자) */
-  #dash.youtube .body { grid-template-columns: 420px 1fr 440px; }
-  /* 주식: 내 S&P500 적립 · 한미 TOP10 · 이디스 해설 */
-  #dash.stocks .body { grid-template-columns: 520px 1fr 520px; }
-  #dash .track { position: relative; height: 205px; margin: 6px 10px 0; }
-  #dash .track .rail { position: absolute; left: 0; right: 0; top: 96px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.16); }
-  #dash .track .fill { position: absolute; left: 0; top: 96px; height: 4px; border-radius: 2px; background: rgba(150,226,170,.75); transition: width 1.2s ease; }
-  #dash .track .flow { position: absolute; top: 95px; height: 6px; border-radius: 3px;
-    background: repeating-linear-gradient(90deg, rgba(150,226,170,0) 0 14px, rgba(150,226,170,.95) 14px 30px); background-size: 60px 6px; animation: wkflow .9s linear infinite; }
-  @keyframes wkflow { from { background-position: 0 0; } to { background-position: 60px 0; } }
-  #dash .stn { position: absolute; top: 0; height: 205px; width: 120px; margin-left: -60px; text-align: center; }
-  #dash .stn .dot { position: absolute; left: 50%; top: 98px; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center; font-size: 18px; background: rgba(20,30,50,.55); box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
-  #dash .stn.done .dot { background: rgba(150,226,170,.85); color: #0c2416; box-shadow: none; }
-  #dash .stn.fail .dot { background: rgba(255,170,90,.95); color: #3a1800; box-shadow: none; }
-  #dash .stn.skip .dot { opacity: .45; }
-  #dash .stn.fixed .dot { background: rgba(120,200,255,.9); color: #06223a; box-shadow: 0 0 0 3px rgba(255,170,90,.55); }
-  #dash .stn .bub.fixed { background: rgba(90,170,255,.2); box-shadow: inset 0 0 0 1px rgba(140,200,255,.75); color: rgb(205,232,255); }
-  #dash .stn .bub.fixed::after { border-top-color: rgba(140,200,255,.75); }
-  #dash .stn.wait .dot { opacity: .7; }
-  #dash .stn.run .dot { width: 54px; height: 54px; margin: -27px 0 0 -27px; font-size: 24px; background: rgba(150,226,170,.95); color: #0c2416; box-shadow: 0 0 26px rgba(150,226,170,.9); }
-  #dash .stn.run .dot::after { content: ""; position: absolute; inset: -12px; border-radius: 50%; border: 2px solid rgba(150,226,170,.8); animation: wkring 1.6s ease-out infinite; }
-  @keyframes wkring { from { transform: scale(.7); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
-  #dash .stn .lb { position: absolute; left: 0; right: 0; top: 134px; font-size: 20px; line-height: 1.1; white-space: nowrap; }
-  #dash .stn .tm { position: absolute; left: 0; right: 0; top: 160px; font-size: 17px; opacity: .6; font-variant-numeric: tabular-nums; }
-  #dash .stn.run .lb { font-size: 23px; color: rgb(var(--good)); top: 140px; }
-  #dash .stn.run .tm { top: 168px; }
-  #dash .stn.skip .lb, #dash .stn.wait .lb { opacity: .6; }
-  #dash .stn .bub { position: absolute; left: 50%; bottom: 128px; transform: translateX(-50%); width: 210px; padding: 7px 10px 8px; border-radius: 12px;
-    font-size: 16px; line-height: 1.2; /* 폭·위치는 layoutBubbles가 이웃 역에 맞춰 다시 잡는다 */ text-align: left; background: rgba(255,160,70,.24); box-shadow: inset 0 0 0 1px rgba(255,180,100,.75); color: rgb(var(--warn));
-    display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-  #dash .stn .bub b { font-weight: normal; }
-  #dash .stn .bub::after { content: ""; position: absolute; left: var(--ax, 50%); bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: rgba(255,180,100,.75); }
-  #dash .term { height: 222px; padding: 14px 20px; border-radius: 18px; background: rgba(6,12,24,.42); box-shadow: inset 0 0 0 1px rgba(150,226,170,.35); display: flex; flex-direction: column; }
-  #dash .term.idle { box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
-  #dash .term h3 { margin-bottom: 6px; }
-  #dash .term h3 b { font-weight: normal; color: rgb(var(--good)); }
-  #dash .term .ln { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
-  #dash .term .ln div { font-size: 19px; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .62; font-variant-numeric: tabular-nums; }
-  #dash .term .ln div:last-child { opacity: 1; }
-  #dash .term .ln div:last-child::after { content: "▍"; margin-left: 4px; color: rgb(var(--good)); animation: wkpulse 1s steps(2) infinite; }
-  #dash .term .rest { font-size: 21px; opacity: .8; line-height: 1.4; }
-  #dash .term .rest b { font-weight: normal; color: rgb(var(--good)); }
-  @keyframes wkpulse { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
-  #dash .appr { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
-  #dash .appr div { text-align: center; padding: 6px 0 7px; border-radius: 14px; background: rgba(255,255,255,.07); }
-  #dash .appr div.on { background: rgba(255, 190, 110, .16); box-shadow: inset 0 0 0 1px rgba(255, 190, 110, .5); }
-  #dash .appr b { display: block; font-weight: normal; font-size: 30px; line-height: 1.05; font-variant-numeric: tabular-nums; }
-  #dash .appr span { font-size: 15px; opacity: .75; white-space: nowrap; }
-  #dash .mini div { display: grid; grid-template-columns: 22px 150px 1fr 84px; align-items: baseline; font-size: 18px; padding: 3px 0; border-top: 1px solid rgba(255,255,255,.08); }
-  #dash .mini div:first-child { border-top: 0; }
-  #dash .mini .nm { white-space: nowrap; }
-  #dash .mini .dt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .7; }
-  #dash .mini .tm { text-align: right; opacity: .55; font-size: 16px; }
-  #dash .mini .done { color: rgb(var(--good)); } #dash .mini .fail, #dash .mini .fail ~ .dt { color: rgb(var(--warn)); opacity: 1; }
-  #dash .mini .wait, #dash .mini .skip { opacity: .45; }
-  #dash .mini .fixed { color: rgb(140,200,255); }
   /* 2026-12-06 DECHIVE: "화면에 모니터 있잖아, 모니터를 누르면 작업실 화면으로" (2026-12-08부터 새 작업실) — 누르면 모니터 화면이 잠깐 빛난다 */
   #monglow { position: absolute; left: 128px; top: 488px; width: 236px; height: 206px; border-radius: 10px; opacity: 0;
              background: radial-gradient(closest-side, rgba(190,210,255,.55), rgba(150,170,255,.18) 70%, transparent);
              box-shadow: 0 0 60px rgba(170,190,255,.6); }
   #monglow.tap { animation: monTap .9s ease-out; }
   @keyframes monTap { 0% { opacity: 0; transform: scale(.96); } 25% { opacity: 1; transform: scale(1.02); } 100% { opacity: 0; transform: scale(1); } }
-  /* 2026-12-06 드라이브 보관함: 올리는 중·대조·맥에서 지우는 중 */
-  #dash .made .arc { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 8px; font-size: 19px; }
-  #dash .made .arc h4 { margin: 0; font-weight: normal; font-size: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #dash .made .arc .bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; }
-  #dash .made .arc .bar i { display: block; height: 100%; background: linear-gradient(90deg, rgba(150,130,255,.9), rgba(120,210,255,.9)); transition: width 1.5s ease; }
-  #dash .made .arc .nums { opacity: .7; font-size: 17px; }
-  #dash .made { height: 150px; margin-bottom: 10px; padding: 10px 16px; border-radius: 18px; background: rgba(6,12,24,.32); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); display: flex; gap: 16px; overflow: hidden; }
-  #dash .made .th { display: flex; gap: 8px; align-items: flex-end; flex-shrink: 0; max-width: 62%; overflow: hidden; }
-  #dash .made .th img { height: 126px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.35); animation: wkin .6s ease both; }
-  #dash .made .th .card { width: 150px; height: 120px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.08); font-size: 17px; line-height: 1.2; overflow: hidden; animation: wkin .6s ease both; }
-  #dash .made .th .card small { display: block; font-size: 14px; opacity: .6; }
-  #dash .made .tx { flex: 1; min-width: 0; font-size: 19px; line-height: 1.35; }
-  #dash .made .tx h4 { margin: 0 0 4px; font-weight: normal; font-size: 23px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #dash .made .tx p { margin: 0; opacity: .75; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  #dash .made .tx .hook { color: rgb(255, 224, 170); opacity: 1; }
-  #dash .made .empty { opacity: .55; font-size: 19px; align-self: center; }
-  #dash.retrying .stn.run .dot { background: rgba(255, 196, 120, .95); color: #3a2000; box-shadow: 0 0 26px rgba(255, 190, 110, .9); }
-  #dash.retrying .stn.run .dot::after { border-color: rgba(255, 190, 110, .8); }
-  #dash.retrying .stn.run .lb { color: rgb(255, 200, 120); }
-  @keyframes wkin { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-  #dash .brief h3 { margin-bottom: 6px; }
-  #dash .brief .row { display: flex; gap: 10px; margin-bottom: 12px; overflow: hidden; }
-  #dash .brief .bc { width: 170px; flex-shrink: 0; border-radius: 12px; overflow: hidden; background: rgba(255,255,255,.08); }
-  #dash .brief .bc .im { height: 96px; background: rgba(255,255,255,.06) center/cover no-repeat; display: flex; align-items: center; justify-content: center; font-size: 30px; opacity: .9; }
-  #dash .brief .bc .lb { padding: 5px 9px 7px; font-size: 16px; line-height: 1.2; }
-  #dash .brief .bc .lb small { display: block; font-size: 14px; opacity: .65; }
-  #dash .brief .bc.ok .lb small { color: rgb(var(--good)); opacity: 1; }
-  #dash .brief .bc.ap { box-shadow: inset 0 0 0 1px rgba(255, 190, 110, .55); }
-  #dash .brief .bc.ap .lb small { color: rgb(255, 200, 130); opacity: 1; }
-  #dash .brief .none { opacity: .55; font-size: 18px; padding: 6px 0 12px; }
-  #dash .okline { font-size: 19px; opacity: .8; padding: 4px 0; }
-  #dash .okline b { font-weight: normal; color: rgb(var(--good)); }
-  #dash .sav svg { display: block; width: 100%; height: 300px; overflow: visible; }
-  #dash .sav text { fill: #fff; font-family: "OnglippDaelong", sans-serif; }
-  #dash .legend { font-size: 19px; opacity: .75; margin-top: 6px; }
-  #dash .legend b { font-weight: normal; color: rgb(255, 214, 160); }
-  #dash .tops { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
-  #dash .tops h3 { white-space: nowrap; }
-  #dash .tops h3 small { margin-left: 10px; }
-  #dash .tops div.r { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; padding: 4px 0; font-size: 19px; border-top: 1px solid rgba(255,255,255,.1); }
-  #dash .tops div.r:first-of-type { border-top: 0; }
-  #dash .tops .n { opacity: .55; font-variant-numeric: tabular-nums; }
-  #dash .tops .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #dash .tops .c { font-variant-numeric: tabular-nums; text-align: right; }
-  #dash .tops .c small { display: block; font-size: 15px; opacity: .6; }
-  #dash .ins { overflow: hidden; height: 540px; }
-  #dash .ins .it { padding: 8px 0 9px; border-top: 1px solid rgba(255,255,255,.12); }
-  #dash .ins .it:first-child { border-top: 0; padding-top: 0; }
-  #dash .ins .hd { display: flex; justify-content: space-between; font-size: 22px; }
-  #dash .ins .nt { font-size: 19px; line-height: 1.3; margin-top: 2px; opacity: .92; word-break: keep-all; }
-  #dash .ins .nw { font-size: 16px; opacity: .58; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #dash .foot { position: absolute; left: 40px; bottom: 12px; font-size: 16px; opacity: .5; }
-  #dash.youtube .cats { grid-template-columns: 1fr; }
-  /* 2026-12-03 유튜브 제목 실험: 카드 한 줄에 번호 · 상태 · 원래 제목 → 실험 제목 · 성과 · 말할 문장 */
-  /* 머리말 길이와 상관없이 목록은 틀 안에서 끝난다 (넘치는 줄은 말로 스크롤) */
-  #dash.ytexp { display: flex; flex-direction: column; }
-  #dash.ytexp .body { display: block; overflow: hidden; padding: 18px 0 0; flex: 1; height: auto; min-height: 0;
-    -webkit-mask-image: linear-gradient(#000 88%, transparent); mask-image: linear-gradient(#000 88%, transparent); }
-  #dash.ytexp .body.end { -webkit-mask-image: none; mask-image: none; }
-  /* 한 줄에 실험 하나: 번호·상태 | 원래 제목 → 바뀐 제목 | 성과 · 부를 말 */
-  #dash .exps { display: flex; flex-direction: column; padding-bottom: 24px; }
-  #dash .exp { display: grid; grid-template-columns: 34px 78px 1fr 34px 1fr 330px; gap: 0 14px; align-items: center;
-    padding: 16px 6px; border-top: 1px solid rgba(255,255,255,.12); }
-  #dash .exp:first-child { border-top: 0; }
-  #dash .exp .no { font-size: 26px; text-align: center; }
-  #dash .exp .st { font-size: 15px; text-align: center; border-radius: 9px; padding: 1px 0 2px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.4); }
-  #dash .exp .st.applied { box-shadow: inset 0 0 0 1px rgba(255, 236, 206, .75); }
-  #dash .exp .was { font-size: 19px; opacity: .5; line-height: 1.3; }
-  #dash .exp .arr { font-size: 24px; opacity: .6; text-align: center; }
-  #dash .exp .now { font-size: 21px; line-height: 1.3; }
-  #dash .exp .now small { display: block; font-size: 14px; opacity: .5; margin-top: 3px; }
-  #dash .exp .res { font-size: 16px; opacity: .85; font-variant-numeric: tabular-nums; text-align: right; line-height: 1.4; }
-  #dash .exp .res i { display: block; font-style: normal; font-size: 15px; opacity: .55; }
-  #dash .exp .res em { display: block; font-style: normal; font-size: 17px; opacity: .8; }
-  #dash .exp .res.down em { color: rgb(var(--warn)); opacity: 1; }
-  #dash.ytexp .say { font-size: 34px; max-width: 900px; }
-  /* 2026-12-07 실험실 한눈에: 어떻게 돌아가나 | 조회가 간 곳 | Claude Code */
-  #dash .lab { display: grid; grid-template-columns: 1fr 1.3fr 1.5fr; gap: 0 28px; padding: 16px 0 14px; border-bottom: 1px solid rgba(255,255,255,.2); }
-  #dash .lab h3 { font-size: 21px; font-weight: normal; opacity: .65; margin: 0 0 8px; }
-  #dash .lab h3 small { font-size: 15px; opacity: .8; margin-left: 6px; }
-  #dash .lab .how div { font-size: 21px; line-height: 1.6; }
-  #dash .lab .how .step { display: inline-block; width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: 50%;
-    box-shadow: inset 0 0 0 1px rgba(255,255,255,.5); font-size: 14px; margin-right: 8px; }
-  #dash .lab .went div { display: flex; justify-content: space-between; gap: 12px; font-size: 21px; line-height: 1.6; }
-  #dash .lab .went .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .85; }
-  #dash .lab .went b { font-weight: normal; font-variant-numeric: tabular-nums; }
-  #dash .lab .job .sum { font-size: 21px; line-height: 1.45; word-break: keep-all; }
-  #dash .lab .job.running h3 small { color: rgb(255, 214, 160); opacity: 1; }
-  #dash .lab .job .act { font-size: 18px; opacity: .8; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #dash .lab .job .act span { display: inline-block; min-width: 52px; margin-right: 6px; opacity: .65; }
-  #dash .lab .job .act.down { color: rgb(var(--warn)); }
-  /* 2026-12-03 라디오 상세: 왼쪽 오늘 후보 3개 (번호 · 제목 · 첫 문장 · 풀 각도) | 오른쪽 대본 초안 앞부분 + 메모 창고 */
-  /* 2026-12-04 SNS 상세: 왼쪽 팔로워 흐름 + 제작→게시 흐름 | 가운데 최근 스레드·인스타 | 오른쪽 제작 기록·메모 */
-  /* 칸마다 유리 안에서 끝난다 (머리말 아래 남은 높이만 쓴다). 넘치면 아래를 흐리게 하고 "스크롤 내려 줘"로 세 칸을 함께 넘긴다 */
-  #dash.sns { display: flex; flex-direction: column; padding-bottom: 40px; }
-  #dash.sns .body { grid-template-columns: 430px 1fr 440px; grid-template-rows: minmax(0, 1fr); flex: 1; height: auto; min-height: 0; }
-  #dash.sns .body > div { height: 100%; min-height: 0; overflow: hidden; }
-  #dash.sns .body > div.more { -webkit-mask-image: linear-gradient(#000 86%, transparent); mask-image: linear-gradient(#000 86%, transparent); }
-  #dash.sns .hint { position: absolute; right: 40px; bottom: 12px; font-size: 16px; opacity: .7; color: rgb(var(--good)); }
-  #dash.sns .flow svg { height: 300px; }
-  #dash .gro svg { display: block; width: 100%; height: 150px; overflow: visible; }
-  #dash .gro text { fill: #fff; font-family: "OnglippDaelong", sans-serif; }
-  #dash .posts div { display: grid; grid-template-columns: 50px 1fr 62px; gap: 2px 12px; padding: 5px 0 6px; font-size: 19px; border-top: 1px solid rgba(255,255,255,.1); }
-  #dash .posts div:first-of-type { border-top: 0; }
-  #dash .posts .c { opacity: .6; font-size: 17px; font-variant-numeric: tabular-nums; }
-  #dash .posts .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #dash .posts .v { text-align: right; font-variant-numeric: tabular-nums; }
-  #dash .posts div.none { display: block; }
-  #dash .posts .m { grid-column: 2 / 4; font-size: 15px; opacity: .6; margin-top: -2px; }
-  #dash .posts .m b { font-weight: normal; padding: 0 8px 1px; border-radius: 8px; margin-left: 6px; background: rgba(150,226,170,.16); box-shadow: inset 0 0 0 1px rgba(150,226,170,.5); }
-  #dash .posts .m b.down { background: rgba(255,190,110,.14); box-shadow: inset 0 0 0 1px rgba(255,190,110,.5); color: rgb(var(--warn)); }
-  #dash .runs div { display: grid; grid-template-columns: 46px 1fr auto; gap: 0 10px; padding: 5px 0 6px; font-size: 19px; border-top: 1px solid rgba(255,255,255,.1); }
-  #dash .runs div:first-of-type { border-top: 0; }
-  #dash .runs .c { opacity: .6; font-size: 17px; font-variant-numeric: tabular-nums; }
-  #dash .runs .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #dash .runs .s.wait { color: rgb(var(--warn)); }
-  #dash .runs .m { grid-column: 2 / 4; font-size: 15px; opacity: .55; }
-  #dash .notes p { margin: 0 0 8px; font-size: 18px; line-height: 1.35; opacity: .8; word-break: keep-all; }
-  #dash.radio { display: flex; flex-direction: column; }
-  #dash.radio .body { grid-template-columns: 1fr 520px; flex: 1; height: auto; min-height: 0; }
-  #dash .picks { display: flex; flex-direction: column; gap: 14px; }
-  #dash .pick { display: grid; grid-template-columns: 46px 1fr; gap: 4px 16px; padding: 16px 18px; border-radius: 18px;
-    box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
-  #dash .pick.chosen { box-shadow: inset 0 0 0 1.5px rgba(255, 236, 206, .8); }
-  #dash .pick .no { grid-row: span 4; font-size: 34px; text-align: center; }
-  #dash .pick .tt { font-size: 25px; line-height: 1.3; }
-  #dash .pick .hk { font-size: 19px; opacity: .85; }
-  #dash .pick .an { font-size: 16px; opacity: .6; line-height: 1.45; }
-  #dash .pick .mt { font-size: 14px; opacity: .5; }
-  #dash .draft pre { margin: 0; white-space: pre-wrap; font: inherit; font-size: 17px; line-height: 1.55; opacity: .85;
-    max-height: 330px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 75%, transparent); mask-image: linear-gradient(#000 75%, transparent); }
-  #dash .memos div { display: grid; grid-template-columns: 58px 1fr 30px; gap: 10px; padding: 6px 0; font-size: 18px; border-top: 1px solid rgba(255,255,255,.1); }
-  #dash .memos div:first-child { border-top: 0; }
-  #dash .memos .none { display: block; border-top: 0; }
-  #dash .memos .c { opacity: .55; font-size: 16px; font-variant-numeric: tabular-nums; }
-  #dash .memos .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #dash .yt svg { display: block; width: 100%; overflow: visible; }
-  #dash .yt text { fill: #fff; font-family: "OnglippDaelong", sans-serif; }
-  #dash .vids div { display: grid; grid-template-columns: 52px 1fr 70px 96px 76px; gap: 10px; align-items: baseline;
-                    padding: 8px 0; font-size: 21px; border-top: 1px solid rgba(255,255,255,.1); }
-  #dash .vids div:first-child { border-top: 0; }
-  #dash .vids .k { font-size: 16px; text-align: center; border-radius: 9px; padding: 1px 0 2px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); opacity: .8; }
-  #dash .vids .k.s { box-shadow: inset 0 0 0 1px rgba(255, 236, 206, .6); }
-  #dash .vids .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #dash .vids .v, #dash .vids .m, #dash .vids .w { text-align: right; font-variant-numeric: tabular-nums; }
-  #dash .vids .m, #dash .vids .w { font-size: 18px; opacity: .65; white-space: nowrap; }
-  #dash .aud { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 21px; }
-  #dash .aud span b { font-weight: normal; opacity: .6; margin-left: 6px; font-size: 19px; }
-  /* 위키 상세 (2026-12-03 DECHIVE: 분야별 · 위키가 도는 순서 · 다음 주제와 최근 발행. SNS 없음) */
-  #dash.wiki .body { grid-template-columns: 400px 560px 1fr; }
-  #dash.wiki .cats { grid-template-columns: 1fr; }
-  #dash .topics .cand .rs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #dash .flow text { fill: #fff; font-family: "OnglippDaelong", sans-serif; }
-  #dash .flow .ring { fill: rgba(255,255,255,.08); stroke: rgba(255,255,255,.35); stroke-width: 1.5; }
-  #dash .flow .done .ring { fill: rgba(150,226,170,.16); stroke: rgb(150,226,170); }
-  #dash .flow .run .ring { fill: rgba(255,236,206,.2); stroke: rgb(255,236,206); animation: flowPulse 1.4s ease-in-out infinite; }
-  #dash .flow .fail .ring { fill: rgba(255,190,110,.18); stroke: rgb(255,190,110); }
-  #dash .flow .wait .ring { stroke-dasharray: 4 4; }
-  #dash .flow .idle, #dash .flow .wait { opacity: .62; }
-  #dash .flow .ic { fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-  #dash .flow .done .ic { stroke: rgb(150,226,170); } #dash .flow .fail .ic { stroke: rgb(255,190,110); }
-  #dash .flow .pipe { stroke: rgba(255,255,255,.22); stroke-width: 2; fill: none; }
-  #dash .flow .pipe.live { stroke: rgba(150,226,170,.45); }
-  #dash .flow .pipe.cut { stroke: rgba(255,190,110,.5); stroke-dasharray: 5 6; }
-  #dash .flow .dot { fill: rgb(255,236,206); filter: drop-shadow(0 0 6px rgba(255,236,206,.9)); }
-  #dash .flow .spin { transform-box: fill-box; transform-origin: center; animation: flowSpin 6s linear infinite; }
-  @keyframes flowPulse { 0%,100% { stroke-opacity: 1; stroke-width: 1.5; } 50% { stroke-opacity: .4; stroke-width: 5; } }
-  @keyframes flowSpin { to { transform: rotate(360deg); } }
-  #board.under { opacity: 0 !important; filter: blur(8px) !important; transition: opacity .5s ease, filter .5s ease; }
+  
   #dbg { position: fixed; left: 12px; bottom: 10px; color: #fff; font: 12px "OnglippDaelong", -apple-system, sans-serif;
          text-shadow: 0 1px 3px #000; opacity: .8; pointer-events: none; }
   /* ── 2026-12-07 수집실: 방 왼쪽 둥근 벽 너머의 방. 수집기가 돌면 E가 걸어 들어가 한 곳씩 확인한다 ── */
@@ -746,12 +340,41 @@
   #sdet { background: rgba(255, 250, 242, .95); border-color: rgba(200, 150, 90, .45); color: #3d2a1a; box-shadow: 0 20px 70px rgba(90, 50, 20, .35); }
   #sdet i { color: #b0601a; } #sdet p span { background: rgba(120, 80, 40, .1); }
   #sdet .stamp.pass { color: #2f9a58; } #sdet .stamp.hold { color: #c27a14; } #sdet .stamp.reject { color: #c9433f; }
+  /* 2026-12-16 모달: 앱이 보내는 보드(날씨·일정·주식·프로젝트·상세)를 화면 가운데 사무실 종이 창으로. 창문 유리 보드는 없앴다 */
+  #modal { position: fixed; inset: 0; z-index: 40; background: rgba(10, 8, 20, .42); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+           opacity: 0; transition: opacity .3s; }
+  #modal.on { opacity: 1; }
+  #modal .sheet { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%) scale(.97); transition: transform .3s;
+           width: min(1060px, 86vw); max-height: 74vh; overflow: auto; padding: 30px 34px 34px; box-sizing: border-box;
+           border-radius: 22px; background: linear-gradient(170deg, #fbf5e8, #f1e6cf); color: #2a1d12; border: 2px solid #d8b36a;
+           box-shadow: 0 30px 80px rgba(0,0,0,.5), 0 0 40px rgba(255,200,120,.25); font-family: Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif; }
+  #modal.on .sheet { transform: translate(-50%, -50%) scale(1); }
+  #modal .eyebrow { font-weight: 600; font-size: 14px; line-height: 1.3; color: #8a6a45; letter-spacing: .2px; }
+  #modal .hero { display: flex; align-items: baseline; gap: 14px; margin: 6px 0 2px; }
+  #modal .big { font-weight: 800; font-size: 52px; line-height: 1; letter-spacing: -1.5px; } #modal .glyph { font-size: 40px; }
+  #modal .sub { font-weight: 600; font-size: 17px; line-height: 1.4; color: #5a4430; }
+  #modal .say { margin: 14px 0 0; padding: 12px 16px; border-radius: 12px; background: #fff; border: 1px solid #eadcc0; font-weight: 600; font-size: 16px; line-height: 1.5; }
+  #modal .chips { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 4px; }
+  #modal .chip { padding: 8px 14px; border-radius: 12px; background: #fff; border: 1px solid #e6d5b4; font-weight: 600; font-size: 13px; line-height: 1.3; color: #6a5440; }
+  #modal .chip b { display: block; font-weight: 800; font-size: 20px; line-height: 1.2; color: #2a1d12; }
+  #modal .chip.up b { color: #3f7a5a; } #modal .chip.down b { color: #c0392b; }
+  #modal h3 { margin: 22px 0 8px; font-weight: 800; font-size: 15px; color: #7a5a30; }
+  #modal table { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; border: 1px solid #eadcc0; border-radius: 12px; overflow: hidden; }
+  #modal td { padding: 10px 14px; border-top: 1px solid #f1e6cf; font-weight: 500; font-size: 14px; line-height: 1.4; vertical-align: top; word-break: keep-all; }
+  #modal tr:first-child td { border-top: 0; } #modal td:first-child { font-weight: 700; white-space: nowrap; color: #5a4430; }
+  #modal tr.down td { color: #b04a30; } #modal tr.up td { color: #3f7a5a; }
+  #modal tr.sel td { background: #fff3d6; }
+  #modal .note { margin-top: 8px; font-weight: 500; font-size: 14px; line-height: 1.5; color: #5a4430; }
+  #modal .kv { display: grid; grid-template-columns: 160px 1fr; gap: 6px 14px; padding: 12px 16px; background: #fff; border: 1px solid #eadcc0; border-radius: 12px; font-weight: 500; font-size: 14px; line-height: 1.45; }
+  #modal .kv span:nth-child(odd) { font-weight: 700; color: #5a4430; }
+  #modal .detail { margin-top: 26px; padding-top: 18px; border-top: 2px dashed #e2cfa8; }
+  #voice { z-index: 45; }   /* 모달이 떠 있어도 자막은 그 위에 */
 </style>
 <canvas id="c"></canvas>
 <!-- 2026-12-16 DECHIVE "메인 화면을 사무실로 교체": ?scene=office 면 노을 방 그림 대신 마법 사무실(office/index.html)을 깐다.
      보드·자막·수집 장면·작업실은 그 위에 그대로 뜬다. 끄려면 defaults write dev.dechive.eidis eidis.room.scene room -->
 <iframe id="office" hidden title="DECHIVE 사무실"></iframe>
-<div id="stage"><div id="monglow"></div><div id="board"></div><div id="focus" hidden></div></div>
+<div id="stage"><div id="monglow"></div></div>
 <div id="coll"><div id="cprep"><h2>작업 준비중<i></i></h2><p></p><div class="bar"></div><small></small></div><div id="cstage"><div id="cview">
   <img data-w="0" src="collect_day.jpg"><img data-w="1" src="collect_golden.jpg"><img data-w="2" src="collect_dusk.jpg"><img data-w="3" src="collect_night.jpg">
   <div id="cwall">
@@ -768,7 +391,7 @@
   <div id="crev"></div>
 </div></div></div>
 <div id="studio"><div id="sstage"><div id="sview"></div><div id="slive"><div id="lmis"></div><div id="lprev"></div><div id="lfiles"></div><div id="lflow"></div><div id="lterm"></div></div><div id="shead"><h2>작업실</h2><div id="ssub"></div></div><div id="ssay"></div><div id="scols"></div><div id="sstat"></div><div id="sclock"><b></b><span></span></div><div id="stabs"><b data-v="data" class="on">자료</b><b data-v="live">현황</b></div><div id="sdet"></div></div></div>
-<div id="dash" hidden></div>
+<div id="modal" hidden><div class="sheet"></div></div>
 <div id="voice" data-s="idle"><div class="said"></div><canvas id="wave" width="1240" height="128"></canvas><div class="who"></div></div>
 <div id="dbg" hidden></div>
 <script>
@@ -824,8 +447,8 @@
 precision highp float;
 uniform sampler2D tDay, tGold, tDusk, tNight, tMask, tMask2, tText;
 uniform vec2 uCanvas;
-uniform float uTime, uZoom, uWake, uPulse, uRipple, uReveal, uLightsOn, uCloudDim, uTheta, uStarMix, uStarGain, uOrbitDim;
-uniform vec2 uStarAlt, uRippleC;
+uniform float uTime, uZoom, uWake, uPulse, uRipple, uReveal, uLightsOn, uCloudDim, uTheta, uStarGain;
+uniform vec2 uRippleC;
 uniform vec4 uW;
 const vec2 IMG = vec2(1672., 941.);
 const vec2 C = vec2(1084., 304.4);          // 궤도 중심 (eidis_room_v2_prep.py)
@@ -901,11 +524,9 @@ void main() {
   float lit = .55 + .45 * uW.x;                                     // 밝은 하늘에선 더 진하게
   float ring = (exp(-dist * dist / .55) * .85 + exp(-dist * dist / 14.) * .16) * (1. + uPulse * 1.5);
   vec3 ringCol = vec3(1., .93, .8) * ring;
-  // 보드를 부르면 별이 궤도를 떠나 창유리로 날아가고(uStarMix), 그 빛에서 보드가 피어난다
-  vec2 S = mix(C + U * A * cos(uTheta) + V * B * sin(uTheta), uStarAlt, uStarMix);
-  bool starFront = sin(uTheta) > 0. || uStarMix > .01;
+  vec2 S = C + U * A * cos(uTheta) + V * B * sin(uTheta);
+  bool starFront = sin(uTheta) > 0.;
   vec3 st = star(px - S, (1. + uPulse * 3.) * (starFront ? 1. : .75) * uStarGain);
-  ringCol *= 1. - uOrbitDim;
   col += ringCol * (1. - front) * (.7 + .3 * lit);
   if (!starFront) col += st;
   vec4 tx = texture2D(tText, uv);
@@ -915,7 +536,7 @@ void main() {
   float pop = la * (1. - la) * 4.;                                  // 켜지는 순간 살짝 밝게
   la = la * la * (3. - 2. * la);
   vec3 txc = tx.rgb * (1. + pop * .9 + uWake * .15);
-  col = mix(col, txc, tx.a * la * (.72 + .28 * uWake) * (1. - uOrbitDim));
+  col = mix(col, txc, tx.a * la * (.72 + .28 * uWake));
   col += ringCol * front;
   if (starFront) col += st;
 
@@ -942,7 +563,7 @@ void main() {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const loc = gl.getAttribLocation(pg, "p"); gl.enableVertexAttribArray(loc);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  const U = {}; for (const n of ["uCanvas", "uTime", "uZoom", "uWake", "uPulse", "uRipple", "uReveal", "uLightsOn", "uCloudDim", "uTheta", "uW", "uStarMix", "uStarGain", "uOrbitDim", "uStarAlt", "uRippleC"]) U[n] = gl.getUniformLocation(pg, n);
+  const U = {}; for (const n of ["uCanvas", "uTime", "uZoom", "uWake", "uPulse", "uRipple", "uReveal", "uLightsOn", "uCloudDim", "uTheta", "uW", "uStarGain", "uRippleC"]) U[n] = gl.getUniformLocation(pg, n);
 
   const TEX = [["tDay", "room_day.jpg"], ["tGold", "room_golden.jpg"], ["tDusk", "room_dusk.jpg"], ["tNight", "room_night.jpg"],
                ["tMask", "room_mask.png"], ["tMask2", "room_mask2.png"], ["tText", "room_orbit_text.png"]];
@@ -951,90 +572,9 @@ void main() {
   // ── 부르기 / 놓기 (앱이 window.eidis.wake() 등을 부른다) ──
   let wakeTarget = 0, wake = 0, wakeAt = -1e9, rippleAt = -1e9, rippleC = [1127, 233];
   let revealAt = null;                    // EIDIS 글자를 한 글자씩 켜기 시작한 때 (첫 화면 · 부를 때마다)
-  // 창유리 보드: 앱이 eidis.showBoard({...}) / eidis.hideBoard()를 부른다
-  const BC = [1090, 345];                 // 보드 가운데 (이미지 좌표)
-  let BT = BC;                            // 별이 날아가는 곳 (하늘 보드는 빛줄 가운데)
-  const boardEl = document.getElementById("board"), stage = document.getElementById("stage");
-  let boardKind = null, boardAt = -1e9, hideAt = -1e9, starFrom = null;
-  let boardData = null, contentKey = "", focusIdx = null;
-  const focusEl = document.getElementById("focus");
-  const ORD = ["첫 번째", "두 번째", "세 번째", "네 번째", "다섯 번째", "여섯 번째", "일곱 번째", "여덟 번째"];
-  const itemEls = () => boardEl.querySelectorAll(".row, .strip div");
-  // 보드 안의 항목 자리 (무대 좌표)
-  function itemRect(i) {
-    const el = itemEls()[i]; if (!el) return null;
-    let x = 0, y = 0, n = el;
-    while (n && n !== stage) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
-    return { x, y, w: el.offsetWidth, h: el.offsetHeight };
-  }
-  function centerOnScreen(el, cx, cy) {
-    const l = Math.round(cx - el.offsetWidth / 2) + "px", t = Math.round(cy - el.offsetHeight / 2) + "px";
-    if (el.style.left !== l) el.style.left = l;
-    if (el.style.top !== t) el.style.top = t;
-  }
-  function focusItem(i) {
-    const it = boardData?.items?.[i]; if (!it) return;
-    const kindWord = { calendar: "일정", weather: "시간", stocks: "종목", project: "항목" }[boardData.kind] || "항목";
-    focusEl.innerHTML = `<div class="eyebrow">${esc(it.eyebrow || (ORD[i] || (i + 1) + "번째") + " " + kindWord)}</div>`
-      + (it.title ? `<div class="title">${esc(it.title)}</div>` : "") + (it.big ? `<div class="big">${esc(it.big)}</div>` : "")
-      + (it.lines || []).filter(([, v]) => v).map(([l, v]) => `<div class="line"><span>${esc(l)}</span><span>${esc(v)}</span></div>`).join("")
-      + (it.note ? `<div class="note">${esc(it.note)}</div>` : "");
-    itemEls().forEach((el, k) => el.classList.toggle("sel", k === i));
-    boardEl.classList.add("recede");
-    const from = itemRect(i);
-    focusEl.hidden = false;
-    focusEl.getAnimations().forEach((a) => a.cancel());
-    { const m = new DOMMatrix(getComputedStyle(stage).transform);
-      centerOnScreen(focusEl, (innerWidth / 2 - m.e) / m.a, (innerHeight / 2 - m.f) / m.a); }
-    const fl = focusEl.offsetLeft, ft = focusEl.offsetTop, fw = focusEl.offsetWidth;
-    const start = from ? `translate(${from.x - fl}px, ${from.y - ft}px) scale(${from.w / fw})` : "translateY(30px) scale(.9)";
-    focusEl.animate([{ transform: start, opacity: .2, filter: "blur(6px)" }, { transform: "none", opacity: 1, filter: "blur(0)" }],
-                    { duration: 750, easing: "cubic-bezier(.2,.8,.2,1)", fill: "both" });
-    focusIdx = i;
-  }
-  function unfocus(instant) {
-    if (focusIdx === null) return;
-    const from = itemRect(focusIdx), fl = focusEl.offsetLeft, ft = focusEl.offsetTop, fw = focusEl.offsetWidth;
-    itemEls().forEach((el) => el.classList.remove("sel"));
-    boardEl.classList.remove("recede");
-    focusIdx = null;
-    if (instant) { focusEl.hidden = true; return; }
-    const end = from ? `translate(${from.x - fl}px, ${from.y - ft}px) scale(${from.w / fw})` : "translateY(30px) scale(.9)";
-    const a = focusEl.animate([{ transform: "none", opacity: 1, filter: "blur(0)" }, { transform: end, opacity: 0, filter: "blur(6px)" }],
-                              { duration: 600, easing: "cubic-bezier(.5,0,.7,.4)", fill: "both" });
-    a.onfinish = () => { if (focusIdx === null) focusEl.hidden = true; };
-  }
+  const stage = document.getElementById("stage");
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   // 하늘 보드: 판단 한 문장 → 빛줄 → 숫자 몇 개 → 다음 할 일. 나머지 줄은 "상세"에서 본다
-  const skyKind = (p) => p.kind === "project";
-  function renderSky(p) {
-    let i = 0;
-    const say = p.say || p.insight || p.sub || "";
-    const hi = (t) => esc(t).replace(/(\d+일째)/, "<em>$1</em>");
-    let h = `<div class="eyebrow">${esc((p.eyebrow || "").split(" · ")[0])}</div><div class="say">${hi(say)}</div><div class="line"></div>`;
-    const facts = p.facts || p.metrics || [];
-    if (facts.length) h += `<div class="facts">${facts.slice(0, 3).map(([l, v, tone]) => `<div class="fact" style="--i:${i++}"><b class="${tone || ""}">${esc(v)}</b><span>${esc(l)}</span></div>`).join("")}</div>`;
-    if ((p.chips || []).length) h += `<div class="chips">${p.chips.map(([l, v]) => `<span class="${+v ? "" : "zero"}">${esc(l)}<b>${esc(v)}</b></span>`).join("")}</div>`;
-    if (p.next) h += `<div class="next">${esc(p.next)}</div>`;
-    boardEl.dataset.kind = p.kind || "";
-    boardEl.classList.add("sky");
-    boardEl.innerHTML = h;
-  }
-  function renderBoard(p) {
-    if (skyKind(p)) return renderSky(p);
-    boardEl.classList.remove("sky");
-    let i = 0, h = `<div class="eyebrow">${esc(p.eyebrow)}</div>`;
-    if (p.big || p.glyph) h += `<div class="hero"><span class="big">${esc(p.big)}</span><span class="glyph">${esc(p.glyph)}</span></div>`;
-    if (p.sub) h += `<div class="sub">${esc(p.sub)}</div>`;
-    if (p.metrics?.length) h += `<div class="metrics">${p.metrics.map(([l, v]) => `<span class="chip" style="--i:${i++}">${esc(l)}<b>${esc(v)}</b></span>`).join("")}</div>`;
-    if (p.strip?.length) h += `<div class="strip">${p.strip.map(([a, g, b]) => `<div style="--i:${i++}">${esc(a)}<br><span class="g">${esc(g)}</span><br>${esc(b)}</div>`).join("")}</div>`;
-    if (p.rows?.length) h += `<div class="rows">${p.rows.map(([a, b, c, tone]) => `<div class="row" style="--i:${i++}"><span class="a">${esc(a)}</span><span class="b">${esc(b)}</span><span class="c ${tone || ""}">${esc(c)}</span></div>`).join("")}</div>`;
-    else if (p.empty) h += `<div class="rows"><div class="empty">${esc(p.empty)}</div></div>`;
-    if (p.insight || p.next) h += `<div class="insight"><div class="who">EIDIS 진단</div>${p.insight ? `<p>${esc(p.insight)}</p>` : ""}${p.next ? `<p class="next">${esc(p.next)}</p>` : ""}</div>`;
-    boardEl.dataset.kind = p.kind || "";
-    boardEl.innerHTML = h;
-  }
-  // 듣기 · 생각 · 말하기 자막: 앱이 eidis.voice({state, text}) 와 eidis.level(0~1) 을 부른다
   const voiceEl = document.getElementById("voice"), whoEl = voiceEl.querySelector(".who"), saidEl = voiceEl.querySelector(".said");
   const WHO = { listen: "듣고 있어요", think: "생각하는 중", speak: "EIDIS" };
   const waveCv = document.getElementById("wave"), wctx = waveCv.getContext("2d");
@@ -1083,472 +623,93 @@ void main() {
     saidEl.textContent = t;
     voiceEl.classList.add("on");
   }
-  // ── 상세 대시보드: 보드 내용에 detail이 있으면 화면 거의 전체에 투명 대시보드를 띄운다 ──
-  const dashEl = document.getElementById("dash");
   // 책상 위 모니터 자리 (무대 1672×941 좌표, 받침대까지 조금 넉넉히)
   const MONITOR = { x: 115, y: 475, w: 265, h: 270 };
-  let dashKey = "", dashHideTimer = 0;
-  function fitDash() {
-    const s = Math.min(innerWidth * .95 / 1600, innerHeight * .80 / 770);
-    dashEl.style.transform = `translate(-50%, -50%) scale(${s.toFixed(4)})`;
-  }
-  addEventListener("resize", fitDash);
-  function timelineSVG(daily) {
-    const W = 432, H = 150, n = Math.max(1, daily.length), bw = W / n, max = Math.max(3, ...daily.map(([, c]) => c));
-    let bars = "", gaps = "", labels = "", run = 0;
-    daily.forEach(([day, c], i) => {
-      const h = c ? Math.max(6, c / max * H) : 0;
-      if (c) bars += `<rect x="${(i * bw + bw * .15).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${Math.max(1.5, bw * .7).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="rgba(255,236,206,.92)"/>`;
-      // 5일 넘게 비면 그 구간을 옅게 칠하고 며칠 멈췄는지 적는다
-      if (!c) run++;
-      if ((c || i === n - 1) && run >= 5) {
-        const end = c ? i : i + 1, x0 = (end - run) * bw, w = run * bw;
-        gaps += `<rect x="${x0.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${H}" fill="rgba(255,190,110,.13)"/>`
-              + `<text x="${(x0 + w / 2).toFixed(1)}" y="22" font-size="19" text-anchor="middle" style="fill:rgb(255,190,110)">${run}일 멈춤</text>`;
-      }
-      if (c) run = 0;
-      if (day.endsWith("-01") || i === 0) labels += `<text x="${(i * bw).toFixed(1)}" y="${H + 26}" font-size="19" opacity=".65">${+day.slice(5, 7)}월${i === 0 ? " " + +day.slice(8) + "일" : ""}</text>`;
-    });
-    return `<svg viewBox="0 0 ${W} ${H + 34}" preserveAspectRatio="none">${gaps}<line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="rgba(255,255,255,.3)"/>${bars}${labels}</svg>`;
-  }
-  function monthsSVG(months) {
-    const W = 432, H = 70, n = Math.max(1, months.length), bw = W / n, max = Math.max(1, ...months.map(([, c]) => c));
-    return `<svg viewBox="0 0 ${W} ${H + 30}" style="display:block;width:100%;height:auto">` + months.map(([m, c], i) => {
-      const h = c / max * (H - 18), x = i * bw + bw * .3;
-      return `<rect x="${x.toFixed(1)}" y="${(H - h).toFixed(1)}" width="${(bw * .4).toFixed(1)}" height="${Math.max(c ? 3 : 1, h).toFixed(1)}" rx="3" fill="${c ? "rgba(255,236,206,.85)" : "rgba(255,190,110,.6)"}"/>`
-        + `<text x="${(x + bw * .2).toFixed(1)}" y="${(H - h - 6).toFixed(1)}" font-size="19" text-anchor="middle">${c}</text>`
-        + `<text x="${(x + bw * .2).toFixed(1)}" y="${H + 24}" font-size="19" text-anchor="middle" opacity=".65">${esc(m)}</text>`;
-    }).join("") + `</svg>`;
-  }
-  // 레터 자동화 흐름도: 아이콘 노드 + 흐르는 점 (n8n·MCP 흐름처럼). 상태: done · run · fail · idle · wait
-  const FLOW_ICON = {
-    radar: '<circle cx="12" cy="12" r="2"/><path d="M12 12 L19 6"/><path d="M5.6 18.4a9 9 0 1 1 12.8 0"/><path d="M8.5 15.5a5 5 0 1 1 7 0"/>',
-    check: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 13l2.5 2.5L16 11"/>',
-    camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
-    spark: '<path d="M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7z"/>',
-    pen: '<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>',
-    rocket: '<path d="M12 3c4 2 6 6 5 11l-2 3H9l-2-3C6 9 8 5 12 3z"/><circle cx="12" cy="10" r="1.8"/><path d="M9 17l-2 4M15 17l2 4"/>',
-    phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
-    mail: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 7l9 6 9-6"/>',
-    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
-  };
-  function flowSVG(flow, branchLast = true) {
-    const W = 560, top = 26, step = 66, cx = 40, r = 23;
-    let pipes = "", nodes = "";
-    flow.forEach(([ic, name, who, when, note, st], k) => {
-      const y = top + k * step;
-      if (k < flow.length - 1) {
-        const next = flow[k + 1][5], y2 = y + step;
-        const weekly = branchLast && k === flow.length - 2;                       // 발행호는 매일 흐름과 따로: 점선 갈래
-        const live = !weekly && (st === "done" || st === "run") && next !== "idle";
-        const cut = st === "fail" || next === "fail";
-        const d = weekly ? `M${cx} ${y + r} C ${cx + 60} ${y + 34}, ${cx + 60} ${y2 - 34}, ${cx} ${y2 - r}` : `M${cx} ${y + r} L${cx} ${y2 - r}`;
-        pipes += `<path class="pipe${live ? " live" : ""}${cut || weekly ? " cut" : ""}" d="${d}"/>`;
-        if (live || st === "run") pipes += `<circle class="dot" r="4"><animateMotion dur="${st === "run" ? 0.9 : 1.6}s" begin="${(k * .22).toFixed(2)}s" repeatCount="indefinite" path="${d}"/></circle>`;
-      }
-      nodes += `<g class="${st}"><circle class="ring" cx="${cx}" cy="${y}" r="${r}"/>`
-        + `<g transform="translate(${cx - 12} ${y - 12})"><g class="ic${st === "run" || (ic === "radar" && st === "done") ? " spin" : ""}"><rect width="24" height="24" fill="none" stroke="none"/>${FLOW_ICON[ic] || ""}</g></g>`
-        + `<text x="${cx + 40}" y="${y - 3}" font-size="25">${esc(name)}</text>`
-        + `<text x="${cx + 40}" y="${y + 21}" font-size="18" opacity=".62">${esc(who)}</text>`
-        + `<text x="${W}" y="${y - 3}" font-size="19" text-anchor="end" opacity=".7">${esc(when)}</text>`
-        + `<text x="${W}" y="${y + 21}" font-size="19" text-anchor="end" class="${st === "fail" ? "down" : st === "done" ? "up" : ""}" style="fill:${st === "fail" ? "rgb(255,190,110)" : st === "done" ? "rgb(150,226,170)" : "#fff"}">${esc(note)}</text></g>`;
-    });
-    return `<svg viewBox="0 0 ${W} ${top + flow.length * step}">${pipes}${nodes}</svg>`;
-  }
-  function renderLetterDash(d) {
-    let i = 0;
-    const tone = (t) => t ? ` class="${t}"` : "";
-    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)} · 상세 · ${esc(d.when)}</div><div class="say">${esc(d.say || "")}</div></div><div class="kpis">`
-      + (d.kpis || []).map(([l, v, sub, t]) => `<div class="kpi"><b${tone(t)}>${esc(v)}</b><span>${esc(l)}</span><i>${esc(sub)}</i></div>`).join("")
-      + `</div></div><div class="body">`;
-    const subs = d.subscribers || [], week = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
-    h += `<div class="sec" style="--i:${i++}"><h3>구독자 <small>${subs.length}명 · 최근 순</small></h3><div class="subs">`
-      + (subs.length ? subs.slice(0, 16).map(([e, since]) => `<div><span>${esc(e)}</span><span class="c${since >= week ? " new" : ""}">${esc((since || "").slice(5).replace("-", "/"))}</span></div>`).join("")
-                     : `<div class="none">명단을 읽지 못했어요</div>`) + `</div></div>`;
-    const arts = d.articles || [];
-    h += `<div class="sec" style="--i:${i++}"><h3>승인된 기사 <small>최근 ${arts.length}편</small></h3><div class="arts">`
-      + arts.map(([t, day]) => `<div class="${day === d.today ? "today" : ""}"><span class="c">${esc((day || "").slice(5).replace("-", "/"))}</span><span class="t">${esc(t)}</span></div>`).join("") + `</div></div>`;
-    h += `<div class="sec flow" style="--i:${i++}"><h3>자동화 흐름 <small>매일 · 발행호는 주 1회</small></h3>${flowSVG(d.flow || [])}</div>`;
-    dashEl.innerHTML = h + `</div>`;
-  }
-  function renderWikiDash(d) {
-    let i = 0;
-    const tone = (t) => t ? ` class="${t}"` : "";
-    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)} · 상세 · ${esc(d.when)}</div><div class="say">${esc(d.say || "")}</div></div><div class="kpis">`
-      + (d.kpis || []).map(([l, v, sub, t]) => `<div class="kpi"><b${tone(t)}>${esc(v)}</b><span>${esc(l)}</span><i>${esc(sub)}</i></div>`).join("")
-      + `</div></div><div class="body">`;
-    const cats = d.categories || [];
-    h += `<div><h3>분야별 지식 <small>${cats.filter(([, n]) => n > 0).length} / ${cats.length} 분야</small></h3><div class="cats">`
-      + cats.map(([nm, n, max]) => `<div class="cat${n ? "" : " zero"}" style="--i:${i++}"><span class="nm">${esc(nm)}</span><span class="n">${n}편</span><span class="bar"><i data-w="${(n / Math.max(1, max) * 100).toFixed(1)}"></i></span></div>`).join("")
-      + `</div></div>`;
-    h += `<div class="sec flow" style="--i:${i++}"><h3>위키 자동화 <small>매일 · 승인한 글만 발행</small></h3>${flowSVG(d.flow || [], false)}</div>`;
-    const topics = d.topics || [], recent = d.recent || [];
-    h += `<div><div class="sec topics" style="--i:${i++}"><h3>다음 주제 <small>맨 위부터 · 밤 사슬</small></h3>`
-      + (topics.length ? topics.map(([t, note, from], k) => `<div class="cand"><div class="tt"><b>${k + 1}</b>${esc(t)}</div>${from ? `<div class="mt">${esc(from)}</div>` : ""}${note ? `<div class="rs">${esc(note)}</div>` : ""}</div>`).join("")
-                     : `<div class="none">다음 주제가 없어요 · 오늘 밤은 쉬어요</div>`)
-      + `</div><div class="sec" style="--i:${i++}"><h3>최근 발행</h3><div class="list rec">`
-      + (recent.length ? recent.map(([t, day]) => `<div><span class="t">${esc(t)}</span><span class="c">${esc(day)}</span></div>`).join("") : `<div class="none">기록 없음</div>`)
-      + `</div></div></div>`;
-    dashEl.innerHTML = h + `</div>`;
-  }
-  // 유튜브 상세: 28일 흐름(조회수 막대 + 새 구독 점) · 유입 경로 · 최근 영상 · 롱폼 이탈 그래프 · 시청자
-  function ytDailySVG(daily) {
-    const W = 420, H = 190, n = Math.max(1, daily.length), bw = W / n, max = Math.max(10, ...daily.map(([, v]) => v));
-    let bars = "", subs = "", labels = "";
-    daily.forEach(([day, v, g], i) => {
-      const h = v ? Math.max(3, v / max * (H - 24)) : 0, x = i * bw;
-      bars += `<rect x="${(x + bw * .15).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${Math.max(1.5, bw * .7).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="rgba(255,236,206,.88)"/>`;
-      if (g > 0) subs += `<circle cx="${(x + bw / 2).toFixed(1)}" cy="${(H - h - 10).toFixed(1)}" r="${Math.min(7, 2.5 + g * .5).toFixed(1)}" fill="rgb(var(--good))"/>`
-        + (g >= 5 ? `<text x="${(x + bw / 2).toFixed(1)}" y="${(H - h - 22).toFixed(1)}" font-size="17" text-anchor="middle" style="fill:rgb(var(--good))">+${g}</text>` : "");
-      if (i === 0 || day.endsWith("-01")) labels += `<text x="${x.toFixed(1)}" y="${H + 24}" font-size="18" opacity=".6">${+day.slice(5, 7)}/${+day.slice(8)}</text>`;
-    });
-    const last = daily[daily.length - 1];
-    if (last) labels += `<text x="${W}" y="${H + 24}" font-size="18" text-anchor="end" opacity=".6">${+last[0].slice(5, 7)}/${+last[0].slice(8)}</text>`;
-    return `<svg viewBox="0 0 ${W} ${H + 30}" style="height:220px"><line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="rgba(255,255,255,.3)"/>${bars}${subs}${labels}</svg>`;
-  }
-  function ytRetentionSVG(r) {
-    const W = 440, H = 240, pts = r.curve || [];
-    if (!pts.length) return `<div class="none">이탈 그래프가 아직 없어요</div>`;
-    const top = Math.max(1, ...pts.map(([, w]) => w));
-    const X = (a) => (a * W).toFixed(1), Y = (w) => (H - Math.min(1, w / top) * (H - 10)).toFixed(1);
-    const line = pts.map(([a, w], i) => `${i ? "L" : "M"}${X(a)} ${Y(w)}`).join(" ");
-    const area = line + ` L${W} ${H} L0 ${H} Z`;
-    const dur = r.duration || 0, fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
-    let marks = "";
-    if (dur > 30) {
-      const a = 30 / dur;
-      marks += `<line x1="${X(a)}" y1="0" x2="${X(a)}" y2="${H}" stroke="rgba(255,255,255,.35)" stroke-dasharray="4 4"/>`
-        + `<text x="${(+X(a) + 6).toFixed(1)}" y="18" font-size="18" opacity=".75">30초${r.at30 >= 0 ? " · " + Math.round(r.at30 * 100) + "% 남음" : ""}</text>`;
+  // ── 모달 (2026-12-16): 앱이 보내는 보드 내용을 한 모양으로 그린다. 상세(detail)는 아래에 이어 붙인다 ──
+  const modal = (() => {
+    const el = document.getElementById("modal"), sheet = el.querySelector(".sheet");
+    let key = "", hideTimer = 0;
+    const LABEL = { metrics: "지표", facts: "핵심", rows: "목록", strip: "시간별", items: "자세히", recent: "최근", upcoming: "다음 차례",
+      candidates: "새 후보", skipped: "건너뛴 것", categories: "분야별", daily: "날마다", kpis: "숫자", server: "서버", flow: "흐름" };
+    const cell = (v) => Array.isArray(v) ? v.map(cell).join(" · ") : (v && typeof v === "object") ? esc(v.title || v.name || v.t || JSON.stringify(v)) : esc(v);
+    const isTone = (v) => v === "up" || v === "down";
+    function chips(list) {
+      return `<div class="chips">${list.map((m) => { const a = Array.isArray(m) ? m : [m];
+        const tone = isTone(a[a.length - 1]) ? a[a.length - 1] : ""; const vals = a.filter((x) => !isTone(x) && x !== "");
+        return `<div class="chip ${tone}"><b>${cell(vals[1] ?? vals[0])}</b>${vals.length > 1 ? cell(vals[0]) : ""}${vals[2] ? " · " + cell(vals[2]) : ""}</div>`; }).join("")}</div>`;
     }
-    if (r.drop >= 0 && dur > 0) {
-      const a = r.drop / dur, near = pts.reduce((b, p) => Math.abs(p[0] - a) < Math.abs(b[0] - a) ? p : b, pts[0]);
-      marks += `<circle cx="${X(near[0])}" cy="${Y(near[1])}" r="6" fill="rgb(var(--warn))"/>`
-        + `<text x="${(+X(near[0]) + 10).toFixed(1)}" y="${(+Y(near[1]) + 24).toFixed(1)}" font-size="18" style="fill:rgb(var(--warn))">${r.drop}초 가장 많이 나감</text>`;
+    function table(list, focus) {
+      return `<table>${list.map((r, i) => { const a = Array.isArray(r) ? r : [r];
+        const tone = isTone(a[a.length - 1]) ? a[a.length - 1] : "";
+        return `<tr class="${tone}${i === focus ? " sel" : ""}">${a.filter((x) => !isTone(x)).map((c) => `<td>${cell(c)}</td>`).join("")}</tr>`; }).join("")}</table>`;
     }
-    return `<svg viewBox="0 0 ${W} ${H + 30}" style="height:270px"><path d="${area}" fill="rgba(255,236,206,.16)"/>`
-      + `<path d="${line}" fill="none" stroke="rgba(255,236,206,.95)" stroke-width="2.5"/>`
-      + `<line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="rgba(255,255,255,.3)"/>${marks}`
-      + `<text x="0" y="${H + 24}" font-size="18" opacity=".6">0:00</text>`
-      + (dur ? `<text x="${W}" y="${H + 24}" font-size="18" text-anchor="end" opacity=".6">${fmt(dur)}</text>` : "") + `</svg>`;
-  }
-  function renderYouTubeDash(d) {
-    let i = 0;
-    const tone = (t) => t ? ` class="${t}"` : "";
-    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)} · 상세 · ${esc(d.when)}</div><div class="say">${esc(d.say || "")}</div></div><div class="kpis">`
-      + (d.kpis || []).map(([l, v, sub, t]) => `<div class="kpi"><b${tone(t)}>${esc(v)}</b><span>${esc(l)}</span><i>${esc(sub)}</i></div>`).join("")
-      + `</div></div><div class="body">`;
-    const traffic = d.traffic || [], topPct = Math.max(1, ...traffic.map((r) => r[2]));
-    h += `<div><div class="sec yt" style="--i:${i++}"><h3>28일 흐름 <small>조회수 · <span class="up">● 새 구독</span></small></h3>${ytDailySVG(d.daily || [])}</div>`
-      + `<div class="sec" style="--i:${i++}"><h3>유입 경로 <small>28일</small></h3><div class="cats">`
-      + (traffic.length ? traffic.map(([nm, v, pct]) => `<div class="cat" style="--i:${i++}"><span class="nm">${esc(nm)}</span><span class="n">${pct}% · ${Number(v).toLocaleString()}</span><span class="bar"><i data-w="${(pct / topPct * 100).toFixed(1)}"></i></span></div>`).join("")
-                        : `<div class="none">유입 기록이 없어요</div>`) + `</div></div></div>`;
-    const vids = d.videos || [];
-    h += `<div class="sec" style="--i:${i++}"><h3>최근 영상 <small><span class="up">평소보다 잘됨</span> · <span class="down">덜 됨</span></small></h3><div class="vids">`
-      + (vids.length ? vids.map(([k, t, v, m, tn, w]) => `<div><span class="k${k === "쇼츠" ? " s" : ""}">${esc(k)}</span><span class="t">${esc(t)}</span><span class="v${tn ? " " + tn : ""}">${esc(v)}</span><span class="m">${esc(m)}</span><span class="w">${esc(w)}</span></div>`).join("")
-                     : `<div class="none">영상 기록이 없어요</div>`) + `</div></div>`;
-    const r = d.retention || {}, aud = d.audience || [], ctry = d.countries || [];
-    h += `<div><div class="sec yt" style="--i:${i++}"><h3>롱폼 이탈 <small>${esc(r.title || "")}</small></h3>${ytRetentionSVG(r)}</div>`
-      + `<div class="sec" style="--i:${i++}"><h3>시청자 <small>28일</small></h3><div class="aud">`
-      + aud.map(([nm, pct]) => `<span>${esc(nm)}<b>${Number(pct).toFixed(0)}%</b></span>`).join("")
-      + `</div><div class="aud" style="margin-top:10px">` + ctry.map(([nm, v]) => `<span>${esc(nm)}<b>${Number(v).toLocaleString()}</b></span>`).join("")
-      + `</div></div>`
-      + `<div class="sec" style="--i:${i++}"><div class="none">수집 ${esc(d.collected || "")}${(d.errors || []).length ? " · 일부 못 읽음: " + esc(d.errors.join(", ")) : ""}</div></div></div>`;
-    dashEl.innerHTML = h + `</div>`;
-  }
-  function renderYouTubeExpDash(d) {
-    const tone = (t) => t ? ` class="${t}"` : "";
-    const items = d.items || [], job = d.job || {}, top = d.top || [];
-    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)}</div><div class="say">${esc(d.headline || d.say || "")}</div></div><div class="kpis">`
-      + (d.kpis || []).map(([l, v, sub, t]) => `<div class="kpi"><b${tone(t)}>${esc(v)}</b><span>${esc(l)}</span><i>${esc(sub)}</i></div>`).join("")
-      + `</div></div>`;
-    // 2026-12-07 실험실 한눈에: 어떻게 돌아가나 | 조회가 실제로 간 곳 | Claude Code 작업
-    h += `<div class="lab"><div class="how"><h3>이 실험실은</h3>`
-      + (d.how || []).map((x, i) => `<div><span class="step">${i + 1}</span>${esc(x)}</div>`).join("") + `</div>`
-      + `<div class="went"><h3>조회가 간 곳 <small>첫 적용 뒤</small></h3>`
-      + (top.length ? top.map((x) => `<div><span class="t">${esc(x.title)}</span><b${x.exp ? ' class="up"' : ""}>+${Number(x.gain).toLocaleString()}</b></div>`).join("")
-        : `<div class="none">기록이 쌓이면 보여요</div>`) + `</div>`
-      + `<div class="job ${esc(job.state || "")}"><h3>Claude Code <small>${job.state === "running" ? "실험실 살펴보는 중…" : job.state === "done" ? "마지막 정비" : job.state === "failed" ? "지난 정비 실패" : "“바꿀 거 찾아서 바꿔”"}</small></h3>`
-      + (job.state === "running" ? `<div class="sum">조회수 · 실험 기록을 읽고 바꿀 것을 고르는 중이에요. 고르면 이디스가 바로 실행해요.</div>`
-        : job.summary ? `<div class="sum">${esc(job.summary)}</div>`
-          + (job.actions || []).slice(0, 4).map((a) => `<div class="act${a.ok ? "" : " down"}"><span>${esc(a.op)}</span>${esc(a.title || a.why)}</div>`).join("")
-        : `<div class="sum">말하면 Claude Code가 실험실을 진단하고, 판정할 수 있는 실험으로 다시 짜요. 제목만 바꾸고 전부 되돌릴 수 있어요.</div>`)
-      + `</div></div><div class="body"><div class="exps">`;
-    h += items.length ? items.map((e) => `<div class="exp"><span class="no">${e.n}</span>`
-        + `<span class="st ${esc(e.status)}">${esc(e.label)}</span>`
-        + `<div class="was">${esc(e.before)}</div><span class="arr">→</span>`
-        + `<div class="now">${esc(e.after)}${e.reason ? `<small>${esc(e.reason)}</small>` : ""}</div>`
-        + `<div class="res${e.tone ? " " + e.tone : ""}">${esc(e.line)}${e.note ? `<em>${esc(e.note)}</em>` : ""}${e.hint ? `<i>“${esc(e.hint)}”</i>` : ""}</div></div>`).join("")
-      : `<div class="none">아직 제목 실험이 없어요</div>`;
-    dashEl.innerHTML = h + `</div></div>`;
-    // 말로 스크롤: d.scroll = 몇 줄(실험 하나) 내렸는지. 다시 그려도 이전 자리에서 부드럽게 이어 간다.
-    const body = dashEl.querySelector(".body"), row = dashEl.querySelector(".exp");
-    if (!body || !row) return;
-    const max = body.scrollHeight - body.clientHeight;
-    const to = Math.max(0, Math.min(max, (d.scroll || 0) * row.offsetHeight));
-    body.scrollTop = ytExpScrollTop;
-    body.scrollTo({ top: to, behavior: "smooth" });
-    ytExpScrollTop = to;
-    body.classList.toggle("end", to >= max - 2);
-  }
-  function renderRadioDash(d) {
-    const tone = (t) => t ? ` class="${t}"` : "";
-    const picks = d.picks || [], dr = d.draft || {}, ideas = d.ideas || [];
-    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)} · ${esc(d.when)}${d.busy ? " · " + esc(d.busy) : ""}</div><div class="say">${esc(d.say || "")}</div></div><div class="kpis">`
-      + (d.kpis || []).map(([l, v, sub, t]) => `<div class="kpi"><b${tone(t)}>${esc(v)}</b><span>${esc(l)}</span><i>${esc(sub)}</i></div>`).join("")
-      + `</div></div><div class="body"><div><h3>오늘 후보 <small>"몇 번째로 하자"라고 하면 대본 초안을 써요</small></h3><div class="picks">`;
-    h += picks.length ? picks.map((p) => `<div class="pick${p.chosen ? " chosen" : ""}"><span class="no">${p.n}</span>`
-        + `<div class="tt">${esc(p.title)}</div><div class="hk">“${esc(p.hook)}”</div>`
-        + (p.angle ? `<div class="an">${esc(p.angle)}</div>` : "")
-        + `<div class="mt">${esc(p.source)}${p.why ? " · " + esc(p.why) : ""}</div></div>`).join("")
-      : `<div class="none">아직 오늘 후보가 없어요 · "추천 다시 해 줘"</div>`;
-    h += `</div></div><div>`;
-    if (dr.name) h += `<div class="sec draft"><h3>대본 초안 <small>${esc(dr.name)} · ${Number(dr.chars || 0).toLocaleString()}자`
-      + (dr.checks ? ` · <span class="down">확인 필요 ${dr.checks}곳</span>` : "") + `</small></h3><pre>${esc(dr.preview || "")}</pre></div>`;
-    h += `<div class="sec"><h3>메모 창고 <small>아이폰 유튜브 칠판 · "라디오 메모, …"</small></h3><div class="memos">`
-      + (ideas.length ? ideas.slice(0, dr.name ? 4 : 10).map(([c, t, src]) => `<div><span class="c">${esc(c)}</span><span class="t">${esc(t)}</span><span class="c">${esc(src)}</span></div>`).join("")
-        : `<div class="none">비어 있어요</div>`) + `</div></div></div></div>`;
-    dashEl.innerHTML = h;
-  }
-  let ytExpScrollTop = 0;
-  function savingsSVG(series, currency) {
-    if (!series || series.length < 2) return `<div class="none">그래프는 이틀 이상 모이면 그려져요</div>`;
-    const W = 500, H = 260, n = series.length;
-    const max = Math.max(1, ...series.map(([, a, b]) => Math.max(a, b))) * 1.06;
-    const x = (i) => (i / (n - 1) * W).toFixed(1), y = (v) => (H - v / max * H).toFixed(1);
-    const inv = series.map(([, a], i) => `${x(i)},${y(a)}`).join(" ");
-    const val = series.map(([, , b], i) => `${x(i)},${y(b)}`).join(" ");
-    const fmt = (v) => currency === "KRW" ? Math.round(v).toLocaleString() + "원" : "$" + v.toFixed(2);
-    const first = series[0][0], last = series[n - 1][0];
-    return `<svg viewBox="0 0 ${W} ${H + 30}" preserveAspectRatio="none">`
-      + `<polygon points="0,${H} ${val} ${W},${H}" fill="rgba(255,214,160,.16)"/>`
-      + `<polyline points="${inv}" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-dasharray="6 6"/>`
-      + `<polyline points="${val}" fill="none" stroke="rgb(255,214,160)" stroke-width="3.2" stroke-linejoin="round"/>`
-      + `<line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="rgba(255,255,255,.3)"/>`
-      + `<text x="0" y="${H + 26}" font-size="18" opacity=".6">${+first.slice(5, 7)}/${+first.slice(8)}</text>`
-      + `<text x="${W}" y="${H + 26}" font-size="18" opacity=".6" text-anchor="end">${+last.slice(5, 7)}/${+last.slice(8)}</text>`
-      + `<text x="${W}" y="${(+y(series[n - 1][2]) - 10).toFixed(1)}" font-size="20" text-anchor="end" style="fill:rgb(255,214,160)">${fmt(series[n - 1][2])}</text>`
-      + `</svg>`;
-  }
-  function renderStockDash(d) {
-    let i = 0;
-    const tone = (t) => t ? ` class="${t}"` : "";
-    const sv = d.savings || {};
-    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)} · ${esc(d.when)}</div><div class="say">${esc(d.say || "")}</div></div><div class="kpis">`
-      + (d.kpis || []).map(([l, v, sub, t]) => `<div class="kpi"><b${tone(t)}>${esc(v)}</b><span>${esc(l)}</span><i>${esc(sub)}</i></div>`).join("")
-      + `</div></div><div class="body">`;
-    h += `<div><div class="sec sav" style="--i:${i++}"><h3>내 S&P500 적립 <small>${esc(sv.name || "")}</small></h3>`
-      + (sv.series ? savingsSVG(sv.series, sv.currency) + `<div class="legend"><b>━ 그날 가치</b> &nbsp; ┅ 넣은 돈 누계 · 마지막 매수 ${esc(sv.lastBuy || "")}</div>`
-                   : `<div class="none">${esc(sv.problem || "적립 기록을 읽는 중이에요")}</div>`)
-      + `</div></div>`;
-    const col = (label, rows) => `<div><h3>${label} <small>${esc(d.metric || "")}</small></h3>`
-      + (rows.length ? rows.map(([r, nm, p, rt, tn]) => `<div class="r"><span class="n">${esc(r)}</span><span class="t">${esc(nm)}</span><span class="c ${tn}">${esc(rt)}<small>${esc(p)}</small></span></div>`).join("")
-                     : `<div class="none">순위를 불러오는 중</div>`) + `</div>`;
-    h += `<div class="sec" style="--i:${i++}"><div class="tops">${col("한국 TOP 10", d.kr || [])}${col("미국 TOP 10", d.us || [])}</div></div>`;
-    const ins = d.insights || [];
-    h += `<div class="sec" style="--i:${i++}"><h3>이디스 해설 <small>기사 제목 근거</small></h3><div class="ins">`
-      + (ins.length ? ins.map((x) => `<div class="it"><div class="hd"><span>${esc(x.name)}</span><span class="${x.tone}">${esc(x.rate)}</span></div>`
-          + `<div class="nt">${esc(x.note)}</div>`
-          + (x.news || []).slice(0, 1).map((n) => `<div class="nw">${esc(n.title)} · ${esc(n.source)} ${esc(n.when)}</div>`).join("") + `</div>`).join("")
-        : `<div class="none">기사를 읽고 해설을 쓰는 중이에요 · 1~2분 걸려요</div>`)
-      + `</div></div></div><div class="foot">${esc(d.foot || "")}</div>`;
-    dashEl.innerHTML = h;
-  }
-  // 2026-12-04 SNS 상세 (@dechive.wiki 인스타·스레드)
-  function snsGrowthSVG(rows) {
-    const W = 430, H = 110;
-    if (!rows.length) return `<div class="none">성장 기록이 아직 없어요</div>`;
-    const max = Math.max(5, ...rows.map(([, a, b]) => Math.max(a, b))), n = Math.max(1, rows.length - 1);
-    const pts = (k) => rows.map((r, i) => `${(i / n * W).toFixed(1)},${(H - r[k] / max * (H - 10)).toFixed(1)}`).join(" ");
-    const lastIG = rows[rows.length - 1][1], lastTH = rows[rows.length - 1][2];
-    const lab = (r) => `${+r[0].slice(0, 2)}/${+r[0].slice(2)}`;
-    return `<svg viewBox="0 0 ${W} ${H + 30}"><line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="rgba(255,255,255,.3)"/>`
-      + `<polyline points="${pts(1)}" fill="none" stroke="rgba(255,236,206,.95)" stroke-width="3" stroke-linejoin="round"/>`
-      + `<polyline points="${pts(2)}" fill="none" stroke="rgba(150,226,170,.95)" stroke-width="3" stroke-dasharray="7 5" stroke-linejoin="round"/>`
-      + `<text x="0" y="${H + 24}" font-size="18" opacity=".65">${lab(rows[0])}</text>`
-      + `<text x="${W}" y="${H + 24}" font-size="18" opacity=".65" text-anchor="end">${lab(rows[rows.length - 1])}</text>`
-      + (max === 5 && lastIG === 0 && lastTH === 0 ? `<text x="${W / 2}" y="${H / 2}" font-size="20" text-anchor="middle" opacity=".7">아직 둘 다 0명 · ${rows.length}일 기록</text>` : "")
-      + `</svg>`;
-  }
-  function renderSnsDash(d) {
-    let i = 0;
-    const tone = (t) => t ? ` class="${t}"` : "";
-    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)} · 상세 · ${esc(d.when)}</div><div class="say">${esc(d.say || "")}</div></div><div class="kpis">`
-      + (d.kpis || []).map(([l, v, sub, t]) => `<div class="kpi"><b${tone(t)}>${esc(v)}</b><span>${esc(l)}</span><i>${esc(sub)}</i></div>`).join("")
-      + `</div></div><div class="body">`;
-    h += `<div><div class="sec gro" style="--i:${i++}"><h3>팔로워 흐름 <small><span style="color:rgb(255,236,206)">— 인스타</span> · <span class="up">- - 스레드</span></small></h3>${snsGrowthSVG(d.growth || [])}</div>`
-      + `<div class="sec flow" style="--i:${i++}"><h3>오늘 글이 올라가는 길 <small>${esc(d.flowTitle || "")}</small></h3>`
-      + ((d.flow || []).length ? flowSVG(d.flow, false) : `<div class="none">아직 만든 캐러셀이 없어요</div>`) + `</div></div>`;
-    const post = (rows, empty) => rows.length ? rows.map(([day, t, v, m, tag, tt]) => `<div><span class="c">${esc(day)}</span><span class="t">${esc(t)}</span><span class="v">${esc(v)}</span>`
-        + `<span class="m">${esc(m)}${tag ? `<b class="${tt}">${esc(tag)}</b>` : ""}</span></div>`).join("") : `<div class="none">${empty}</div>`;
-    h += `<div><div class="sec posts" style="--i:${i++}"><h3>최근 스레드 <small>조회수 · 주제 태그</small></h3>${post((d.threads || []).slice(0, 6), "스레드를 읽지 못했어요")}</div>`
-      + `<div class="sec posts" style="--i:${i++}"><h3>최근 인스타 <small>좋아요 · 댓글</small></h3>${post((d.instagram || []).slice(0, 4), "인스타를 읽지 못했어요")}</div></div>`;
-    const runs = d.runs || [];
-    h += `<div><div class="sec runs" style="--i:${i++}"><h3>제작 기록 <small>최근 ${runs.length}편</small></h3>`
-      + (runs.length ? runs.map(([day, t, st, m, tn]) => `<div><span class="c">${esc(day)}</span><span class="t">${esc(t)}</span><span class="s${tn ? " " + tn : ""}">${esc(st)}</span><span class="m">${esc(m)}</span></div>`).join("")
-                     : `<div class="none">기록이 없어요</div>`) + `</div>`
-      + `<div class="sec notes" style="--i:${i++}"><h3>이디스 메모</h3>${(d.notes || []).map((n) => `<p>${esc(n)}</p>`).join("") || `<p>특이사항 없어요</p>`}</div></div>`;
-    dashEl.innerHTML = h + `</div><div class="foot">${esc(d.foot || "")}</div><div class="hint"></div>`;
-    // 말로 스크롤: d.scroll 한 번에 칸 높이의 절반씩. 다시 그려도 이전 자리에서 부드럽게 이어 간다.
-    const cols = [...dashEl.querySelectorAll(".body > div")];
-    let anyMore = false;
-    cols.forEach((col, k) => {
-      const max = Math.max(0, col.scrollHeight - col.clientHeight);
-      const to = Math.min(max, (d.scroll || 0) * col.clientHeight * .5);
-      col.scrollTop = snsScrollTops[k] || 0;
-      col.scrollTo({ top: to, behavior: "smooth" });
-      snsScrollTops[k] = to;
-      const more = max > 2 && to < max - 2;
-      col.classList.toggle("more", more);
-      anyMore = anyMore || more;
-    });
-    const hint = dashEl.querySelector(".hint");
-    if (hint) hint.textContent = anyMore ? "↓ 더 있어요 · “스크롤 내려 줘”" : ((d.scroll || 0) > 0 ? "“맨 위로” 하면 처음으로" : "");
-  }
-  // 2026-12-04 탁구협회 상세: 7일 방문·가입 막대 · 많이 본 화면·들어온 곳 · 트래픽 수준·서버 상태
-  function ttWeekSVG(days) {
-    const W = 560, H = 190, n = Math.max(1, days.length), gap = 14, bw = (W - gap * (n - 1)) / n;
-    const max = Math.max(1, ...days.map((d) => d[1]));
-    let g = `<svg viewBox="0 -24 ${W} ${H + 56}">`;
-    days.forEach(([lab, v, views, joined], k) => {
-      const x = k * (bw + gap), h = Math.max(v ? 4 : 1, v / max * H), last = k === n - 1;
-      g += `<rect x="${x}" y="${H - h}" width="${bw}" height="${h}" rx="6" fill="rgba(255,236,206,${last ? .95 : .45})"/>`
-        + `<text x="${x + bw / 2}" y="${H - h - 8}" font-size="20" text-anchor="middle" opacity="${v ? .9 : .4}">${v}</text>`
-        + `<text x="${x + bw / 2}" y="${H + 24}" font-size="17" text-anchor="middle" opacity=".6">${esc(lab)}</text>`
-        + (joined ? `<text x="${x + bw / 2}" y="${H + 48}" font-size="17" text-anchor="middle" fill="rgb(140,235,170)">+${joined} 가입</text>` : "");
-    });
-    return g + `</svg>`;
-  }
-  function renderTTDash(d) {
-    let i = 0;
-    const tone = (t) => t ? ` class="${t}"` : "";
-    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)} · 상세 · ${esc(d.when)}</div><div class="say">${esc(d.say || "")}</div></div><div class="kpis">`
-      + (d.kpis || []).map(([l, v, sub, t]) => `<div class="kpi"><b${tone(t)}>${esc(v)}</b><span>${esc(l)}</span><i>${esc(sub)}</i></div>`).join("")
-      + `</div></div><div class="body">`;
-    const days = d.days || [];
-    const views = days.reduce((a, x) => a + (x[2] || 0), 0), joined = days.reduce((a, x) => a + (x[3] || 0), 0);
-    h += `<div><div class="sec wk" style="--i:${i++}"><h3>최근 7일 방문자 <small>페이지뷰 ${views} · 가입 ${joined}</small></h3>${ttWeekSVG(days)}</div>`
-      + `<div class="sec notes" style="--i:${i++}"><h3>이디스 메모</h3>${(d.notes || []).map((n) => `<p>${esc(n)}</p>`).join("")}</div></div>`;
-    const rank = (rows, empty) => {
-      const max = Math.max(1, ...rows.map((r) => r[1]));
-      return rows.length ? rows.map(([t, c]) => `<div><span class="t">${esc(t)}</span><span class="c">${c}</span><span class="bar"><i style="width:${(c / max * 100).toFixed(1)}%"></i></span></div>`).join("")
-                         : `<div class="none">${empty}</div>`;
+    function items(list, focus) {
+      return list.map((it, i) => `<div class="kv"${i === focus ? ' style="background:#fff3d6"' : ""}><span>${esc(it.title || "")}</span><span>${esc(it.big || "")}</span>`
+        + (it.lines || []).map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join("")
+        + (it.note ? `<span>메모</span><span>${esc(it.note)}</span>` : "") + `</div>`).join('<div style="height:8px"></div>');
+    }
+    function section(k, v, focus) {
+      if (v == null || v === "" || (Array.isArray(v) && !v.length)) return "";
+      const h = `<h3>${esc(LABEL[k] || k)}</h3>`;
+      if (k === "metrics" || k === "facts" || k === "kpis" || k === "chips") return chips(v);
+      if (k === "items" && Array.isArray(v) && v[0] && typeof v[0] === "object" && !Array.isArray(v[0])) return h + items(v, focus);
+      if (Array.isArray(v)) return h + table(v, k === "rows" || k === "strip" ? focus : null);
+      if (typeof v === "object") return h + `<div class="kv">${Object.entries(v).filter(([, x]) => x != null && typeof x !== "object").map(([a, b]) => `<span>${esc(a)}</span><span>${esc(b)}</span>`).join("")}</div>`;
+      return h + `<div class="note">${esc(v)}</div>`;
+    }
+    const SKIP = new Set(["kind", "eyebrow", "big", "glyph", "sub", "say", "focus", "recede", "detail", "title", "when", "empty"]);
+    function body(p, focus) {
+      let h = (p.eyebrow || p.title) ? `<div class="eyebrow">${esc(p.eyebrow || p.title)}${p.when ? " · " + esc(p.when) : ""}</div>` : "";
+      if (p.big || p.glyph) h += `<div class="hero"><span class="big">${esc(p.big || "")}</span>${p.glyph ? `<span class="glyph">${esc(p.glyph)}</span>` : ""}</div>`;
+      if (p.sub) h += `<div class="sub">${esc(p.sub)}</div>`;
+      if (p.empty) h += `<div class="note">${esc(p.empty)}</div>`;
+      if (p.say) h += `<div class="say">${esc(p.say)}</div>`;
+      for (const [k, v] of Object.entries(p)) if (!SKIP.has(k)) h += section(k, v, focus);
+      return h;
+    }
+    function show(p) {
+      clearTimeout(hideTimer);
+      const focus = p.focus ?? null;
+      const k = JSON.stringify(p);
+      if (k !== key) {
+        key = k;
+        sheet.innerHTML = body(p, focus) + (p.detail ? `<div class="detail">${body(p.detail, null)}</div>` : "");
+        const sel = sheet.querySelector("tr.sel");
+        if (sel) sel.scrollIntoView({ block: "center" });
+      }
+      if (el.hidden) { el.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on"))); }
+    }
+    function hide() {
+      if (el.hidden) return;
+      el.classList.remove("on"); key = "";
+      hideTimer = setTimeout(() => { el.hidden = true; sheet.innerHTML = ""; }, 320);
+    }
+    return {
+      show, hide, isOpen: () => !el.hidden,
+      // 종이 밖(어두운 곳)을 누르면 닫는다. 종이 안은 그대로.
+      hit(x, y) { const r = sheet.getBoundingClientRect(); if (x < r.left || x > r.right || y < r.top || y > r.bottom) { hide(); return "modal-closed"; } return "modal"; },
+      scroll(dy) { if (el.hidden) return false; sheet.scrollTop -= dy; return true; },
     };
-    h += `<div><div class="sec rank" style="--i:${i++}"><h3>오늘 많이 본 화면 <small>페이지뷰</small></h3>${rank(d.pages || [], "아직 기록이 없어요")}</div>`
-      + `<div class="sec rank" style="--i:${i++}"><h3>들어온 곳 <small>오늘</small></h3>${rank(d.referrers || [], "바로 주소를 쳐서 들어왔어요")}</div></div>`;
-    const tr = d.traffic || ["", "", ""];
-    h += `<div><div class="sec" style="--i:${i++}"><h3>트래픽</h3><div class="level"><b${tone(tr[2])}>${esc(tr[0])}</b><span>${esc(tr[1])}</span></div></div>`
-      + `<div class="sec srv" style="--i:${i++}"><h3>서버 상태 <small${tone(d.serverOK ? "up" : "down")}>${d.serverOK ? "정상" : "확인 필요"}</small></h3>`
-      + (d.server || []).map(([n, v, st, t]) => `<div><span>${esc(n)}</span><span class="v">${esc(v)}</span><span class="s${t ? " " + t : ""}">${esc(st)}</span></div>`).join("")
-      + `</div></div>`;
-    dashEl.innerHTML = h + `</div>`;
-  }
-  let snsScrollTops = [];
-  function renderDash(d) {
-    dashEl.classList.toggle("tt", d.kind === "tabletennis");
-    if (d.kind === "tabletennis") { dashEl.classList.remove("letter", "youtube", "wiki", "ytexp", "radio", "stocks", "sns"); return renderTTDash(d); }
-    dashEl.classList.toggle("sns", d.kind === "sns");
-    if (d.kind === "sns") { dashEl.classList.remove("letter", "youtube", "wiki", "ytexp", "radio", "stocks"); return renderSnsDash(d); }
-    dashEl.classList.toggle("stocks", d.kind === "stocks");
-    if (d.kind === "stocks") { dashEl.classList.remove("letter", "youtube", "wiki", "ytexp", "radio"); return renderStockDash(d); }
-    dashEl.classList.toggle("wiki", d.kind === "wiki");
-    dashEl.classList.toggle("ytexp", d.kind === "ytexp");
-    dashEl.classList.toggle("radio", d.kind === "radio");
-    if (d.kind === "radio") { dashEl.classList.remove("letter", "youtube"); return renderRadioDash(d); }
-    if (d.kind === "ytexp") { dashEl.classList.remove("letter", "youtube"); return renderYouTubeExpDash(d); }
-    dashEl.classList.toggle("youtube", d.kind === "youtube");
-    if (d.kind === "youtube") { dashEl.classList.remove("letter"); return renderYouTubeDash(d); }
-    if (d.kind === "wiki") { dashEl.classList.remove("letter"); return renderWikiDash(d); }
-    if (d.kind === "letter") { dashEl.classList.add("letter"); return renderLetterDash(d); }
-    dashEl.classList.remove("letter");
-    let i = 0;
-    const tone = (t) => t ? ` class="${t}"` : "";
-    const say = esc(d.say || "").replace(/(\d+일째)/, "<em>$1</em>");
-    let h = `<div class="head"><div><div class="eyebrow">${esc(d.title)} · 상세 · ${esc(d.when)}</div><div class="say">${say}</div></div><div class="kpis">`
-      + (d.kpis || []).map(([l, v, sub, t]) => `<div class="kpi"><b${tone(t)}>${esc(v)}${l === "올라간 지식" ? `<small>${esc(sub)}</small>` : ""}</b><span>${esc(l)}</span>${l === "올라간 지식" ? "" : `<i>${esc(sub)}</i>`}</div>`).join("")
-      + `</div></div><div class="body">`;
-    // 1열: 24개 분야
-    const cats = d.categories || [];
-    const doneCats = cats.filter(([, n]) => n > 0).length;
-    h += `<div><h3>분야별 진행 <small>${doneCats} / ${cats.length} 분야 시작</small></h3><div class="cats">`
-      + cats.map(([nm, n, t]) => `<div class="cat${n ? "" : " zero"}" style="--i:${i++}"><span class="nm">${esc(nm)}</span><span class="n">${n}/${t}</span><span class="bar"><i data-w="${(n / Math.max(1, t) * 100).toFixed(1)}"></i></span></div>`).join("")
-      + `</div></div>`;
-    // 2열: 발행 흐름 · AI Update · 최근 글
-    const ai = d.ai || {};
-    h += `<div><div class="sec tl" style="--i:${i++}"><h3>발행 흐름 <small>날마다 올라간 Knowledge</small></h3>${timelineSVG(d.daily || [])}</div>`
-      + `<div class="sec" style="--i:${i++}"><h3>AI Update <small class="${ai.gap > 14 ? "down" : ""}">마지막 ${esc(ai.last)} · ${ai.gap}일째</small></h3>${monthsSVG(ai.months || [])}</div>`
-      + `<div class="sec" style="--i:${i++}"><h3>최근 글 <small>사이트 ${esc((d.site || [])[0])}</small></h3><div class="list rec">`
-      + (d.recent || []).slice(0, 3).map(([t, w]) => `<div><span class="t">${esc(t)}</span><span class="c">${esc(w)}</span></div>`).join("") + `</div></div></div>`;
-    // 3열: 새 주제 후보 · 다음 차례 · 건너뛴 글
-    const cand = d.candidates || [];
-    h += `<div><div class="sec" style="--i:${i++}"><h3>새 주제 후보 <small>${d.scoutDate ? esc(d.scoutDate.slice(5).replace("-", "/")) + " 밤 · 기사 " + (d.scoutSources || 0) + "편 읽음" : "매일 밤 10시 넘어 찾아요"}</small></h3>`
-      + (cand.length ? cand.map((c, k) => `<div class="cand"><div class="tt"><b>${k + 1}</b>${esc(c.title)}</div><div class="mt">${esc(c.category)}${c.after ? " · " + esc(c.after) + " 다음" : ""} · ${esc(c.source)}</div>${c.reason ? `<div class="rs">${esc(c.reason)}</div>` : ""}</div>`).join("")
-          + `<div class="ask">"추가해"라고 하면 트리에 넣어요</div>`
-        : `<div class="none">오늘은 새로 넣을 주제가 없어요${d.additions ? ` · 지금까지 ${d.additions}개 추가` : ""}</div>`)
-      + `</div><div class="sec" style="--i:${i++}"><h3>다음 차례</h3><div class="list">`
-      + (d.upcoming || []).slice(0, cand.length > 1 ? 3 : 5).map(([c, t]) => `<div><span class="c">${esc(c)}</span><span class="t">${esc(t)}</span></div>`).join("") + `</div></div>`;
-    if ((d.skipped || []).length) h += `<div class="sec" style="--i:${i++}"><h3>건너뛴 글 <small class="down">${d.skipped.length}편</small></h3><div class="chips">`
-      + d.skipped.map(([c, t]) => `<span title="${esc(t)}">${esc(c)}</span>`).join("") + `</div></div>`;
-    h += `</div></div>`;
-    dashEl.innerHTML = h;
-  }
-  function showDash(d) {
-    clearTimeout(dashHideTimer);
-    const key = JSON.stringify(d);
-    if (key !== dashKey) { dashKey = key; renderDash(d); }
-    fitDash();
-    boardEl.classList.add("under");
-    if (!dashEl.classList.contains("open")) {
-      dashEl.hidden = false;
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        dashEl.classList.add("open");
-        setTimeout(() => dashEl.querySelectorAll(".bar i").forEach((b) => b.style.width = b.dataset.w + "%"), 450);
-      }));
-    } else dashEl.querySelectorAll(".bar i").forEach((b) => b.style.width = b.dataset.w + "%");
-  }
-  function hideDash() {
-    boardEl.classList.remove("under");
-    if (dashEl.hidden) return;
-    dashEl.classList.remove("open"); dashKey = "";
-    dashHideTimer = setTimeout(() => { dashEl.hidden = true; dashEl.innerHTML = ""; }, 800);
-  }
+  })();
   window.eidis = {
     voice: setVoice,
     level(x) { level = Math.max(0, Math.min(1, +x || 0)); },
-    wake() { wakeTarget = 1; wakeAt = performance.now() / 1000; revealAt = wakeAt; if (!boardKind) { rippleAt = wakeAt; rippleC = null; } },
+    wake() { wakeTarget = 1; wakeAt = performance.now() / 1000; revealAt = wakeAt; rippleAt = wakeAt; rippleC = null; },
     release() { wakeTarget = 0; },
-    showBoard(p) {
-      if (typeof p === "string") p = JSON.parse(p);
-      const { focus = null, recede = false, detail = null, ...content } = p, key = JSON.stringify(content);
-      boardData = p;
-      if (detail) showDash(detail); else hideDash();
-      if (boardKind === p.kind) {                  // 같은 보드: 바뀐 내용만 다시 그리고, 확대 상태를 맞춘다
-        if (key !== contentKey) { contentKey = key; const f = focusIdx; renderBoard(p); if (f !== null) itemEls()[f]?.classList.add("sel"); }
-        if (focus !== focusIdx) { if (focus === null) unfocus(); else focusItem(focus); }
-        boardEl.classList.toggle("recede", !!p.recede || focusIdx !== null);   // 상세페이지 유리 창이 뜨면 뒤로 물러난다
-        return;
-      }
-      unfocus(true); contentKey = key; renderBoard(p);
-      if (skyKind(p)) { const ln = boardEl.querySelector(".line");
-        BT = ln ? [boardEl.offsetLeft + ln.offsetLeft + ln.offsetWidth / 2, boardEl.offsetTop + ln.offsetTop] : BC; } else BT = BC;
-      boardKind = p.kind; boardAt = performance.now() / 1000; starFrom = null;
-      boardEl.classList.remove("open", "closing");
-      setTimeout(() => { if (boardKind === p.kind) boardEl.classList.add("open"); }, 760);
-      if (focus !== null) setTimeout(() => { if (boardKind === p.kind && focusIdx === null) focusItem(focus); }, 1700);
-    },
-    hideBoard() {
-      if (!boardKind) return;
-      unfocus(); hideDash(); boardKind = null; hideAt = performance.now() / 1000; contentKey = "";
-      boardEl.classList.add("closing"); boardEl.classList.remove("open");
-    },
+    // 2026-12-16 DECHIVE "창문에 뜨는 거 전부 코드 없애 · 모든 작업 대시보드는 모달로": 앱이 보내는 보드 내용은 모달로 띄운다
+    showBoard(p) { modal.show(typeof p === "string" ? JSON.parse(p) : p); },
+    hideBoard() { modal.hide(); },
     altitude: () => sunAltitude(clock()),
     // 사무실 창(오류함·현황)이 열려 있으면 휠로 내린다. 앱이 세로 휠을 넘긴다.
+    // 휠 (앱이 넘긴다): 모달이 떠 있으면 모달, 아니면 사무실의 오류함·현황 창
+    scroll: (dy) => modal.scroll(dy) || !!(officeWin() && officeWin().scroll(dy)),
     office: { scroll: (dy) => !!(officeWin() && officeWin().scroll(dy)), isOpen: () => !!(officeWin() && officeWin().isOpen()),
               close: () => officeWin() && officeWin().close() },
     // 2026-12-06: 앱이 누른 자리(화면 px)를 물어본다 → 책상 위 모니터면 "monitor" (앱이 새 작업실로 간다). 상세 화면이 떠 있으면 없음.
     hit(x, y) {
       // 2026-12-08 새 작업실이 떠 있으면 카드를 눌렀는지 본다 (장면이 직접 펼친다)
       if (eidis.studio && eidis.studio.isOpen()) return eidis.studio.hit(x, y);
-      if (!dashEl.hidden) return "";
+      if (modal.isOpen()) return modal.hit(x, y);
       // 사무실: 누른 자리를 사무실에 넘긴다 (오류함 책 · 책상 모니터 · 사용량 판 · 열린 창)
       if (OFFICE) return (officeWin() && officeWin().hit(x, y)) || "";
       const m = new DOMMatrix(getComputedStyle(stage).transform);
@@ -1559,7 +720,6 @@ void main() {
       return "monitor";
     },
   };
-  const DEMO_DASH = {"title": "DECHIVE.DEV", "when": "12월 3일 11:20", "say": "Knowledge는 이번 주 16편으로 꾸준한데, AI Update가 33일째 멈춰 있어요.", "kpis": [["올라간 지식", "49", "/ 569", ""], ["이번 주", "+16", "편", "up"], ["마지막 글", "오늘", "12월 3일", ""], ["AI Update", "33일째", "마지막 10월 31일", "down"]], "categories": [["01 AI의 큰 그림", 13, 17], ["02 AI를 읽는 수학·통계", 13, 14], ["03 데이터와 머신러닝", 22, 45], ["04 신경망과 딥러닝", 0, 28], ["05 생성 모델의 원리", 0, 16], ["06 언어 모델과 추론", 0, 43], ["07 프롬프트와 컨텍스트", 0, 21], ["08 문서·이미지·음성·영상", 0, 23], ["09 AI 답변과 근거 검증", 1, 25], ["10 AI와 프로그램을 만들기 위한 기초", 0, 19], ["11 API와 도구 호출", 0, 23], ["12 검색과 RAG", 0, 35], ["13 워크플로와 자동화", 0, 15], ["14 에이전트와 하네스", 0, 27], ["15 메모리와 지속성", 0, 12], ["16 MCP·Skills·A2A와 상호운용성", 0, 26], ["17 반복 실행과 그래프 구조", 0, 17], ["18 AI 안전과 보안", 0, 28], ["19 평가와 벤치마크", 0, 29], ["20 로컬 AI와 실행 자원", 0, 10], ["21 AI 시스템 운영", 0, 26], ["22 AI와 소프트웨어 개발", 0, 23], ["23 확장 분야와 물리 세계", 0, 19], ["24 권리·책임·사회", 0, 28]], "daily": [["2026-09-22", 2], ["2026-09-23", 2], ["2026-09-24", 0], ["2026-09-25", 1], ["2026-09-26", 0], ["2026-09-27", 1], ["2026-09-28", 1], ["2026-09-29", 1], ["2026-09-30", 0], ["2026-10-01", 1], ["2026-10-02", 1], ["2026-10-03", 0], ["2026-10-04", 2], ["2026-10-05", 0], ["2026-10-06", 0], ["2026-10-07", 0], ["2026-10-08", 1], ["2026-10-09", 0], ["2026-10-10", 1], ["2026-10-11", 1], ["2026-10-12", 1], ["2026-10-13", 0], ["2026-10-14", 0], ["2026-10-15", 1], ["2026-10-16", 1], ["2026-10-17", 0], ["2026-10-18", 1], ["2026-10-19", 0], ["2026-10-20", 1], ["2026-10-21", 1], ["2026-10-22", 0], ["2026-10-23", 1], ["2026-10-24", 1], ["2026-10-25", 1], ["2026-10-26", 1], ["2026-10-27", 0], ["2026-10-28", 0], ["2026-10-29", 1], ["2026-10-30", 0], ["2026-10-31", 1], ["2026-11-01", 1], ["2026-11-02", 1], ["2026-11-03", 0], ["2026-11-04", 0], ["2026-11-05", 0], ["2026-11-06", 0], ["2026-11-07", 0], ["2026-11-08", 1], ["2026-11-09", 1], ["2026-11-10", 0], ["2026-11-11", 0], ["2026-11-12", 0], ["2026-11-13", 0], ["2026-11-14", 1], ["2026-11-15", 0], ["2026-11-16", 0], ["2026-11-17", 0], ["2026-11-18", 0], ["2026-11-19", 0], ["2026-11-20", 0], ["2026-11-21", 0], ["2026-11-22", 0], ["2026-11-23", 0], ["2026-11-24", 0], ["2026-11-25", 0], ["2026-11-26", 1], ["2026-11-27", 2], ["2026-11-28", 3], ["2026-11-29", 3], ["2026-11-30", 3], ["2026-12-01", 1], ["2026-12-02", 1], ["2026-12-03", 3]], "upcoming": [["K03-23", "차원이 많아지면 왜 학습이 어려워질까"], ["K03-24", "손실 함수란 무엇인가"], ["K03-25", "최적화란 무엇인가"], ["K03-26", "경사하강법이란 무엇인가"], ["K03-27", "Parameter와 Hyperparameter는 무엇…"]], "skipped": [["K01-08", "Foundation Model이란 무엇인가"], ["K01-09", "대규모 언어 모델이란 무엇인가"], ["K01-10", "멀티모달 AI란 무엇인가"], ["K01-13", "AI가 잘하는 일과 못하는 일은 어떻게 구분할까"], ["K02-08", "평균·중앙값·분산·표준편차는 무엇인가"]], "candidates": [{"title": "전문가 혼합(MoE)이란 무엇인가", "category": "05 언어 모델과 생성 AI", "after": "K05-18", "reason": "레터 기사에서 반복해서 나오는데 트리에 따로 설명하는 글이 없어요.", "source": "DeepSeek, 새 MoE 모델 공개"}, {"title": "에이전트 스킬이란 무엇인가", "category": "08 AI 에이전트", "after": "K08-06", "reason": "Claude Code·Codex 스킬 기사가 늘었는데 개념 글이 없어요.", "source": "100x: Cursor 엔지니어가 만든 Claude Code 스킬"}], "ai": {"count": 29, "gap": 33, "last": "10월 31일", "months": [["7월", 0], ["8월", 0], ["9월", 5], ["10월", 24], ["11월", 0], ["12월", 0]]}, "recent": [["차원 축소와 PCA란 무엇인가", "오늘"], ["k-평균 군집화란 무엇인가: 가까운 점을 묶고 중심을…", "오늘"], ["k-최근접 이웃(kNN)이란 무엇인가: 가까운 학습 …", "오늘"], ["Support Vector Machine이란 무엇인가", "1일 전"], ["앙상블·랜덤 포레스트·Gradient Boosting…", "2일 전"]], "site": ["정상", "212ms", ""], "additions": 0, "scoutDate": "2026-12-02", "scoutSources": 7};
   if (DEBUG) addEventListener("keydown", (e) => {
     if (e.key === "m") console.log("hit", eidis.hit(innerWidth * .14, innerHeight * .63));
     if (e.key === "w") eidis.wake(); if (e.key === "r") eidis.release(); if (e.key === "h") eidis.hideBoard();
@@ -1571,14 +731,11 @@ void main() {
       items: [{ title: "디자인 리뷰", big: "10:00 – 11:00", lines: [["날짜", "12월 2일 수요일"], ["장소", "회의실 A"], ["알림", "10분 전"]] },
               { title: "EIDIS 방 작업", big: "14:30 – 18:00", lines: [["날짜", "12월 2일 수요일"]], note: "창유리 보드, 확대 기능 마무리" },
               { title: "저녁 약속", big: "19:00", lines: [["날짜", "12월 2일 수요일"], ["장소", "성수"]] }] });
-    if (e.key >= "1" && e.key <= "3" && boardData) eidis.showBoard({ ...boardData, focus: +e.key - 1 });
-    if (e.key === "0" && boardData) eidis.showBoard({ ...boardData, focus: null });
     if (e.key === "l") { eidis.voice({ state: "listen", text: "" }); let k = 0; const said = "내일 오후 일정 보여 줘";
       const iv = setInterval(() => { eidis.level(Math.random() * .8); eidis.voice({ state: "listen", text: said.slice(0, ++k) }); if (k >= said.length) clearInterval(iv); }, 160); }
     if (e.key === "t") eidis.voice({ state: "think", text: "내일 오후 일정 보여 줘" });
     if (e.key === "s") eidis.voice({ state: "speak", text: "DECHIVE, 내일 오후에는 일정이 두 개 있어요. 세 시 디자인 리뷰와 일곱 시 저녁 약속이에요." });
     if (e.key === "i") eidis.voice({ state: "idle" });
-    if (e.key === "d" && boardData) eidis.showBoard({ ...boardData, detail: boardData.detail ? null : DEMO_DASH });
     if (e.key === "p") eidis.showBoard({ kind: "project", eyebrow: "DECHIVE.DEV · 12월 2일 17:40", big: "46", sub: "Knowledge 글 · 이번 주 +14",
       metrics: [["Knowledge", "46"], ["AI Update", "29"], ["이번 주", "+14"]],
       say: "Knowledge는 잘 쌓이는데, AI Update가 32일째 멈춰 있어요.",
@@ -1621,25 +778,14 @@ void main() {
       gl.uniform1f(U.uTime, now - t0 / 1000);
       gl.uniform1f(U.uZoom, 1 + .07 * ez);
       gl.uniform1f(U.uWake, ez);
-      // 보드: 별이 날아가서(0.8초) 빛으로 퍼지며 보드가 피어나고, 닫으면 다시 별이 되어 궤도로 돌아간다
       const theta = -1.35 + (now - t0 / 1000) * (2 * Math.PI / 96);
-      let starMix = 0, starGain = 1, orbitDim = 0, boardPulse = 0;
-      if (boardKind) {
-        const e = now - boardAt;
-        starMix = easeIO(e / .8); orbitDim = easeIO(e / 1.1);
-        starGain = 1 + 1.5 * Math.exp(-Math.pow((e - .8) / .18, 2)) - easeIO((e - .85) / .4);
-        if (e > .78 && rippleAt < boardAt) { rippleAt = now; rippleC = BT; }
-      } else if (now - hideAt < 2.5) {
-        const h = now - hideAt;
-        starGain = easeIO((h - .35) / .3) + 1.2 * Math.exp(-Math.pow((h - .5) / .15, 2));
-        starMix = 1 - easeIO((h - .55) / .95); orbitDim = 1 - easeIO((h - .7) / 1.1);
-      }
+      let starGain = 1;
       levelShown += ((voiceState === "listen" ? level : 0) - levelShown) * (1 - Math.exp(-dt / .09));
       if (voiceEl.classList.contains("on")) drawWave(now, dt);
       starGain *= 1 + levelShown * 1.6 + (voiceState === "think" ? .25 * (Math.sin(now * 5) * .5 + .5) : 0);
       const rs = now - rippleAt, rc = rippleC || orbitAt(theta);
-      gl.uniform1f(U.uStarMix, starMix); gl.uniform1f(U.uStarGain, Math.max(0, starGain)); gl.uniform1f(U.uOrbitDim, orbitDim);
-      gl.uniform2f(U.uStarAlt, BT[0], BT[1]); gl.uniform2f(U.uRippleC, rc[0], rc[1]);
+      gl.uniform1f(U.uStarGain, Math.max(0, starGain));
+      gl.uniform2f(U.uRippleC, rc[0], rc[1]);
       gl.uniform1f(U.uPulse, since >= 0 ? Math.exp(-since / .7) * Math.min(1, since * 8) : 0);
       gl.uniform1f(U.uRipple, rs >= 0 && rs < 2.6 ? rs / 2.6 : 0);
       // 무대(보드)를 장면과 같은 자리 · 같은 확대로
@@ -1647,8 +793,6 @@ void main() {
         const ox = (cw - 1672 * k) / 2, oy = (ch - 941 * k) / 2;
         const tx = 1060 * (1 - z) * k + ox, ty = 330 * (1 - z) * k + oy, sc = z * k;
         stage.style.transform = `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${sc.toFixed(4)})`;
-        // 2026-12-03 DECHIVE: 여는 창은 화면 한가운데(가로·세로). 단 창문 보드(유리·하늘)는 창문 자리에 그대로
-        if (!focusEl.hidden) centerOnScreen(focusEl, (cw / 2 - tx) / sc, (ch / 2 - ty) / sc);
         // 밝은 하늘엔 진한 글자와 더 하얀 유리, 어두운 하늘엔 하얀 글자와 맑은 유리
         const bright = Math.min(1, W[0] + W[1] * .55), key = bright.toFixed(2);
         if (key !== inkKey) { inkKey = key;

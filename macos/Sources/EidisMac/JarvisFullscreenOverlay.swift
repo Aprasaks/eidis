@@ -314,7 +314,8 @@ private struct JarvisSummonedView: View {
                                        onMonitor: {
                                            // 2026-12-08: 책상 위 모니터를 누르면 새 작업실 (정리된 자료)
                                            Task { @MainActor in EidisStudio.shared.open(reason: "monitor") }
-                                       })
+                                       },
+                                       onModalClosed: { [weak d = dialogue] in _ = d?.closeEverything() })
                         .frame(width: area.size.width, height: area.size.height)
                         .position(x: area.size.width / 2, y: area.size.height / 2)
                         .opacity(appeared ? 1 : 0)
@@ -972,9 +973,9 @@ final class JarvisFullscreenOverlay: ObservableObject {
                     let p = event.locationInWindow
                     JarvisRoomScene.Bridge.run(String(format: "eidis.studio && eidis.studio.scroll(%.1f, %.1f, %.1f)", dy * (event.hasPreciseScrollingDeltas ? 1 : 12), p.x, h - p.y))
                 }
-                // 2026-12-16 메인 화면 사무실: 오류함·현황 창이 열려 있으면 휠로 내린다 (열려 있지 않으면 장면이 무시한다)
-                else if abs(dy) > abs(dx), abs(dy) > 0.1, JarvisRoom.office {
-                    JarvisRoomScene.Bridge.run(String(format: "eidis.office && eidis.office.scroll(%.1f)", dy * (event.hasPreciseScrollingDeltas ? 1 : 12)))
+                // 2026-12-16 모달(보드)·사무실 오류함·현황 창이 열려 있으면 휠로 내린다 (아무것도 안 열려 있으면 장면이 무시한다)
+                else if abs(dy) > abs(dx), abs(dy) > 0.1 {
+                    JarvisRoomScene.Bridge.run(String(format: "eidis.scroll && eidis.scroll(%.1f)", dy * (event.hasPreciseScrollingDeltas ? 1 : 12)))
                 }
             }
             return event

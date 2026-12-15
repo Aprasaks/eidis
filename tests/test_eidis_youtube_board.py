@@ -68,10 +68,8 @@ class YouTubeDetailDashboard(unittest.TestCase):
             self.assertIn(key, YT)
 
     def test_html_renders_youtube_kind(self):
-        self.assertIn('if (d.kind === "youtube") { dashEl.classList.remove("letter"); return renderYouTubeDash(d); }', self.HTML)
-        for fn in ("function renderYouTubeDash(d)", "function ytDailySVG(daily)", "function ytRetentionSVG(r)"):
-            self.assertIn(fn, self.HTML)
-        self.assertIn("#dash.youtube .body", self.HTML)
+        # 2026-12-16: 유튜브 상세도 공용 모달이 그린다 (창문 유리 대시보드 코드 삭제)
+        self.assertIn("showBoard(p) { modal.show(", self.HTML)
 
     def test_spoken_never_glues_particle_to_title(self):
         spoken = YT[YT.index("func youtubeDetailSpoken()"):]
@@ -101,7 +99,6 @@ class YouTubeTitleExperimentScreen(unittest.TestCase):
     def test_board_and_html_plumbing(self):
         self.assertIn("if project == .youtube, let e = ytExp { return e }", BOARD)
         self.assertIn("didSet { if !detailOpen { ytExp = nil; snsScroll = 0 } }", BOARD)
-        self.assertIn('if (d.kind === "ytexp") { dashEl.classList.remove("letter", "youtube"); return renderYouTubeExpDash(d); }', self.HTML)
         self.assertIn('"sayExp": "제목 실험 보여 줘"', self.CONV)
 
     def test_rejected_hidden_so_numbers_match_screen(self):
@@ -110,10 +107,6 @@ class YouTubeTitleExperimentScreen(unittest.TestCase):
 
     def test_one_row_per_experiment_and_voice_scroll(self):
         # 2026-12-03 DECHIVE: 카드 격자 말고 한 줄에 하나 — 원래 제목 → 바뀐 제목
-        self.assertIn("#dash .exps { display: flex; flex-direction: column;", self.HTML)
-        self.assertIn('<span class="arr">→</span>', self.HTML)
-        self.assertIn("#dash.ytexp .body { display: block; overflow: hidden;", self.HTML)
-        self.assertIn('body.scrollTo({ top: to, behavior: "smooth" });', self.HTML)
         self.assertIn("case scroll(Int)", self.EXP)
         self.assertIn('if case .scroll(let step) = intent, var d = projectBoard.ytExp {', self.CONV)
 
@@ -134,8 +127,6 @@ class LabAtAGlanceAndClaudeCode(unittest.TestCase):
         self.assertNotIn("하루 조회수 변화", self.EXP)            # -90% 착시
         for word in ("바꾼 뒤 조회", "영상당 하루", "첫 판정", "조회가 거의 없어 판정이 어려워요"):
             self.assertIn(word, self.EXP)
-        for word in ('<div class="lab">', "조회가 간 곳", "Claude Code"):
-            self.assertIn(word, self.HTML)
 
     def test_tidy_intent(self):
         from_swift = self.EXP

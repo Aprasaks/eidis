@@ -26,9 +26,8 @@ class StockSavingsTests(unittest.TestCase):
             self.assertIn(f'"{word}"', SAVINGS.split("func clean", 1)[1].split("}", 1)[0])
 
     def test_room_renders_stock_dashboard(self):
-        self.assertIn("function renderStockDash(d)", ROOM)
-        self.assertIn('if (d.kind === "stocks")', ROOM)
-
+        # 2026-12-16: 주식 상세도 창문 유리 대신 공용 모달이 그린다
+        self.assertIn("showBoard(p) { modal.show(", ROOM)
 
 if __name__ == "__main__":
     unittest.main()

@@ -46,8 +46,6 @@ class ProjectBoard(unittest.TestCase):
         self.assertIn("JarvisProjectIntent.parse(p)", CONV)
         self.assertIn("if panel != .project { projectBoard.hide() }", CONV)
         self.assertIn("JarvisProjectBoard.shared.visible", ROOM)
-        self.assertIn('<div class="who">EIDIS 진단</div>', HTML)
-        self.assertIn('boardEl.dataset.kind = p.kind || "";', HTML)
 
     def test_intent_words(self):
         # 기존 작업실·편집실 명령은 건드리지 않는다
@@ -76,4 +74,3 @@ class ProjectDetailWindow(unittest.TestCase):
         self.assertIn('["상세", "자세히", "대시보드", "페이지", "사이트", "원문", "링크", "실제화면", "들어가"]', BOARD)
         self.assertIn("if let detail = JarvisProjectDetailIntent.parse(prompt) { return openProjectDetail(detail) }", CONV)
         self.assertIn("return closeProjectDetail()", CONV)
-        self.assertIn('boardEl.classList.toggle("recede", !!p.recede || focusIdx !== null);', HTML)

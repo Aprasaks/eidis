@@ -71,11 +71,8 @@ class DetailDashboard(unittest.TestCase):
         self.assertIn('if detailOpen, !hierarchyOpen, let d = detailPayload() { p["detail"] = d }', BOARD)   # 위키 지식 계층이 떠 있으면 상세는 접는다
 
     def test_page_draws_dashboard_from_detail(self):
-        self.assertIn('<div id="dash" hidden></div>', HTML)
-        self.assertIn("if (detail) showDash(detail); else hideDash();", HTML)
-        for part in ("분야별 진행", "발행 흐름", "새 주제 후보", "다음 차례", "건너뛴 글", "최근 글"):
-            self.assertIn(part, HTML)
-
+        # 2026-12-16: 상세는 창문 유리 대신 모달 아래쪽에 이어 그린다
+        self.assertIn('p.detail ? `<div class="detail">${body(p.detail, null)}</div>` : ""', HTML)
     def test_room_frame_is_not_wider_than_screen(self):
         body = ROOM.split("var body: some View {")[1].split(".clipped()")[0]
         self.assertIn(".background {", body)

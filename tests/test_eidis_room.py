@@ -73,18 +73,17 @@ class EidisRoomGlassBoards(unittest.TestCase):
         self.assertIn("board: roomGlass ? JarvisRoomBoards.payload(", self.overlay)
 
     def test_board_is_born_from_the_star(self):
-        self.assertIn("showBoard(p)", self.html)
-        self.assertIn("hideBoard()", self.html)
-        self.assertIn("vec2 S = mix(C + U * A * cos(uTheta) + V * B * sin(uTheta), uStarAlt, uStarMix);", self.html)
+        # 2026-12-16 DECHIVE: "창문에 뜨는 거 전부 코드 없애 · 모든 작업 대시보드는 모달로"
+        self.assertIn("showBoard(p) { modal.show(", self.html)
+        self.assertIn("hideBoard() { modal.hide(); }", self.html)
+        self.assertNotIn("uStarAlt", self.html)
         self.assertIn('eidis.showBoard(\\(board))', self.room)
         self.assertIn('eidis.hideBoard()', self.room)
-
     def test_board_is_bright_glass(self):
-        self.assertIn("backdrop-filter: blur(20px) saturate(1.4) brightness(var(--bb))", self.html)
-        self.assertIn("#board.open", self.html)
-        # 밝은 하늘에선 진한 글자, 어두운 하늘에선 하얀 글자
-        self.assertIn('stage.style.setProperty("--ink"', self.html)
-
+        # 모달 밖을 누르면 닫히고, 앱의 보드 상태도 함께 닫힌다
+        self.assertIn('hide(); return "modal-closed";', self.html)
+        self.assertIn('if what == "modal-closed" { onModalClosed() }', self.room)
+        self.assertIn("onModalClosed: { [weak d = dialogue] in _ = d?.closeEverything() }", (SRC / "JarvisFullscreenOverlay.swift").read_text())
 
 class EidisRoomFocus(unittest.TestCase):
     """2026-12-02: "두 번째 일정 확대해 줘" → 그 항목이 보드에서 떨어져 나와 시야 앞으로. "원래대로" → 돌아간다."""
@@ -104,8 +103,7 @@ class EidisRoomFocus(unittest.TestCase):
         self.assertIn("let focus = JarvisRoomFocusIntent.parse(prompt) {\n            return applyRoomFocus(focus)", self.conv)
         self.assertIn("focus: dialogue.roomFocus", (SRC / "JarvisFullscreenOverlay.swift").read_text())
         self.assertIn('p["focus"] = focus.flatMap', self.room)
-        self.assertIn("function focusItem(i)", self.html)
-        self.assertIn('boardEl.classList.add("recede")', self.html)
+        self.assertIn('sheet.querySelector("tr.sel")', self.html)   # 고른 줄은 모달 안에서 표시하고 보이게 내린다
 
     def test_focus_resets_when_board_changes(self):
         self.assertIn("    private func showOnly(_ panel: SkillPanel) {\n        openedSomethingThisTurn = true\n        roomFocus = nil", self.conv)
@@ -156,8 +154,6 @@ class EidisSkyBoardHandwriting(unittest.TestCase):
         html = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text()
         self.assertIn('font-family: "OnglippDaelong"', html)
         self.assertIn('url("OwnglyphDaelong-Rg.ttf")', html)
-        self.assertIn("function renderSky(p)", html)
-        self.assertIn("ringCol *= 1. - uOrbitDim;", html)
         self.assertTrue((ROOT / "macos/Resources/Art/EIDISRoom/OwnglyphDaelong-Rg.ttf").exists())
         swift = (ROOT / "macos/Sources/EidisMac/JarvisRoom.swift").read_text()
         self.assertIn('case "ttf": mime = "font/ttf"', swift)
@@ -208,13 +204,11 @@ class EidisDaelongFont(unittest.TestCase):
 class EidisBoardsCentered(unittest.TestCase):
     """2026-12-03: 확대창·상세 대시보드는 화면 가로·세로 한가운데, 창문 보드는 창문 자리 그대로."""
     def test_all_panels_centered(self):
+        # 2026-12-16: 창문 보드는 없어졌고, 모든 보드·상세는 화면 가운데 모달 하나로 뜬다
         html = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text()
-        self.assertNotIn("centerOnScreen(boardEl", html)  # 창문 보드는 창문 자리에 그대로
-        self.assertIn("#board { position: absolute; left: 772px; top: 146px;", html)
-        self.assertIn("if (!focusEl.hidden) centerOnScreen(focusEl,", html)
-        self.assertIn("#dash { position: fixed; left: 50%; top: 50%;", html)
-        self.assertIn("translate(-50%, -50%) scale(", html)
-
+        self.assertNotIn('id="board"', html)
+        self.assertNotIn('id="dash"', html)
+        self.assertIn("#modal .sheet { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%)", html)
 
 class EidisCloseByVoice(unittest.TestCase):
     """2026-12-03: "대시보드 전부 닫아" → 다 닫기, "상세정보 닫아" → 상세만 닫기."""
