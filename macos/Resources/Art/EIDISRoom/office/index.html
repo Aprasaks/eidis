@@ -9,30 +9,12 @@
   html, body { margin: 0; height: 100%; background: #0b0d16; overflow: hidden; }
   body { font-family: Pretendard, -apple-system, sans-serif; }
   #stage { position: absolute; left: 50%; top: 50%; width: 1672px; height: 941px; transform-origin: 50% 50%; overflow: hidden; background: #0b0d16; }
-  #bg, #fg { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; }
-  #bg { z-index: 0; } #fg { z-index: 2; pointer-events: none; }
+  #bg { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; }
+  #bg { z-index: 0; }
   #world { position: absolute; inset: 0; z-index: 1; }
   #front { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
-  .shadow { position: absolute; left: 50%; bottom: -6px; width: 70%; height: 14px; margin-left: -35%; border-radius: 50%;
-            background: radial-gradient(closest-side, rgba(40,18,0,.38), rgba(40,18,0,0)); }
   .star { position: absolute; left: 0; top: 0; width: 160px; height: 2px; border-radius: 2px; opacity: 0; z-index: 1;
           background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,250,230,.95)); box-shadow: 0 0 8px rgba(255,240,200,.9); }
-  .actor { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; will-change: transform; pointer-events: none; }
-  .actor img { display: block; height: 100%; width: auto; transform-origin: 50% 100%; filter: drop-shadow(0 6px 6px rgba(40,20,0,.25)); }
-  .actor.flip img { transform: scaleX(-1); }
-  .actor .zz { position: absolute; right: -10px; top: -20px; font: 700 20px Pretendard; color: #fff8e6; opacity: 0;
-               text-shadow: 0 0 6px rgba(255,200,120,.8); }
-  .actor.sleep .zz { animation: zz 2.4s ease-in-out infinite; }
-  @keyframes zz { 0% { opacity: 0; transform: translate(0,0) } 30% { opacity: 1 } 100% { opacity: 0; transform: translate(14px,-26px) } }
-  .bubble { position: absolute; left: 50%; bottom: calc(100% + 12px); transform: translateX(-50%) scale(.9); min-width: 120px; max-width: 300px;
-            padding: 9px 13px; border-radius: 14px; background: rgba(255,250,238,.96); color: #2a1d12;
-            font: 600 15px/1.4 Pretendard; box-shadow: 0 6px 18px rgba(60,30,0,.28); opacity: 0;
-            transition: opacity .25s, transform .25s; white-space: normal; word-break: keep-all; }
-  .bubble::after { content: ""; position: absolute; left: 50%; top: 100%; margin-left: -8px; border: 8px solid transparent; border-top-color: rgba(255,250,238,.96); }
-  .bubble.on { opacity: 1; transform: translateX(-50%) scale(1); }
-  .bubble .tag { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 8px; font-size: 12px; color: #fff; background: #8a6a45; }
-  .bubble .tag.drop { background: #b4533a; } .bubble .tag.keep { background: #3f7a5a; }
-  .bubble .sub { display: block; margin-top: 3px; font: 500 12px/1.3 Pretendard; color: #8a7560; }
   .card { position: absolute; left: 0; top: 0; width: 46px; height: 32px; margin: -16px 0 0 -23px; border-radius: 5px;
           background: linear-gradient(160deg, #fffaf0, #f1e2c4); box-shadow: 0 0 14px rgba(255,214,140,.9), 0 2px 4px rgba(80,40,0,.3);
           will-change: transform, opacity; pointer-events: none; }
@@ -40,7 +22,9 @@
                   box-shadow: 0 7px 0 #e4d3b4; }
   #hud { position: absolute; z-index: 5; left: 26px; top: 22px; padding: 14px 18px; border-radius: 16px; background: rgba(20,16,30,.42);
          backdrop-filter: blur(8px); color: #fff3dc; border: 1px solid rgba(255,220,160,.25); min-width: 250px; }
-  #hud { width: 300px; }
+  /* 2026-12-16 마법 관청: 왼쪽 위는 큰 벽시계(현황) 자리라, 사용량 판은 바닥 가운데 아래로 가로로 */
+  #hud { width: 860px; left: 50%; top: auto; bottom: 22px; transform: translateX(-50%); }
+  #uRows { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
   #hud .ut { font: 700 14px Pretendard; color: #f3e2c2; margin-bottom: 8px; } #hud .ut span { font-weight: 500; color: #b8a27e; font-size: 11px; margin-left: 4px; }
   .urow { padding: 7px 0; border-top: 1px solid rgba(255,230,190,.14); }
   .urow .un { display: flex; align-items: center; gap: 8px; }
@@ -78,6 +62,12 @@
   .card.env::after { content: ""; position: absolute; left: 22px; top: 12px; width: 10px; height: 10px; border-radius: 50%; background: #b8452e; box-shadow: 0 0 6px rgba(255,120,60,.8); }
   .card.err { background: linear-gradient(160deg,#ffd9cc,#f19a85); box-shadow: 0 0 18px rgba(255,90,60,.95); }
   .card.sealed { box-shadow: 0 0 26px 8px rgba(255,210,120,.95); }
+  /* 버림: 가장자리부터 타들어가며 사라진다 */
+  .card.burn { background: linear-gradient(160deg,#fff1d0,#ffb36b 60%,#7a2a10); box-shadow: 0 0 22px 6px rgba(255,120,40,.9); }
+  /* 오늘의 한 장: 게시판에 수배지처럼 압정으로 꽂힌다 */
+  .card.pinned { background: linear-gradient(170deg,#f6e7c4,#dcc08a); border-radius: 2px; box-shadow: 0 6px 10px rgba(0,0,0,.45); }
+  .card.pinned::after { content: ""; position: absolute; left: 50%; top: -5px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%;
+           background: radial-gradient(circle at 35% 30%, #ff9b8a, #c0281a 60%, #6d0f08); box-shadow: 0 2px 3px rgba(0,0,0,.5); }
   .note { position: absolute; left: 0; top: 0; max-width: 290px; padding: 9px 13px; border-radius: 12px; background: rgba(255,250,238,.95); color: #2a1d12;
           font: 600 15px/1.4 Pretendard; box-shadow: 0 6px 18px rgba(60,30,0,.3); opacity: 0; transition: opacity .35s; word-break: keep-all; pointer-events: none; }
   .note.on { opacity: 1; }
@@ -90,7 +80,7 @@
                     color: #fff; font: 800 13px/22px Pretendard; text-align: center; box-shadow: 0 0 10px rgba(255,80,50,.9); display: none; }
   #errbook.has .badge { display: block; animation: pulse 1.6s infinite; }
   @keyframes pulse { 50% { transform: scale(1.15) } }
-  #monHot { position: absolute; left: 0; top: 0; width: 230px; height: 190px; border-radius: 18px; pointer-events: auto; cursor: pointer; transition: box-shadow .2s, background .2s; }
+  #monHot { position: absolute; left: 0; top: 0; width: 230px; height: 250px; border-radius: 50%; pointer-events: auto; cursor: pointer; transition: box-shadow .2s, background .2s; }
   #monHot:hover { background: rgba(255,220,150,.08); box-shadow: 0 0 0 3px rgba(255,210,140,.6), 0 0 30px rgba(255,200,120,.5); }
   #monHot span { position: absolute; left: 50%; bottom: -30px; transform: translateX(-50%); white-space: nowrap; font: 700 13px Pretendard; color: #fff3dc;
                  background: rgba(20,16,30,.6); padding: 3px 10px; border-radius: 8px; opacity: 0; transition: opacity .2s; }
@@ -139,16 +129,14 @@
   .linkbtn { margin-top: 10px; padding: 7px 12px; border-radius: 10px; border: 1px solid #d8b36a; background: #fff8ea; font: 700 13px Pretendard; color: #7a5a30; cursor: pointer; }
   .zz { position: absolute; z-index: 3000; color: #fff3d6; font-family: Pretendard; font-weight: 800; text-shadow: 0 0 8px rgba(255,210,140,.9); pointer-events: none;
         animation: zz 2.6s ease-out forwards; }
-  @keyframes zz { from { transform: translate(0,0) rotate(-10deg); opacity: 0 } 15% { opacity: 1 } to { transform: translate(40px,-110px) rotate(12deg); opacity: 0 } }
 </style>
 </head>
 <body>
 <div id="stage">
   <canvas id="bg" width="1672" height="941"></canvas>
   <div id="world"></div>
-  <canvas id="fg" width="1672" height="941"></canvas>
   <div id="front"><canvas id="fx" width="1672" height="941"></canvas><div id="errbook">오류함<span class="badge"></span></div><div id="monHot" title="이디스 현황"><span>이디스 현황 보기</span></div></div>
-  <div id="hint">책상 모니터 = 이디스 현황 · 빨간 책 = 오류함 (눌러 보세요)</div>
+  <div id="hint">큰 시계 = 이디스 현황 · 빨간 책 = 오류함 (눌러 보세요)</div>
   <div id="panel"><div class="sheet" id="sheet"></div></div>
   <div id="hud">
     <div class="ut">AI 사용량 · 이번 주 <span id="uAt"></span></div>
@@ -159,25 +147,16 @@
 </div>
 
 <script>
-// ───────── 자리 (배경 1672×941 기준, 발 위치) ─────────
+// ───────── 마법 관청 (배경 1672×941 기준) ─────────
+// 2026-12-16 DECHIVE: "해리포터 마법부 느낌, 내 캐릭터 빼고" → 사람 없는 마법 관청. 물건만 스스로 움직인다
 const P = {
-  sky:       [1420, 120],   // 소식이 들어오는 하늘 끝
-  window:    [900, 400],    // 카드가 도착하는 창가
-  collector: [720, 600],    // 수집 담당 자리
-  judge:     [960, 610],    // 판단 담당 자리
-  trash:     [805, 450],    // 유리 버림 상자 입구
-  shelf:     [200, 300],    // 책장 꽂는 곳
-  librarian: [440, 585],    // 정리 담당 (사다리 옆)
-  letterDesk:[430, 690],    // 편지 묶는 책상 위
-  letter:    [770, 690],    // 레터 담당 자리
-  runnerHome:[830, 760],    // 심부름 담당 대기
-  boss:      [1010, 720],   // 대표 앞에 서는 곳
-  bossSeat:  [1290, 800],   // 대표 (소파) 발 위치
-  errbook:   [790, 765],
+  window:  [850, 200],    // 별이 보이는 둥근 창: 소식이 여기로 들어온다
+  hover:   [836, 470],    // 홀 가운데 허공: 여기서 판정
+  board:   [1465, 360],   // 오른쪽 게시판: 오늘의 한 장이 수배지처럼 꽂힌다
+  pile:    [1330, 652],   // 깃펜 책상 위: AI Update 편지가 쌓인다
+  errbook: [250, 648],    // 왼쪽 서랍장 위 오류함
+  clock:   [215, 185],    // 큰 벽시계 = 이디스 현황
 };
-const K = { e: 125 / 302, d: 400 / 595 };   // 그림 → 화면 배율 (서 있는 E 키 125px)
-const SPEED = 260;                   // 걷는 속도 px/s
-
 const stage = document.getElementById('stage');
 function fit() {
   const s = Math.min(innerWidth / 1672, innerHeight / 941);
@@ -187,57 +166,6 @@ addEventListener('resize', fit); fit();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const rand = (a, b) => a + Math.random() * (b - a);
 
-// ───────── 배우 ─────────
-class Actor {
-  constructor(prefix, pose, [x, y], flip = false) {
-    this.prefix = prefix; this.h = 100; this.x = x; this.y = y; this.facingLeft = flip;
-    this.el = document.createElement('div'); this.el.className = 'actor';
-    this.img = document.createElement('img'); this.el.appendChild(this.img);
-    this.bub = document.createElement('div'); this.bub.className = 'bubble'; this.el.appendChild(this.bub);
-    this.sh = document.createElement('div'); this.sh.className = 'shadow'; this.el.prepend(this.sh);
-    this.layer = prefix === 'd' ? document.getElementById('front') : document.getElementById('world');
-    this.layer.appendChild(this.el);
-    this.bob = 0; this.tilt = 0; this.walking = false; this.seed = Math.random() * 9; this.pose(pose); ACTORS.push(this);
-  }
-  pose(n) {
-    this.cur = n; const m = SPR[`${this.prefix}-${n}`];
-    this.img.src = `assets/${this.prefix}-${n}.png`;
-    this.h = m.h * K[this.prefix]; this.w = m.w * K[this.prefix]; this.el.style.height = this.h + 'px';
-  }
-  place() { this.el.classList.toggle('flip', this.facingLeft); }
-  draw(t) {
-    const [X, Y, sc] = project(this.x, this.y, this.prefix === 'd' ? 1 : depthScale(this.y));
-    // 숨쉬기 (서 있거나 졸 때), 걸을 땐 좌우로 살짝 기울기
-    const breathe = this.walking ? 1 : 1 + Math.sin(t / 700 + this.seed) * (this.cur === 6 ? .03 : .015);
-    const tilt = this.walking ? Math.sin(t / 85 + this.seed) * 3 : 0;
-    this.el.style.transform = `translate(${X - this.w / 2}px, ${Y - this.h + this.bob * sc}px) scale(${sc}) rotate(${tilt}deg) scaleY(${breathe})`;
-    this.el.style.zIndex = Math.round(this.y);
-  }
-  face(x) { if (Math.abs(x - this.x) > 4) this.facingLeft = x < this.x; this.place(); }
-  async walk([tx, ty], carryPose = null) {
-    const dx = tx - this.x, dy = ty - this.y, dist = Math.hypot(dx, dy);
-    if (dist < 2) return;
-    this.facingLeft = dx < 0; this.place(); this.walking = true;
-    const x0 = this.x, y0 = this.y, dur = dist / SPEED * 1000, t0 = performance.now();
-    await new Promise(done => {
-      const step = now => {
-        const t = Math.min(1, (now - t0) / dur);
-        this.x = x0 + dx * t; this.y = y0 + dy * t;
-        const phase = Math.floor((now - t0) / 170) % 2;
-        if (carryPose) { if (this.cur !== carryPose) this.pose(carryPose); this.bob = phase ? -5 : 0; }
-        else this.pose(phase ? 3 : 2);
-        this.place();
-        if (t < 1) requestAnimationFrame(step); else { this.bob = 0; this.walking = false; this.place(); done(); }
-      };
-      requestAnimationFrame(step);
-    });
-  }
-  async say(html, ms = 2200) {
-    this.bub.innerHTML = html; this.bub.classList.add('on');
-    await sleep(ms); this.bub.classList.remove('on'); await sleep(250);
-  }
-  hand() { const sc = depthScale(this.y); return [this.x + (this.facingLeft ? -30 : 30) * sc, this.y - this.h * .75 * sc]; }
-}
 
 // ───────── 카드 ─────────
 function card(from) {
@@ -290,7 +218,7 @@ function log(text) {
 const esc = s => String(s || '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 
 // ───────── 2.5D: 깊이 지도 + 카메라 ─────────
-const ACTORS = [], CARDS = new Set();
+const CARDS = new Set();
 const W = 1672, H = 941, ZOOM = 1.05, FOCUS = .30, PARA = 34;   // PARA: 가장 가까운 물체가 움직이는 최대 px
 const cam = { x: 0, y: 0, mx: 0, my: 0 };
 let DEPTH = null;   // Uint8 밝기 배열
@@ -341,32 +269,30 @@ function makeGL(canvas, front) {
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } };
 }
 const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-let BG, FG;
+let BG;   // 2026-12-16: 앞 레이어(캐릭터를 책상 뒤로 가리던 것)는 캐릭터와 함께 지웠다
 async function setupScene() {
-  const [img, dep] = await Promise.all([loadImg('gen/bg-empty.png'), loadImg('gen/bg-depth-soft.png')]);
+  const [img, dep] = await Promise.all([loadImg('gen/bg-ministry.png'), loadImg('gen/bg-ministry-depth.png')]);
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d');
   cx.drawImage(dep, 0, 0, W, H); const raw = cx.getImageData(0, 0, W, H).data;
   DEPTH = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) DEPTH[i] = raw[i * 4];
   BG = makeGL(document.getElementById('bg'), false); BG.setImages(img, cv);
-  FG = makeGL(document.getElementById('fg'), true);  FG.setImages(img, cv);
 }
 addEventListener('mousemove', e => { cam.mx = (e.clientX / innerWidth - .5) * 2; cam.my = (e.clientY / innerHeight - .5) * 2; });
 function shootingStar() {
   const s = document.createElement('div'); s.className = 'star'; document.getElementById('world').appendChild(s);
-  const x0 = rand(700, 1400), y0 = rand(110, 230), t0 = performance.now();
+  const x0 = rand(860, 1000), y0 = rand(70, 170), t0 = performance.now();
   const step = now => { const t = (now - t0) / 1100; if (t > 1) { s.remove(); return; }
-    const [X, Y] = project(x0 - t * 260, y0 + t * 90); s.style.opacity = Math.sin(Math.PI * t);
+    const [X, Y] = project(x0 - t * 190, y0 + t * 70); s.style.opacity = Math.sin(Math.PI * t);
     s.style.transform = `translate(${X}px, ${Y}px) rotate(160deg)`; requestAnimationFrame(step); };
   requestAnimationFrame(step); setTimeout(shootingStar, rand(7000, 15000));
 }
-// 2026-12-16 가볍게: 무언가 움직일 때(카드 비행·걷기·반짝이)는 초당 30번, 조용할 땐 초당 12번만 그린다
+// 2026-12-16 가볍게: 무언가 움직일 때(카드 비행·반짝이)는 초당 30번, 조용할 땐 초당 12번만 그린다
 let lastDraw = 0, lastMotion = 0, motionKey = '';
 function render(t) {
   requestAnimationFrame(render);
   let key = '';
   for (const c of CARDS) key += `${c._x | 0},${c._y | 0},${((c._s ?? 1) * 50) | 0},${((c._sx ?? 1) * 50) | 0};`;
-  for (const a of ACTORS) key += `${a.x | 0},${a.y | 0},${a.cur};`;
-  if (key !== motionKey || ACTORS.some(a => a.walking) || FX.some(p => p.hue !== 40)) { motionKey = key; lastMotion = t; }
+  if (key !== motionKey || FX.some(p => p.hue !== 40)) { motionKey = key; lastMotion = t; }
   const gap = t - lastMotion < 1200 ? 1000 / 30 : 1000 / 12;
   if (t - lastDraw < gap - 2) return;
   lastDraw = t;
@@ -374,18 +300,18 @@ function render(t) {
   const tx = Math.sin(t / 5200) * .7 + Math.sin(t / 2300) * .15 + cam.mx * .5;
   const ty = Math.sin(t / 6100) * .5 + cam.my * .4;
   cam.x += (tx - cam.x) * .04; cam.y += (ty - cam.y) * .04;
-  BG && BG.draw(t); FG && FG.draw(t);
-  for (const a of ACTORS) a.draw(t);
+  BG && BG.draw(t);
   for (const c of CARDS) {
     const bob = c._hover ? Math.sin(t / 380 + c._seed) * 6 : 0, sway = c._hover ? Math.sin(t / 520 + c._seed) * 6 : 0;
     const [X, Y, sc] = project(c._x, c._y + bob, depthScale(c._y));
     c.style.transform = `translate(${X}px, ${Y}px) rotate(${c._r + sway}deg) scale(${sc * (c._s ?? 1)}) scaleX(${c._sx ?? 1})`;
-    if (c._note) c._note.style.transform = `translate(${X + 36}px, ${Y - 40}px) translateY(-100%)`;
+    // 오른쪽 끝(게시판)에서는 말풍선을 왼쪽으로 띄워 화면 밖으로 나가지 않게
+    if (c._note) c._note.style.transform = X > 1150 ? `translate(${X - 36}px, ${Y - 40}px) translate(-100%, -100%)` : `translate(${X + 36}px, ${Y - 40}px) translateY(-100%)`;
   }
   drawFX(t);
-  const eb = document.getElementById('errbook'); const [ex, ey] = project(620, 755);
+  const eb = document.getElementById('errbook'); const [ex, ey] = project(P.errbook[0] - 37, P.errbook[1] - 25);
   eb.style.transform = `translate(${ex}px, ${ey}px) rotate(-8deg)`;
-  const [mx, my] = project(40, 455); document.getElementById('monHot').style.transform = `translate(${mx}px, ${my}px) rotate(-4deg)`;
+  const [mx, my] = project(P.clock[0] - 115, P.clock[1] - 125); document.getElementById('monHot').style.transform = `translate(${mx}px, ${my}px)`;
 }
 
 // ───────── 반짝이 (카드 꼬리·터짐·떠다니는 먼지) ─────────
@@ -410,18 +336,7 @@ function drawFX(t) {
     const [X, Y] = project(p.x, p.y);
     const rr = p.r * 4; fxc.globalAlpha = a; fxc.drawImage(glow(p.hue), X - rr, Y - rr, rr * 2, rr * 2);
   }
-  fxc.globalAlpha = 1;
-  // 잠잘 때 머리 위 Zzz
-  fxc.globalCompositeOperation = 'source-over'; fxc.textAlign = 'center';
-  for (let i = ZZ.length - 1; i >= 0; i--) {
-    const z = ZZ[i], u = (t - z.t0) / 2600;
-    if (u >= 1) { ZZ.splice(i, 1); continue; }
-    const [X, Y] = project(z.x + u * 45, z.y - u * 115);
-    fxc.save(); fxc.translate(X, Y); fxc.rotate((-10 + u * 22) * Math.PI / 180);
-    fxc.globalAlpha = Math.min(1, u / .15) * (1 - u);
-    fxc.font = `800 ${z.size * (1 + u * .4)}px Pretendard`; fxc.shadowColor = 'rgba(255,210,140,.95)'; fxc.shadowBlur = 10;
-    fxc.fillStyle = '#fff3d6'; fxc.fillText(z.ch, 0, 0); fxc.restore();
-  }
+  fxc.globalAlpha = 1; fxc.globalCompositeOperation = 'source-over';
 }
 // 방 안을 떠다니는 금빛 먼지
 setInterval(() => { if (FX.length < 90) FX.push({ x: rand(200, 1500), y: rand(150, 700), vx: rand(-.15, .15), vy: rand(-.2, -.05), t0: performance.now(), life: rand(3000, 6000), r: rand(.8, 1.8), hue: 40 }); }, 400);
@@ -453,121 +368,92 @@ function note(c, html) {
 async function unnote(c) { if (!c._note) return; c._note.classList.remove('on'); const n = c._note; c._note = null; await sleep(350); n.remove(); }
 async function fade(c, ms = 400) { c.style.transition += ', opacity .4s'; c.style.opacity = 0; await sleep(ms); c.remove(); CARDS.delete(c); }
 
-const SHELF = [[120, 160], [175, 165], [235, 170], [290, 175], [130, 290], [200, 292], [270, 296], [120, 395], [150, 400]];
-const HOVER = [700, 330];
+// 왼쪽 우편함 벽의 칸들: 지식·블로그·라디오 재료가 여기 꽂힌다
+const SHELF = [[40, 385], [85, 385], [130, 385], [175, 385], [220, 385], [40, 435], [85, 435], [130, 435], [175, 435], [220, 435], [60, 488], [150, 488], [215, 488]];
+const HOVER = P.hover;
 let pile = [];
 
 async function sortOne(it, i) {
-  const c = newCard([rand(1250, 1550), rand(60, 180)]); bump('nIn');
-  // 1) 하늘 → 창으로 들어옴
-  await glide(c, [920, 360], { ms: 1500, ctrl: [1200, 120], spin: rand(-30, 30), flutter: 18 });
+  const c = newCard([P.window[0] + rand(-90, 90), P.window[1] + rand(-70, 50)]); c._s = .35; bump('nIn');
+  // 1) 둥근 별창에서 쪽지가 나와 홀로 내려온다
+  await glide(c, [P.window[0] + rand(-60, 60), 330], { ms: 1300, spin: rand(-30, 30), flutter: 18, s1: 1 });
   // 2) 방 가운데 허공에서 멈춰 판정
   const hp = [HOVER[0] + rand(-40, 40), HOVER[1] + rand(-25, 25)];
-  await glide(c, hp, { ms: 900, ctrl: [820, 300], flutter: 10 });
+  await glide(c, hp, { ms: 900, flutter: 10 });
   c._hover = true;
   const drop = it.lane === 'drop';
   note(c, `<span class="tag ${drop ? 'drop' : 'keep'}">${drop ? '버림' : esc(it.lane_ko)}</span>${esc(it.why)}<span class="sub">${esc(it.title)}</span>`);
   await sleep(2400); await unnote(c);
   if (drop) {
-    // 3a) 유리 상자로 쏙
-    await glide(c, [805, 420], { ms: 700, ctrl: [760, 300], spin: 160, flutter: 0 });
-    await glide(c, [805, 462], { ms: 420, s1: .35, trail: 0, flutter: 0 });
-    spark(805, 455, 18, 1.4, 800, 30); fade(c, 300);
+    // 3a) 버림: 그 자리에서 불꽃으로 타 없어진다
+    c.classList.add('burn');
+    await glide(c, [c._x, c._y - 30], { ms: 600, s1: .6, spin: rand(-40, 40), flutter: 0, trail: 0 });
+    spark(c._x, c._y, 26, 1.6, 900, 18); fade(c, 250);
     bump('nDrop'); log(`버림 · ${it.title} — ${it.why}`);
   } else if (it.lane === 'ai_update') {
     // 3b) 날아가며 편지로 접혀 책상 위에 쌓임
-    const k = pile.length, spot = [400 + (k % 3) * 34 + rand(-6, 6), 668 - Math.floor(k / 3) * 7];
+    const k = pile.length, spot = [P.pile[0] + (k % 3) * 34 + rand(-6, 6), P.pile[1] - Math.floor(k / 3) * 7];
     setTimeout(() => c.classList.add('env'), 380);
-    await glide(c, spot, { ms: 1300, ctrl: [560, 380], spin: rand(-8, 8) - c._r, flutter: 12 });
+    await glide(c, spot, { ms: 1300, ctrl: [1150, 380], spin: rand(-8, 8) - c._r, flutter: 12 });
     c._r = rand(-6, 6); spark(spot[0], spot[1], 10, .9, 600); pile.push(c); c._it = it;
-    bump('nKeep'); log(`편지로 접음(AI Update) · ${it.title}`);
+    bump('nKeep'); log(`편지로 접어 책상에(AI Update) · ${it.title}`);
   } else {
-    // 3c) 책장으로 날아가 꽂힘
+    // 3c) 우편함 칸으로 날아가 꽂힘
     const slot = SHELF[Math.floor(Math.random() * SHELF.length)];
-    await glide(c, [slot[0] + 40, slot[1] - 10], { ms: 1300, ctrl: [420, 160], spin: 90 - c._r, flutter: 10 });
+    await glide(c, [slot[0] + 40, slot[1] - 10], { ms: 1300, ctrl: [480, 260], spin: 90 - c._r, flutter: 10, s1: .5 });
     const t0 = performance.now();
     await new Promise(done => { const st = now => { const u = Math.min(1, (now - t0) / 450); c._x = slot[0] + 40 - 40 * u; c._sx = 1 - .85 * u; if (u < 1) requestAnimationFrame(st); else done(); }; requestAnimationFrame(st); });
     spark(slot[0], slot[1], 10, .8, 600); fade(c, 300);
-    bump('nKeep'); log(`책장에 꽂음(${it.lane_ko}) · ${it.title}`);
+    bump('nKeep'); log(`우편함에 꽂음(${it.lane_ko}) · ${it.title}`);
   }
 }
 
 async function errorOne() {
   const e = EV.errors[EV.errors.length - 1]; if (!e) return;
   now('오류 처리 중');
-  const c = newCard([rand(1300, 1500), rand(80, 160)]);
-  await glide(c, [920, 360], { ms: 1400, ctrl: [1200, 120], flutter: 18 });
-  await glide(c, [740, 380], { ms: 700, flutter: 10 });
+  const c = newCard([P.window[0] + rand(-60, 60), P.window[1]]); c._s = .35;
+  await glide(c, [P.window[0], 330], { ms: 1200, flutter: 18, s1: 1 });
+  await glide(c, [620, 420], { ms: 700, flutter: 10 });
   c.classList.add('err');
   note(c, `<span class="tag err">오류</span>${esc(e.reason)}<span class="sub">${esc(e.key)}</span>`);
   const t0 = performance.now(), x0 = c._x;   // 부르르 떨기
   await new Promise(done => { const st = now => { const u = (now - t0) / 1400; c._x = x0 + Math.sin(now / 28) * 5 * (1 - u); if (u < 1) requestAnimationFrame(st); else { c._x = x0; done(); } }; requestAnimationFrame(st); });
   await unnote(c);
   $('errbook').classList.add('flash');
-  await glide(c, [650, 745], { ms: 650, ctrl: [700, 560], s1: .2, spin: 200, flutter: 0, trail: 3 });
-  spark(650, 745, 16, 1.2, 700, 12); fade(c, 200);
+  await glide(c, P.errbook, { ms: 750, ctrl: [420, 420], s1: .2, spin: 200, flutter: 0, trail: 3 });
+  spark(P.errbook[0], P.errbook[1], 16, 1.2, 700, 12); fade(c, 200);
   log(`오류함에 적음 · ${e.key} → 다음 일로`);
   await sleep(900); $('errbook').classList.remove('flash');
 }
 
 async function deliver(best) {
-  now('대표에게 올리는 중');
-  bossBusy = true; await wake();
-  // 쌓인 편지 중 오늘의 한 장이 떠올라 대표 앞으로
+  now('오늘의 한 장을 게시판에');
+  // 쌓인 편지 중 오늘의 한 장이 떠올라 게시판에 압정으로 꽂힌다
   let c = pile.find(p => p._it === best) || pile[pile.length - 1];
   if (!c) return;
   pile = pile.filter(p => p !== c);
+  c.classList.remove('env');
   await glide(c, [c._x, c._y - 80], { ms: 700, flutter: 6 });
-  await glide(c, [1215, 575], { ms: 1800, ctrl: [900, 380], flutter: 10, s1: 1.6 });
-  c._hover = true; boss.pose(2); boss.place(); bump('nBoss');
-  boss.bub.innerHTML = `<span class="tag keep">오늘의 한 장</span>${esc((c._it || best).title)}<span class="sub">${esc((c._it || best).why)}</span>`;
-  boss.bub.classList.add('on'); await sleep(3600); boss.bub.classList.remove('on');
-  boss.pose(3); boss.place(); c.classList.add('sealed'); spark(1215, 575, 30, 1.6, 900, 45);
-  boss.bub.innerHTML = '좋아, 이거 쓰자'; boss.bub.classList.add('on'); await sleep(1500); boss.bub.classList.remove('on');
-  log(`대표 확인 · ${(c._it || best).title} → 발행`);
-  // 도장 찍힌 편지는 창밖으로 날아가 발행
-  await glide(c, [1350, 90], { ms: 1600, ctrl: [1300, 300], s1: .4, spin: -20, trail: 3 });
-  fade(c); boss.pose(1); boss.place(); bossBusy = false;
-  // 남은 편지 묶음은 레터 상자로 사라짐
+  await glide(c, P.board, { ms: 1500, ctrl: [1380, 300], flutter: 10, s1: 1.7, spin: -c._r - 3 });
+  c.classList.add('pinned'); spark(P.board[0], P.board[1] - 40, 14, .9, 600, 8); bump('nBoss');
+  note(c, `<span class="tag keep">오늘의 한 장</span>${esc((c._it || best).title)}<span class="sub">${esc((c._it || best).why)}</span>`);
+  await sleep(3800); await unnote(c);
+  c.classList.add('sealed'); spark(P.board[0], P.board[1], 30, 1.6, 900, 45);
+  log(`게시판에 꽂음 · ${(c._it || best).title} → 발행`);
+  await sleep(900); c.classList.remove('pinned');
+  // 도장 찍힌 한 장은 둥근 별창으로 날아가 발행
+  await glide(c, P.window, { ms: 1700, ctrl: [1250, 160], s1: .3, spin: -20, trail: 3 });
+  fade(c);
+  // 남은 편지 묶음은 위로 떠올라 사라진다
   for (const p of pile) { glide(p, [p._x, p._y - 40], { ms: 600, s1: .5, trail: 1 }).then(() => fade(p)); }
   pile = [];
 }
 
-// ───────── 대표의 하루: 커피 → 홀짝 → 꾸벅 → 잠 (일이 오면 깸) ─────────
-let bossBusy = false, sleeping = false;
-async function nap(ms) { const t = performance.now(); while (performance.now() - t < ms && !bossBusy) await sleep(120); return !bossBusy; }
-const ZZ = [];
-function zz() { ZZ.push({ x: 1275 + rand(-8, 8), y: 395, t0: performance.now(), size: rand(24, 36), ch: Math.random() < .5 ? 'z' : 'Z' }); }
-async function wake() {
-  if (!sleeping && boss.cur === 1) return;
-  sleeping = false; boss.pose(5); boss.place(); await sleep(500);
-  boss.pose(1); boss.place(); spark(1265, 410, 10, 1, 600);
-  boss.bub.innerHTML = '음? 왔어?'; boss.bub.classList.add('on'); await sleep(1200); boss.bub.classList.remove('on');
-}
-async function bossLife() {
-  while (true) {
-    if (bossBusy) { await sleep(300); continue; }
-    for (let k = 0; k < 2 && !bossBusy; k++) {
-      boss.pose(1); boss.place(); if (!await nap(rand(3000, 4500))) break;
-      boss.pose(4); boss.place(); if (!await nap(1900)) break;     // 홀짝
-    }
-    if (bossBusy) continue;
-    boss.pose(1); boss.place(); if (!await nap(2500)) continue;
-    boss.pose(5); boss.place(); if (!await nap(4000)) continue;    // 꾸벅
-    boss.pose(6); boss.place(); sleeping = true;                    // 쿨쿨
-    const t = performance.now();
-    while (!bossBusy && performance.now() - t < 14000) { zz(); await sleep(900); }
-    if (!bossBusy) { sleeping = false; boss.pose(5); boss.place(); await nap(900); }
-  }
-}
-
 // ───────── 회사 ─────────
-let EV, SPR, boss;
+let EV;
 async function cast() {
   EV = await fetch('data/events').then(r => r.json()).catch(() => fetch('events.json').then(r => r.json()));
   $('note').textContent = `실제 이디스 수집 기록 · ${EV.batch.replace('T', ' ')}시 · ${EV.total}개`;
-  SPR = await fetch('assets/sprites.json').then(r => r.json());
-  boss = new Actor('d', 1, P.bossSeat);
 }
 function pickBatch() {
   const drops = EV.items.filter(i => i.lane === 'drop').sort(() => Math.random() - .5).slice(0, 5);
@@ -666,7 +552,7 @@ async function refreshBadge() {
 }
 refreshBadge(); setInterval(refreshBadge, 30000);
 
-setupScene().then(cast).then(() => { requestAnimationFrame(render); setTimeout(shootingStar, 3000); day(); bossLife(); });
+setupScene().then(cast).then(() => { requestAnimationFrame(render); setTimeout(shootingStar, 3000); day(); });
 </script>
 </body>
 </html>

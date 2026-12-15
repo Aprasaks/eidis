@@ -36,7 +36,7 @@ enum JarvisRoom {
 
     /// WebGL이 뜨기 전(또는 못 뜰 때) 깔아 두는 정지 그림: 지금 해 높이에 맞는 한 장
     static func fallbackImage(at date: Date = Date()) -> NSImage? {
-        if office { return sceneDirectory.flatMap { NSImage(contentsOf: $0.appendingPathComponent("office/gen/bg-empty.png")) } }
+        if office { return sceneDirectory.flatMap { NSImage(contentsOf: $0.appendingPathComponent("office/gen/bg-ministry.png")) } }
         let alt = sunAltitude(at: date)
         let name = alt > 10 ? "room_day" : alt > 2 ? "room_golden" : alt > -6 ? "room_dusk" : "room_night"
         return sceneDirectory.flatMap { NSImage(contentsOf: $0.appendingPathComponent("\(name).jpg")) }
@@ -251,7 +251,7 @@ struct JarvisRoomScene: NSViewRepresentable {
                 proxyOffice(name: (url.path as NSString).lastPathComponent, task: task, url: url)
                 return
             }
-            // 사무실 파일은 하위 폴더(office/assets, office/gen)까지, 그 밖은 예전처럼 맨 위 폴더만
+            // 사무실 파일은 하위 폴더(office/gen)까지, 그 밖은 예전처럼 맨 위 폴더만
             let file: URL
             if url.path.hasPrefix("/office/") {
                 let rel = url.path.dropFirst()   // "office/…"
