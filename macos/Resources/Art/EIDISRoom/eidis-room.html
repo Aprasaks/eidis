@@ -15,6 +15,9 @@
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   canvas { display: block; width: 100vw; height: 100vh; }
+  #office { position: fixed; inset: 0; width: 100vw; height: 100vh; border: 0; background: #0a0812; z-index: -1; }   /* 맨 아래: 보드·자막·수집 장면이 위에 뜬다 */
+  html.office, html.office body { background: transparent; }
+  html.office #c, html.office #monglow { visibility: hidden; }   /* 크기는 남긴다: 무대·자막이 캔버스 크기로 자리를 잡는다 */
   /* 창유리 보드: 밝고 투명한 유리. 방 그림과 같은 좌표(1672x941)의 무대 위에 있어서 시선이 다가가면 함께 움직인다 */
   #stage { position: fixed; left: 0; top: 0; width: 1672px; height: 941px; transform-origin: 0 0; pointer-events: none;
            --ink: 255, 255, 255; --halo: 4, 8, 20; --warn: 255, 196, 120; --good: 150, 226, 170; --glass: .2; --edge: .6; --bb: 1.3; }
@@ -745,6 +748,9 @@
   #sdet .stamp.pass { color: #2f9a58; } #sdet .stamp.hold { color: #c27a14; } #sdet .stamp.reject { color: #c9433f; }
 </style>
 <canvas id="c"></canvas>
+<!-- 2026-12-16 DECHIVE "메인 화면을 사무실로 교체": ?scene=office 면 노을 방 그림 대신 마법 사무실(office/index.html)을 깐다.
+     보드·자막·수집 장면·작업실은 그 위에 그대로 뜬다. 끄려면 defaults write dev.dechive.eidis eidis.room.scene room -->
+<iframe id="office" hidden title="DECHIVE 사무실"></iframe>
 <div id="stage"><div id="monglow"></div><div id="board"></div><div id="focus" hidden></div></div>
 <div id="coll"><div id="cprep"><h2>작업 준비중<i></i></h2><p></p><div class="bar"></div><small></small></div><div id="cstage"><div id="cview">
   <img data-w="0" src="collect_day.jpg"><img data-w="1" src="collect_golden.jpg"><img data-w="2" src="collect_dusk.jpg"><img data-w="3" src="collect_night.jpg">
@@ -772,6 +778,10 @@
   const SPEED = parseFloat(Q.get("speed") || "1");
   const FPS = parseFloat(Q.get("fps") || "30");
   const DEBUG = Q.has("debug");
+  const OFFICE = Q.get("scene") === "office";
+  const officeEl = document.getElementById("office");
+  if (OFFICE) { document.documentElement.classList.add("office"); officeEl.hidden = false; officeEl.src = "office/index.html"; }
+  const officeWin = () => (OFFICE && officeEl.contentWindow && officeEl.contentWindow.office) || null;
   const LAT = 37.5665, LNG = 126.978;   // 서울
 
   // ── 해 높이 (suncalc 방식, JarvisRoom.sunAltitude와 같은 계산) ──
@@ -1531,11 +1541,16 @@ void main() {
       boardEl.classList.add("closing"); boardEl.classList.remove("open");
     },
     altitude: () => sunAltitude(clock()),
+    // 사무실 창(오류함·현황)이 열려 있으면 휠로 내린다. 앱이 세로 휠을 넘긴다.
+    office: { scroll: (dy) => !!(officeWin() && officeWin().scroll(dy)), isOpen: () => !!(officeWin() && officeWin().isOpen()),
+              close: () => officeWin() && officeWin().close() },
     // 2026-12-06: 앱이 누른 자리(화면 px)를 물어본다 → 책상 위 모니터면 "monitor" (앱이 새 작업실로 간다). 상세 화면이 떠 있으면 없음.
     hit(x, y) {
       // 2026-12-08 새 작업실이 떠 있으면 카드를 눌렀는지 본다 (장면이 직접 펼친다)
       if (eidis.studio && eidis.studio.isOpen()) return eidis.studio.hit(x, y);
       if (!dashEl.hidden) return "";
+      // 사무실: 누른 자리를 사무실에 넘긴다 (오류함 책 · 책상 모니터 · 사용량 판 · 열린 창)
+      if (OFFICE) return (officeWin() && officeWin().hit(x, y)) || "";
       const m = new DOMMatrix(getComputedStyle(stage).transform);
       const sx = (x - m.e) / m.a, sy = (y - m.f) / m.d;
       if (sx < MONITOR.x || sx > MONITOR.x + MONITOR.w || sy < MONITOR.y || sy > MONITOR.y + MONITOR.h) return "";
@@ -1652,7 +1667,7 @@ void main() {
       gl.uniform1f(U.uCloudDim, cloud);
       gl.uniform1f(U.uTheta, theta);
       gl.uniform4f(U.uW, W[0], W[1], W[2], W[3]);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (!OFFICE) gl.drawArrays(gl.TRIANGLES, 0, 3);   // 사무실일 땐 방 그림을 그리지 않는다 (사무실이 따로 그린다)
       if (DEBUG) dbg.textContent = `${date.toLocaleTimeString("ko-KR")}  해 ${alt.toFixed(1)}°  낮${W[0].toFixed(2)} 황금${W[1].toFixed(2)} 노을${W[2].toFixed(2)} 밤${W[3].toFixed(2)}`;
     }
     requestAnimationFrame(frame);

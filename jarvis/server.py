@@ -17,7 +17,7 @@ from .vision import VisionError, VisionRemoteError, vision_ready, analyze_screen
 from .storage import MemoryStore
 from .thinking import related_context
 from .continuity import scan, snapshot, acknowledge, SCAN_INTERVAL
-from . import study, action, research, verification, briefing, calendar, learning
+from . import study, action, research, verification, briefing, calendar, learning, office_data
 from .projects import ProjectCheckError, verify_public_github
 from .tools import ToolRunner, ToolDenied, ToolExecutionError
 from .google_youtube import GoogleYouTubeConnection, YouTubeConnectionError
@@ -72,6 +72,12 @@ class JarvisHandler(BaseHTTPRequestHandler):
         if not self._same_origin():
             return self._json(403, {"error": "로컬 앱에서만 접근할 수 있습니다."})
         path = urlsplit(self.path).path
+        # 2026-12-16 메인 화면 사무실: 읽기 전용 숫자 (오류함 · 현황 · 수집 · AI 사용량)
+        if path.startswith("/api/office/") and path[len("/api/office/"):] in office_data.API:
+            try:
+                return self._json(200, getattr(office_data, path[len("/api/office/"):])())
+            except Exception as exc:  # noqa: BLE001 — 화면 숫자 하나 못 읽어도 서버는 계속
+                return self._json(500, {"error": str(exc)[:200]})
         if path == "/api/youtube/status":
             return self._json(200, self.youtube.status())
         if path == "/api/youtube/summary":

@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DECHIVE 마법 사무실 · 시험</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0d16; overflow: hidden; }
+  body { font-family: Pretendard, -apple-system, sans-serif; }
+  #stage { position: absolute; left: 50%; top: 50%; width: 1672px; height: 941px; transform-origin: 50% 50%; overflow: hidden; background: #0b0d16; }
+  #bg, #fg { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; }
+  #bg { z-index: 0; } #fg { z-index: 2; pointer-events: none; }
+  #world { position: absolute; inset: 0; z-index: 1; }
+  #front { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+  .shadow { position: absolute; left: 50%; bottom: -6px; width: 70%; height: 14px; margin-left: -35%; border-radius: 50%;
+            background: radial-gradient(closest-side, rgba(40,18,0,.38), rgba(40,18,0,0)); }
+  .star { position: absolute; left: 0; top: 0; width: 160px; height: 2px; border-radius: 2px; opacity: 0; z-index: 1;
+          background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,250,230,.95)); box-shadow: 0 0 8px rgba(255,240,200,.9); }
+  .actor { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; will-change: transform; pointer-events: none; }
+  .actor img { display: block; height: 100%; width: auto; transform-origin: 50% 100%; filter: drop-shadow(0 6px 6px rgba(40,20,0,.25)); }
+  .actor.flip img { transform: scaleX(-1); }
+  .actor .zz { position: absolute; right: -10px; top: -20px; font: 700 20px Pretendard; color: #fff8e6; opacity: 0;
+               text-shadow: 0 0 6px rgba(255,200,120,.8); }
+  .actor.sleep .zz { animation: zz 2.4s ease-in-out infinite; }
+  @keyframes zz { 0% { opacity: 0; transform: translate(0,0) } 30% { opacity: 1 } 100% { opacity: 0; transform: translate(14px,-26px) } }
+  .bubble { position: absolute; left: 50%; bottom: calc(100% + 12px); transform: translateX(-50%) scale(.9); min-width: 120px; max-width: 300px;
+            padding: 9px 13px; border-radius: 14px; background: rgba(255,250,238,.96); color: #2a1d12;
+            font: 600 15px/1.4 Pretendard; box-shadow: 0 6px 18px rgba(60,30,0,.28); opacity: 0;
+            transition: opacity .25s, transform .25s; white-space: normal; word-break: keep-all; }
+  .bubble::after { content: ""; position: absolute; left: 50%; top: 100%; margin-left: -8px; border: 8px solid transparent; border-top-color: rgba(255,250,238,.96); }
+  .bubble.on { opacity: 1; transform: translateX(-50%) scale(1); }
+  .bubble .tag { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 8px; font-size: 12px; color: #fff; background: #8a6a45; }
+  .bubble .tag.drop { background: #b4533a; } .bubble .tag.keep { background: #3f7a5a; }
+  .bubble .sub { display: block; margin-top: 3px; font: 500 12px/1.3 Pretendard; color: #8a7560; }
+  .card { position: absolute; left: 0; top: 0; width: 46px; height: 32px; margin: -16px 0 0 -23px; border-radius: 5px;
+          background: linear-gradient(160deg, #fffaf0, #f1e2c4); box-shadow: 0 0 14px rgba(255,214,140,.9), 0 2px 4px rgba(80,40,0,.3);
+          will-change: transform, opacity; pointer-events: none; }
+  .card::before { content: ""; position: absolute; left: 7px; right: 14px; top: 9px; height: 3px; border-radius: 2px; background: #d9c39d;
+                  box-shadow: 0 7px 0 #e4d3b4; }
+  #hud { position: absolute; z-index: 5; left: 26px; top: 22px; padding: 14px 18px; border-radius: 16px; background: rgba(20,16,30,.42);
+         backdrop-filter: blur(8px); color: #fff3dc; border: 1px solid rgba(255,220,160,.25); min-width: 250px; }
+  #hud { width: 300px; }
+  #hud .ut { font: 700 14px Pretendard; color: #f3e2c2; margin-bottom: 8px; } #hud .ut span { font-weight: 500; color: #b8a27e; font-size: 11px; margin-left: 4px; }
+  .urow { padding: 7px 0; border-top: 1px solid rgba(255,230,190,.14); }
+  .urow .un { display: flex; align-items: center; gap: 8px; }
+  .urow b { font: 800 14px Pretendard; color: #fff7e8; width: 92px; }
+  .urow .tk { font: 800 18px Pretendard; color: #ffe2a8; min-width: 62px; }
+  .urow .spark { display: flex; align-items: flex-end; gap: 2px; height: 18px; margin-left: auto; }
+  .urow .spark i { width: 6px; border-radius: 2px 2px 0 0; background: rgba(255,214,150,.75); }
+  .urow .sub { display: block; font: 500 11px Pretendard; color: #c9b48e; margin-top: 3px; }
+  .urow .meter { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); margin-top: 5px; overflow: hidden; }
+  .urow .sub .wp { font-weight: 800; color: #fff0cf; }
+  .urow .meter.hot i { background: linear-gradient(90deg,#e8a04a,#e0533a); }
+  .urow .meter i { display: block; height: 100%; background: linear-gradient(90deg,#7fe0a0,#e8c46a); }
+  .urow.gemini .tk { color: #9c8a6c; }
+  #hud .now { font: 700 16px Pretendard; letter-spacing: -.2px; }
+  #hud .now i { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #7fe0a0; box-shadow: 0 0 8px #7fe0a0; vertical-align: 1px; }
+  #hud .now i.idle { background: #c9b48e; box-shadow: none; }
+  #hud .nums { display: flex; gap: 18px; margin-top: 10px; }
+  #hud .nums div { font: 500 12px Pretendard; color: #d9c7a6; }
+  #hud .nums b { display: block; font: 800 22px Pretendard; color: #fff7e8; }
+  #log { position: absolute; z-index: 5; right: 26px; top: 24px; width: 560px; text-align: right; font: 500 13px/1.6 Pretendard; color: #fff1d6;
+         text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+  #log div { opacity: .55; } #log div:last-child { opacity: 1; }
+  #errbook { position: absolute; left: 0; top: 0; width: 74px; height: 50px; transform: rotate(-8deg); border-radius: 4px 7px 7px 4px;
+             background: linear-gradient(90deg, #6b2f25 0 12%, #9c4a38 12%); box-shadow: 0 4px 8px rgba(0,0,0,.35);
+             color: #ffe9cf; font: 700 11px/50px Pretendard; text-align: center; }
+  #errbook.flash { animation: flash .6s 3; }
+  @keyframes flash { 50% { box-shadow: 0 0 22px 6px rgba(255,120,80,.9) } }
+  #note { position: absolute; z-index: 5; right: 22px; bottom: 16px; font: 500 12px Pretendard; color: rgba(255,240,215,.6); }
+  .card { width: 64px; height: 44px; margin: -22px 0 0 -32px; border-radius: 6px; }
+  .card::before { left: 9px; right: 18px; top: 12px; height: 4px; box-shadow: 0 9px 0 #e4d3b4, 0 18px 0 #ece0c6; }
+  #fx { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; pointer-events: none; }
+  .card { transition: background .5s, border-radius .5s, width .5s, height .5s, box-shadow .4s; }
+  .card.env { width: 54px; height: 36px; margin: -18px 0 0 -27px; border-radius: 3px; background: linear-gradient(170deg,#fff7e6,#ead8b4); }
+  .card.env::before { left: 0; right: 0; top: 0; height: 0; border-left: 27px solid transparent; border-right: 27px solid transparent; border-top: 18px solid #e2cda2; background: none; box-shadow: none; border-radius: 0; }
+  .card.env::after { content: ""; position: absolute; left: 22px; top: 12px; width: 10px; height: 10px; border-radius: 50%; background: #b8452e; box-shadow: 0 0 6px rgba(255,120,60,.8); }
+  .card.err { background: linear-gradient(160deg,#ffd9cc,#f19a85); box-shadow: 0 0 18px rgba(255,90,60,.95); }
+  .card.sealed { box-shadow: 0 0 26px 8px rgba(255,210,120,.95); }
+  .note { position: absolute; left: 0; top: 0; max-width: 290px; padding: 9px 13px; border-radius: 12px; background: rgba(255,250,238,.95); color: #2a1d12;
+          font: 600 15px/1.4 Pretendard; box-shadow: 0 6px 18px rgba(60,30,0,.3); opacity: 0; transition: opacity .35s; word-break: keep-all; pointer-events: none; }
+  .note.on { opacity: 1; }
+  .note .tag { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 8px; font-size: 12px; color: #fff; background: #8a6a45; }
+  .note .tag.drop { background: #b4533a; } .note .tag.keep { background: #3f7a5a; } .note .tag.err { background: #c0392b; }
+  .note .sub { display: block; margin-top: 3px; font: 500 12px/1.3 Pretendard; color: #8a7560; }
+  #errbook { pointer-events: auto; cursor: pointer; transition: filter .2s; }
+  #errbook:hover { filter: brightness(1.25) drop-shadow(0 0 10px rgba(255,170,90,.9)); }
+  #errbook .badge { position: absolute; right: -10px; top: -12px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #d9432b;
+                    color: #fff; font: 800 13px/22px Pretendard; text-align: center; box-shadow: 0 0 10px rgba(255,80,50,.9); display: none; }
+  #errbook.has .badge { display: block; animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { transform: scale(1.15) } }
+  #monHot { position: absolute; left: 0; top: 0; width: 230px; height: 190px; border-radius: 18px; pointer-events: auto; cursor: pointer; transition: box-shadow .2s, background .2s; }
+  #monHot:hover { background: rgba(255,220,150,.08); box-shadow: 0 0 0 3px rgba(255,210,140,.6), 0 0 30px rgba(255,200,120,.5); }
+  #monHot span { position: absolute; left: 50%; bottom: -30px; transform: translateX(-50%); white-space: nowrap; font: 700 13px Pretendard; color: #fff3dc;
+                 background: rgba(20,16,30,.6); padding: 3px 10px; border-radius: 8px; opacity: 0; transition: opacity .2s; }
+  #monHot:hover span, #errbook:hover::after { opacity: 1; }
+  #hud { cursor: pointer; } #hud:hover { border-color: rgba(255,220,160,.6); }
+  #hint { position: absolute; left: 26px; bottom: 16px; z-index: 5; font: 500 12px Pretendard; color: rgba(255,240,215,.65); }
+  #panel { position: absolute; inset: 0; z-index: 50; display: none; background: rgba(10,8,20,.45); backdrop-filter: blur(3px); }
+  #panel.on { display: block; animation: fadein .25s; }
+  @keyframes fadein { from { opacity: 0 } }
+  .sheet { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 1060px; max-height: 800px; overflow: auto; padding: 30px 34px 34px;
+           border-radius: 22px; background: linear-gradient(170deg,#fbf5e8,#f1e6cf); color: #2a1d12; border: 2px solid #d8b36a;
+           box-shadow: 0 30px 80px rgba(0,0,0,.5), 0 0 40px rgba(255,200,120,.25); font-family: Pretendard; }
+  .sheet h2 { margin: 0 0 4px; font: 800 26px Pretendard; letter-spacing: -.5px; }
+  .sheet .lead { margin: 0 0 20px; color: #7a6650; font: 500 15px Pretendard; }
+  .sheet .x { position: absolute; right: 20px; top: 16px; width: 40px; height: 40px; border-radius: 20px; border: 0; background: rgba(90,60,30,.08);
+              font: 600 22px Pretendard; color: #5a4430; cursor: pointer; }
+  .chips { display: flex; gap: 10px; margin: 0 0 18px; flex-wrap: wrap; }
+  .chip { padding: 8px 14px; border-radius: 12px; background: #fff; border: 1px solid #e6d5b4; font: 600 14px Pretendard; color: #5a4430; }
+  .chip b { font: 800 20px Pretendard; margin-left: 6px; color: #2a1d12; }
+  .chip.esc { border-color: #e9a08f; background: #fff1ed; } .chip.esc b { color: #c0392b; }
+  .err { border-radius: 14px; background: #fff; border: 1px solid #eadcc0; margin-bottom: 10px; overflow: hidden; }
+  .err > .row { display: grid; grid-template-columns: 112px 1fr 150px; gap: 14px; align-items: center; padding: 14px 16px; cursor: pointer; }
+  .err > .row:hover { background: #fffaf0; }
+  .st { display: inline-block; padding: 4px 10px; border-radius: 9px; font: 700 13px Pretendard; color: #fff; text-align: center; }
+  .st.resolved { background: #4f8a68; } .st.escalated { background: #c0392b; } .st.retrying { background: #c98a2b; } .st.fixing { background: #3d6fa8; }
+  .err .t { font: 700 15px/1.35 Pretendard; } .err .r { margin-top: 3px; font: 500 13px/1.4 Pretendard; color: #8a5a45; word-break: break-all; }
+  .err .meta { font: 500 12px/1.5 Pretendard; color: #8a7560; text-align: right; }
+  .hist { display: none; padding: 4px 18px 16px 140px; border-top: 1px dashed #eadcc0; }
+  .err.open .hist { display: block; }
+  .hist div { position: relative; padding: 7px 0 7px 18px; font: 500 13px/1.45 Pretendard; color: #4a3828; border-left: 2px solid #e6d5b4; }
+  .hist div::before { content: ""; position: absolute; left: -6px; top: 12px; width: 10px; height: 10px; border-radius: 50%; background: #d8b36a; }
+  .hist .ev { font-weight: 800; margin-right: 6px; } .hist .at { color: #a08870; margin-right: 8px; font-size: 12px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+  .card2 { border-radius: 16px; background: #fff; border: 1px solid #eadcc0; padding: 16px 18px; }
+  .card2 h3 { margin: 0 0 10px; font: 800 15px Pretendard; color: #7a5a30; letter-spacing: -.2px; }
+  .card2 .big { font: 800 34px Pretendard; letter-spacing: -1px; } .card2 .small { font: 500 13px/1.5 Pretendard; color: #7a6650; }
+  .card2.wide { grid-column: span 2; } .card2.full { grid-column: span 3; }
+  .bar { display: grid; grid-template-columns: 90px 1fr 34px; gap: 8px; align-items: center; margin: 5px 0; font: 600 13px Pretendard; }
+  .bar i { display: block; height: 10px; border-radius: 5px; background: linear-gradient(90deg,#e0a54a,#f3cf86); }
+  .bar.drop i { background: linear-gradient(90deg,#c8785f,#e8a98f); }
+  .said div { padding: 8px 0; border-bottom: 1px dashed #eadcc0; font: 500 14px/1.45 Pretendard; } .said div:last-child { border: 0; }
+  .said .at { color: #a08870; font-size: 12px; margin-right: 8px; } .said .ar { display: inline-block; font: 700 11px Pretendard; color: #fff; background: #a5855a; border-radius: 6px; padding: 1px 6px; margin-right: 6px; }
+  .week { display: flex; align-items: flex-end; gap: 8px; height: 70px; margin-top: 8px; }
+  .week div { flex: 1; text-align: center; font: 500 11px Pretendard; color: #8a7560; }
+  .week i { display: block; margin: 0 auto 4px; width: 70%; border-radius: 4px 4px 0 0; background: #e0a54a; min-height: 2px; }
+  .linkbtn { margin-top: 10px; padding: 7px 12px; border-radius: 10px; border: 1px solid #d8b36a; background: #fff8ea; font: 700 13px Pretendard; color: #7a5a30; cursor: pointer; }
+  .zz { position: absolute; z-index: 3000; color: #fff3d6; font-family: Pretendard; font-weight: 800; text-shadow: 0 0 8px rgba(255,210,140,.9); pointer-events: none;
+        animation: zz 2.6s ease-out forwards; }
+  @keyframes zz { from { transform: translate(0,0) rotate(-10deg); opacity: 0 } 15% { opacity: 1 } to { transform: translate(40px,-110px) rotate(12deg); opacity: 0 } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="bg" width="1672" height="941"></canvas>
+  <div id="world"></div>
+  <canvas id="fg" width="1672" height="941"></canvas>
+  <div id="front"><canvas id="fx" width="1672" height="941"></canvas><div id="errbook">오류함<span class="badge"></span></div><div id="monHot" title="이디스 현황"><span>이디스 현황 보기</span></div></div>
+  <div id="hint">책상 모니터 = 이디스 현황 · 빨간 책 = 오류함 (눌러 보세요)</div>
+  <div id="panel"><div class="sheet" id="sheet"></div></div>
+  <div id="hud">
+    <div class="ut">AI 사용량 · 이번 주 <span id="uAt"></span></div>
+    <div id="uRows"></div>
+  </div>
+  <div id="log"></div>
+  <div id="note"></div>
+</div>
+
+<script>
+// ───────── 자리 (배경 1672×941 기준, 발 위치) ─────────
+const P = {
+  sky:       [1420, 120],   // 소식이 들어오는 하늘 끝
+  window:    [900, 400],    // 카드가 도착하는 창가
+  collector: [720, 600],    // 수집 담당 자리
+  judge:     [960, 610],    // 판단 담당 자리
+  trash:     [805, 450],    // 유리 버림 상자 입구
+  shelf:     [200, 300],    // 책장 꽂는 곳
+  librarian: [440, 585],    // 정리 담당 (사다리 옆)
+  letterDesk:[430, 690],    // 편지 묶는 책상 위
+  letter:    [770, 690],    // 레터 담당 자리
+  runnerHome:[830, 760],    // 심부름 담당 대기
+  boss:      [1010, 720],   // 대표 앞에 서는 곳
+  bossSeat:  [1290, 800],   // 대표 (소파) 발 위치
+  errbook:   [790, 765],
+};
+const K = { e: 125 / 302, d: 400 / 595 };   // 그림 → 화면 배율 (서 있는 E 키 125px)
+const SPEED = 260;                   // 걷는 속도 px/s
+
+const stage = document.getElementById('stage');
+function fit() {
+  const s = Math.min(innerWidth / 1672, innerHeight / 941);
+  stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+}
+addEventListener('resize', fit); fit();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const rand = (a, b) => a + Math.random() * (b - a);
+
+// ───────── 배우 ─────────
+class Actor {
+  constructor(prefix, pose, [x, y], flip = false) {
+    this.prefix = prefix; this.h = 100; this.x = x; this.y = y; this.facingLeft = flip;
+    this.el = document.createElement('div'); this.el.className = 'actor';
+    this.img = document.createElement('img'); this.el.appendChild(this.img);
+    this.bub = document.createElement('div'); this.bub.className = 'bubble'; this.el.appendChild(this.bub);
+    this.sh = document.createElement('div'); this.sh.className = 'shadow'; this.el.prepend(this.sh);
+    this.layer = prefix === 'd' ? document.getElementById('front') : document.getElementById('world');
+    this.layer.appendChild(this.el);
+    this.bob = 0; this.tilt = 0; this.walking = false; this.seed = Math.random() * 9; this.pose(pose); ACTORS.push(this);
+  }
+  pose(n) {
+    this.cur = n; const m = SPR[`${this.prefix}-${n}`];
+    this.img.src = `assets/${this.prefix}-${n}.png`;
+    this.h = m.h * K[this.prefix]; this.w = m.w * K[this.prefix]; this.el.style.height = this.h + 'px';
+  }
+  place() { this.el.classList.toggle('flip', this.facingLeft); }
+  draw(t) {
+    const [X, Y, sc] = project(this.x, this.y, this.prefix === 'd' ? 1 : depthScale(this.y));
+    // 숨쉬기 (서 있거나 졸 때), 걸을 땐 좌우로 살짝 기울기
+    const breathe = this.walking ? 1 : 1 + Math.sin(t / 700 + this.seed) * (this.cur === 6 ? .03 : .015);
+    const tilt = this.walking ? Math.sin(t / 85 + this.seed) * 3 : 0;
+    this.el.style.transform = `translate(${X - this.w / 2}px, ${Y - this.h + this.bob * sc}px) scale(${sc}) rotate(${tilt}deg) scaleY(${breathe})`;
+    this.el.style.zIndex = Math.round(this.y);
+  }
+  face(x) { if (Math.abs(x - this.x) > 4) this.facingLeft = x < this.x; this.place(); }
+  async walk([tx, ty], carryPose = null) {
+    const dx = tx - this.x, dy = ty - this.y, dist = Math.hypot(dx, dy);
+    if (dist < 2) return;
+    this.facingLeft = dx < 0; this.place(); this.walking = true;
+    const x0 = this.x, y0 = this.y, dur = dist / SPEED * 1000, t0 = performance.now();
+    await new Promise(done => {
+      const step = now => {
+        const t = Math.min(1, (now - t0) / dur);
+        this.x = x0 + dx * t; this.y = y0 + dy * t;
+        const phase = Math.floor((now - t0) / 170) % 2;
+        if (carryPose) { if (this.cur !== carryPose) this.pose(carryPose); this.bob = phase ? -5 : 0; }
+        else this.pose(phase ? 3 : 2);
+        this.place();
+        if (t < 1) requestAnimationFrame(step); else { this.bob = 0; this.walking = false; this.place(); done(); }
+      };
+      requestAnimationFrame(step);
+    });
+  }
+  async say(html, ms = 2200) {
+    this.bub.innerHTML = html; this.bub.classList.add('on');
+    await sleep(ms); this.bub.classList.remove('on'); await sleep(250);
+  }
+  hand() { const sc = depthScale(this.y); return [this.x + (this.facingLeft ? -30 : 30) * sc, this.y - this.h * .75 * sc]; }
+}
+
+// ───────── 카드 ─────────
+function card(from) {
+  const c = document.createElement('div'); c.className = 'card'; document.getElementById('front').appendChild(c);
+  c._x = from[0]; c._y = from[1]; c._r = 0; CARDS.add(c); return c;
+}
+function fly(c, [x0, y0], [x1, y1], ms = 900, lift = 80, spin = 0) {
+  return new Promise(done => {
+    const t0 = performance.now();
+    const step = now => {
+      const t = Math.min(1, (now - t0) / ms), e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const x = x0 + (x1 - x0) * e, y = y0 + (y1 - y0) * e - Math.sin(Math.PI * e) * lift;
+      c._x = x; c._y = y; c._r = spin * e;
+      if (t < 1) requestAnimationFrame(step); else done();
+    };
+    requestAnimationFrame(step);
+  });
+}
+async function vanish(c) { c.style.transition = 'opacity .4s'; c.style.opacity = 0; await sleep(400); c.remove(); CARDS.delete(c); }
+
+// ───────── 화면 표시 ─────────
+const $ = id => document.getElementById(id);
+const nums = { nIn: 0, nDrop: 0, nKeep: 0, nBoss: 0 };
+function bump(k) { nums[k]++; }
+let nowState = '';
+function now(text) { nowState = text; }
+// 왼쪽 위: Claude · GPT · Gemini 주간 사용량 (이 맥에 남은 기록, 5분마다)
+const tok = n => n == null ? '—' : n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(n);
+async function refreshUsage() {
+  try {
+    const u = await fetch('data/usage').then(r => r.json());
+    $('uAt').textContent = u.now.slice(11);
+    $('uRows').innerHTML = u.ai.map(a => {
+      const mx = Math.max(1, ...a.days.map(d => d.tokens));
+      const spark = a.days.length ? `<span class="spark">${a.days.map(d => `<i style="height:${Math.max(2, Math.round(d.tokens / mx * 18))}px" title="${d.day} ${tok(d.tokens)}"></i>`).join('')}</span>` : '';
+      const w = a.limit && a.limit.week;
+      const f = a.limit && a.limit.five_hour;
+      const hot = w && w.pct >= 80 ? ' hot' : '';
+      const pct = w ? `<div class="meter${hot}"><i style="width:${Math.min(100, w.pct)}%"></i></div><span class="sub"><b class="wp">주간 ${w.pct}%</b>${f ? ` · 5시간 ${f.pct}%` : ''} · ${w.reset} 초기화${a.note ? ' · ' + a.note : ''}</span>`
+                    : `<span class="sub">${a.note || ''}</span>`;
+      return `<div class="urow ${a.key}"><div class="un"><b>${a.name}</b><span class="tk">${tok(a.week_tokens)}</span>${spark}</div>${pct}</div>`;
+    }).join('');
+  } catch (e) { $('uRows').textContent = '사용량을 못 읽었어요'; }
+}
+refreshUsage(); setTimeout(refreshUsage, 40000); setInterval(refreshUsage, 300000);
+function log(text) {
+  const d = document.createElement('div'); d.textContent = text; $('log').appendChild(d);
+  while ($('log').children.length > 3) $('log').firstChild.remove();
+}
+const esc = s => String(s || '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+// ───────── 2.5D: 깊이 지도 + 카메라 ─────────
+const ACTORS = [], CARDS = new Set();
+const W = 1672, H = 941, ZOOM = 1.05, FOCUS = .30, PARA = 34;   // PARA: 가장 가까운 물체가 움직이는 최대 px
+const cam = { x: 0, y: 0, mx: 0, my: 0 };
+let DEPTH = null;   // Uint8 밝기 배열
+function depthAt(x, y) {
+  if (!DEPTH) return .5;
+  const i = (Math.max(0, Math.min(H - 1, y | 0)) * W + Math.max(0, Math.min(W - 1, x | 0)));
+  return DEPTH[i] / 255;
+}
+function depthScale(y) { return Math.max(.8, Math.min(1.25, 1 + (y - 620) * .0011)); }
+function project(x, y, sc = 1) {
+  const d = depthAt(x, y + 4);
+  const X = W / 2 + (x - W / 2) * ZOOM + cam.x * (d - FOCUS) * PARA * 2;
+  const Y = H / 2 + (y - H / 2) * ZOOM + cam.y * (d - FOCUS) * PARA;
+  return [X, Y, sc * ZOOM];
+}
+
+function makeGL(canvas, front) {
+  const gl = canvas.getContext('webgl', { premultipliedAlpha: false, alpha: true });
+  const vs = `attribute vec2 p; varying vec2 uv; void main(){ uv = p * .5 + .5; uv.y = 1. - uv.y; gl_Position = vec4(p, 0, 1); }`;
+  const fs = `precision mediump float; varying vec2 uv; uniform sampler2D img, dep; uniform vec2 cam; uniform float t, front;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){
+      vec2 u = .5 + (uv - .5) / ${ZOOM.toFixed(3)};
+      float d = texture2D(dep, u).r;
+      vec2 off = vec2(cam.x * 2., cam.y) * (d - ${FOCUS.toFixed(3)}) * ${PARA.toFixed(1)} / vec2(${W}., ${H}.) / ${ZOOM.toFixed(3)};
+      u -= off; d = texture2D(dep, u).r;
+      vec4 c = texture2D(img, u);
+      float l = dot(c.rgb, vec3(.299, .587, .114));
+      // 하늘의 밝은 점 = 별 → 반짝임
+      if (d < .12 && u.y < .5) { float k = h(floor(u * vec2(${W}., ${H}.) / 3.)); c.rgb *= 1. + smoothstep(.55, .9, l) * .55 * sin(t * (1.2 + k * 2.5) + k * 40.); }
+      // 따뜻한 조명이 천천히 숨 쉼
+      else { c.rgb *= 1. + smoothstep(.72, .95, l) * .06 * sin(t * .9 + u.x * 3.); }
+      float a = front > .5 ? smoothstep(.80, .86, d) : 1.;
+      gl_FragColor = vec4(c.rgb, a);
+    }`;
+  const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o);
+    if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(o); return o; };
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const tex = (im, unit) => { const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tx);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); };
+  return { gl, pr, setImages(img, dep) { tex(img, 0); tex(dep, 1); gl.uniform1i(gl.getUniformLocation(pr, 'img'), 0); gl.uniform1i(gl.getUniformLocation(pr, 'dep'), 1); gl.uniform1f(gl.getUniformLocation(pr, 'front'), front ? 1 : 0); },
+    draw(t) { gl.uniform2f(gl.getUniformLocation(pr, 'cam'), cam.x, cam.y); gl.uniform1f(gl.getUniformLocation(pr, 't'), t / 1000);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } };
+}
+const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+let BG, FG;
+async function setupScene() {
+  const [img, dep] = await Promise.all([loadImg('gen/bg-empty.png'), loadImg('gen/bg-depth-soft.png')]);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d');
+  cx.drawImage(dep, 0, 0, W, H); const raw = cx.getImageData(0, 0, W, H).data;
+  DEPTH = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) DEPTH[i] = raw[i * 4];
+  BG = makeGL(document.getElementById('bg'), false); BG.setImages(img, cv);
+  FG = makeGL(document.getElementById('fg'), true);  FG.setImages(img, cv);
+}
+addEventListener('mousemove', e => { cam.mx = (e.clientX / innerWidth - .5) * 2; cam.my = (e.clientY / innerHeight - .5) * 2; });
+function shootingStar() {
+  const s = document.createElement('div'); s.className = 'star'; document.getElementById('world').appendChild(s);
+  const x0 = rand(700, 1400), y0 = rand(110, 230), t0 = performance.now();
+  const step = now => { const t = (now - t0) / 1100; if (t > 1) { s.remove(); return; }
+    const [X, Y] = project(x0 - t * 260, y0 + t * 90); s.style.opacity = Math.sin(Math.PI * t);
+    s.style.transform = `translate(${X}px, ${Y}px) rotate(160deg)`; requestAnimationFrame(step); };
+  requestAnimationFrame(step); setTimeout(shootingStar, rand(7000, 15000));
+}
+function render(t) {
+  // 카메라: 천천히 떠다니고, 마우스 쪽으로 살짝 기운다
+  const tx = Math.sin(t / 5200) * .7 + Math.sin(t / 2300) * .15 + cam.mx * .5;
+  const ty = Math.sin(t / 6100) * .5 + cam.my * .4;
+  cam.x += (tx - cam.x) * .04; cam.y += (ty - cam.y) * .04;
+  BG && BG.draw(t); FG && FG.draw(t);
+  for (const a of ACTORS) a.draw(t);
+  for (const c of CARDS) {
+    const bob = c._hover ? Math.sin(t / 380 + c._seed) * 6 : 0, sway = c._hover ? Math.sin(t / 520 + c._seed) * 6 : 0;
+    const [X, Y, sc] = project(c._x, c._y + bob, depthScale(c._y));
+    c.style.transform = `translate(${X}px, ${Y}px) rotate(${c._r + sway}deg) scale(${sc * (c._s ?? 1)}) scaleX(${c._sx ?? 1})`;
+    if (c._note) c._note.style.transform = `translate(${X + 36}px, ${Y - 40}px) translateY(-100%)`;
+  }
+  drawFX(t);
+  const eb = document.getElementById('errbook'); const [ex, ey] = project(620, 755);
+  eb.style.transform = `translate(${ex}px, ${ey}px) rotate(-8deg)`;
+  const [mx, my] = project(40, 455); document.getElementById('monHot').style.transform = `translate(${mx}px, ${my}px) rotate(-4deg)`;
+  requestAnimationFrame(render);
+}
+
+// ───────── 반짝이 (카드 꼬리·터짐·떠다니는 먼지) ─────────
+const FX = [], fxc = document.getElementById('fx').getContext('2d');
+function spark(x, y, n = 1, spd = .4, life = 700, hue = 42) {
+  for (let i = 0; i < n; i++) FX.push({ x, y, vx: rand(-spd, spd), vy: rand(-spd, spd) - .15, t0: performance.now(), life: life * rand(.6, 1.2), r: rand(1.2, 3.2), hue });
+}
+function drawFX(t) {
+  fxc.clearRect(0, 0, W, H); fxc.globalCompositeOperation = 'lighter';
+  for (let i = FX.length - 1; i >= 0; i--) {
+    const p = FX[i], a = 1 - (t - p.t0) / p.life;
+    if (a <= 0) { FX.splice(i, 1); continue; }
+    p.x += p.vx; p.y += p.vy;
+    const [X, Y] = project(p.x, p.y);
+    const g = fxc.createRadialGradient(X, Y, 0, X, Y, p.r * 4);
+    g.addColorStop(0, `hsla(${p.hue},100%,85%,${a})`); g.addColorStop(1, `hsla(${p.hue},100%,60%,0)`);
+    fxc.fillStyle = g; fxc.beginPath(); fxc.arc(X, Y, p.r * 4, 0, Math.PI * 2); fxc.fill();
+  }
+  // 잠잘 때 머리 위 Zzz
+  fxc.globalCompositeOperation = 'source-over'; fxc.textAlign = 'center';
+  for (let i = ZZ.length - 1; i >= 0; i--) {
+    const z = ZZ[i], u = (t - z.t0) / 2600;
+    if (u >= 1) { ZZ.splice(i, 1); continue; }
+    const [X, Y] = project(z.x + u * 45, z.y - u * 115);
+    fxc.save(); fxc.translate(X, Y); fxc.rotate((-10 + u * 22) * Math.PI / 180);
+    fxc.globalAlpha = Math.min(1, u / .15) * (1 - u);
+    fxc.font = `800 ${z.size * (1 + u * .4)}px Pretendard`; fxc.shadowColor = 'rgba(255,210,140,.95)'; fxc.shadowBlur = 10;
+    fxc.fillStyle = '#fff3d6'; fxc.fillText(z.ch, 0, 0); fxc.restore();
+  }
+}
+// 방 안을 떠다니는 금빛 먼지
+setInterval(() => { if (FX.length < 260) FX.push({ x: rand(200, 1500), y: rand(150, 700), vx: rand(-.15, .15), vy: rand(-.2, -.05), t0: performance.now(), life: rand(3000, 6000), r: rand(.8, 1.8), hue: 40 }); }, 160);
+
+// ───────── 마법으로 나는 카드 ─────────
+function newCard(at) { const c = card(at); c._s = 1; c._seed = Math.random() * 9; return c; }
+// 곡선(2차 베지어)으로 날기. 날갯짓처럼 살랑이고, 꼬리에 반짝이가 남는다
+function glide(c, to, { ms = 1200, ctrl = null, spin = 0, flutter = 14, s1 = null, trail = 2 } = {}) {
+  const p0 = [c._x, c._y], p2 = to, p1 = ctrl || [(p0[0] + p2[0]) / 2, Math.min(p0[1], p2[1]) - 120];
+  const r0 = c._r, s0 = c._s, t0 = performance.now(); c._hover = false;
+  return new Promise(done => {
+    const step = now => {
+      const u = Math.min(1, (now - t0) / ms), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      const a = 1 - e;
+      c._x = a * a * p0[0] + 2 * a * e * p1[0] + e * e * p2[0];
+      c._y = a * a * p0[1] + 2 * a * e * p1[1] + e * e * p2[1] + Math.sin(now / 140 + c._seed) * 4 * Math.sin(Math.PI * u);
+      c._r = r0 + spin * e + Math.sin(now / 110 + c._seed) * flutter * Math.sin(Math.PI * u);
+      if (s1 != null) c._s = s0 + (s1 - s0) * e;
+      if (trail && Math.random() < .9) spark(c._x, c._y, trail, .35, 650);
+      if (u < 1) requestAnimationFrame(step); else done();
+    };
+    requestAnimationFrame(step);
+  });
+}
+function note(c, html) {
+  const n = document.createElement('div'); n.className = 'note'; n.innerHTML = html;
+  document.getElementById('front').appendChild(n); c._note = n; requestAnimationFrame(() => n.classList.add('on'));
+}
+async function unnote(c) { if (!c._note) return; c._note.classList.remove('on'); const n = c._note; c._note = null; await sleep(350); n.remove(); }
+async function fade(c, ms = 400) { c.style.transition += ', opacity .4s'; c.style.opacity = 0; await sleep(ms); c.remove(); CARDS.delete(c); }
+
+const SHELF = [[120, 160], [175, 165], [235, 170], [290, 175], [130, 290], [200, 292], [270, 296], [120, 395], [150, 400]];
+const HOVER = [700, 330];
+let pile = [];
+
+async function sortOne(it, i) {
+  const c = newCard([rand(1250, 1550), rand(60, 180)]); bump('nIn');
+  // 1) 하늘 → 창으로 들어옴
+  await glide(c, [920, 360], { ms: 1500, ctrl: [1200, 120], spin: rand(-30, 30), flutter: 18 });
+  // 2) 방 가운데 허공에서 멈춰 판정
+  const hp = [HOVER[0] + rand(-40, 40), HOVER[1] + rand(-25, 25)];
+  await glide(c, hp, { ms: 900, ctrl: [820, 300], flutter: 10 });
+  c._hover = true;
+  const drop = it.lane === 'drop';
+  note(c, `<span class="tag ${drop ? 'drop' : 'keep'}">${drop ? '버림' : esc(it.lane_ko)}</span>${esc(it.why)}<span class="sub">${esc(it.title)}</span>`);
+  await sleep(2400); await unnote(c);
+  if (drop) {
+    // 3a) 유리 상자로 쏙
+    await glide(c, [805, 420], { ms: 700, ctrl: [760, 300], spin: 160, flutter: 0 });
+    await glide(c, [805, 462], { ms: 420, s1: .35, trail: 0, flutter: 0 });
+    spark(805, 455, 18, 1.4, 800, 30); fade(c, 300);
+    bump('nDrop'); log(`버림 · ${it.title} — ${it.why}`);
+  } else if (it.lane === 'ai_update') {
+    // 3b) 날아가며 편지로 접혀 책상 위에 쌓임
+    const k = pile.length, spot = [400 + (k % 3) * 34 + rand(-6, 6), 668 - Math.floor(k / 3) * 7];
+    setTimeout(() => c.classList.add('env'), 380);
+    await glide(c, spot, { ms: 1300, ctrl: [560, 380], spin: rand(-8, 8) - c._r, flutter: 12 });
+    c._r = rand(-6, 6); spark(spot[0], spot[1], 10, .9, 600); pile.push(c); c._it = it;
+    bump('nKeep'); log(`편지로 접음(AI Update) · ${it.title}`);
+  } else {
+    // 3c) 책장으로 날아가 꽂힘
+    const slot = SHELF[Math.floor(Math.random() * SHELF.length)];
+    await glide(c, [slot[0] + 40, slot[1] - 10], { ms: 1300, ctrl: [420, 160], spin: 90 - c._r, flutter: 10 });
+    const t0 = performance.now();
+    await new Promise(done => { const st = now => { const u = Math.min(1, (now - t0) / 450); c._x = slot[0] + 40 - 40 * u; c._sx = 1 - .85 * u; if (u < 1) requestAnimationFrame(st); else done(); }; requestAnimationFrame(st); });
+    spark(slot[0], slot[1], 10, .8, 600); fade(c, 300);
+    bump('nKeep'); log(`책장에 꽂음(${it.lane_ko}) · ${it.title}`);
+  }
+}
+
+async function errorOne() {
+  const e = EV.errors[EV.errors.length - 1]; if (!e) return;
+  now('오류 처리 중');
+  const c = newCard([rand(1300, 1500), rand(80, 160)]);
+  await glide(c, [920, 360], { ms: 1400, ctrl: [1200, 120], flutter: 18 });
+  await glide(c, [740, 380], { ms: 700, flutter: 10 });
+  c.classList.add('err');
+  note(c, `<span class="tag err">오류</span>${esc(e.reason)}<span class="sub">${esc(e.key)}</span>`);
+  const t0 = performance.now(), x0 = c._x;   // 부르르 떨기
+  await new Promise(done => { const st = now => { const u = (now - t0) / 1400; c._x = x0 + Math.sin(now / 28) * 5 * (1 - u); if (u < 1) requestAnimationFrame(st); else { c._x = x0; done(); } }; requestAnimationFrame(st); });
+  await unnote(c);
+  $('errbook').classList.add('flash');
+  await glide(c, [650, 745], { ms: 650, ctrl: [700, 560], s1: .2, spin: 200, flutter: 0, trail: 3 });
+  spark(650, 745, 16, 1.2, 700, 12); fade(c, 200);
+  log(`오류함에 적음 · ${e.key} → 다음 일로`);
+  await sleep(900); $('errbook').classList.remove('flash');
+}
+
+async function deliver(best) {
+  now('대표에게 올리는 중');
+  bossBusy = true; await wake();
+  // 쌓인 편지 중 오늘의 한 장이 떠올라 대표 앞으로
+  let c = pile.find(p => p._it === best) || pile[pile.length - 1];
+  if (!c) return;
+  pile = pile.filter(p => p !== c);
+  await glide(c, [c._x, c._y - 80], { ms: 700, flutter: 6 });
+  await glide(c, [1215, 575], { ms: 1800, ctrl: [900, 380], flutter: 10, s1: 1.6 });
+  c._hover = true; boss.pose(2); boss.place(); bump('nBoss');
+  boss.bub.innerHTML = `<span class="tag keep">오늘의 한 장</span>${esc((c._it || best).title)}<span class="sub">${esc((c._it || best).why)}</span>`;
+  boss.bub.classList.add('on'); await sleep(3600); boss.bub.classList.remove('on');
+  boss.pose(3); boss.place(); c.classList.add('sealed'); spark(1215, 575, 30, 1.6, 900, 45);
+  boss.bub.innerHTML = '좋아, 이거 쓰자'; boss.bub.classList.add('on'); await sleep(1500); boss.bub.classList.remove('on');
+  log(`대표 확인 · ${(c._it || best).title} → 발행`);
+  // 도장 찍힌 편지는 창밖으로 날아가 발행
+  await glide(c, [1350, 90], { ms: 1600, ctrl: [1300, 300], s1: .4, spin: -20, trail: 3 });
+  fade(c); boss.pose(1); boss.place(); bossBusy = false;
+  // 남은 편지 묶음은 레터 상자로 사라짐
+  for (const p of pile) { glide(p, [p._x, p._y - 40], { ms: 600, s1: .5, trail: 1 }).then(() => fade(p)); }
+  pile = [];
+}
+
+// ───────── 대표의 하루: 커피 → 홀짝 → 꾸벅 → 잠 (일이 오면 깸) ─────────
+let bossBusy = false, sleeping = false;
+async function nap(ms) { const t = performance.now(); while (performance.now() - t < ms && !bossBusy) await sleep(120); return !bossBusy; }
+const ZZ = [];
+function zz() { ZZ.push({ x: 1275 + rand(-8, 8), y: 395, t0: performance.now(), size: rand(24, 36), ch: Math.random() < .5 ? 'z' : 'Z' }); }
+async function wake() {
+  if (!sleeping && boss.cur === 1) return;
+  sleeping = false; boss.pose(5); boss.place(); await sleep(500);
+  boss.pose(1); boss.place(); spark(1265, 410, 10, 1, 600);
+  boss.bub.innerHTML = '음? 왔어?'; boss.bub.classList.add('on'); await sleep(1200); boss.bub.classList.remove('on');
+}
+async function bossLife() {
+  while (true) {
+    if (bossBusy) { await sleep(300); continue; }
+    for (let k = 0; k < 2 && !bossBusy; k++) {
+      boss.pose(1); boss.place(); if (!await nap(rand(3000, 4500))) break;
+      boss.pose(4); boss.place(); if (!await nap(1900)) break;     // 홀짝
+    }
+    if (bossBusy) continue;
+    boss.pose(1); boss.place(); if (!await nap(2500)) continue;
+    boss.pose(5); boss.place(); if (!await nap(4000)) continue;    // 꾸벅
+    boss.pose(6); boss.place(); sleeping = true;                    // 쿨쿨
+    const t = performance.now();
+    while (!bossBusy && performance.now() - t < 14000) { zz(); await sleep(900); }
+    if (!bossBusy) { sleeping = false; boss.pose(5); boss.place(); await nap(900); }
+  }
+}
+
+// ───────── 회사 ─────────
+let EV, SPR, boss;
+async function cast() {
+  EV = await fetch('data/events').then(r => r.json()).catch(() => fetch('events.json').then(r => r.json()));
+  $('note').textContent = `실제 이디스 수집 기록 · ${EV.batch.replace('T', ' ')}시 · ${EV.total}개`;
+  SPR = await fetch('assets/sprites.json').then(r => r.json());
+  boss = new Actor('d', 1, P.bossSeat);
+}
+function pickBatch() {
+  const drops = EV.items.filter(i => i.lane === 'drop').sort(() => Math.random() - .5).slice(0, 5);
+  const keeps = EV.items.filter(i => i.lane !== 'drop' && i.lane !== 'ai_update').sort(() => Math.random() - .5).slice(0, 2);
+  const ups = EV.items.filter(i => i.lane === 'ai_update').sort(() => Math.random() - .5).slice(0, 3);
+  return { list: [...drops, ...keeps, ...ups].sort(() => Math.random() - .5), best: ups[0] };
+}
+async function day() {
+  while (true) {
+    now('쉬는 중', false);
+    await sleep(3500);
+    now(`수집 시작 · ${EV.batch.slice(11)}시`);
+    const { list, best } = pickBatch();
+    const jobs = [];
+    for (const [i, it] of list.entries()) {
+      now(`판단 중 · ${i + 1}/${list.length}`);
+      jobs.push(sortOne(it, i));
+      await sleep(3300);                     // 공장처럼 줄지어 들어온다
+    }
+    await Promise.all(jobs);
+    await errorOne();
+    await deliver(best);
+    await sleep(2500);
+  }
+}
+// ───────── 오류함 · 이디스 현황 (실제 기록, 읽기만) ─────────
+const panel = $('panel'), sheet = $('sheet');
+function closePanel() { panel.classList.remove('on'); }
+panel.addEventListener('click', e => { if (e.target === panel) closePanel(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') closePanel(); });
+const fmt = s => { if (!s) return ''; const d = new Date(s); return isNaN(d) ? s : `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
+async function openErrors() {
+  const d = await fetch('data/errors').then(r => r.json());
+  const c = d.counts || {};
+  const chip = (k, label, cls = '') => `<div class="chip ${cls}">${label}<b>${c[k] || 0}</b></div>`;
+  sheet.innerHTML = `<button class="x" onclick="closePanel()">×</button>
+    <h2>오류함</h2><p class="lead">이디스의 모든 자동 작업 오류가 여기 모여요. 다시 하기 → 고쳐서 다시 → 그래도 안 되면 대표 몫. 줄을 누르면 지나온 길이 보여요.</p>
+    <div class="chips">${chip('escalated', '내가 볼 것', 'esc')}${chip('retrying', '다시 하는 중')}${chip('fixing', '고치는 중')}${chip('resolved', '혼자 해결')}</div>
+    ${d.items.length ? '' : '<p class="lead">오류가 하나도 없어요.</p>'}
+    ${d.items.map(it => `<div class="err"><div class="row">
+        <span class="st ${esc(it.state)}">${esc(it.state_ko)}</span>
+        <div><div class="t">${esc(it.title || it.key)}</div><div class="r">${esc(it.reason)}</div></div>
+        <div class="meta">${esc(it.area)}<br>${fmt(it.updated)}<br>시도 ${it.attempts || 0} · 고침 ${it.fixes || 0}</div></div>
+      <div class="hist">${(it.history || []).map(h => `<div><span class="at">${fmt(h.at)}</span><span class="ev">${esc(h.ev)}</span>${esc(h.text)}</div>`).join('')}</div></div>`).join('')}`;
+  sheet.querySelectorAll('.err .row').forEach(r => r.onclick = () => r.parentElement.classList.toggle('open'));
+  panel.classList.add('on');
+}
+
+async function openDash() {
+  const d = await fetch('data/dashboard').then(r => r.json());
+  const lanes = d.collect.lanes, max = Math.max(1, ...lanes.map(l => l.n));
+  const next = (() => { const now = new Date(); const hm = now.getHours() * 60 + now.getMinutes();
+    const ts = d.collect.times.map(t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; }).sort((a, b) => a - b);
+    const n = ts.find(t => t > hm) ?? ts[0]; return `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`; })();
+  const wmax = Math.max(.01, ...d.cost.week.map(w => w.usd));
+  sheet.innerHTML = `<button class="x" onclick="closePanel()">×</button>
+    <h2>이디스 현황</h2><p class="lead">${esc(d.now)} 기준 · 이디스가 실제로 남긴 기록을 그대로 보여 줘요.</p>
+    <div class="grid">
+      <div class="card2"><h3>수집</h3><div class="big">${d.collect.total}<span class="small"> 개</span></div>
+        <div class="small">마지막 수집 ${esc(d.collect.last || '없음')}<br>다음 수집 ${next} (매일 ${d.collect.times.join(' · ')})<br>오늘 ${d.collect.today.length}번 돌았어요</div></div>
+      <div class="card2"><h3>오류함</h3><div class="big" style="color:${d.errors.open ? '#c0392b' : '#4f8a68'}">${d.errors.open}<span class="small"> 건 열림</span></div>
+        <div class="small">${d.errors.open ? d.errors.top.map(t => `· ${esc(t.state_ko)} — ${esc(t.title)}`).join('<br>') : '지금 볼 오류 없음'}<br>혼자 해결 누적 ${d.errors.counts.resolved || 0}건</div>
+        <button class="linkbtn" onclick="openErrors()">오류함 열기</button></div>
+      <div class="card2"><h3>오늘 일한 비용 (환산)</h3><div class="big">$${d.cost.today_usd}</div>
+        <div class="small">${Object.entries(d.cost.runs_today).map(([k, v]) => `${esc(k)} ${v}번`).join(' · ') || '오늘 실행 없음'} · 실제 지출은 구독료</div>
+        <div class="week">${d.cost.week.map(w => `<div><i style="height:${Math.round(w.usd / wmax * 52)}px"></i>${w.day.slice(3)}</div>`).join('')}</div></div>
+      <div class="card2 wide"><h3>마지막 수집 판정 · ${esc(d.collect.batch)}</h3>
+        ${lanes.map(l => `<div class="bar ${l.lane === 'drop' ? 'drop' : ''}"><span>${esc(l.ko)}</span><i style="width:${Math.round(l.n / max * 100)}%"></i><b>${l.n}</b></div>`).join('')}
+        <div class="small">검토 통과 ${d.collect.verdicts.pass || 0} · 보류 ${d.collect.verdicts.hold || 0}</div></div>
+      <div class="card2"><h3>최근 작업</h3>${d.cost.recent.map(r => `<div class="small">${r.ok ? '✓' : '✗'} ${esc(r.at)} · ${esc(r.engine)} · ${esc(r.area)} ${esc(r.step || '')}</div>`).join('')}</div>
+      <div class="card2 full said"><h3>이디스가 한 말</h3>${d.said.map(n => `<div><span class="at">${esc(n.at)}</span><span class="ar">${esc(n.area)}</span>${esc(n.text)}</div>`).join('')}</div>
+    </div>`;
+  panel.classList.add('on');
+}
+// 이디스 앱 안(메인 화면)에서는 앱이 누름·휠을 받아 여기로 넘긴다 (eidis-room.html → office.hit / office.scroll)
+window.office = {
+  hit(x, y) {
+    const el = document.elementFromPoint(x, y); if (!el) return '';
+    if (el === panel) { closePanel(); return 'office'; }
+    const t = el.closest('.x, .linkbtn, .err .row, #errbook, #monHot, #hud');
+    if (t) { t.click(); return 'office'; }
+    return el.closest('#panel') ? 'office' : '';
+  },
+  scroll(dy) { if (!panel.classList.contains('on')) return false; sheet.scrollTop -= dy; return true; },
+  close: closePanel,
+  isOpen: () => panel.classList.contains('on'),
+};
+$('errbook').addEventListener('click', openErrors);
+$('monHot').addEventListener('click', openDash);
+$('hud').addEventListener('click', openDash);
+// 열린 오류가 있으면 오류함에 빨간 숫자
+async function refreshBadge() {
+  try { const d = await fetch('data/dashboard').then(r => r.json());
+    $('errbook').classList.toggle('has', d.errors.open > 0); $('errbook').querySelector('.badge').textContent = d.errors.open; } catch (e) {}
+}
+refreshBadge(); setInterval(refreshBadge, 30000);
+
+setupScene().then(cast).then(() => { requestAnimationFrame(render); setTimeout(shootingStar, 3000); day(); bossLife(); });
+</script>
+</body>
+</html>

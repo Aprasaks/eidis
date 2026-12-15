@@ -972,6 +972,10 @@ final class JarvisFullscreenOverlay: ObservableObject {
                     let p = event.locationInWindow
                     JarvisRoomScene.Bridge.run(String(format: "eidis.studio && eidis.studio.scroll(%.1f, %.1f, %.1f)", dy * (event.hasPreciseScrollingDeltas ? 1 : 12), p.x, h - p.y))
                 }
+                // 2026-12-16 메인 화면 사무실: 오류함·현황 창이 열려 있으면 휠로 내린다 (열려 있지 않으면 장면이 무시한다)
+                else if abs(dy) > abs(dx), abs(dy) > 0.1, JarvisRoom.office {
+                    JarvisRoomScene.Bridge.run(String(format: "eidis.office && eidis.office.scroll(%.1f)", dy * (event.hasPreciseScrollingDeltas ? 1 : 12)))
+                }
             }
             return event
         }

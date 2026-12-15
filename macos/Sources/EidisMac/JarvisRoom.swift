@@ -19,6 +19,12 @@ enum JarvisRoom {
     static var enabled: Bool {
         UserDefaults.standard.object(forKey: "eidis.room.enabled") as? Bool ?? true
     }
+    /// 2026-12-16 DECHIVE "메인 화면을 사무실로 교체": 방 그림 대신 마법 사무실(EIDISRoom/office)을 깐다.
+    /// 보드·자막·수집 장면·작업실은 그 위에 그대로 뜬다. 노을 방으로 되돌리기:
+    /// defaults write dev.dechive.eidis eidis.room.scene room
+    static var office: Bool {
+        (UserDefaults.standard.string(forKey: "eidis.room.scene") ?? "office") == "office"
+    }
     /// 조용해진 뒤 창 앞에서 처음 시선으로 돌아가기까지 (초)
     static let returnAfterSeconds: Double = 25
     /// 초당 프레임 (평소엔 느린 움직임뿐이라 30이면 충분하다)
@@ -30,6 +36,7 @@ enum JarvisRoom {
 
     /// WebGL이 뜨기 전(또는 못 뜰 때) 깔아 두는 정지 그림: 지금 해 높이에 맞는 한 장
     static func fallbackImage(at date: Date = Date()) -> NSImage? {
+        if office { return sceneDirectory.flatMap { NSImage(contentsOf: $0.appendingPathComponent("office/gen/bg-empty.png")) } }
         let alt = sunAltitude(at: date)
         let name = alt > 10 ? "room_day" : alt > 2 ? "room_golden" : alt > -6 ? "room_dusk" : "room_night"
         return sceneDirectory.flatMap { NSImage(contentsOf: $0.appendingPathComponent("\(name).jpg")) }
@@ -168,7 +175,7 @@ struct JarvisRoomScene: NSViewRepresentable {
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
         web.setValue(false, forKey: "drawsBackground")      // 뜨기 전 하얀 번쩍임 없이 정지 그림이 보이게
-        web.load(URLRequest(url: URL(string: "eidis-room://scene/eidis-room.html?fps=\(JarvisRoom.fps)")!))
+        web.load(URLRequest(url: URL(string: "eidis-room://scene/eidis-room.html?fps=\(JarvisRoom.fps)\(JarvisRoom.office ? "&scene=office" : "")")!))
         return web
     }
 
@@ -236,7 +243,20 @@ struct JarvisRoomScene: NSViewRepresentable {
             guard let dir = JarvisRoom.sceneDirectory, let url = task.request.url else {
                 task.didFailWithError(URLError(.fileDoesNotExist)); return
             }
-            let file = dir.appendingPathComponent((url.path as NSString).lastPathComponent)
+            // 사무실 숫자: eidis-room://scene/office/data/<이름> → 이디스 서버 /api/office/<이름> (읽기 전용)
+            if url.path.hasPrefix("/office/data/") {
+                proxyOffice(name: (url.path as NSString).lastPathComponent, task: task, url: url)
+                return
+            }
+            // 사무실 파일은 하위 폴더(office/assets, office/gen)까지, 그 밖은 예전처럼 맨 위 폴더만
+            let file: URL
+            if url.path.hasPrefix("/office/") {
+                let rel = url.path.dropFirst()   // "office/…"
+                guard !rel.split(separator: "/").contains("..") else { task.didFailWithError(URLError(.badURL)); return }
+                file = dir.appendingPathComponent(String(rel))
+            } else {
+                file = dir.appendingPathComponent((url.path as NSString).lastPathComponent)
+            }
             guard let data = try? Data(contentsOf: file) else {
                 task.didFailWithError(URLError(.fileDoesNotExist)); return
             }
@@ -248,6 +268,7 @@ struct JarvisRoomScene: NSViewRepresentable {
             case "ttf": mime = "font/ttf"   // 2026-12-02 손글씨 (나눔손글씨 펜, OFL)
             case "mov": mime = "video/quicktime"   // 2026-12-07 E 동작 (투명 HEVC)
             case "webm": mime = "video/webm"
+            case "json": mime = "application/json"
             default: mime = "application/octet-stream"
             }
             task.didReceive(URLResponse(url: url, mimeType: mime, expectedContentLength: data.count,
@@ -256,7 +277,31 @@ struct JarvisRoomScene: NSViewRepresentable {
             task.didFinish()
         }
 
-        func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+        func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) { stopped.insert(ObjectIdentifier(task)) }
+        private var stopped = Set<ObjectIdentifier>()
+
+        /// 사무실이 묻는 숫자를 이디스 로컬 서버에서 받아 넘긴다. 이름은 정해진 넷만.
+        private func proxyOffice(name: String, task: WKURLSchemeTask, url: URL) {
+            guard ["errors", "dashboard", "events", "usage"].contains(name),
+                  let api = URL(string: "http://127.0.0.1:8765/api/office/\(name)") else {
+                task.didFailWithError(URLError(.fileDoesNotExist)); return
+            }
+            var req = URLRequest(url: api, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
+            req.setValue("127.0.0.1:8765", forHTTPHeaderField: "Host")
+            let id = ObjectIdentifier(task)
+            URLSession.shared.dataTask(with: req) { [weak self] data, response, error in
+                DispatchQueue.main.async {
+                    guard let self, !self.stopped.contains(id) else { return }
+                    guard let data, error == nil, (response as? HTTPURLResponse)?.statusCode == 200 else {
+                        task.didFailWithError(error ?? URLError(.badServerResponse)); return
+                    }
+                    task.didReceive(URLResponse(url: url, mimeType: "application/json", expectedContentLength: data.count,
+                                                textEncodingName: "utf-8"))
+                    task.didReceive(data)
+                    task.didFinish()
+                }
+            }.resume()
+        }
     }
 }
 
