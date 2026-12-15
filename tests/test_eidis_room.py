@@ -208,7 +208,10 @@ class EidisBoardsCentered(unittest.TestCase):
         html = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text()
         self.assertNotIn('id="board"', html)
         self.assertNotIn('id="dash"', html)
-        self.assertIn("#modal .sheet { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%)", html)
+        self.assertIn("#modal .poster { position: absolute; left: 50%; top: 48%;", html)
+        # 2026-12-16 DECHIVE: 수배지처럼 날아와 꽂히고, 글자는 타자기로 쳐진다
+        self.assertIn("@keyframes wantedIn", html)
+        self.assertIn("typeIn(first ? 650 : 0);", html)
 
 class EidisCloseByVoice(unittest.TestCase):
     """2026-12-03: "대시보드 전부 닫아" → 다 닫기, "상세정보 닫아" → 상세만 닫기."""

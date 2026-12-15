@@ -322,34 +322,55 @@
   #sdet { background: rgba(255, 250, 242, .95); border-color: rgba(200, 150, 90, .45); color: #3d2a1a; box-shadow: 0 20px 70px rgba(90, 50, 20, .35); }
   #sdet i { color: #b0601a; } #sdet p span { background: rgba(120, 80, 40, .1); }
   #sdet .stamp.pass { color: #2f9a58; } #sdet .stamp.hold { color: #c27a14; } #sdet .stamp.reject { color: #c9433f; }
-  /* 2026-12-16 모달: 앱이 보내는 보드(날씨·일정·주식·프로젝트·상세)를 화면 가운데 사무실 종이 창으로. 창문 유리 보드는 없앴다 */
-  #modal { position: fixed; inset: 0; z-index: 40; background: rgba(10, 8, 20, .42); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
-           opacity: 0; transition: opacity .3s; }
+  /* 2026-12-16 모달 = 현상금 수배지 (DECHIVE: "날라와서 수배지 같이 뜨고 타이핑 형식으로 싹 쳐지면"). 창문 유리 보드는 없앴다 */
+  #modal { position: fixed; inset: 0; z-index: 40; background: rgba(12, 8, 4, .5); opacity: 0; transition: opacity .35s; }
   #modal.on { opacity: 1; }
-  #modal .sheet { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%) scale(.97); transition: transform .3s;
-           width: min(1060px, 86vw); max-height: 74vh; overflow: auto; padding: 30px 34px 34px; box-sizing: border-box;
-           border-radius: 22px; background: linear-gradient(170deg, #fbf5e8, #f1e6cf); color: #2a1d12; border: 2px solid #d8b36a;
-           box-shadow: 0 30px 80px rgba(0,0,0,.5), 0 0 40px rgba(255,200,120,.25); font-family: Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif; }
-  #modal.on .sheet { transform: translate(-50%, -50%) scale(1); }
-  #modal .eyebrow { font-weight: 600; font-size: 14px; line-height: 1.3; color: #8a6a45; letter-spacing: .2px; }
-  #modal .hero { display: flex; align-items: baseline; gap: 14px; margin: 6px 0 2px; }
-  #modal .big { font-weight: 800; font-size: 52px; line-height: 1; letter-spacing: -1.5px; } #modal .glyph { font-size: 40px; }
-  #modal .sub { font-weight: 600; font-size: 17px; line-height: 1.4; color: #5a4430; }
-  #modal .say { margin: 14px 0 0; padding: 12px 16px; border-radius: 12px; background: #fff; border: 1px solid #eadcc0; font-weight: 600; font-size: 16px; line-height: 1.5; }
-  #modal .chips { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 4px; }
-  #modal .chip { padding: 8px 14px; border-radius: 12px; background: #fff; border: 1px solid #e6d5b4; font-weight: 600; font-size: 13px; line-height: 1.3; color: #6a5440; }
-  #modal .chip b { display: block; font-weight: 800; font-size: 20px; line-height: 1.2; color: #2a1d12; }
-  #modal .chip.up b { color: #3f7a5a; } #modal .chip.down b { color: #c0392b; }
-  #modal h3 { margin: 22px 0 8px; font-weight: 800; font-size: 15px; color: #7a5a30; }
-  #modal table { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; border: 1px solid #eadcc0; border-radius: 12px; overflow: hidden; }
-  #modal td { padding: 10px 14px; border-top: 1px solid #f1e6cf; font-weight: 500; font-size: 14px; line-height: 1.4; vertical-align: top; word-break: keep-all; }
-  #modal tr:first-child td { border-top: 0; } #modal td:first-child { font-weight: 700; white-space: nowrap; color: #5a4430; }
-  #modal tr.down td { color: #b04a30; } #modal tr.up td { color: #3f7a5a; }
-  #modal tr.sel td { background: #fff3d6; }
-  #modal .note { margin-top: 8px; font-weight: 500; font-size: 14px; line-height: 1.5; color: #5a4430; }
-  #modal .kv { display: grid; grid-template-columns: 160px 1fr; gap: 6px 14px; padding: 12px 16px; background: #fff; border: 1px solid #eadcc0; border-radius: 12px; font-weight: 500; font-size: 14px; line-height: 1.45; }
-  #modal .kv span:nth-child(odd) { font-weight: 700; color: #5a4430; }
-  #modal .detail { margin-top: 26px; padding-top: 18px; border-top: 2px dashed #e2cfa8; }
+  #modal .poster { position: absolute; left: 50%; top: 48%; width: min(820px, 78vw); transform: translate(-50%, -50%) rotate(-1.2deg);
+           filter: drop-shadow(0 26px 40px rgba(0,0,0,.6)) drop-shadow(0 4px 6px rgba(0,0,0,.35)); }
+  #modal.fly .poster { animation: wantedIn .75s cubic-bezier(.2,.8,.25,1) both; }
+  #modal.out .poster { animation: wantedOut .4s ease-in both; }
+  @keyframes wantedIn {
+    0% { transform: translate(-20%, -200%) rotate(-32deg) scale(.5); opacity: 0; }
+    55% { transform: translate(-50%, -46%) rotate(4deg) scale(1.05); opacity: 1; }
+    75% { transform: translate(-50%, -51%) rotate(-3deg) scale(.985); }
+    100% { transform: translate(-50%, -50%) rotate(-1.2deg) scale(1); } }
+  @keyframes wantedOut { to { transform: translate(-35%, 120%) rotate(20deg) scale(.7); opacity: 0; } }
+  /* 압정 */
+  #modal .poster::after { content: ""; position: absolute; left: 50%; top: 10px; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%;
+           background: radial-gradient(circle at 35% 30%, #ff9b8a, #c0281a 55%, #6d0f08); box-shadow: 0 3px 4px rgba(0,0,0,.5); }
+  #modal .paper { clip-path: polygon(0.0% 0.4%, 5.6% 0.2%, 11.1% 0.7%, 16.7% 0.1%, 22.2% 0.6%, 27.8% 0.4%, 33.3% 0.1%, 38.9% 0.6%, 44.4% 0.0%, 50.0% 0.5%, 55.6% 0.1%, 61.1% 0.1%, 66.7% 0.5%, 72.2% 0.9%, 77.8% 0.1%, 83.3% 0.2%, 88.9% 0.7%, 94.4% 1.0%, 99.6% 0.0%, 99.7% 7.1%, 99.2% 14.3%, 100.0% 21.4%, 99.3% 28.6%, 99.8% 35.7%, 99.9% 42.9%, 99.9% 50.0%, 99.8% 57.1%, 99.4% 64.3%, 99.9% 71.4%, 99.6% 78.6%, 99.5% 85.7%, 99.7% 92.9%, 100.0% 99.4%, 94.4% 99.9%, 88.9% 99.9%, 83.3% 99.8%, 77.8% 99.3%, 72.2% 99.5%, 66.7% 99.7%, 61.1% 99.4%, 55.6% 99.5%, 50.0% 99.7%, 44.4% 99.1%, 38.9% 99.2%, 33.3% 99.7%, 27.8% 99.4%, 22.2% 99.4%, 16.7% 99.0%, 11.1% 99.2%, 5.6% 99.7%, 0.8% 100.0%, 0.1% 92.9%, 0.3% 85.7%, 0.6% 78.6%, 0.1% 71.4%, 0.4% 64.3%, 0.0% 57.1%, 0.5% 50.0%, 0.6% 42.9%, 0.4% 35.7%, 0.7% 28.6%, 0.2% 21.4%, 0.5% 14.3%, 0.5% 7.1%);
+           background: radial-gradient(ellipse 35% 25% at 18% 12%, rgba(120,70,20,.22), transparent),
+                       radial-gradient(ellipse 30% 30% at 88% 84%, rgba(110,60,15,.25), transparent),
+                       radial-gradient(ellipse 20% 14% at 70% 30%, rgba(140,90,30,.12), transparent),
+                       radial-gradient(ellipse 80% 80% at 50% 50%, #f3e4bf, #dcbf88 100%);
+           box-shadow: inset 0 0 70px rgba(110,62,18,.45); }
+  #modal .sheet { max-height: 76vh; overflow: auto; padding: 46px 56px 44px; box-sizing: border-box; color: #3b2412;
+           font-family: "Courier New", AppleMyungjo, serif; scrollbar-width: none; }
+  #modal .sheet::-webkit-scrollbar { display: none; }
+  #modal .wanted { text-align: center; font: 900 74px/1 Georgia, AppleMyungjo, serif; letter-spacing: .14em; color: #4a2510; margin: 0 0 4px; padding-left: .14em; }
+  #modal .rule { height: 0; border-top: 3px double #6b3c18; margin: 6px 0 14px; }
+  #modal .eyebrow { text-align: center; font: 700 22px/1.35 AppleMyungjo, Georgia, serif; color: #5a3014; letter-spacing: .04em; }
+  #modal .hero { display: flex; justify-content: center; align-items: baseline; gap: 14px; margin: 14px 0 4px; }
+  #modal .big { font: 900 64px/1 Georgia, AppleMyungjo, serif; color: #2a1608; letter-spacing: -1px; } #modal .glyph { font-size: 44px; }
+  #modal .sub { text-align: center; font-size: 18px; line-height: 1.4; color: #5a3014; font-weight: 700; }
+  #modal .say { margin: 18px 0 0; padding: 12px 4px; border-top: 1px dashed #8a5a2a; border-bottom: 1px dashed #8a5a2a; font-size: 17px; line-height: 1.55; text-align: center; }
+  #modal .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin: 18px 0 6px; }
+  #modal .chip { padding: 6px 14px; border: 2px solid #6b3c18; font-size: 13px; color: #5a3014; text-align: center; transform: rotate(-1.5deg); }
+  #modal .chip:nth-child(even) { transform: rotate(1.2deg); }
+  #modal .chip b { display: block; font: 900 24px/1.2 Georgia, AppleMyungjo, serif; color: #2a1608; }
+  #modal .chip.up b { color: #2f5e3a; } #modal .chip.down { border-color: #a3271a; color: #a3271a; } #modal .chip.down b { color: #a3271a; }
+  #modal h3 { margin: 24px 0 6px; font: 700 15px AppleMyungjo, serif; letter-spacing: .3em; color: #6b3c18; text-align: center; }
+  #modal table { width: 100%; border-collapse: collapse; }
+  #modal td { padding: 8px 8px; border-bottom: 1px dotted #8a5a2a; font-size: 15px; line-height: 1.45; vertical-align: top; word-break: keep-all; }
+  #modal td:first-child { font-weight: 700; white-space: nowrap; }
+  #modal tr.down td { color: #a3271a; } #modal tr.up td { color: #2f5e3a; }
+  #modal tr.sel td { background: rgba(163, 39, 26, .12); }
+  #modal .note { margin-top: 8px; font-size: 15px; line-height: 1.55; text-align: center; }
+  #modal .kv { display: grid; grid-template-columns: 150px 1fr; gap: 6px 14px; padding: 10px 4px; border-top: 1px dotted #8a5a2a; border-bottom: 1px dotted #8a5a2a; font-size: 15px; line-height: 1.45; }
+  #modal .kv span:nth-child(odd) { font-weight: 700; }
+  #modal .detail { margin-top: 26px; padding-top: 16px; border-top: 3px double #6b3c18; }
+  #modal .caret { display: inline-block; width: .55em; height: 1.05em; margin-left: 1px; vertical-align: -2px; background: #3b2412; animation: caret .5s steps(1) infinite; }
+  @keyframes caret { 50% { opacity: 0; } }
 </style>
 <canvas id="c"></canvas>
 <!-- 2026-12-16 DECHIVE "메인 화면을 사무실로 교체": ?scene=office 면 노을 방 그림 대신 마법 사무실(office/index.html)을 깐다.
@@ -372,7 +393,7 @@
   <div id="crev"></div>
 </div></div></div>
 <div id="studio"><div id="sstage"><div id="sview"></div><div id="slive"><div id="lmis"></div><div id="lprev"></div><div id="lfiles"></div><div id="lflow"></div><div id="lterm"></div></div><div id="shead"><h2>작업실</h2><div id="ssub"></div></div><div id="ssay"></div><div id="scols"></div><div id="sstat"></div><div id="sclock"><b></b><span></span></div><div id="stabs"><b data-v="data" class="on">자료</b><b data-v="live">현황</b></div><div id="sdet"></div></div></div>
-<div id="modal" hidden><div class="sheet"></div></div>
+<div id="modal" hidden><div class="poster"><div class="paper"><div class="sheet"></div></div></div></div>
 <div id="dbg" hidden></div>
 <script>
 (() => {
@@ -566,8 +587,31 @@ void main() {
   const MONITOR = { x: 115, y: 475, w: 265, h: 270 };
   // ── 모달 (2026-12-16): 앱이 보내는 보드 내용을 한 모양으로 그린다. 상세(detail)는 아래에 이어 붙인다 ──
   const modal = (() => {
-    const el = document.getElementById("modal"), sheet = el.querySelector(".sheet");
-    let key = "", hideTimer = 0;
+    const el = document.getElementById("modal"), sheet = el.querySelector(".sheet"), poster = el.querySelector(".poster");
+    let key = "", hideTimer = 0, typeTimer = 0, typeStart = 0;
+    // 타자기: 글자를 모두 비워 두고, 수배지가 꽂힌 뒤 앞에서부터 쳐 나간다 (길어도 2.4초 안에 끝)
+    function typeIn(delay) {
+      clearInterval(typeTimer); clearTimeout(typeStart);
+      const walker = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
+      const nodes = []; let total = 0;
+      for (let n; (n = walker.nextNode());) if (n.nodeValue.trim()) { nodes.push([n, n.nodeValue]); total += n.nodeValue.length; n.nodeValue = ""; }
+      if (!nodes.length) return;
+      const caret = document.createElement("span"); caret.className = "caret";
+      const per = Math.max(1, Math.ceil(total / (2400 / 22)));   // 22ms마다 per 글자
+      let k = 0, at = 0;
+      typeStart = setTimeout(() => {
+        typeTimer = setInterval(() => {
+          let left = per;
+          while (left > 0 && k < nodes.length) {
+            const [n, full] = nodes[k], take = Math.min(left, full.length - at);
+            at += take; left -= take; n.nodeValue = full.slice(0, at);
+            n.parentNode.insertBefore(caret, n.nextSibling);
+            if (at >= full.length) { k++; at = 0; }
+          }
+          if (k >= nodes.length) { clearInterval(typeTimer); setTimeout(() => caret.remove(), 900); }
+        }, 22);
+      }, delay);
+    }
     const LABEL = { metrics: "지표", facts: "핵심", rows: "목록", strip: "시간별", items: "자세히", recent: "최근", upcoming: "다음 차례",
       candidates: "새 후보", skipped: "건너뛴 것", categories: "분야별", daily: "날마다", kpis: "숫자", server: "서버", flow: "흐름" };
     const cell = (v) => Array.isArray(v) ? v.map(cell).join(" · ") : (v && typeof v === "object") ? esc(v.title || v.name || v.t || JSON.stringify(v)) : esc(v);
@@ -611,22 +655,29 @@ void main() {
       const focus = p.focus ?? null;
       const k = JSON.stringify(p);
       if (k !== key) {
-        key = k;
-        sheet.innerHTML = body(p, focus) + (p.detail ? `<div class="detail">${body(p.detail, null)}</div>` : "");
+        const first = !key; key = k;
+        sheet.innerHTML = `<div class="wanted">WANTED</div><div class="rule"></div>` + body(p, focus)
+          + (p.detail ? `<div class="detail">${body(p.detail, null)}</div>` : "");
+        sheet.scrollTop = 0;
         const sel = sheet.querySelector("tr.sel");
         if (sel) sel.scrollIntoView({ block: "center" });
+        // 새 수배지가 날아와 압정에 꽂힌다 (내용만 바뀌면 다시 날아오지 않고 글자만 다시 친다)
+        if (first) { el.classList.remove("fly", "out"); void poster.offsetWidth; el.classList.add("fly"); }
+        typeIn(first ? 650 : 0);
       }
+      el.classList.remove("out");
       if (el.hidden) { el.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on"))); }
     }
     function hide() {
       if (el.hidden) return;
-      el.classList.remove("on"); key = "";
-      hideTimer = setTimeout(() => { el.hidden = true; sheet.innerHTML = ""; }, 320);
+      el.classList.remove("on", "fly"); el.classList.add("out"); key = "";
+      clearInterval(typeTimer); clearTimeout(typeStart);
+      hideTimer = setTimeout(() => { el.hidden = true; el.classList.remove("out"); sheet.innerHTML = ""; }, 420);
     }
     return {
       show, hide, isOpen: () => !el.hidden,
       // 종이 밖(어두운 곳)을 누르면 닫는다. 종이 안은 그대로.
-      hit(x, y) { const r = sheet.getBoundingClientRect(); if (x < r.left || x > r.right || y < r.top || y > r.bottom) { hide(); return "modal-closed"; } return "modal"; },
+      hit(x, y) { const r = poster.getBoundingClientRect(); if (x < r.left || x > r.right || y < r.top || y > r.bottom) { hide(); return "modal-closed"; } return "modal"; },
       scroll(dy) { if (el.hidden) return false; sheet.scrollTop -= dy; return true; },
     };
   })();
