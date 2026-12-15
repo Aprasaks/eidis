@@ -307,9 +307,7 @@ private struct JarvisSummonedView: View {
                                        board: roomGlass ? JarvisRoomBoards.payload(calendar: calendar, weather: weatherCenter, stock: stockBoard,
                                                                                     focus: dialogue.roomFocus) : nil,
                                        voice: JarvisRoomVoice.payload(listening: dialogue.isListening, thinking: dialogue.isThinking,
-                                                                      speaking: dialogue.isSpeaking, heard: dialogue.liveTranscript,
-                                                                      question: dialogue.question,
-                                                                      reply: dialogue.streamingAnswer.isEmpty ? dialogue.answer : dialogue.streamingAnswer),
+                                                                      speaking: dialogue.isSpeaking),
                                        level: { [weak d = dialogue] in d?.inputAmplitude ?? 0 },
                                        onMonitor: {
                                            // 2026-12-08: 책상 위 모니터를 누르면 새 작업실 (정리된 자료)

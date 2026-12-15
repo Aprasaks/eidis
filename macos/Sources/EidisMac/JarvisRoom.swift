@@ -67,7 +67,7 @@ struct JarvisRoomBackdrop: View {
     let engaged: Bool
     /// 창유리에 띄울 보드 (JarvisRoomBoards.payload). nil이면 보드를 접고 별이 궤도로 돌아간다
     var board: String? = nil
-    /// 듣기 · 생각 · 말하기 자막 (JarvisRoomVoice.payload). 화면 아래 유리에 무엇을 듣고 말하는지 쓴다
+    /// 듣기 · 생각 · 말하기 상태 (JarvisRoomVoice.payload). 자막은 없다 (2026-12-16)
     var voice: String? = nil
     /// 듣는 동안의 마이크 크기 (0~1). 자막 고리와 궤도의 별이 목소리에 맞춰 커진다
     var level: () -> Double = { 0 }
@@ -308,24 +308,16 @@ struct JarvisRoomScene: NSViewRepresentable {
     }
 }
 
-/// 화면 아래 자막에 띄울 이디스의 상태 (2026-12-02 DECHIVE: "이디스가 듣고 말할 때 확실히 알게 해 줘").
+/// 이디스의 듣기·생각·말하기 상태만 장면에 넘긴다 (방의 별 밝기).
+/// 2026-12-16 DECHIVE "자막 없애, 들으면 되니까": 듣는 말·답하는 말 글자는 화면에 보내지 않는다.
 enum JarvisRoomVoice {
-    static func payload(listening: Bool, thinking: Bool, speaking: Bool,
-                        heard: String, question: String, reply: String) -> String {
-        let state: String, text: String
-        if listening { state = "listen"; text = heard }
-        else if thinking { state = "think"; text = question }
-        else if speaking { state = "speak"; text = reply }
-        else { state = "idle"; text = "" }
-        let p: [String: String] = ["state": state, "text": String(text.suffix(400))]
-        guard let data = try? JSONSerialization.data(withJSONObject: p, options: [.sortedKeys]),
-              let json = String(data: data, encoding: .utf8) else { return #"{"state":"idle"}"# }
-        return json
+    static func payload(listening: Bool, thinking: Bool, speaking: Bool) -> String {
+        let state = listening ? "listen" : thinking ? "think" : speaking ? "speak" : "idle"
+        return #"{"state":""# + state + #""}"#
     }
 }
 
-/// 창유리 보드에 띄울 내용 (2026-12-02 DECHIVE: "대시보드는 방 안에서 새롭게 생겨난다", 밝고 투명한 유리).
-/// 날씨 · 일정 · 주식 · 프로젝트 보드가 유리에 뜬다. 예전 까만 작업 화면은 2026-12-03에 지웠다.
+/// 보드에 띄울 내용: 날씨 · 일정 · 주식 · 프로젝트. 2026-12-16부터 장면이 화면 가운데 모달로 그린다 (창유리 보드는 지웠다).
 @MainActor enum JarvisRoomBoards {
     static func handles(calendar: JarvisMacCalendarStore, weather: JarvisWeatherCenter, stock: JarvisStockBoard) -> Bool {
         calendar.visible || weather.visible || stock.visible || JarvisProjectBoard.shared.visible

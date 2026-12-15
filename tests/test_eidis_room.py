@@ -125,22 +125,22 @@ class EidisRewakeWhileOn(unittest.TestCase):
 
 
 class EidisRoomVoiceCaption(unittest.TestCase):
-    """2026-12-02: 이디스가 듣고 · 생각하고 · 말하는 걸 화면 아래 유리 자막으로 확실히 보여 준다."""
+    """2026-12-02 듣기·생각·말하기 상태 → 장면. 2026-12-16 DECHIVE "자막 없애, 들으면 되니까": 글자 자막은 없다."""
     def test_voice_caption_wired(self):
         room = (SRC / "JarvisRoom.swift").read_text()
         overlay = (SRC / "JarvisFullscreenOverlay.swift").read_text()
         html = (ROOT / "macos/Resources/Art/EIDISRoom/eidis-room.html").read_text()
         self.assertIn("enum JarvisRoomVoice", room)
-        self.assertIn('if listening { state = "listen"; text = heard }', room)
+        self.assertIn('let state = listening ? "listen" : thinking ? "think" : speaking ? "speak" : "idle"', room)
+        self.assertNotIn("heard:", overlay)
         self.assertIn("eidis.voice(", room)
         self.assertIn("eidis.level(", room)
         self.assertIn("voice: JarvisRoomVoice.payload(listening: dialogue.isListening", overlay)
-        self.assertIn('const WHO = { listen: "듣고 있어요", think: "생각하는 중", speak: "EIDIS" };', html)
-        self.assertIn('<div id="voice" data-s="idle">', html)
+        self.assertNotIn('id="voice"', html)
+        self.assertNotIn("saidEl", html)
         self.assertIn("starGain *= 1 + levelShown * 1.6", html)
-        # 2026-12-02: 버튼 같은 틀 없이 빛의 물결 + 떠 있는 글자
-        self.assertIn('<canvas id="wave"', html)
-        self.assertIn("function drawWave(t, dt)", html)
+        # 2026-12-16: 자막 물결·글자도 없다
+        self.assertNotIn('<canvas id="wave"', html)
         self.assertNotIn('<div class="orb">', html)
 
     def test_korean_is_default(self):

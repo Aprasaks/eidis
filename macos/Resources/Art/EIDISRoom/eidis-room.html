@@ -23,24 +23,6 @@
            --ink: 255, 255, 255; --halo: 4, 8, 20; --warn: 255, 196, 120; --good: 150, 226, 170; --glass: .2; --edge: .6; --bb: 1.3; }
   /* 2026-12-02 손글씨: 나눔손글씨 펜 (SIL OFL 1.1 · NanumPenScript-OFL.txt) */
   @font-face { font-family: "OnglippDaelong"; src: url("OwnglyphDaelong-Rg.ttf") format("truetype"); font-weight: normal; font-display: block; }
-  /* 듣기 · 생각 · 말하기 (2026-12-02 DECHIVE: "버튼 같은 건 이상해"). 틀도 버튼도 없이, 방에 떠 있는 빛의 물결과 글자.
-     물결은 목소리 크기에 맞춰 일렁이고(듣기), 빛이 한 줄을 따라 흐르고(생각), 부드럽게 숨 쉰다(말하기). */
-  #voice { position: fixed; left: 50%; bottom: 4.2vh; transform: translateX(-50%); width: min(72vw, 1240px);
-           display: flex; flex-direction: column; align-items: center; pointer-events: none;
-           opacity: 0; transition: opacity .7s ease; font-family: "OnglippDaelong", "Apple SD Gothic Neo", -apple-system, sans-serif; }
-  #voice.on { opacity: 1; }
-  /* 틀이 아니라 그늘: 밝은 바닥 위에서도 빛 글자가 읽히게 아래만 살짝 어둡게 */
-  #voice::before { content: ""; position: absolute; left: 8%; right: 8%; top: -34px; bottom: -26px; z-index: -1; pointer-events: none;
-                   background: radial-gradient(ellipse 50% 50% at 50% 55%, rgba(28, 16, 6, .34), rgba(28, 16, 6, .14) 55%, transparent 100%);
-                   filter: blur(8px); }
-  #voice .said { color: #fff; font-size: 31px; font-weight: 400; line-height: 1.42; letter-spacing: .01em; text-align: center;
-                 text-shadow: 0 0 1px rgba(30, 18, 8, .75), 0 1px 10px rgba(30, 18, 8, .6), 0 2px 28px rgba(30, 18, 8, .45), 0 0 46px rgba(255, 222, 176, .35);
-                 max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-                 transition: opacity .4s ease, filter .4s ease; min-height: 1.42em; }
-  #voice[data-s="think"] .said { opacity: .72; filter: blur(.3px); }
-  #voice canvas { width: 620px; height: 64px; margin-top: 2px; }
-  #voice .who { margin-top: -4px; color: rgba(255, 242, 222, .9); font-size: 12px; font-weight: 600; letter-spacing: .42em; padding-left: .42em;
-                text-shadow: 0 0 2px rgba(45, 28, 12, .55), 0 1px 10px rgba(45, 28, 12, .5); }
   /* 2026-12-06 DECHIVE: "화면에 모니터 있잖아, 모니터를 누르면 작업실 화면으로" (2026-12-08부터 새 작업실) — 누르면 모니터 화면이 잠깐 빛난다 */
   #monglow { position: absolute; left: 128px; top: 488px; width: 236px; height: 206px; border-radius: 10px; opacity: 0;
              background: radial-gradient(closest-side, rgba(190,210,255,.55), rgba(150,170,255,.18) 70%, transparent);
@@ -368,7 +350,6 @@
   #modal .kv { display: grid; grid-template-columns: 160px 1fr; gap: 6px 14px; padding: 12px 16px; background: #fff; border: 1px solid #eadcc0; border-radius: 12px; font-weight: 500; font-size: 14px; line-height: 1.45; }
   #modal .kv span:nth-child(odd) { font-weight: 700; color: #5a4430; }
   #modal .detail { margin-top: 26px; padding-top: 18px; border-top: 2px dashed #e2cfa8; }
-  #voice { z-index: 45; }   /* 모달이 떠 있어도 자막은 그 위에 */
 </style>
 <canvas id="c"></canvas>
 <!-- 2026-12-16 DECHIVE "메인 화면을 사무실로 교체": ?scene=office 면 노을 방 그림 대신 마법 사무실(office/index.html)을 깐다.
@@ -392,7 +373,6 @@
 </div></div></div>
 <div id="studio"><div id="sstage"><div id="sview"></div><div id="slive"><div id="lmis"></div><div id="lprev"></div><div id="lfiles"></div><div id="lflow"></div><div id="lterm"></div></div><div id="shead"><h2>작업실</h2><div id="ssub"></div></div><div id="ssay"></div><div id="scols"></div><div id="sstat"></div><div id="sclock"><b></b><span></span></div><div id="stabs"><b data-v="data" class="on">자료</b><b data-v="live">현황</b></div><div id="sdet"></div></div></div>
 <div id="modal" hidden><div class="sheet"></div></div>
-<div id="voice" data-s="idle"><div class="said"></div><canvas id="wave" width="1240" height="128"></canvas><div class="who"></div></div>
 <div id="dbg" hidden></div>
 <script>
 (() => {
@@ -575,53 +555,12 @@ void main() {
   const stage = document.getElementById("stage");
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   // 하늘 보드: 판단 한 문장 → 빛줄 → 숫자 몇 개 → 다음 할 일. 나머지 줄은 "상세"에서 본다
-  const voiceEl = document.getElementById("voice"), whoEl = voiceEl.querySelector(".who"), saidEl = voiceEl.querySelector(".said");
-  const WHO = { listen: "듣고 있어요", think: "생각하는 중", speak: "EIDIS" };
-  const waveCv = document.getElementById("wave"), wctx = waveCv.getContext("2d");
-  let waveAmp = 0;
-  let voiceState = "idle", voiceOffTimer = 0, level = 0, levelShown = 0;
+  // 2026-12-16 DECHIVE "자막 없애, 들으면 되니까": 화면 아래 자막은 없다. 듣기·생각·말하기 상태만 받아 방의 별 밝기에 쓴다
+  let voiceState = "idle", level = 0, levelShown = 0;
   // 빛의 물결: 양 끝은 사라지고 가운데만 일렁이는 세 가닥. 겹치는 곳은 더 밝게(lighter)
-  function drawWave(t, dt) {
-    const W = waveCv.width, H = waveCv.height, mid = H / 2;
-    const target = voiceState === "listen" ? .07 + levelShown * 1.05 : voiceState === "speak" ? .26 + .12 * Math.sin(t * 2.3) : .05;
-    waveAmp += (target - waveAmp) * (1 - Math.exp(-dt / .08));
-    wctx.clearRect(0, 0, W, H);
-    wctx.globalCompositeOperation = "lighter";
-    const strands = [[2.6, 1.9, 0, "255,236,206", 1], [3.7, -2.7, 1.7, "255,206,150", .8], [1.8, 3.4, 3.1, "214,226,255", .6]];
-    for (const [freq, speed, ph, rgb, a] of strands) {
-      const g = wctx.createLinearGradient(0, 0, W, 0);
-      g.addColorStop(0, `rgba(${rgb},0)`); g.addColorStop(.5, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
-      wctx.strokeStyle = g; wctx.lineWidth = 2.6; wctx.shadowColor = `rgba(${rgb},.9)`; wctx.shadowBlur = 16;
-      wctx.beginPath();
-      for (let i = 0; i <= 120; i++) {
-        const x = i / 120, env = Math.pow(Math.sin(Math.PI * x), 2);
-        const y = mid + waveAmp * (H * .42) * env * Math.sin(x * Math.PI * 2 * freq + t * speed + ph);
-        i ? wctx.lineTo(x * W, y) : wctx.moveTo(x * W, y);
-      }
-      wctx.stroke();
-    }
-    if (voiceState === "think") {         // 생각: 빛 한 점이 줄을 따라 오간다
-      const x = (Math.sin(t * 1.6) * .5 + .5) * W, r = W * .12;
-      const g = wctx.createRadialGradient(x, mid, 0, x, mid, r);
-      g.addColorStop(0, "rgba(255,240,215,.95)"); g.addColorStop(1, "rgba(255,240,215,0)");
-      wctx.fillStyle = g; wctx.shadowBlur = 0; wctx.fillRect(x - r, mid - 10, r * 2, 20);
-    }
-    wctx.globalCompositeOperation = "source-over";
-  }
   function setVoice(v) {
     if (typeof v === "string") v = JSON.parse(v);
-    const st = v?.state || "idle";
-    clearTimeout(voiceOffTimer);
-    if (st === "idle") {                         // 말이 끝나도 잠깐 남겨서 무엇을 말했는지 읽을 수 있게
-      voiceOffTimer = setTimeout(() => { voiceEl.classList.remove("on"); voiceState = "idle"; }, voiceState === "speak" ? 2600 : 900);
-      return;
-    }
-    voiceState = st; voiceEl.dataset.s = st;
-    whoEl.textContent = WHO[st] || "";
-    let t = String(v.text || "").replace(/\s+/g, " ").trim();
-    if (t.length > 140) t = "…" + t.slice(-138);  // 긴 말은 끝부분(지금 말하는 곳)을 보여 준다
-    saidEl.textContent = t;
-    voiceEl.classList.add("on");
+    voiceState = v?.state || "idle";
   }
   // 책상 위 모니터 자리 (무대 1672×941 좌표, 받침대까지 조금 넉넉히)
   const MONITOR = { x: 115, y: 475, w: 265, h: 270 };
@@ -781,7 +720,6 @@ void main() {
       const theta = -1.35 + (now - t0 / 1000) * (2 * Math.PI / 96);
       let starGain = 1;
       levelShown += ((voiceState === "listen" ? level : 0) - levelShown) * (1 - Math.exp(-dt / .09));
-      if (voiceEl.classList.contains("on")) drawWave(now, dt);
       starGain *= 1 + levelShown * 1.6 + (voiceState === "think" ? .25 * (Math.sin(now * 5) * .5 + .5) : 0);
       const rs = now - rippleAt, rc = rippleC || orbitAt(theta);
       gl.uniform1f(U.uStarGain, Math.max(0, starGain));
