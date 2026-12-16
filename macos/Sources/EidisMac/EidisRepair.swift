@@ -73,19 +73,30 @@ final class EidisRepair {
                 }
                 continue
             }
+            // 2026-12-16: 이유가 빈 오류는 수리공이 "name, detail, day가 필요해요"로 거절해 2분마다 헛돌았다 → 빈 이유를 채워 보낸다.
+            let detail = Self.repairDetail(name: p.key, detail: p.detail)
             let (reply, error) = await JarvisYouTubeExperiments.request("/api/workroom/repair",
-                ["name": p.key, "detail": p.detail, "day": day, "time": p.time])
+                ["name": p.key, "detail": detail, "day": day, "time": p.time])
             if reply?["started"] as? Bool == true {
                 UserDefaults.standard.set(triedList + [Self.errorMark(p.detail)], forKey: key + ".errors")
                 NSLog("EIDIS repair started: \(p.key)")
             } else {
                 NSLog("EIDIS repair not started: \(p.key) · \(error ?? "?")")
+                // 2026-12-16: 못 부른 것도 한 번 센다 → 같은 오류로 끝없이 다시 부르지 않고, 다음엔 DECHIVE 몫으로 넘긴다.
+                UserDefaults.standard.set(triedList + [Self.errorMark(p.detail)], forKey: key + ".errors")
                 if p.key != "Knowledge" {
                     EidisErrorBox.note(name: p.key, day: day, ev: "수리 못 부름", text: error ?? "서버 응답 없음")
                 }
             }
             return                                                // 한 번에 하나
         }
+    }
+
+    /// 수리공에게 보낼 오류 문구 (빈 이유면 "결과 기록 없음"으로 채운다 · 서버는 빈 문구를 거절한다)
+    nonisolated static func repairDetail(name: String, detail: String) -> String {
+        let d = detail.trimmingCharacters(in: .whitespacesAndNewlines)
+        let bare = d.trimmingCharacters(in: CharacterSet(charactersIn: "·: -"))
+        return bare.isEmpty ? "\(name) 실패 · 결과 기록 없음 (이유가 비어 있음)" : d
     }
 
     /// 하루에 같은 역을 수리공에게 맡기는 최대 횟수 (오류 내용이 매번 달라도 끝없이 부르지 않게)

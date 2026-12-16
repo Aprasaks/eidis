@@ -294,7 +294,9 @@ enum EidisWorkroom {
             }
             return Row(time: finished(s["finishedAt"]), name: name, tone: bad ? .fail : .done, detail: line)
         case .wikiDraft, .wikiVerify:
-            let w = JarvisWikiNightShift.record(day)
+            // 2026-12-16: done()은 줄(lineDay) 기록을 보는데 여기선 달력 날짜를 봐서, 자정 줄을 건너뛴 날(일시정지·맥 꺼짐)
+            // 낮 줄이 잘 끝나도 "초안 실패 · "(이유 없음)로 오류함에 올라갔다 → 같은 줄 기록을 본다.
+            let w = JarvisWikiNightShift.record(EidisNightChain.lineDay())
             let title = w["title"] as? String ?? ""
             if step == .wikiDraft {
                 let ok = (w["draft"] as? String) == "drafted"
@@ -306,7 +308,7 @@ enum EidisWorkroom {
             return Row(time: finished(w["finishedAt"]), name: name, tone: verify == "staged" ? .done : .fail,
                        detail: title + " · " + fact + (verify == "staged" ? " · 승인 대기" : " · " + verify))
         case .letter:
-            let l = JarvisLetterDaily.record(day)
+            let l = JarvisLetterDaily.record(EidisNightChain.lineDay())   // 2026-12-16: 위와 같은 이유로 줄 기록
             let ok = l["state"] as? String == "done"
             // 2026-12-05: 위키 줄처럼 "승인 대기"를 붙인다 — 줄만 보면 다 끝난 줄 알고 레터 승인을 놓쳤다.
             let waiting = EidisNightChain.letterLine().pending
