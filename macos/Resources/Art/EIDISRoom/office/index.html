@@ -22,9 +22,18 @@
                   box-shadow: 0 7px 0 #e4d3b4; }
   #hud { position: absolute; z-index: 5; left: 26px; top: 22px; padding: 14px 18px; border-radius: 16px; background: rgba(20,16,30,.42);
          backdrop-filter: blur(8px); color: #fff3dc; border: 1px solid rgba(255,220,160,.25); min-width: 250px; }
-  /* 2026-12-16 마법 관청: 왼쪽 위는 큰 벽시계(현황) 자리라, 사용량 판은 바닥 가운데 아래로 가로로 */
-  #hud { width: 860px; left: 50%; top: auto; bottom: 22px; transform: translateX(-50%); }
-  #uRows { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+
+  /* 12-16 DECHIVE: 사용량은 왼쪽 위에 작게, 투명한 판으로 */
+  #hud { width: 230px; min-width: 0; left: 18px; top: 16px; bottom: auto; transform: none; padding: 9px 12px; border-radius: 12px;
+         background: rgba(12,9,18,.16); border: 1px solid rgba(255,225,170,.18); box-shadow: none; backdrop-filter: blur(1.5px); }
+  #uRows { display: block; }
+  #hud .ut { font-size: 12px; margin-bottom: 2px; }
+  #hud .urow { padding: 5px 0; }
+  #hud .urow b { font-size: 12px; width: 78px; }
+  #hud .urow .tk { font-size: 14px; min-width: 50px; }
+  #hud .urow .spark { height: 13px; } #hud .urow .spark i { width: 4px; }
+  #hud .urow .sub { font-size: 10px; margin-top: 2px; line-height: 1.35; }
+  #hud .urow .meter { height: 4px; margin-top: 4px; }
   #hud .ut { font: 700 14px Pretendard; color: #f3e2c2; margin-bottom: 8px; } #hud .ut span { font-weight: 500; color: #b8a27e; font-size: 11px; margin-left: 4px; }
   .urow { padding: 7px 0; border-top: 1px solid rgba(255,230,190,.14); }
   .urow .un { display: flex; align-items: center; gap: 8px; }
