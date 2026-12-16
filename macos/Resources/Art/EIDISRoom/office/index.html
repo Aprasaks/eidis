@@ -565,7 +565,10 @@ async function refreshBadge() {
 }
 refreshBadge(); setInterval(refreshBadge, 30000);
 
-setupScene().then(cast).then(() => { requestAnimationFrame(render); setTimeout(shootingStar, 3000); day(); });
+// 12-16 DECHIVE: 편지 날아오는 연출은 끈다 (마법 깃펜 자리를 찾는 중). 다시 켜려면 LETTERS = true
+const LETTERS = false;
+if (!LETTERS) { $('log').style.display = 'none'; $('note').style.display = 'none'; }
+setupScene().then(cast).then(() => { requestAnimationFrame(render); setTimeout(shootingStar, 3000); if (LETTERS) day(); });
 </script>
 </body>
 </html>
