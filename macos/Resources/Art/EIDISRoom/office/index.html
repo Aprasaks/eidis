@@ -572,12 +572,12 @@ window.office = {
 // 끝(distributed/error/fail)이 나면 잠깐 머물다 홀로 돌아온다. 시험: office.collectDemo()
 const bureau = (() => {
   const root = $('bureau'), cv = $('bfx'), g = cv.getContext('2d'), sub = $('bTitle').querySelector('small'), cnt = $('bCount');
-  const SKY = { x: 835, y: 95, rx: 230, ry: 55 }, POOL = { x: 835, y: 728, rx: 360, ry: 34 };
+  const SKY = { x: 835, y: 95, rx: 230, ry: 55 }, POOL = { x: 834, y: 726, rx: 358, ry: 36 };
   let on = false, total = 36, done = 0, beams = [], motes = [], rings = [], raf = 0, quiet = 0, phaseT = '';
   const counter = () => { cnt.innerHTML = `${done} / ${total}<small>${phaseT}</small>`; };
   function phase(t) { phaseT = t; counter(); }
   function enter() {
-    if (on) return; on = true; done = 0; beams = []; motes = []; rings = [];
+    if (on) return; on = true; done = 0; lv = 0; beams = []; motes = []; rings = [];
     root.animate([{ opacity: 0, transform: 'scale(1.18)', filter: 'blur(6px)' }, { opacity: 1, transform: 'scale(1)', filter: 'none' }],
                  { duration: 1600, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' });
     if (!raf) raf = requestAnimationFrame(draw);
@@ -587,48 +587,60 @@ const bureau = (() => {
     root.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.92)' }], { duration: 1400, easing: 'ease-in', fill: 'forwards' })
       .finished.then(() => { if (!on) { cancelAnimationFrame(raf); raf = 0; g.clearRect(0, 0, 1672, 941); } });
   }
+  // 12-16 DECHIVE "배경이미지랑 동 떨어지네" → 하얀 선 대신 등불과 같은 호박빛 불씨가 천천히 내려앉고,
+  // 쌓인 빛은 수반 안에만 고이며 방(바닥·테두리·벽 아래)을 은은하게 비춘다.
   function beam(bad) {
-    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random());
-    const ang = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * .85;
-    beams.push({ x0: SKY.x + Math.cos(a) * SKY.rx * r, y0: SKY.y + Math.sin(a) * SKY.ry * r,
-                 x1: POOL.x + Math.cos(ang) * POOL.rx * rr, y1: POOL.y + Math.sin(ang) * POOL.ry * rr, t0: performance.now(), ms: rand(1100, 1500), bad });
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * .8;
+    const ang = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * .8;
+    beams.push({ x0: SKY.x + Math.cos(a) * SKY.rx * r, y0: SKY.y + 40 + Math.sin(a) * SKY.ry * r,
+                 x1: POOL.x + Math.cos(ang) * POOL.rx * rr, y1: POOL.y + Math.sin(ang) * POOL.ry * rr,
+                 t0: performance.now(), ms: rand(2200, 3000), sw: rand(-40, 40), ph: Math.random() * 6.3, bad });
   }
   function land(b) {
     rings.push({ x: b.x1, y: b.y1, t0: performance.now(), bad: b.bad });
-    motes.push({ x: b.x1, y: b.y1 - rand(0, 6), ph: Math.random() * 6.3, s: rand(1.6, 3.2), bad: b.bad });
+    motes.push({ x: b.x1, y: b.y1, ph: Math.random() * 6.3, s: rand(2, 4), bad: b.bad });
   }
+  const glow = (x, y, r, c, a) => { const gg = g.createRadialGradient(x, y, 0, x, y, r); gg.addColorStop(0, `rgba(${c},${a})`); gg.addColorStop(1, `rgba(${c},0)`);
+    g.fillStyle = gg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
+  const GOLD = '255,196,110', EMBER = '255,226,170', RED = '255,96,60';
+  let lv = 0;
   function draw(t) {
     raf = requestAnimationFrame(draw);
     g.clearRect(0, 0, 1672, 941);
-    const lvl = Math.min(1, done / Math.max(1, total));
-    // 하늘에서 수반까지 옅은 빛기둥 (쌓일수록 진해진다)
-    // 가장자리가 잘려 보이지 않게 폭이 다른 얇은 층 여러 장을 겹친다
-    for (let i = 1; i <= 6; i++) {
-      const w = i / 6, col = g.createLinearGradient(0, SKY.y, 0, POOL.y);
-      col.addColorStop(0, 'rgba(255,236,190,0)'); col.addColorStop(.2, `rgba(255,236,190,${(.012 + .03 * lvl)})`); col.addColorStop(1, `rgba(255,200,120,${(.006 + .02 * lvl)})`);
-      g.fillStyle = col; g.beginPath(); g.moveTo(SKY.x - 170 * w, SKY.y); g.lineTo(SKY.x + 170 * w, SKY.y);
-      g.lineTo(POOL.x + 330 * w, POOL.y); g.lineTo(POOL.x - 330 * w, POOL.y); g.fill();
-    }
-    // 수반에 고인 빛
+    lv += (Math.min(1, done / Math.max(1, total)) - lv) * .04;          // 밝기는 천천히 따라 오른다
     g.save(); g.globalCompositeOperation = 'lighter';
-    const pg = g.createRadialGradient(POOL.x, POOL.y, 0, POOL.x, POOL.y, POOL.rx);
-    pg.addColorStop(0, `rgba(255,220,150,${.1 + .55 * lvl})`); pg.addColorStop(.7, `rgba(255,180,90,${.05 + .25 * lvl})`); pg.addColorStop(1, 'rgba(255,160,60,0)');
-    g.fillStyle = pg; g.beginPath(); g.ellipse(POOL.x, POOL.y, POOL.rx, POOL.ry, 0, 0, Math.PI * 2); g.fill();
-    for (const m of motes) {
-      const a = .55 + .45 * Math.sin(t / 700 + m.ph);
-      g.fillStyle = m.bad ? `rgba(255,110,80,${a})` : `rgba(255,240,200,${a})`;
-      g.beginPath(); g.arc(m.x + Math.sin(t / 1900 + m.ph) * 3, m.y, m.s, 0, Math.PI * 2); g.fill();
+    // 1) 방 전체: 쌓인 빛이 바닥과 벽 아래를 비춘다 (그림의 등불과 같은 색)
+    g.save(); g.translate(POOL.x, POOL.y); g.scale(1, .42);
+    glow(0, 0, 900, GOLD, .05 + .16 * lv); g.restore();
+    glow(POOL.x, POOL.y + 120, 420, GOLD, .03 + .08 * lv);              // 수반 앞 바닥 반사
+    // 2) 하늘에서 내려오는 아주 옅은 빛 (위로 갈수록 사라짐)
+    for (let k = 1; k <= 8; k++) {
+      const w = k / 8, col = g.createLinearGradient(0, SKY.y + 60, 0, POOL.y);
+      col.addColorStop(0, 'rgba(255,220,160,0)'); col.addColorStop(.35, `rgba(255,214,150,${.006 + .012 * lv})`); col.addColorStop(1, `rgba(255,196,110,${.004 + .012 * lv})`);
+      g.fillStyle = col; g.beginPath(); g.moveTo(SKY.x - 150 * w, SKY.y + 60); g.lineTo(SKY.x + 150 * w, SKY.y + 60);
+      g.lineTo(POOL.x + 320 * w, POOL.y); g.lineTo(POOL.x - 320 * w, POOL.y); g.fill();
     }
-    rings = rings.filter(r => { const k = (t - r.t0) / 900; if (k > 1) return false;
-      g.strokeStyle = r.bad ? `rgba(255,110,80,${1 - k})` : `rgba(255,232,180,${1 - k})`; g.lineWidth = 2;
-      g.beginPath(); g.ellipse(r.x, r.y, 10 + 60 * k, 3 + 9 * k, 0, 0, Math.PI * 2); g.stroke(); return true; });
-    beams = beams.filter(b => { const k = Math.min(1, (t - b.t0) / b.ms), e = k * k;
-      const x = b.x0 + (b.x1 - b.x0) * e, y = b.y0 + (b.y1 - b.y0) * e;
-      const k2 = Math.max(0, k - .18), e2 = k2 * k2, tx = b.x0 + (b.x1 - b.x0) * e2, ty = b.y0 + (b.y1 - b.y0) * e2;
-      const lg = g.createLinearGradient(tx, ty, x, y); lg.addColorStop(0, 'rgba(255,240,200,0)'); lg.addColorStop(1, b.bad ? 'rgba(255,120,90,.95)' : 'rgba(255,246,215,.95)');
-      g.strokeStyle = lg; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(tx, ty); g.lineTo(x, y); g.stroke();
-      const hg = g.createRadialGradient(x, y, 0, x, y, 16); hg.addColorStop(0, b.bad ? 'rgba(255,140,110,1)' : 'rgba(255,250,230,1)'); hg.addColorStop(1, 'rgba(255,200,120,0)');
-      g.fillStyle = hg; g.beginPath(); g.arc(x, y, 16, 0, Math.PI * 2); g.fill();
+    // 3) 수반 안: 빛이 고인 수면 (수반 안쪽 타원 밖으로는 안 나간다)
+    g.save(); g.beginPath(); g.ellipse(POOL.x, POOL.y, POOL.rx, POOL.ry, 0, 0, Math.PI * 2); g.clip();
+    g.save(); g.translate(POOL.x, POOL.y); g.scale(1, POOL.ry / POOL.rx);
+    glow(0, 0, POOL.rx * (.35 + .75 * lv), GOLD, .12 + .5 * lv); g.restore();
+    for (const m of motes) {
+      const a = .5 + .5 * Math.sin(t / 900 + m.ph), x = m.x + Math.sin(t / 2300 + m.ph) * 4;
+      glow(x, m.y, m.s * 5, m.bad ? RED : GOLD, .35 * a); glow(x, m.y, m.s, m.bad ? RED : EMBER, .9 * a);
+    }
+    rings = rings.filter(r => { const k = (t - r.t0) / 1400; if (k > 1) return false;
+      g.strokeStyle = `rgba(${r.bad ? RED : EMBER},${.55 * (1 - k)})`; g.lineWidth = 1.5;
+      g.beginPath(); g.ellipse(r.x, r.y, 8 + 70 * k, 1.5 + 7 * k, 0, 0, Math.PI * 2); g.stroke(); return true; });
+    g.restore();
+    // 수반 금테가 안쪽 빛을 받아 반짝인다
+    g.strokeStyle = `rgba(${GOLD},${.04 + .22 * lv})`; g.lineWidth = 3;
+    g.beginPath(); g.ellipse(POOL.x, POOL.y + 2, POOL.rx + 6, POOL.ry + 4, 0, 0, Math.PI); g.stroke();
+    // 4) 내려앉는 불씨: 천천히 흔들리며 떨어지고, 꼬리는 짧고 부드럽다
+    beams = beams.filter(b => { const k = Math.min(1, (t - b.t0) / b.ms), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      const pos = q => [b.x0 + (b.x1 - b.x0) * q + Math.sin(q * 3.2 + b.ph) * b.sw * (1 - q), b.y0 + (b.y1 - b.y0) * q];
+      const [x, y] = pos(e), c = b.bad ? RED : GOLD;
+      for (let n = 1; n <= 6; n++) { const [tx, ty] = pos(Math.max(0, e - n * .018)); glow(tx, ty, 9 - n, c, .22 * (1 - n / 7)); }
+      glow(x, y, 30, c, .28); glow(x, y, 6, b.bad ? RED : EMBER, .95);
       if (k >= 1) { land(b); return false; } return true; });
     g.restore();
   }
