@@ -155,10 +155,10 @@
   #scribe > img:first-child { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; }
   /* 펼친 책 두 쪽: 왼쪽 = 진행 기록(흐린 잉크), 오른쪽 = 지금 쓰는 원고(깃펜이 쓴다). 잉크는 종이에 스며들게 multiply */
   #spage { position: absolute; left: 0; top: 0; width: 1000px; height: 560px; transform-origin: 0 0; mix-blend-mode: multiply;
-           font-family: AppleMyungjo, "Apple Chancery", Georgia, serif; color: #2a1606; }
+           font-family: "Snell Roundhand", "Apple Chancery", cursive; color: #2a1606; }
   #spage .pg { position: absolute; top: 34px; bottom: 30px; overflow: hidden; transition: opacity .6s; }
-  #spage .pl { left: 50px; width: 380px; font-size: 19px; line-height: 1.5; color: #5a3d1e; }
-  #spage .pr { left: 552px; width: 372px; font-size: 22px; line-height: 1.55; }
+  #spage .pl { left: 50px; width: 380px; font-size: 22px; line-height: 1.45; color: #5a3d1e; }
+  #spage .pr { left: 552px; width: 372px; font-size: 26px; line-height: 1.45; }
   #spage .pl h1 { font-size: 26px; margin: 0 0 2px; font-weight: 400; color: #2a1606; letter-spacing: 1px; }
   #spage .pl .sub { font-size: 15px; margin: 0 0 12px; }
   #spage .pl p { margin: 0 0 6px; } #spage .pl p.ok { color: #3b2a12; } #spage .pl p.bad { color: #7a1e10; }
@@ -737,11 +737,17 @@ const scribe = (() => {
     const wob = rest ? Math.sin(t / 700) * 4 : Math.sin(t / 70) * 2.5;
     q.style.transform = `translate(${qx - TIP[0]}px, ${qy - TIP[1]}px) rotate(${wob}deg)`;
   })(0);
+  // 12-16 DECHIVE "전부 영어 필기체로 써줄래 눈에 안보여도 돼": 한글은 로마자로 바꿔 필기체로 쓴다 (내용은 그대로, 보이는 모양만)
+  const I = ['g','kk','n','d','tt','r','m','b','pp','s','ss','','j','jj','ch','k','t','p','h'];
+  const V = ['a','ae','ya','yae','eo','e','yeo','ye','o','wa','wae','oe','yo','u','wo','we','wi','yu','eu','ui','i'];
+  const F = ['','k','k','k','n','n','n','t','l','k','m','l','l','l','p','l','m','p','p','t','t','ng','t','t','k','t','p','t'];
+  const roman = (t) => String(t).replace(/[\uAC00-\uD7A3]+/g, w => [...w].map(c => { const n = c.charCodeAt(0) - 0xAC00;
+      return I[Math.floor(n / 588)] + V[Math.floor(n % 588 / 28)] + F[n % 28]; }).join('')).replace(/[·→✓✗—]/g, m => ({ '·': ',', '→': '~', '✓': '', '✗': '', '—': '~' })[m]);
   const over = (el) => el.scrollHeight > el.clientHeight + 2;
   async function turn(el) { el.style.opacity = 0; await sleep(600); el.innerHTML = ''; el.style.opacity = 1; }
   // 왼쪽 쪽: 깃펜 없이 잉크가 번지듯 한 줄씩. 넘치면 위에서부터 지운다
   function log(text, cls = '') {
-    text = String(text || '').trim(); if (!text) return;
+    text = roman(String(text || '').trim()).trim(); if (!text) return;
     const el = document.createElement('p'); el.className = cls; el.textContent = text.slice(0, 140); el.style.opacity = 0; L.appendChild(el);
     el.animate([{ opacity: 0, filter: 'blur(3px)' }, { opacity: 1, filter: 'none' }], { duration: 900, fill: 'forwards' });
     while (over(L) && L.children.length > 3) L.children[2].remove();
@@ -765,7 +771,7 @@ const scribe = (() => {
     }
     busy = false; rest = true;
   }
-  const put = (tag, text, cls = '', fresh = false) => { text = String(text || '').trim(); if (text) { queue.push({ tag, cls, text, fresh }); pump(); } };
+  const put = (tag, text, cls = '', fresh = false) => { text = roman(String(text || '').trim()).trim(); if (text) { queue.push({ tag, cls, text, fresh }); pump(); } };
   // 원고 마크다운 → 쓸 문단들 (그림·각주·표·링크 주소는 빼고 읽는 글만)
   function paras(md) {
     return md.split(/\n\s*\n/).map(b => b.trim()).filter(b => b && !/^!\[|^\[\^|^\||^<|^```|^---/.test(b)).map(b => {
@@ -784,8 +790,8 @@ const scribe = (() => {
     if (run && (m.job !== job || (m.since || 0) !== since)) {             // 새 작업대 = 새 장
       job = m.job || ''; since = m.since || 0; termN = 0; docKey = ''; wrote = ''; wroteFile = ''; wroteN = 0; queue = []; enter();
       L.innerHTML = ''; Rp.innerHTML = '';
-      const h = document.createElement('h1'); h.textContent = name; L.appendChild(h);
-      const s2 = document.createElement('p'); s2.className = 'sub'; s2.textContent = m.sub || ''; L.appendChild(s2);
+      const h = document.createElement('h1'); h.textContent = roman(name); L.appendChild(h);
+      const s2 = document.createElement('p'); s2.className = 'sub'; s2.textContent = roman(m.sub || ''); L.appendChild(s2);
     }
     sub.textContent = [name, m.sub].filter(Boolean).join(' · ');
     const term = d.term || [];
