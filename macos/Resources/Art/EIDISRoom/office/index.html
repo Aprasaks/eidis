@@ -150,6 +150,22 @@
   #bCount { position: absolute; left: 0; right: 0; top: 820px; text-align: center; font: 800 34px Georgia, serif; color: #ffe6ad;
             text-shadow: 0 0 18px rgba(255,190,90,.75); }
   #bCount small { display: block; margin-top: 4px; font: 600 14px Pretendard; color: #d9c194; letter-spacing: 1px; }
+  /* ───── 집필실 (12-16 DECHIVE: 수집 뒤 작업을 마법 깃펜이 실시간으로 받아 적는다 · 시안 K) ───── */
+  @font-face { font-family: "EidisPen"; src: url("../NanumPenScript.ttf"), url("gen/write/NanumPenScript.ttf"); size-adjust: 128%; }
+  #scribe { position: absolute; inset: 0; z-index: 41; opacity: 0; pointer-events: none; transform-origin: 50% 50%; }
+  #scribe > img { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; }
+  #spage { position: absolute; left: 0; top: 0; width: 1000px; height: 560px; transform-origin: 0 0; box-sizing: border-box; padding: 30px 44px;
+           column-count: 2; column-gap: 92px; column-fill: auto; overflow: hidden;
+           font: 27px/1.4 "Apple Chancery", "EidisPen", Georgia, serif; color: #2b1a0c; transition: opacity .6s; }
+  #spage h1 { font-size: 34px; line-height: 1.2; margin: 0 0 4px; font-weight: 400; }
+  #spage .sub { font-size: 20px; color: #6b4e2c; margin: 0 0 14px; }
+  #spage p { margin: 0 0 8px; }
+  #spage p.dim { color: #6b4e2c; font-size: 23px; }
+  #spage p.bad { color: #8a2414; }
+  #spage .fresh { text-shadow: 0 0 7px rgba(255,190,90,.95); }
+  #squill { position: absolute; left: 0; top: 0; width: 140px; height: 140px; transform-origin: 6px 134px; filter: drop-shadow(0 0 10px rgba(255,200,120,.75)); }
+  #sTitle { position: absolute; left: 26px; top: 22px; font: 800 22px AppleMyungjo, Georgia, serif; color: #f6e2b4; letter-spacing: 2px; text-shadow: 0 0 14px rgba(255,190,90,.6); }
+  #sTitle small { display: block; margin-top: 6px; font: 500 13px Pretendard; letter-spacing: 0; color: #cdb488; }
 </style>
 </head>
 <body>
@@ -167,6 +183,11 @@
   <div id="note"></div>
   <div id="bureau"><img src="gen/bg-collect.jpg" alt=""><canvas id="bfx" width="1672" height="941"></canvas>
     <div id="bTitle">수집국<small></small></div><div id="bCount"></div></div>
+  <div id="scribe"><img src="gen/bg-write.jpg" alt=""><div id="spage"></div>
+    <svg id="squill" viewBox="0 0 150 150"><defs><linearGradient id="qfe" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#f4ead8"/><stop offset="1" stop-color="#fffaf0"/></linearGradient></defs>
+      <path d="M6 144 C40 110 70 70 140 6 C120 50 98 92 60 118 C44 128 26 136 6 144 Z" fill="url(#qfe)" stroke="#c9b48e" stroke-width="1.2"/>
+      <path d="M6 144 C50 104 92 56 140 6" stroke="#9c8462" stroke-width="1.6" fill="none"/><path d="M2 148 L12 138" stroke="#3a2410" stroke-width="3" stroke-linecap="round"/></svg>
+    <div id="sTitle">집필실<small></small></div></div>
 </div>
 
 <script>
@@ -577,6 +598,7 @@ const bureau = (() => {
   const counter = () => { cnt.innerHTML = `${done} / ${total}<small>${phaseT}</small>`; };
   function phase(t) { phaseT = t; counter(); }
   function enter() {
+    try { window.office.writeLeave && window.office.writeLeave(); } catch (_) {}   // 집필 중에 수집 시각이 되면 수집국으로
     if (on) return; on = true; done = 0; lv = 0; beams = []; motes = []; rings = [];
     root.animate([{ opacity: 0, transform: 'scale(1.18)', filter: 'blur(6px)' }, { opacity: 1, transform: 'scale(1)', filter: 'none' }],
                  { duration: 1600, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' });
@@ -679,6 +701,88 @@ const bureau = (() => {
 window.office.collect = bureau.event;
 window.office.collectLeave = bureau.leave;
 window.office.collectDemo = bureau.demo;
+// ───────── 집필실 ─────────
+// 12-16 DECHIVE "수집을 했으면 작업을 해야되자나" → 수집 뒤 작업대(AI Update · Knowledge …)가 돌면 집필실로.
+// 앱이 작업 기록을 넘길 때마다(eidis.studio.live → office.write) 새로 생긴 줄만 깃펜이 펼친 책에 받아 적는다.
+// 지어내지 않는다: 기록에 있는 줄(터미널 줄 · 지금 쓰는 문서 제목/내용)만 쓴다. 일이 끝나면 잠깐 머물다 홀로.
+const scribe = (() => {
+  const root = $('scribe'), pg = $('spage'), q = $('squill'), sub = $('sTitle').querySelector('small');
+  const QUAD = [[486, 312], [1214, 312], [1232, 676], [446, 676]];   // 그림 속 펼친 책 네 모서리
+  (function warp() {
+    const W = 1000, H = 560, src = [[0, 0], [W, 0], [W, H], [0, H]], A = [], b = [];
+    for (let i = 0; i < 4; i++) { const [x, y] = src[i], [u, w] = QUAD[i]; A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u); A.push([0, 0, 0, x, y, 1, -w * x, -w * y]); b.push(w); }
+    for (let i = 0; i < 8; i++) { let m = i; for (let r = i + 1; r < 8; r++) if (Math.abs(A[r][i]) > Math.abs(A[m][i])) m = r; [A[i], A[m]] = [A[m], A[i]]; [b[i], b[m]] = [b[m], b[i]];
+      for (let r = i + 1; r < 8; r++) { const f = A[r][i] / A[i][i]; for (let c = i; c < 8; c++) A[r][c] -= f * A[i][c]; b[r] -= f * b[i]; } }
+    const x = []; for (let i = 7; i >= 0; i--) { let t = b[i]; for (let c = i + 1; c < 8; c++) t -= A[i][c] * x[c]; x[i] = t / A[i][i]; }
+    pg.style.transform = `matrix3d(${x[0]},${x[3]},0,${x[6]},${x[1]},${x[4]},0,${x[7]},0,0,1,0,${x[2]},${x[5]},0,1)`;
+  })();
+  let on = false, job = '', since = 0, termN = 0, docKey = '', queue = [], busy = false, bye = 0, qx = QUAD[0][0], qy = QUAD[0][1];
+  const caret = document.createElement('span');
+  function enter() {
+    clearTimeout(bye); if (on) return; on = true;
+    try { if (bureau.active()) bureau.leave(); } catch (_) {}
+    root.animate([{ opacity: 0, transform: 'scale(1.12)', filter: 'blur(6px)' }, { opacity: 1, transform: 'scale(1)', filter: 'none' }], { duration: 1600, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' });
+  }
+  function leave() {
+    if (!on) return; on = false; queue = [];
+    root.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.94)' }], { duration: 1400, easing: 'ease-in', fill: 'forwards' });
+  }
+  function moveQuill() {
+    const r = caret.getBoundingClientRect(), sr = stage.getBoundingClientRect(), k = sr.width / 1672; if (!r.width && !r.height) return;
+    qx += ((r.left - sr.left) / k - qx) * .5; qy += ((r.bottom - sr.top) / k - qy) * .5;
+    q.style.transform = `translate(${qx - 6}px, ${qy - 134}px) rotate(${Math.sin(performance.now() / 90) * 3}deg)`;
+  }
+  async function newPage() { pg.style.opacity = 0; await sleep(650); pg.innerHTML = ''; pg.style.opacity = 1; }
+  async function pump() {
+    if (busy) return; busy = true;
+    while (queue.length && on) {
+      const { tag, cls, text } = queue.shift();
+      const el = document.createElement(tag); if (cls) el.className = cls; pg.appendChild(el);
+      const fast = queue.length > 6 ? 6 : queue.length > 2 ? 14 : 30;     // 밀리면 빨리 쓴다
+      for (const ch of text) {
+        if (!on) break;
+        const sp = document.createElement('span'); sp.textContent = ch; sp.className = 'fresh'; el.appendChild(sp); el.appendChild(caret);
+        setTimeout(() => sp.className = '', 900); moveQuill();
+        if (pg.scrollWidth > pg.clientWidth + 4 || pg.scrollHeight > pg.clientHeight + 4) { el.remove(); await newPage(); pg.appendChild(el); }
+        await sleep(ch === ' ' ? fast * .6 : /[.,·:]/.test(ch) ? fast * 4 : fast);
+      }
+      await sleep(250);
+    }
+    busy = false;
+  }
+  const put = (tag, text, cls = '') => { text = String(text || '').trim(); if (text) { queue.push({ tag, cls, text: text.slice(0, 400) }); pump(); } };
+  // 터미널 줄을 사람이 읽는 말로: "$ claude -p  # 형법당 검토" → "형법당 검토", "[OK] …" → "✓ …"
+  const human = (l) => { let t = String(l.t || ''); if (l.k === 'cmd') t = (t.split('#')[1] || '').trim(); return t.replace(/^\[OK\]\s*/, '✓ ').replace(/^\[FAIL\]\s*/, '✗ '); };
+  function feed(d) {
+    if (typeof d === 'string') { try { d = JSON.parse(d); } catch (_) { return; } }
+    const m = d && d.mission; if (!m || m.job === 'collect') return;     // 수집은 수집국이 맡는다
+    const run = m.tone === 'run';
+    if (!on && !run) return;                                              // 쉬는 중 기록은 집필실을 열지 않는다
+    if (run && (m.job !== job || (m.since || 0) !== since)) {             // 새 작업대 = 새 장
+      job = m.job || ''; since = m.since || 0; termN = 0; docKey = ''; enter();
+      queue = []; pg.innerHTML = ''; put('h1', String(m.title || '').replace(/^Dechive\.dev - /, '')); put('p', m.sub, 'sub');
+    }
+    sub.textContent = [String(m.title || '').replace(/^Dechive\.dev - /, ''), m.sub].filter(Boolean).join(' · ');
+    const term = d.term || [];
+    for (const l of term.slice(termN)) { const t = human(l); if (t) put('p', t, l.k === 'fail' ? 'bad' : l.k === 'dim' ? 'dim' : ''); }
+    termN = term.length;
+    const pv = d.preview || {};
+    if (pv.kind === 'doc') { const key = (pv.file || '') + '|' + (pv.title || ''); if (key !== docKey) { docKey = key; put('p', pv.title); put('p', pv.text, 'dim'); } }
+    if (!run) { put('p', m.tone === 'fail' ? '— 멈췄어요' : '— 끝', m.tone === 'fail' ? 'bad' : 'dim'); clearTimeout(bye); bye = setTimeout(leave, 9000); }
+  }
+  function demo() {   // 시험: 실제 AI Update 기록과 같은 모양의 가짜 줄
+    const t0 = Math.floor(Date.now() / 1000), term = [];
+    const send = (tone, doc) => feed({ mission: { title: 'Dechive.dev - AI Update', job: 'aiUpdate', tone, since: t0, sub: '시험 기록' }, term: term.slice(), preview: doc || {} });
+    const steps = [['cmd', '$ claude -p  # 새 소식 고르기'], ['ok', '[OK] 후보 3건 중 1건 고름'], ['cmd', '$ claude -p  # 사실 카드 만들기'],
+      ['info', '공식 원문 확인 · 발표 날짜 · 바뀐 점'], ['ok', '[OK] 사실 카드 완성'], ['cmd', '$ codex  # 대표 그림 그리기'], ['ok', '[OK] 그림 1장 저장'], ['ok', '[OK] 초안 저장 · 승인 기다림']];
+    steps.forEach(([k, t], i) => setTimeout(() => { term.push({ k, t }); send('run', i === 4 ? { kind: 'doc', file: 'facts.json', title: '시험 문서 제목', text: '여기에는 작업대가 실제로 쓰고 있는 문서 내용이 들어간다.' } : null); }, 800 + i * 2600));
+    setTimeout(() => send('done'), 800 + steps.length * 2600 + 1500);
+  }
+  return { feed, leave, demo, active: () => on };
+})();
+window.office.write = scribe.feed;
+window.office.writeLeave = scribe.leave;
+window.office.writeDemo = scribe.demo;
 $('errbook').addEventListener('click', openErrors);
 $('monHot').addEventListener('click', openDash);
 $('hud').addEventListener('click', openDash);

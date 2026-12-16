@@ -22,6 +22,24 @@ final class EidisStudio {
         }
     }
     private func stopLive() { liveTimer?.invalidate(); liveTimer = nil }
+
+    /// 2026-12-16 마법 관청 집필실: 작업대(AI Update · Knowledge)가 도는 동안은 작업실이 닫혀 있어도 2초마다 진짜 기록을 넘긴다.
+    /// 사무실 화면의 집필실이 이 기록에서 새로 생긴 줄만 깃펜으로 받아 적는다. 작업대가 다 멈추면 마지막 한 번 보내고 멈춘다.
+    private var workTimer: Timer?
+    func watchWork() {
+        guard workTimer == nil else { return }
+        lastLive = ""
+        pushLive()
+        workTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
+            Task { @MainActor in
+                let s = EidisStudio.shared
+                s.pushLive()
+                if !EidisAIUpdateDesk.shared.running, !EidisKnowledgeDesk.shared.running, !s.isOpen {
+                    s.workTimer?.invalidate(); s.workTimer = nil
+                }
+            }
+        }
+    }
     func pushLive() {
         let js = Self.json(livePayload())
         guard js != lastLive else { return }

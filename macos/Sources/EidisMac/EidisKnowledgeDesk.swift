@@ -59,6 +59,7 @@ final class EidisKnowledgeDesk {
         running = true
         events = []
         startedAt = Date()
+        EidisStudio.shared.watchWork()   // 2026-12-16 집필실이 진행을 실시간으로 받아 적게
         NSLog("EIDIS knowledge desk: start (%@)", reason)
         let p = Process()
         p.executableURL = URL(fileURLWithPath: python)

@@ -1617,7 +1617,11 @@ void main() {
   };
   const hook = () => {
     if (!window.eidis || !eidis.studio) return setTimeout(hook, 250);
-    eidis.studio.live = (d) => { L = typeof d === "string" ? JSON.parse(d) : d; render(); };
+    eidis.studio.live = (d) => {
+      L = typeof d === "string" ? JSON.parse(d) : d; render();
+      // 2026-12-16 마법 관청: 사무실 화면이면 같은 작업 기록을 집필실(깃펜이 받아 적는 책)에도 넘긴다
+      try { const f = document.querySelector("iframe#office"); if (new URLSearchParams(location.search).get("scene") === "office" && f?.contentWindow?.office?.write) f.contentWindow.office.write(L); } catch (_) {}
+    };
     eidis.studio.view = setView;
   };
   hook();
