@@ -151,19 +151,23 @@
             text-shadow: 0 0 18px rgba(255,190,90,.75); }
   #bCount small { display: block; margin-top: 4px; font: 600 14px Pretendard; color: #d9c194; letter-spacing: 1px; }
   /* ───── 집필실 (12-16 DECHIVE: 수집 뒤 작업을 마법 깃펜이 실시간으로 받아 적는다 · 시안 K) ───── */
-  @font-face { font-family: "EidisPen"; src: url("../NanumPenScript.ttf"), url("gen/write/NanumPenScript.ttf"); size-adjust: 128%; }
   #scribe { position: absolute; inset: 0; z-index: 41; opacity: 0; pointer-events: none; transform-origin: 50% 50%; }
-  #scribe > img { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; }
-  #spage { position: absolute; left: 0; top: 0; width: 1000px; height: 560px; transform-origin: 0 0; box-sizing: border-box; padding: 30px 44px;
-           column-count: 2; column-gap: 92px; column-fill: auto; overflow: hidden;
-           font: 27px/1.4 "Apple Chancery", "EidisPen", Georgia, serif; color: #2b1a0c; transition: opacity .6s; }
-  #spage h1 { font-size: 34px; line-height: 1.2; margin: 0 0 4px; font-weight: 400; }
-  #spage .sub { font-size: 20px; color: #6b4e2c; margin: 0 0 14px; }
-  #spage p { margin: 0 0 8px; }
-  #spage p.dim { color: #6b4e2c; font-size: 23px; }
-  #spage p.bad { color: #8a2414; }
-  #spage .fresh { text-shadow: 0 0 7px rgba(255,190,90,.95); }
-  #squill { position: absolute; left: 0; top: 0; width: 140px; height: 140px; transform-origin: 6px 134px; filter: drop-shadow(0 0 10px rgba(255,200,120,.75)); }
+  #scribe > img:first-child { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; }
+  /* 펼친 책 두 쪽: 왼쪽 = 진행 기록(흐린 잉크), 오른쪽 = 지금 쓰는 원고(깃펜이 쓴다). 잉크는 종이에 스며들게 multiply */
+  #spage { position: absolute; left: 0; top: 0; width: 1000px; height: 560px; transform-origin: 0 0; mix-blend-mode: multiply;
+           font-family: AppleMyungjo, "Apple Chancery", Georgia, serif; color: #2a1606; }
+  #spage .pg { position: absolute; top: 34px; bottom: 30px; overflow: hidden; transition: opacity .6s; }
+  #spage .pl { left: 50px; width: 380px; font-size: 19px; line-height: 1.5; color: #5a3d1e; }
+  #spage .pr { left: 552px; width: 372px; font-size: 22px; line-height: 1.55; }
+  #spage .pl h1 { font-size: 26px; margin: 0 0 2px; font-weight: 400; color: #2a1606; letter-spacing: 1px; }
+  #spage .pl .sub { font-size: 15px; margin: 0 0 12px; }
+  #spage .pl p { margin: 0 0 6px; } #spage .pl p.ok { color: #3b2a12; } #spage .pl p.bad { color: #7a1e10; }
+  #spage .pr h2 { font-size: 27px; line-height: 1.3; margin: 0 0 10px; font-weight: 400; }
+  #spage .pr h3 { font-size: 24px; margin: 8px 0 4px; font-weight: 400; }
+  #spage .pr p { margin: 0 0 9px; word-break: keep-all; overflow-wrap: break-word; }
+  #spage .pr p.why { color: #4a3018; font-size: 21px; }
+  #spage .fresh { color: #6b3c0c; text-shadow: 0 0 4px rgba(255,200,110,.85); }
+  #squill { position: absolute; left: 0; top: 0; width: 170px; transform-origin: 2px 180px; filter: drop-shadow(0 0 8px rgba(255,190,110,.45)) drop-shadow(-6px 10px 6px rgba(20,10,0,.35)); }
   #sTitle { position: absolute; left: 26px; top: 22px; font: 800 22px AppleMyungjo, Georgia, serif; color: #f6e2b4; letter-spacing: 2px; text-shadow: 0 0 14px rgba(255,190,90,.6); }
   #sTitle small { display: block; margin-top: 6px; font: 500 13px Pretendard; letter-spacing: 0; color: #cdb488; }
 </style>
@@ -183,10 +187,8 @@
   <div id="note"></div>
   <div id="bureau"><img src="gen/bg-collect.jpg" alt=""><canvas id="bfx" width="1672" height="941"></canvas>
     <div id="bTitle">수집국<small></small></div><div id="bCount"></div></div>
-  <div id="scribe"><img src="gen/bg-write.jpg" alt=""><div id="spage"></div>
-    <svg id="squill" viewBox="0 0 150 150"><defs><linearGradient id="qfe" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#f4ead8"/><stop offset="1" stop-color="#fffaf0"/></linearGradient></defs>
-      <path d="M6 144 C40 110 70 70 140 6 C120 50 98 92 60 118 C44 128 26 136 6 144 Z" fill="url(#qfe)" stroke="#c9b48e" stroke-width="1.2"/>
-      <path d="M6 144 C50 104 92 56 140 6" stroke="#9c8462" stroke-width="1.6" fill="none"/><path d="M2 148 L12 138" stroke="#3a2410" stroke-width="3" stroke-linecap="round"/></svg>
+  <div id="scribe"><img src="gen/bg-write.jpg" alt=""><div id="spage"><div class="pg pl"></div><div class="pg pr"></div></div>
+    <img id="squill" src="gen/write/quill.png" alt="">
     <div id="sTitle">집필실<small></small></div></div>
 </div>
 
@@ -702,11 +704,11 @@ window.office.collect = bureau.event;
 window.office.collectLeave = bureau.leave;
 window.office.collectDemo = bureau.demo;
 // ───────── 집필실 ─────────
-// 12-16 DECHIVE "수집을 했으면 작업을 해야되자나" → 수집 뒤 작업대(AI Update · Knowledge …)가 돌면 집필실로.
-// 앱이 작업 기록을 넘길 때마다(eidis.studio.live → office.write) 새로 생긴 줄만 깃펜이 펼친 책에 받아 적는다.
-// 지어내지 않는다: 기록에 있는 줄(터미널 줄 · 지금 쓰는 문서 제목/내용)만 쓴다. 일이 끝나면 잠깐 머물다 홀로.
+// 12-16 DECHIVE "수집을 했으면 작업을 해야되자나" → 수집 뒤 작업대(AI Update · Knowledge)가 돌면 집필실로.
+// 같은 날 "지금 진행하고 있는 걸 써줘야 되는데 검수 검토중만 나오자나" → 오른쪽 쪽에 깃펜이 **지금 쓰는 원고 본문**(article.md · update.md)과
+// 판단 이유를 받아 적는다. 왼쪽 쪽은 진행 기록을 흐린 잉크로 짧게. 지어내지 않는다: 앱이 넘긴 진짜 기록만.
 const scribe = (() => {
-  const root = $('scribe'), pg = $('spage'), q = $('squill'), sub = $('sTitle').querySelector('small');
+  const root = $('scribe'), pg = $('spage'), L = pg.querySelector('.pl'), Rp = pg.querySelector('.pr'), q = $('squill'), sub = $('sTitle').querySelector('small');
   const QUAD = [[486, 312], [1214, 312], [1232, 676], [446, 676]];   // 그림 속 펼친 책 네 모서리
   (function warp() {
     const W = 1000, H = 560, src = [[0, 0], [W, 0], [W, H], [0, H]], A = [], b = [];
@@ -716,67 +718,101 @@ const scribe = (() => {
     const x = []; for (let i = 7; i >= 0; i--) { let t = b[i]; for (let c = i + 1; c < 8; c++) t -= A[i][c] * x[c]; x[i] = t / A[i][i]; }
     pg.style.transform = `matrix3d(${x[0]},${x[3]},0,${x[6]},${x[1]},${x[4]},0,${x[7]},0,0,1,0,${x[2]},${x[5]},0,1)`;
   })();
-  let on = false, job = '', since = 0, termN = 0, docKey = '', queue = [], busy = false, bye = 0, qx = QUAD[0][0], qy = QUAD[0][1];
+  let on = false, job = '', since = 0, termN = 0, docKey = '', wrote = '', wroteFile = '', wroteN = 0, queue = [], busy = false, bye = 0, qx = 1100, qy = 420, rest = true;
   const caret = document.createElement('span');
   function enter() {
     clearTimeout(bye); if (on) return; on = true;
     try { if (bureau.active()) bureau.leave(); } catch (_) {}
     root.animate([{ opacity: 0, transform: 'scale(1.12)', filter: 'blur(6px)' }, { opacity: 1, transform: 'scale(1)', filter: 'none' }], { duration: 1600, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' });
   }
-  function leave() {
-    if (!on) return; on = false; queue = [];
-    root.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.94)' }], { duration: 1400, easing: 'ease-in', fill: 'forwards' });
+  function leave() { if (!on) return; on = false; queue = []; root.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.94)' }], { duration: 1400, easing: 'ease-in', fill: 'forwards' }); }
+  // 깃펜: 쓸 때는 글자 끝을 따라가고, 쉴 때는 책 오른쪽 아래 잉크병 쪽에서 천천히 떠 있다
+  const TIP = [2, 180];    // 깃펜 그림(폭 170) 안 펜촉 끝 위치
+  (function hover(t) {
+    requestAnimationFrame(hover); if (!on) return;
+    let tx = qx, ty = qy;
+    if (rest || !caret.isConnected) { tx = 1180 + Math.sin(t / 1300) * 8; ty = 600 + Math.sin(t / 900) * 10; }
+    else { const r = caret.getBoundingClientRect(), sr = stage.getBoundingClientRect(), k = sr.width / 1672; tx = (r.left - sr.left) / k; ty = (r.bottom - sr.top) / k - 4; }
+    qx += (tx - qx) * .25; qy += (ty - qy) * .25;
+    const wob = rest ? Math.sin(t / 700) * 4 : Math.sin(t / 70) * 2.5;
+    q.style.transform = `translate(${qx - TIP[0]}px, ${qy - TIP[1]}px) rotate(${wob}deg)`;
+  })(0);
+  const over = (el) => el.scrollHeight > el.clientHeight + 2;
+  async function turn(el) { el.style.opacity = 0; await sleep(600); el.innerHTML = ''; el.style.opacity = 1; }
+  // 왼쪽 쪽: 깃펜 없이 잉크가 번지듯 한 줄씩. 넘치면 위에서부터 지운다
+  function log(text, cls = '') {
+    text = String(text || '').trim(); if (!text) return;
+    const el = document.createElement('p'); el.className = cls; el.textContent = text.slice(0, 140); el.style.opacity = 0; L.appendChild(el);
+    el.animate([{ opacity: 0, filter: 'blur(3px)' }, { opacity: 1, filter: 'none' }], { duration: 900, fill: 'forwards' });
+    while (over(L) && L.children.length > 3) L.children[2].remove();
   }
-  function moveQuill() {
-    const r = caret.getBoundingClientRect(), sr = stage.getBoundingClientRect(), k = sr.width / 1672; if (!r.width && !r.height) return;
-    qx += ((r.left - sr.left) / k - qx) * .5; qy += ((r.bottom - sr.top) / k - qy) * .5;
-    q.style.transform = `translate(${qx - 6}px, ${qy - 134}px) rotate(${Math.sin(performance.now() / 90) * 3}deg)`;
-  }
-  async function newPage() { pg.style.opacity = 0; await sleep(650); pg.innerHTML = ''; pg.style.opacity = 1; }
+  // 오른쪽 쪽: 깃펜이 한 글자씩
   async function pump() {
     if (busy) return; busy = true;
     while (queue.length && on) {
-      const { tag, cls, text } = queue.shift();
-      const el = document.createElement(tag); if (cls) el.className = cls; pg.appendChild(el);
-      const fast = queue.length > 6 ? 6 : queue.length > 2 ? 14 : 30;     // 밀리면 빨리 쓴다
+      const { tag, cls, text, fresh } = queue.shift();
+      if (fresh) await turn(Rp);
+      const el = document.createElement(tag); if (cls) el.className = cls; Rp.appendChild(el); rest = false;
+      const speed = queue.length > 8 ? 4 : queue.length > 3 ? 10 : 22;   // 밀리면 빨리 쓴다
       for (const ch of text) {
         if (!on) break;
         const sp = document.createElement('span'); sp.textContent = ch; sp.className = 'fresh'; el.appendChild(sp); el.appendChild(caret);
-        setTimeout(() => sp.className = '', 900); moveQuill();
-        if (pg.scrollWidth > pg.clientWidth + 4 || pg.scrollHeight > pg.clientHeight + 4) { el.remove(); await newPage(); pg.appendChild(el); }
-        await sleep(ch === ' ' ? fast * .6 : /[.,·:]/.test(ch) ? fast * 4 : fast);
+        setTimeout(() => sp.className = '', 1100);
+        if (over(Rp)) { el.remove(); await turn(Rp); Rp.appendChild(el); }
+        await sleep(ch === ' ' ? speed * .5 : /[.,·:。]/.test(ch) ? speed * 5 : speed);
       }
-      await sleep(250);
+      await sleep(180);
     }
-    busy = false;
+    busy = false; rest = true;
   }
-  const put = (tag, text, cls = '') => { text = String(text || '').trim(); if (text) { queue.push({ tag, cls, text: text.slice(0, 400) }); pump(); } };
-  // 터미널 줄을 사람이 읽는 말로: "$ claude -p  # 형법당 검토" → "형법당 검토", "[OK] …" → "✓ …"
-  const human = (l) => { let t = String(l.t || ''); if (l.k === 'cmd') t = (t.split('#')[1] || '').trim(); return t.replace(/^\[OK\]\s*/, '✓ ').replace(/^\[FAIL\]\s*/, '✗ '); };
+  const put = (tag, text, cls = '', fresh = false) => { text = String(text || '').trim(); if (text) { queue.push({ tag, cls, text, fresh }); pump(); } };
+  // 원고 마크다운 → 쓸 문단들 (그림·각주·표·링크 주소는 빼고 읽는 글만)
+  function paras(md) {
+    return md.split(/\n\s*\n/).map(b => b.trim()).filter(b => b && !/^!\[|^\[\^|^\||^<|^```|^---/.test(b)).map(b => {
+      const tag = /^#{1,2}\s/.test(b) ? 'h2' : /^#{3,}\s/.test(b) ? 'h3' : 'p';
+      const t = b.replace(/^#+\s*/, '').replace(/\[\^[^\]]+\]/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_`]/g, '').replace(/^[-*]\s+/gm, '· ').replace(/\s*\n\s*/g, ' ');
+      return { tag, t };
+    }).filter(x => x.t);
+  }
+  const human = (l) => { let t = String(l.t || ''); if (l.k === 'cmd') t = (t.split('#')[1] || '').trim(); return t.replace(/^\[OK\]\s*/, '✓ ').replace(/^\[FAIL\]\s*/, '✗ ').replace(/^\s*↳ 끝$/, ''); };
   function feed(d) {
     if (typeof d === 'string') { try { d = JSON.parse(d); } catch (_) { return; } }
     const m = d && d.mission; if (!m || m.job === 'collect') return;     // 수집은 수집국이 맡는다
     const run = m.tone === 'run';
-    if (!on && !run) return;                                              // 쉬는 중 기록은 집필실을 열지 않는다
+    if (!on && !run) return;
+    const name = String(m.title || '').replace(/^Dechive\.dev - /, '');
     if (run && (m.job !== job || (m.since || 0) !== since)) {             // 새 작업대 = 새 장
-      job = m.job || ''; since = m.since || 0; termN = 0; docKey = ''; enter();
-      queue = []; pg.innerHTML = ''; put('h1', String(m.title || '').replace(/^Dechive\.dev - /, '')); put('p', m.sub, 'sub');
+      job = m.job || ''; since = m.since || 0; termN = 0; docKey = ''; wrote = ''; wroteFile = ''; wroteN = 0; queue = []; enter();
+      L.innerHTML = ''; Rp.innerHTML = '';
+      const h = document.createElement('h1'); h.textContent = name; L.appendChild(h);
+      const s2 = document.createElement('p'); s2.className = 'sub'; s2.textContent = m.sub || ''; L.appendChild(s2);
     }
-    sub.textContent = [String(m.title || '').replace(/^Dechive\.dev - /, ''), m.sub].filter(Boolean).join(' · ');
+    sub.textContent = [name, m.sub].filter(Boolean).join(' · ');
     const term = d.term || [];
-    for (const l of term.slice(termN)) { const t = human(l); if (t) put('p', t, l.k === 'fail' ? 'bad' : l.k === 'dim' ? 'dim' : ''); }
+    for (const l of term.slice(termN)) { const t = human(l); if (t) log(t, l.k === 'fail' ? 'bad' : l.k === 'ok' ? 'ok' : ''); }
     termN = term.length;
+    // 판단 중인 문서(겹침 판단 · 직접 확인 · 사실 카드): 제목과 이유를 오른쪽에
     const pv = d.preview || {};
-    if (pv.kind === 'doc') { const key = (pv.file || '') + '|' + (pv.title || ''); if (key !== docKey) { docKey = key; put('p', pv.title); put('p', pv.text, 'dim'); } }
-    if (!run) { put('p', m.tone === 'fail' ? '— 멈췄어요' : '— 끝', m.tone === 'fail' ? 'bad' : 'dim'); clearTimeout(bye); bye = setTimeout(leave, 9000); }
+    if (pv.kind === 'doc' && !wrote) { const key = (pv.file || '') + '|' + (pv.title || ''); if (key !== docKey) { docKey = key; put('h2', pv.title, '', true); put('p', pv.text, 'why'); } }
+    // 진짜 원고: 새로 늘어난 부분만 이어 쓰고, 다른 원고면 새 장에서 처음부터
+    const w = d.writing;
+    if (w && w.text && w.text !== wrote) {
+      const all = paras(w.text);
+      if (w.file !== wroteFile) { wroteFile = w.file; wroteN = 0; if (w.title) put('h2', w.title, '', true); else if (all[0]) all[0].fresh = true; }
+      for (const x of all.slice(wroteN)) put(x.tag, x.t, '', !!x.fresh);
+      wroteN = all.length; wrote = w.text;
+    }
+    if (!run) { log(m.tone === 'fail' ? '— 멈췄어요' : '— 끝', m.tone === 'fail' ? 'bad' : 'ok'); clearTimeout(bye); bye = setTimeout(leave, 12000); }
   }
-  function demo() {   // 시험: 실제 AI Update 기록과 같은 모양의 가짜 줄
+  function demo() {   // 시험: 실제 기록과 같은 모양 (원고는 이디스가 쓴 실제 위키 초안 일부)
     const t0 = Math.floor(Date.now() / 1000), term = [];
-    const send = (tone, doc) => feed({ mission: { title: 'Dechive.dev - AI Update', job: 'aiUpdate', tone, since: t0, sub: '시험 기록' }, term: term.slice(), preview: doc || {} });
-    const steps = [['cmd', '$ claude -p  # 새 소식 고르기'], ['ok', '[OK] 후보 3건 중 1건 고름'], ['cmd', '$ claude -p  # 사실 카드 만들기'],
-      ['info', '공식 원문 확인 · 발표 날짜 · 바뀐 점'], ['ok', '[OK] 사실 카드 완성'], ['cmd', '$ codex  # 대표 그림 그리기'], ['ok', '[OK] 그림 1장 저장'], ['ok', '[OK] 초안 저장 · 승인 기다림']];
-    steps.forEach(([k, t], i) => setTimeout(() => { term.push({ k, t }); send('run', i === 4 ? { kind: 'doc', file: 'facts.json', title: '시험 문서 제목', text: '여기에는 작업대가 실제로 쓰고 있는 문서 내용이 들어간다.' } : null); }, 800 + i * 2600));
-    setTimeout(() => send('done'), 800 + steps.length * 2600 + 1500);
+    const send = (tone, extra = {}) => feed({ mission: { title: 'Dechive.dev - Knowledge', job: 'knowledge', tone, since: t0, sub: '시험 기록' }, term: term.slice(), preview: {}, ...extra });
+    const art = `---\ntitle: "MIT Lincoln Laboratory — SAGE를 만든 연구소"\n---\nMIT Lincoln Laboratory is a federally funded research and development center managed by the Massachusetts Institute of Technology for the U.S. Department of Defense. Established in 1951, it began with an urgent Cold War problem: how to detect and respond to a possible air attack on the United States.\n\nIts first great undertaking was the Semi-Automatic Ground Environment, or SAGE, a network that linked radars and other data sources to digital computers that tracked aircraft and guided air-defence weapons.\n\n## At a glance\n\nThe project helped make real-time computing a practical systems problem.`;
+    [['cmd', '$ claude -p  # 공개된 Knowledge 121편과 겹치는지'], ['ok', '[OK] 새 글감 · 겹치지 않음']].forEach(([k, t]) => term.push({ k, t }));
+    setTimeout(() => send('run', { preview: { kind: 'doc', file: '겹침 판단', title: 'MIT Lincoln Laboratory란', text: '공개된 글들은 SAGE 자체를 다루지만, 그걸 만든 연구소가 어떤 곳인지는 아무도 다루지 않았다. 오래 찾아볼 기본 개념이다.' } }), 600);
+    setTimeout(() => { term.push({ k: 'cmd', t: '$ codex exec -m gpt  # 원고·그림' }, { k: 'dim', t: '공식 자료 세 곳을 먼저 읽고 연표부터 잡는다' }); send('run'); }, 9000);
+    setTimeout(() => { term.push({ k: 'ok', t: '파일 · article.md' }); send('run', { writing: { file: 'article.md', title: 'MIT Lincoln Laboratory — SAGE를 만든 연구소', text: art.split('\n---\n')[1] } }); }, 11000);
+    setTimeout(() => { term.push({ k: 'ok', t: '[OK] 검사 통과 · 승인 탭에 올림' }); send('done'); }, 40000);
   }
   return { feed, leave, demo, active: () => on };
 })();

@@ -15,9 +15,17 @@ extension EidisStudio {
         // 2026-12-08 Knowledge 작업대: 돌고 있으면 그 일 (위 띠 "Dechive.dev - Knowledge")
         // 2026-12-08 AI Update 작업대 (위 띠 "Dechive.dev - AI Update") — 수집 → AI Update → Knowledge 순서로 같은 화면
         let a = EidisAIUpdateDesk.shared
-        if a.running { return EidisAIUpdateDesk.live(a.events, running: true, started: a.startedAt, now: now, thumb: { EidisLive.thumb($0, maxSide: 900) }) }
+        if a.running {
+            var p = EidisAIUpdateDesk.live(a.events, running: true, started: a.startedAt, now: now, thumb: { EidisLive.thumb($0, maxSide: 900) })
+            p["writing"] = Self.writingNow(under: EidisAIUpdateDesk.home.deletingLastPathComponent().appendingPathComponent("runs"), names: ["update.md"], since: a.startedAt)
+            return p
+        }
         let k = EidisKnowledgeDesk.shared
-        if k.running { return EidisKnowledgeDesk.live(k.events, running: true, started: k.startedAt, now: now, thumb: { EidisLive.thumb($0, maxSide: 900) }) }
+        if k.running {
+            var p = EidisKnowledgeDesk.live(k.events, running: true, started: k.startedAt, now: now, thumb: { EidisLive.thumb($0, maxSide: 900) })
+            p["writing"] = Self.writingNow(under: EidisKnowledgeDesk.home.appendingPathComponent("packages"), names: ["article.md"], since: k.startedAt)
+            return p
+        }
         let r = EidisWorkroom.report(video: nil, now: now)
         if !r.now.isEmpty { return Self.workLive(r, live: EidisWorkroom.livePayload(r, now: now)) }
         // 쉬는 중: 수집 · AI Update · Knowledge 중 가장 최근에 끝난 것
@@ -41,6 +49,32 @@ extension EidisStudio {
         m["tone"] = "idle"
         p["mission"] = m
         return p
+    }
+
+    /// 2026-12-16 DECHIVE "지금 진행하고 있는 걸 써줘야 되는데 검수 검토중만 나오자나":
+    /// 작업대가 이번에 쓰고 있는 진짜 원고(article.md · update.md) 본문. 이번 작업 시작 뒤에 바뀐 파일만 · 없으면 nil (지어내지 않는다).
+    nonisolated static func writingNow(under root: URL, names: Set<String>, since: Date?) -> [String: Any]? {
+        guard let since else { return nil }
+        let fm = FileManager.default
+        guard let walk = fm.enumerator(at: root, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles]) else { return nil }
+        var best: (URL, Date)?
+        for case let f as URL in walk {
+            if walk.level > 4 { walk.skipDescendants(); continue }
+            guard names.contains(f.lastPathComponent),
+                  let m = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate, m >= since.addingTimeInterval(-5) else { continue }
+            if best == nil || m > best!.1 { best = (f, m) }
+        }
+        guard let (f, _) = best, var text = try? String(contentsOf: f, encoding: .utf8) else { return nil }
+        var title = ""
+        if text.hasPrefix("---"), let end = text.range(of: "\n---", range: text.index(text.startIndex, offsetBy: 3)..<text.endIndex) {
+            let front = String(text[..<end.lowerBound])
+            for line in front.split(separator: "\n") where line.hasPrefix("title:") {
+                title = line.dropFirst(6).trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+            }
+            text = String(text[end.upperBound...])
+        }
+        return ["file": f.deletingLastPathComponent().lastPathComponent + "/" + f.lastPathComponent, "title": title,
+                "text": String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(6000))]
     }
 
     nonisolated static func lastRunAt() -> Date? {
