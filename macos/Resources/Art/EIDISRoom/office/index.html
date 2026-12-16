@@ -3,852 +3,408 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DECHIVE 마법 사무실 · 시험</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<title>DECHIVE 본사</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #0b0d16; overflow: hidden; }
-  body { font-family: Pretendard, -apple-system, sans-serif; }
-  #stage { position: absolute; left: 50%; top: 50%; width: 1672px; height: 941px; transform-origin: 50% 50%; overflow: hidden; background: #0b0d16; }
-  #bg { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; }
-  #bg { z-index: 0; }
-  #world { position: absolute; inset: 0; z-index: 1; }
-  #front { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
-  .star { position: absolute; left: 0; top: 0; width: 160px; height: 2px; border-radius: 2px; opacity: 0; z-index: 1;
-          background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,250,230,.95)); box-shadow: 0 0 8px rgba(255,240,200,.9); }
-  .card { position: absolute; left: 0; top: 0; width: 46px; height: 32px; margin: -16px 0 0 -23px; border-radius: 5px;
-          background: linear-gradient(160deg, #fffaf0, #f1e2c4); box-shadow: 0 0 14px rgba(255,214,140,.9), 0 2px 4px rgba(80,40,0,.3);
-          will-change: transform, opacity; pointer-events: none; }
-  .card::before { content: ""; position: absolute; left: 7px; right: 14px; top: 9px; height: 3px; border-radius: 2px; background: #d9c39d;
-                  box-shadow: 0 7px 0 #e4d3b4; }
-  #hud { position: absolute; z-index: 5; left: 26px; top: 22px; padding: 14px 18px; border-radius: 16px; background: rgba(20,16,30,.42);
-         backdrop-filter: blur(8px); color: #fff3dc; border: 1px solid rgba(255,220,160,.25); min-width: 250px; }
-
-  /* 12-16 DECHIVE: 사용량은 왼쪽 위에 작게, 투명한 판으로 */
-  #hud { width: 230px; min-width: 0; left: 18px; top: 16px; bottom: auto; transform: none; padding: 9px 12px; border-radius: 12px;
-         background: rgba(12,9,18,.16); border: 1px solid rgba(255,225,170,.18); box-shadow: none; backdrop-filter: blur(1.5px); }
-  #uRows { display: block; }
-  #hud .ut { font-size: 12px; margin-bottom: 2px; }
-  #hud .urow { padding: 5px 0; }
-  #hud .urow b { font-size: 12px; width: 78px; }
-  #hud .urow .tk { font-size: 14px; min-width: 50px; }
-  #hud .urow .spark { height: 13px; } #hud .urow .spark i { width: 4px; }
-  #hud .urow .sub { font-size: 10px; margin-top: 2px; line-height: 1.35; }
-  #hud .urow .meter { height: 4px; margin-top: 4px; }
-  #hud .ut { font: 700 14px Pretendard; color: #f3e2c2; margin-bottom: 8px; } #hud .ut span { font-weight: 500; color: #b8a27e; font-size: 11px; margin-left: 4px; }
-  .urow { padding: 7px 0; border-top: 1px solid rgba(255,230,190,.14); }
-  .urow .un { display: flex; align-items: center; gap: 8px; }
-  .urow b { font: 800 14px Pretendard; color: #fff7e8; width: 92px; }
-  .urow .tk { font: 800 18px Pretendard; color: #ffe2a8; min-width: 62px; }
-  .urow .spark { display: flex; align-items: flex-end; gap: 2px; height: 18px; margin-left: auto; }
-  .urow .spark i { width: 6px; border-radius: 2px 2px 0 0; background: rgba(255,214,150,.75); }
-  .urow .sub { display: block; font: 500 11px Pretendard; color: #c9b48e; margin-top: 3px; }
-  .urow .meter { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); margin-top: 5px; overflow: hidden; }
-  .urow .sub .wp { font-weight: 800; color: #fff0cf; }
-  .urow .meter.hot i { background: linear-gradient(90deg,#e8a04a,#e0533a); }
-  .urow .meter i { display: block; height: 100%; background: linear-gradient(90deg,#7fe0a0,#e8c46a); }
-  .urow.gemini .tk { color: #9c8a6c; }
-  #hud .now { font: 700 16px Pretendard; letter-spacing: -.2px; }
-  #hud .now i { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #7fe0a0; box-shadow: 0 0 8px #7fe0a0; vertical-align: 1px; }
-  #hud .now i.idle { background: #c9b48e; box-shadow: none; }
-  #hud .nums { display: flex; gap: 18px; margin-top: 10px; }
-  #hud .nums div { font: 500 12px Pretendard; color: #d9c7a6; }
-  #hud .nums b { display: block; font: 800 22px Pretendard; color: #fff7e8; }
-  #log { position: absolute; z-index: 5; right: 26px; top: 24px; width: 560px; text-align: right; font: 500 13px/1.6 Pretendard; color: #fff1d6;
-         text-shadow: 0 1px 3px rgba(0,0,0,.7); }
-  #log div { opacity: .55; } #log div:last-child { opacity: 1; }
-  /* 오류함 = 그림 속 책상 위 황동 상자. 상자 위에 투명하게 덮어 누르면 열린다 */
-  #errbook { position: absolute; left: 0; top: 0; width: 130px; height: 50px; border-radius: 8px; background: transparent;
-             color: transparent; font: 700 11px/50px Pretendard; text-align: center; }
-  #errbook::after { content: "오류함"; position: absolute; left: 50%; bottom: -28px; transform: translateX(-50%); white-space: nowrap; font: 700 13px Pretendard;
-             color: #fff3dc; background: rgba(20,16,30,.6); padding: 3px 10px; border-radius: 8px; opacity: 0; transition: opacity .2s; }
-  #errbook:hover { background: rgba(255,200,120,.1); box-shadow: 0 0 0 3px rgba(255,210,140,.6), 0 0 26px rgba(255,190,110,.5); }
-  #errbook.flash { animation: flash .6s 3; }
-  @keyframes flash { 50% { box-shadow: 0 0 22px 6px rgba(255,120,80,.9) } }
-  #note { position: absolute; z-index: 5; right: 22px; bottom: 16px; font: 500 12px Pretendard; color: rgba(255,240,215,.6); }
-  .card { width: 64px; height: 44px; margin: -22px 0 0 -32px; border-radius: 6px; }
-  .card::before { left: 9px; right: 18px; top: 12px; height: 4px; box-shadow: 0 9px 0 #e4d3b4, 0 18px 0 #ece0c6; }
-  #fx { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; pointer-events: none; }
-  .card { transition: background .5s, border-radius .5s, width .5s, height .5s, box-shadow .4s; }
-  .card.env { width: 54px; height: 36px; margin: -18px 0 0 -27px; border-radius: 3px; background: linear-gradient(170deg,#fff7e6,#ead8b4); }
-  .card.env::before { left: 0; right: 0; top: 0; height: 0; border-left: 27px solid transparent; border-right: 27px solid transparent; border-top: 18px solid #e2cda2; background: none; box-shadow: none; border-radius: 0; }
-  .card.env::after { content: ""; position: absolute; left: 22px; top: 12px; width: 10px; height: 10px; border-radius: 50%; background: #b8452e; box-shadow: 0 0 6px rgba(255,120,60,.8); }
-  .card.err { background: linear-gradient(160deg,#ffd9cc,#f19a85); box-shadow: 0 0 18px rgba(255,90,60,.95); }
-  .card.sealed { box-shadow: 0 0 26px 8px rgba(255,210,120,.95); }
-  /* 버림: 가장자리부터 타들어가며 사라진다 */
-  .card.burn { background: linear-gradient(160deg,#fff1d0,#ffb36b 60%,#7a2a10); box-shadow: 0 0 22px 6px rgba(255,120,40,.9); }
-  /* 오늘의 한 장: 게시판에 수배지처럼 압정으로 꽂힌다 */
-  .card.pinned { background: linear-gradient(170deg,#f6e7c4,#dcc08a); border-radius: 2px; box-shadow: 0 6px 10px rgba(0,0,0,.45); }
-  .card.pinned::after { content: ""; position: absolute; left: 50%; top: -5px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%;
-           background: radial-gradient(circle at 35% 30%, #ff9b8a, #c0281a 60%, #6d0f08); box-shadow: 0 2px 3px rgba(0,0,0,.5); }
-  .note { position: absolute; left: 0; top: 0; max-width: 290px; padding: 9px 13px; border-radius: 12px; background: rgba(255,250,238,.95); color: #2a1d12;
-          font: 600 15px/1.4 Pretendard; box-shadow: 0 6px 18px rgba(60,30,0,.3); opacity: 0; transition: opacity .35s; word-break: keep-all; pointer-events: none; }
-  .note.on { opacity: 1; }
-  .note .tag { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 8px; font-size: 12px; color: #fff; background: #8a6a45; }
-  .note .tag.drop { background: #b4533a; } .note .tag.keep { background: #3f7a5a; } .note .tag.err { background: #c0392b; }
-  .note .sub { display: block; margin-top: 3px; font: 500 12px/1.3 Pretendard; color: #8a7560; }
-  #errbook { pointer-events: auto; cursor: pointer; transition: filter .2s; }
-  #errbook:hover { filter: brightness(1.25) drop-shadow(0 0 10px rgba(255,170,90,.9)); }
-  #errbook .badge { position: absolute; right: -10px; top: -12px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #d9432b;
-                    color: #fff; font: 800 13px/22px Pretendard; text-align: center; box-shadow: 0 0 10px rgba(255,80,50,.9); display: none; }
-  #errbook.has .badge { display: block; animation: pulse 1.6s infinite; }
-  @keyframes pulse { 50% { transform: scale(1.15) } }
-  #monHot { position: absolute; left: 0; top: 0; width: 180px; height: 260px; border-radius: 50%; pointer-events: auto; cursor: pointer; transition: box-shadow .2s, background .2s; }
-  #monHot:hover { background: rgba(255,220,150,.08); box-shadow: 0 0 0 3px rgba(255,210,140,.6), 0 0 30px rgba(255,200,120,.5); }
-  #monHot span { position: absolute; left: 50%; bottom: -30px; transform: translateX(-50%); white-space: nowrap; font: 700 13px Pretendard; color: #fff3dc;
-                 background: rgba(20,16,30,.6); padding: 3px 10px; border-radius: 8px; opacity: 0; transition: opacity .2s; }
-  #monHot:hover span, #errbook:hover::after { opacity: 1; }
-  #hud { cursor: pointer; } #hud:hover { border-color: rgba(255,220,160,.6); }
-  #hint { position: absolute; left: 26px; bottom: 16px; z-index: 5; font: 500 12px Pretendard; color: rgba(255,240,215,.65); }
-  #panel { position: absolute; inset: 0; z-index: 50; display: none; background: rgba(10,8,20,.45); backdrop-filter: blur(3px); }
-  #panel.on { display: block; animation: fadein .25s; }
-  @keyframes fadein { from { opacity: 0 } }
-  .sheet { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 1060px; max-height: 800px; overflow: auto; padding: 30px 34px 34px;
-           border-radius: 22px; background: linear-gradient(170deg,#fbf5e8,#f1e6cf); color: #2a1d12; border: 2px solid #d8b36a;
-           box-shadow: 0 30px 80px rgba(0,0,0,.5), 0 0 40px rgba(255,200,120,.25); font-family: Pretendard; }
-  .sheet h2 { margin: 0 0 4px; font: 800 26px Pretendard; letter-spacing: -.5px; }
-  .sheet .lead { margin: 0 0 20px; color: #7a6650; font: 500 15px Pretendard; }
-  .sheet .x { position: absolute; right: 20px; top: 16px; width: 40px; height: 40px; border-radius: 20px; border: 0; background: rgba(90,60,30,.08);
-              font: 600 22px Pretendard; color: #5a4430; cursor: pointer; }
-  .chips { display: flex; gap: 10px; margin: 0 0 18px; flex-wrap: wrap; }
-  .chip { padding: 8px 14px; border-radius: 12px; background: #fff; border: 1px solid #e6d5b4; font: 600 14px Pretendard; color: #5a4430; }
-  .chip b { font: 800 20px Pretendard; margin-left: 6px; color: #2a1d12; }
-  .chip.esc { border-color: #e9a08f; background: #fff1ed; } .chip.esc b { color: #c0392b; }
-  .err { border-radius: 14px; background: #fff; border: 1px solid #eadcc0; margin-bottom: 10px; overflow: hidden; }
-  .err > .row { display: grid; grid-template-columns: 112px 1fr 150px; gap: 14px; align-items: center; padding: 14px 16px; cursor: pointer; }
-  .err > .row:hover { background: #fffaf0; }
-  .st { display: inline-block; padding: 4px 10px; border-radius: 9px; font: 700 13px Pretendard; color: #fff; text-align: center; }
-  .st.resolved { background: #4f8a68; } .st.escalated { background: #c0392b; } .st.retrying { background: #c98a2b; } .st.fixing { background: #3d6fa8; }
-  .err .t { font: 700 15px/1.35 Pretendard; } .err .r { margin-top: 3px; font: 500 13px/1.4 Pretendard; color: #8a5a45; word-break: break-all; }
-  .err .meta { font: 500 12px/1.5 Pretendard; color: #8a7560; text-align: right; }
-  .hist { display: none; padding: 4px 18px 16px 140px; border-top: 1px dashed #eadcc0; }
-  .err.open .hist { display: block; }
-  .hist div { position: relative; padding: 7px 0 7px 18px; font: 500 13px/1.45 Pretendard; color: #4a3828; border-left: 2px solid #e6d5b4; }
-  .hist div::before { content: ""; position: absolute; left: -6px; top: 12px; width: 10px; height: 10px; border-radius: 50%; background: #d8b36a; }
-  .hist .ev { font-weight: 800; margin-right: 6px; } .hist .at { color: #a08870; margin-right: 8px; font-size: 12px; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
-  .card2 { border-radius: 16px; background: #fff; border: 1px solid #eadcc0; padding: 16px 18px; }
-  .card2 h3 { margin: 0 0 10px; font: 800 15px Pretendard; color: #7a5a30; letter-spacing: -.2px; }
-  .card2 .big { font: 800 34px Pretendard; letter-spacing: -1px; } .card2 .small { font: 500 13px/1.5 Pretendard; color: #7a6650; }
-  .card2.wide { grid-column: span 2; } .card2.full { grid-column: span 3; }
-  .bar { display: grid; grid-template-columns: 90px 1fr 34px; gap: 8px; align-items: center; margin: 5px 0; font: 600 13px Pretendard; }
-  .bar i { display: block; height: 10px; border-radius: 5px; background: linear-gradient(90deg,#e0a54a,#f3cf86); }
-  .bar.drop i { background: linear-gradient(90deg,#c8785f,#e8a98f); }
-  .said div { padding: 8px 0; border-bottom: 1px dashed #eadcc0; font: 500 14px/1.45 Pretendard; } .said div:last-child { border: 0; }
-  .said .at { color: #a08870; font-size: 12px; margin-right: 8px; } .said .ar { display: inline-block; font: 700 11px Pretendard; color: #fff; background: #a5855a; border-radius: 6px; padding: 1px 6px; margin-right: 6px; }
-  .week { display: flex; align-items: flex-end; gap: 8px; height: 70px; margin-top: 8px; }
-  .week div { flex: 1; text-align: center; font: 500 11px Pretendard; color: #8a7560; }
-  .week i { display: block; margin: 0 auto 4px; width: 70%; border-radius: 4px 4px 0 0; background: #e0a54a; min-height: 2px; }
-  .linkbtn { margin-top: 10px; padding: 7px 12px; border-radius: 10px; border: 1px solid #d8b36a; background: #fff8ea; font: 700 13px Pretendard; color: #7a5a30; cursor: pointer; }
-  .zz { position: absolute; z-index: 3000; color: #fff3d6; font-family: Pretendard; font-weight: 800; text-shadow: 0 0 8px rgba(255,210,140,.9); pointer-events: none;
-        animation: zz 2.6s ease-out forwards; }
-  /* ───── 수집국 (12-16 DECHIVE: 빛이 날아와 쌓이기만 하면 된다) ───── */
-  #bureau { position: absolute; inset: 0; z-index: 40; opacity: 0; pointer-events: none; transform-origin: 50% 62%; }
-  #bureau img, #bureau canvas { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; }
-  #bTitle { position: absolute; left: 26px; top: 22px; font: 800 22px AppleMyungjo, Georgia, serif; color: #f6e2b4; letter-spacing: 2px;
-            text-shadow: 0 0 14px rgba(255,190,90,.6); }
-  #bTitle small { display: block; margin-top: 6px; font: 500 13px Pretendard; letter-spacing: 0; color: #cdb488; }
-  #bCount { position: absolute; left: 0; right: 0; top: 820px; text-align: center; font: 800 34px Georgia, serif; color: #ffe6ad;
-            text-shadow: 0 0 18px rgba(255,190,90,.75); }
-  #bCount small { display: block; margin-top: 4px; font: 600 14px Pretendard; color: #d9c194; letter-spacing: 1px; }
-  /* ───── 집필실 (12-16 DECHIVE: 수집 뒤 작업을 마법 깃펜이 실시간으로 받아 적는다 · 시안 K) ───── */
-  #scribe { position: absolute; inset: 0; z-index: 41; opacity: 0; pointer-events: none; transform-origin: 50% 50%; }
-  #scribe > img:first-child { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; }
-  /* 펼친 책 두 쪽: 왼쪽 = 진행 기록(흐린 잉크), 오른쪽 = 지금 쓰는 원고(깃펜이 쓴다). 잉크는 종이에 스며들게 multiply */
-  #spage { position: absolute; left: 0; top: 0; width: 1000px; height: 560px; transform-origin: 0 0; mix-blend-mode: multiply;
-           font-family: "Snell Roundhand", "Apple Chancery", cursive; color: #2a1606; }
-  #spage .pg { position: absolute; top: 34px; bottom: 30px; overflow: hidden; transition: opacity .6s; }
-  #spage .pl { left: 50px; width: 380px; font-size: 22px; line-height: 1.45; color: #5a3d1e; }
-  #spage .pr { left: 552px; width: 372px; font-size: 26px; line-height: 1.45; }
-  #spage .pl h1 { font-size: 26px; margin: 0 0 2px; font-weight: 400; color: #2a1606; letter-spacing: 1px; }
-  #spage .pl .sub { font-size: 15px; margin: 0 0 12px; }
-  #spage .pl p { margin: 0 0 6px; } #spage .pl p.ok { color: #3b2a12; } #spage .pl p.bad { color: #7a1e10; }
-  #spage .pr h2 { font-size: 27px; line-height: 1.3; margin: 0 0 10px; font-weight: 400; }
-  #spage .pr h3 { font-size: 24px; margin: 8px 0 4px; font-weight: 400; }
-  #spage .pr p { margin: 0 0 9px; word-break: keep-all; overflow-wrap: break-word; }
-  #spage .pr p.why { color: #4a3018; font-size: 21px; }
-  #spage .fresh { color: #6b3c0c; text-shadow: 0 0 4px rgba(255,200,110,.85); }
-  #squill { position: absolute; left: 0; top: 0; width: 170px; transform-origin: 2px 180px; filter: drop-shadow(0 0 8px rgba(255,190,110,.45)) drop-shadow(-6px 10px 6px rgba(20,10,0,.35)); }
-  #sTitle { position: absolute; left: 26px; top: 22px; font: 800 22px AppleMyungjo, Georgia, serif; color: #f6e2b4; letter-spacing: 2px; text-shadow: 0 0 14px rgba(255,190,90,.6); }
-  #sTitle small { display: block; margin-top: 6px; font: 500 13px Pretendard; letter-spacing: 0; color: #cdb488; }
+  /* 2026-12-17 DECHIVE "1인 기업처럼 24시간 돌아가는 공장 · 싹 다 다시" — 사람 없는 본사가 진짜 일에 따라 움직인다.
+     평소 = 건물 전체(관찰). 방을 누르면 그 방 안(상세). 움직임은 전부 앱이 넘긴 진짜 사건에서만 나온다. */
+  html, body { margin: 0; height: 100%; background: #07060a; overflow: hidden; }
+  body { font-family: -apple-system, "Apple SD Gothic Neo", sans-serif; color: #f6e8cc; }
+  #stage { position: absolute; left: 50%; top: 50%; width: 1672px; height: 941px; transform-origin: 50% 50%; overflow: hidden; background: #07060a; }
+  .bg { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; transition: opacity 2.4s ease; }
+  #fx { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; pointer-events: none; mix-blend-mode: screen; }
+  #veil { position: absolute; inset: 0; background: #05040a; opacity: 0; transition: opacity 3s ease; pointer-events: none; }
+  #sprites { position: absolute; inset: 0; pointer-events: none; }
+  .spr { position: absolute; left: 0; top: 0; will-change: transform, opacity; filter: drop-shadow(0 0 6px rgba(255,200,120,.55)); }
+  #quill { width: 64px; opacity: 0; transition: opacity 1.2s; }
+  #letter { width: 46px; opacity: 0; transition: opacity 1.5s; filter: drop-shadow(0 0 10px rgba(255,190,110,.9)); }
+  .hot { position: absolute; cursor: pointer; border-radius: 18px; }
+  .hot:hover { background: rgba(255,214,150,.06); box-shadow: inset 0 0 0 1px rgba(255,220,160,.25); }
+  .hot span { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font: 600 13px -apple-system; color: #ffe8bf;
+              background: rgba(10,8,14,.55); padding: 3px 9px; border-radius: 9px; opacity: 0; transition: opacity .3s; white-space: nowrap; }
+  .hot:hover span { opacity: 1; }
+  #now { position: absolute; left: 22px; bottom: 18px; font: 500 14px -apple-system; color: #f3dfb8; text-shadow: 0 1px 6px #000;
+         opacity: .85; max-width: 900px; }
+  #now b { color: #ffd894; font-weight: 700; }
+  #hold { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); font: 600 14px -apple-system; color: #ffdca0;
+          background: rgba(12,9,16,.6); border: 1px solid rgba(255,210,140,.35); padding: 6px 16px; border-radius: 12px; display: none; }
+  /* 사용량: 왼쪽 위 작게 */
+  #hud { position: absolute; left: 18px; top: 16px; width: 200px; padding: 8px 11px; border-radius: 12px; background: rgba(10,8,14,.28);
+         border: 1px solid rgba(255,225,170,.18); font-size: 11px; }
+  #hud .t { font-weight: 700; color: #f3e2c2; margin-bottom: 4px; }
+  #hud .r { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+  #hud .r b { width: 62px; font-weight: 600; } #hud .r i { flex: 1; height: 4px; border-radius: 3px; background: rgba(255,230,190,.15); overflow: hidden; }
+  #hud .r i s { display: block; height: 100%; background: linear-gradient(90deg,#c99a4a,#ffd88f); }
+  #hud .r em { font-style: normal; width: 30px; text-align: right; color: #d8c29c; }
+  /* 방 안 (상세) */
+  #room { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+  #room.on { pointer-events: auto; }
+  #room > img { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; }
+  #rname { position: absolute; left: 26px; top: 20px; font: 700 26px "Apple SD Gothic Neo"; letter-spacing: 2px; color: #ffe2a8; text-shadow: 0 2px 12px #000; }
+  #rname small { display: block; font: 500 13px -apple-system; letter-spacing: 0; color: #e2cfa8; margin-top: 4px; }
+  #rx { position: absolute; right: 26px; top: 20px; width: 44px; height: 44px; border-radius: 22px; background: rgba(12,9,16,.6);
+        border: 1px solid rgba(255,214,150,.4); color: #ffe2a8; font: 400 26px/42px -apple-system; text-align: center; cursor: pointer; }
+  #panel { position: absolute; left: 286px; top: 150px; width: 1100px; height: 640px; background: url(gen/hq/web/11.jpg) center / 100% 100%;
+           border-radius: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.6); opacity: .97; }
+  #pbody { position: absolute; left: 56px; right: 56px; top: 48px; bottom: 44px; overflow: auto; font-size: 16px; line-height: 1.65; color: #f2e4c8; }
+  #pbody::-webkit-scrollbar { width: 6px; } #pbody::-webkit-scrollbar-thumb { background: rgba(255,214,150,.3); border-radius: 3px; }
+  #pbody h2 { font: 700 22px "Apple SD Gothic Neo"; color: #ffd894; margin: 0 0 14px; }
+  #pbody h3 { font: 700 16px -apple-system; color: #f0c97e; margin: 18px 0 6px; }
+  #pbody .row { display: flex; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(255,220,170,.1); }
+  #pbody .row .k { color: #c9b28a; width: 120px; flex: none; } #pbody .row .v { flex: 1; }
+  #pbody .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 8px; background: rgba(255,214,150,.14); color: #ffd894; margin-right: 6px; }
+  #pbody .bad { color: #ff9a80; } #pbody .ok { color: #b9e3a5; } #pbody .dim { color: #a8977a; }
+  #pbody pre { white-space: pre-wrap; font: 15px/1.7 AppleMyungjo, serif; color: #f4e6cb; margin: 0; }
+  #pbody .empty { color: #b7a382; font-size: 17px; padding: 40px 0; text-align: center; }
+  /* 집필실은 판 대신 책 두 쪽에 */
+  #book { position: absolute; display: none; font: 17px/1.75 AppleMyungjo, serif; color: #2b1a08; }
+  #book .pg { position: absolute; top: 0; overflow: hidden; }
+  #book h2 { font: 700 21px/1.35 AppleMyungjo, serif; margin: 0 0 12px; } #book p { margin: 0 0 8px; }
+  #book .dim { color: #6b5232; font-size: 14px; }
 </style>
 </head>
 <body>
 <div id="stage">
-  <canvas id="bg" width="1672" height="941"></canvas>
-  <div id="world"></div>
-  <div id="front"><canvas id="fx" width="1672" height="941"></canvas><div id="errbook">오류함<span class="badge"></span></div><div id="monHot" title="이디스 현황"><span>이디스 현황 보기</span></div></div>
-  <div id="hint">큰 시계 = 이디스 현황 · 책상 위 황동 상자 = 오류함 (눌러 보세요)</div>
-  <div id="panel"><div class="sheet" id="sheet"></div></div>
-  <div id="hud">
-    <div class="ut">AI 사용량 · 이번 주 <span id="uAt"></span></div>
-    <div id="uRows"></div>
+  <img class="bg" id="bg01" src="gen/hq/web/01.jpg" alt="">
+  <img class="bg" id="bg02" src="gen/hq/web/02.jpg" alt="" style="opacity:0">
+  <img class="bg" id="bg03" src="gen/hq/web/03.jpg" alt="" style="opacity:0">
+  <div id="veil"></div>
+  <canvas id="fx" width="1672" height="941"></canvas>
+  <div id="sprites">
+    <img class="spr" id="quill" src="gen/hq/web/14.png" alt="">
+    <img class="spr" id="letter" src="gen/hq/web/13.png" alt="">
   </div>
-  <div id="log"></div>
-  <div id="note"></div>
-  <div id="bureau"><img src="gen/bg-collect.jpg" alt=""><canvas id="bfx" width="1672" height="941"></canvas>
-    <div id="bTitle">수집국<small></small></div><div id="bCount"></div></div>
-  <div id="scribe"><img src="gen/bg-write.jpg" alt=""><div id="spage"><div class="pg pl"></div><div class="pg pr"></div></div>
-    <img id="squill" src="gen/write/quill.png" alt="">
-    <div id="sTitle">집필실<small></small></div></div>
+  <div id="hots"></div>
+  <div id="hud"><div class="t">AI 사용량 <span class="dim">이번 주</span></div><div id="uRows"></div></div>
+  <div id="hold"></div>
+  <div id="now"></div>
+  <div id="room">
+    <img id="rbg" src="" alt="">
+    <div id="panel"><div id="pbody"></div></div>
+    <div id="book"><div class="pg" id="bl"></div><div class="pg" id="br"></div></div>
+    <div id="rname"></div>
+    <div id="rx">×</div>
+  </div>
 </div>
-
 <script>
-// ───────── 마법 관청 (배경 1672×941 기준) ─────────
-// 2026-12-16 DECHIVE: "해리포터 마법부 느낌, 내 캐릭터 빼고" → 사람 없는 마법 관청. 물건만 스스로 움직인다
-// 같은 날 "초록빛 빼고 다크하게" → 검정·금빛 지하 대관청(D2)
-const P = {
-  window:  [836, 110],    // 천장의 둥근 별창: 소식이 여기로 들어온다
-  hover:   [836, 430],    // 홀 가운데 허공: 여기서 판정
-  board:   [1500, 500],   // 오른쪽 게시판: 오늘의 한 장이 수배지처럼 꽂힌다
-  pile:    [1300, 688],   // 깃펜 책상 위: AI Update 편지가 쌓인다
-  errbook: [1445, 672],   // 책상 위 황동 상자 = 오류함
-  clock:   [262, 198],    // 왼쪽 큰 벽시계 = 이디스 현황
-};
-const stage = document.getElementById('stage');
-function fit() {
-  const s = Math.min(innerWidth / 1672, innerHeight / 941);
-  stage.style.transform = `translate(-50%, -50%) scale(${s})`;
-}
+const $ = (id) => document.getElementById(id);
+const stage = $('stage');
+function fit() { const s = Math.max(innerWidth / 1672, innerHeight / 941); stage.style.transform = `translate(-50%, -50%) scale(${s})`; }
 addEventListener('resize', fit); fit();
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const rand = (a, b) => a + Math.random() * (b - a);
-
-
-// ───────── 카드 ─────────
-function card(from) {
-  const c = document.createElement('div'); c.className = 'card'; document.getElementById('front').appendChild(c);
-  c._x = from[0]; c._y = from[1]; c._r = 0; CARDS.add(c); return c;
-}
-function fly(c, [x0, y0], [x1, y1], ms = 900, lift = 80, spin = 0) {
-  return new Promise(done => {
-    const t0 = performance.now();
-    const step = now => {
-      const t = Math.min(1, (now - t0) / ms), e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-      const x = x0 + (x1 - x0) * e, y = y0 + (y1 - y0) * e - Math.sin(Math.PI * e) * lift;
-      c._x = x; c._y = y; c._r = spin * e;
-      if (t < 1) requestAnimationFrame(step); else done();
-    };
-    requestAnimationFrame(step);
-  });
-}
-async function vanish(c) { c.style.transition = 'opacity .4s'; c.style.opacity = 0; await sleep(400); c.remove(); CARDS.delete(c); }
-
-// ───────── 화면 표시 ─────────
-const $ = id => document.getElementById(id);
-const nums = { nIn: 0, nDrop: 0, nKeep: 0, nBoss: 0 };
-function bump(k) { nums[k]++; }
-let nowState = '';
-function now(text) { nowState = text; }
-// 왼쪽 위: Claude · GPT · Gemini 주간 사용량 (이 맥에 남은 기록, 5분마다)
-const tok = n => n == null ? '—' : n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(n);
-async function refreshUsage() {
-  try {
-    const u = await fetch('data/usage').then(r => r.json());
-    $('uAt').textContent = u.now.slice(11);
-    $('uRows').innerHTML = u.ai.map(a => {
-      const mx = Math.max(1, ...a.days.map(d => d.tokens));
-      const spark = a.days.length ? `<span class="spark">${a.days.map(d => `<i style="height:${Math.max(2, Math.round(d.tokens / mx * 18))}px" title="${d.day} ${tok(d.tokens)}"></i>`).join('')}</span>` : '';
-      const w = a.limit && a.limit.week;
-      const f = a.limit && a.limit.five_hour;
-      const hot = w && w.pct >= 80 ? ' hot' : '';
-      const pct = w ? `<div class="meter${hot}"><i style="width:${Math.min(100, w.pct)}%"></i></div><span class="sub"><b class="wp">주간 ${w.pct}%</b>${f ? ` · 5시간 ${f.pct}%` : ''} · ${w.reset} 초기화${a.note ? ' · ' + a.note : ''}</span>`
-                    : `<span class="sub">${a.note || ''}</span>`;
-      return `<div class="urow ${a.key}"><div class="un"><b>${a.name}</b><span class="tk">${tok(a.week_tokens)}</span>${spark}</div>${pct}</div>`;
-    }).join('');
-  } catch (e) { $('uRows').textContent = '사용량을 못 읽었어요'; }
-}
-refreshUsage(); setTimeout(refreshUsage, 40000); setInterval(refreshUsage, 300000);
-function log(text) {
-  const d = document.createElement('div'); d.textContent = text; $('log').appendChild(d);
-  while ($('log').children.length > 3) $('log').firstChild.remove();
-}
-const esc = s => String(s || '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-
-// ───────── 2.5D: 깊이 지도 + 카메라 ─────────
-const CARDS = new Set();
-const W = 1672, H = 941, ZOOM = 1.05, FOCUS = .30, PARA = 34;   // PARA: 가장 가까운 물체가 움직이는 최대 px
-const cam = { x: 0, y: 0, mx: 0, my: 0 };
-let DEPTH = null;   // Uint8 밝기 배열
-function depthAt(x, y) {
-  if (!DEPTH) return .5;
-  const i = (Math.max(0, Math.min(H - 1, y | 0)) * W + Math.max(0, Math.min(W - 1, x | 0)));
-  return DEPTH[i] / 255;
-}
-function depthScale(y) { return Math.max(.8, Math.min(1.25, 1 + (y - 620) * .0011)); }
-function project(x, y, sc = 1) {
-  const d = depthAt(x, y + 4);
-  const X = W / 2 + (x - W / 2) * ZOOM + cam.x * (d - FOCUS) * PARA * 2;
-  const Y = H / 2 + (y - H / 2) * ZOOM + cam.y * (d - FOCUS) * PARA;
-  return [X, Y, sc * ZOOM];
-}
-
-function makeGL(canvas, front) {
-  const gl = canvas.getContext('webgl', { premultipliedAlpha: false, alpha: true });
-  const vs = `attribute vec2 p; varying vec2 uv; void main(){ uv = p * .5 + .5; uv.y = 1. - uv.y; gl_Position = vec4(p, 0, 1); }`;
-  const fs = `precision mediump float; varying vec2 uv; uniform sampler2D img, dep; uniform vec2 cam; uniform float t, front;
-    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-    void main(){
-      vec2 u = .5 + (uv - .5) / ${ZOOM.toFixed(3)};
-      float d = texture2D(dep, u).r;
-      vec2 off = vec2(cam.x * 2., cam.y) * (d - ${FOCUS.toFixed(3)}) * ${PARA.toFixed(1)} / vec2(${W}., ${H}.) / ${ZOOM.toFixed(3)};
-      u -= off; d = texture2D(dep, u).r;
-      vec4 c = texture2D(img, u);
-      float l = dot(c.rgb, vec3(.299, .587, .114));
-      // 하늘의 밝은 점 = 별 → 반짝임
-      if (d < .12 && u.y < .5) { float k = h(floor(u * vec2(${W}., ${H}.) / 3.)); c.rgb *= 1. + smoothstep(.55, .9, l) * .55 * sin(t * (1.2 + k * 2.5) + k * 40.); }
-      // 따뜻한 조명이 천천히 숨 쉼
-      else { c.rgb *= 1. + smoothstep(.72, .95, l) * .06 * sin(t * .9 + u.x * 3.); }
-      float a = front > .5 ? smoothstep(.80, .86, d) : 1.;
-      gl_FragColor = vec4(c.rgb, a);
-    }`;
-  const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o);
-    if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(o); return o; };
-  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
-  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  const tex = (im, unit) => { const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tx);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); };
-  return { gl, pr, setImages(img, dep) { tex(img, 0); tex(dep, 1); gl.uniform1i(gl.getUniformLocation(pr, 'img'), 0); gl.uniform1i(gl.getUniformLocation(pr, 'dep'), 1); gl.uniform1f(gl.getUniformLocation(pr, 'front'), front ? 1 : 0); },
-    draw(t) { gl.uniform2f(gl.getUniformLocation(pr, 'cam'), cam.x, cam.y); gl.uniform1f(gl.getUniformLocation(pr, 't'), t / 1000);
-      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } };
-}
-const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-let BG;   // 2026-12-16: 앞 레이어(캐릭터를 책상 뒤로 가리던 것)는 캐릭터와 함께 지웠다
-async function setupScene() {
-  const [img, dep] = await Promise.all([loadImg('gen/bg-ministry.png'), loadImg('gen/bg-ministry-depth.png')]);
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d');
-  cx.drawImage(dep, 0, 0, W, H); const raw = cx.getImageData(0, 0, W, H).data;
-  DEPTH = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) DEPTH[i] = raw[i * 4];
-  BG = makeGL(document.getElementById('bg'), false); BG.setImages(img, cv);
-}
-addEventListener('mousemove', e => { cam.mx = (e.clientX / innerWidth - .5) * 2; cam.my = (e.clientY / innerHeight - .5) * 2; });
-function shootingStar() {
-  const s = document.createElement('div'); s.className = 'star'; document.getElementById('world').appendChild(s);
-  const x0 = rand(880, 960), y0 = rand(60, 110), t0 = performance.now();
-  const step = now => { const t = (now - t0) / 1100; if (t > 1) { s.remove(); return; }
-    const [X, Y] = project(x0 - t * 150, y0 + t * 40); s.style.opacity = Math.sin(Math.PI * t);
-    s.style.transform = `translate(${X}px, ${Y}px) rotate(160deg)`; requestAnimationFrame(step); };
-  requestAnimationFrame(step); setTimeout(shootingStar, rand(7000, 15000));
-}
-// 2026-12-16 가볍게: 무언가 움직일 때(카드 비행·반짝이)는 초당 30번, 조용할 땐 초당 12번만 그린다
-let lastDraw = 0, lastMotion = 0, motionKey = '';
-function render(t) {
-  requestAnimationFrame(render);
-  let key = '';
-  for (const c of CARDS) key += `${c._x | 0},${c._y | 0},${((c._s ?? 1) * 50) | 0},${((c._sx ?? 1) * 50) | 0};`;
-  if (key !== motionKey || FX.some(p => p.hue !== 40)) { motionKey = key; lastMotion = t; }
-  const gap = t - lastMotion < 1200 ? 1000 / 30 : 1000 / 12;
-  if (t - lastDraw < gap - 2) return;
-  lastDraw = t;
-  // 카메라: 천천히 떠다니고, 마우스 쪽으로 살짝 기운다
-  const tx = Math.sin(t / 5200) * .7 + Math.sin(t / 2300) * .15 + cam.mx * .5;
-  const ty = Math.sin(t / 6100) * .5 + cam.my * .4;
-  cam.x += (tx - cam.x) * .04; cam.y += (ty - cam.y) * .04;
-  BG && BG.draw(t);
-  for (const c of CARDS) {
-    const bob = c._hover ? Math.sin(t / 380 + c._seed) * 6 : 0, sway = c._hover ? Math.sin(t / 520 + c._seed) * 6 : 0;
-    const [X, Y, sc] = project(c._x, c._y + bob, depthScale(c._y));
-    c.style.transform = `translate(${X}px, ${Y}px) rotate(${c._r + sway}deg) scale(${sc * (c._s ?? 1)}) scaleX(${c._sx ?? 1})`;
-    // 오른쪽 끝(게시판)에서는 말풍선을 왼쪽으로 띄워 화면 밖으로 나가지 않게
-    if (c._note) c._note.style.transform = X > 1150 ? `translate(${X - 36}px, ${Y - 40}px) translate(-100%, -100%)` : `translate(${X + 36}px, ${Y - 40}px) translateY(-100%)`;
+async function data(name) {   // 앱 안: data/<이름> → 이디스 서버 /api/office/<이름> (읽기만). 시험: 로컬 서버
+  for (const u of ['data/' + name, 'http://127.0.0.1:8765/api/office/' + name]) {
+    try { const r = await fetch(u); if (r.ok) return await r.json(); } catch (_) {}
   }
-  drawFX(t);
-  const eb = document.getElementById('errbook'); const [ex, ey] = project(P.errbook[0] - 65, P.errbook[1] - 25);
-  eb.style.transform = `translate(${ex}px, ${ey}px) rotate(-8deg)`;
-  const [mx, my] = project(P.clock[0] - 90, P.clock[1] - 130); document.getElementById('monHot').style.transform = `translate(${mx}px, ${my}px)`;
+  return null;
 }
 
-// ───────── 반짝이 (카드 꼬리·터짐·떠다니는 먼지) ─────────
-const FX = [], fxc = document.getElementById('fx').getContext('2d');
-function spark(x, y, n = 1, spd = .4, life = 700, hue = 42) {
-  for (let i = 0; i < n; i++) FX.push({ x, y, vx: rand(-spd, spd), vy: rand(-spd, spd) - .15, t0: performance.now(), life: life * rand(.6, 1.2), r: rand(1.2, 3.2), hue });
+// ───────── 방 (01 조감도 위 실제 자리) ─────────
+const ROOMS = {
+  archive: { name: '수집국 · 자료 보관소', img: '04', box: [96, 200, 330, 490], at: [300, 520], glow: [270, 470, 230] },
+  control: { name: '중앙 관제실', img: '05', box: [500, 280, 300, 330], at: [650, 520], glow: [650, 420, 220] },
+  writing: { name: '집필실', img: '06', box: [840, 235, 730, 175], at: [1150, 345], glow: [1150, 330, 260] },
+  verify:  { name: '검증실', img: '07', box: [840, 420, 430, 180], at: [1030, 525], glow: [1010, 500, 220] },
+  image:   { name: '이미지 제작실', img: '08', box: [1285, 430, 300, 200], at: [1425, 540], glow: [1425, 530, 170] },
+  boss:    { name: '대표실', img: '09', box: [900, 20, 660, 205], at: [1250, 160], glow: [1250, 140, 240] },
+  engine:  { name: '기관실', img: '10', box: [480, 615, 1080, 240], at: [950, 730], glow: [1000, 720, 380] },
+};
+for (const [key, r] of Object.entries(ROOMS)) {
+  const h = document.createElement('div'); h.className = 'hot'; h.dataset.room = key;
+  Object.assign(h.style, { left: r.box[0] + 'px', top: r.box[1] + 'px', width: r.box[2] + 'px', height: r.box[3] + 'px' });
+  h.innerHTML = `<span>${r.name}</span>`; h.onclick = () => openRoom(key); $('hots').appendChild(h);
 }
-const GLOW = new Map();
-function glow(hue) {
-  let g = GLOW.get(hue); if (g) return g;
-  g = document.createElement('canvas'); g.width = g.height = 64; const x = g.getContext('2d');
-  const r = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-  r.addColorStop(0, `hsla(${hue},100%,85%,1)`); r.addColorStop(1, `hsla(${hue},100%,60%,0)`);
-  x.fillStyle = r; x.fillRect(0, 0, 64, 64); GLOW.set(hue, g); return g;
+
+// ───────── 상태 (진짜 사건에서만) ─────────
+const S = {
+  collect: null,      // { total, done, fail, phase, at }
+  desk: null,         // 마지막 live 기록 { mission, steps, term, preview, files, writing }
+  deskRoom: '',       // 지금 일하는 방
+  hq: null, dash: null, errs: null,
+  light: {},          // 방별 밝기 목표 (0~1)
+  red: {},            // 방별 붉은 조명 (안 풀린 오류)
+  flash: {},          // 잠깐 번쩍 (그림 생김 등)
+  lastFiles: new Set(),
+};
+const STEP_ROOM = [   // 작업대 단계 이름(앱 EidisAIUpdateDesk/KnowledgeDesk.steps) → 방
+  [/받기/, 'archive'], [/고르기|겹침/, 'control'], [/확인|사실|검사/, 'verify'], [/원고|글|그림/, 'writing'], [/승인/, 'boss'],
+];
+const AREA_ROOM = (a) => /수집/.test(a) ? 'archive' : /Knowledge|AI Update|레터|위키/.test(a) ? 'writing' : 'engine';
+const running = () => !!(S.collect && !S.collect.end) || !!(S.desk && S.desk.mission && S.desk.mission.tone === 'run');
+
+// ───────── 수집 (office.collect) ─────────
+function collect(ev) {
+  if (typeof ev === 'string') { try { ev = JSON.parse(ev); } catch (_) { return; } }
+  const e = ev && ev.event; if (!e) return;
+  if (e === 'begin') S.collect = { total: ev.total || 36, done: 0, fail: 0, phase: '소식을 모으는 중', at: Date.now() };
+  if (!S.collect) S.collect = { total: 36, done: 0, fail: 0, phase: '', at: Date.now() };
+  const c = S.collect; c.at = Date.now();
+  if (e === 'done') { c.done++; if (ev.status && ev.status !== 'ok') { c.fail++; S.flash.archiveRed = performance.now(); } else flyIn(); }
+  if (e === 'finish') c.phase = `다 모았어요 · 후보 거르는 중`;
+  if (e === 'items') c.phase = `후보 ${(ev.items || []).length}개 거르는 중`;
+  if (e === 'sorted' || e === 'reviewed' || e === 'checked') c.phase = '칸 나누고 검수하는 중';
+  if (e === 'refind_start') c.phase = '확인 필요한 것 다시 찾는 중';
+  if (e === 'distributed') { c.phase = '작업대로 넘김'; c.end = true; for (let i = 0; i < 6; i++) setTimeout(() => carry('archive', 'control'), i * 450); }
+  if (e === 'error' || e === 'fail') { c.phase = '수집이 멈췄어요'; c.end = true; S.flash.archiveRed = performance.now(); }
+  refreshNow();
 }
-function drawFX(t) {
-  fxc.clearRect(0, 0, W, H); fxc.globalCompositeOperation = 'lighter';
-  for (let i = FX.length - 1; i >= 0; i--) {
-    const p = FX[i], a = 1 - (t - p.t0) / p.life;
-    if (a <= 0) { FX.splice(i, 1); continue; }
-    p.x += p.vx; p.y += p.vy;
-    const [X, Y] = project(p.x, p.y);
-    const rr = p.r * 4; fxc.globalAlpha = a; fxc.drawImage(glow(p.hue), X - rr, Y - rr, rr * 2, rr * 2);
+function collectLeave() { if (S.collect) S.collect.end = true; refreshNow(); }
+
+// ───────── 작업대 (office.write ← eidis.studio.live, 2초마다) ─────────
+function write(d) {
+  if (typeof d === 'string') { try { d = JSON.parse(d); } catch (_) { return; } }
+  const m = d && d.mission; if (!m || m.job === 'collect') return;
+  S.desk = d;
+  const cur = (d.steps || []).find((s) => s.st === 'run');
+  let room = '';
+  if (m.tone === 'run' && cur) for (const [re, r] of STEP_ROOM) if (re.test(cur.name)) { room = r; break; }
+  if (room && room !== S.deskRoom) { if (S.deskRoom) carry(S.deskRoom, room); S.deskRoom = room; }
+  if (m.tone !== 'run') S.deskRoom = '';
+  for (const f of d.files || []) {                       // 그림 파일이 새로 생기면 이미지 제작실 수정구가 빛난다
+    const n = f.name || ''; if (S.lastFiles.has(n)) continue; S.lastFiles.add(n);
+    if (/\.(png|webp|jpg)\b/.test(n) || f.note === '그림') S.flash.image = performance.now();
   }
-  fxc.globalAlpha = 1; fxc.globalCompositeOperation = 'source-over';
+  if (roomOpen === 'writing' || roomOpen === 'verify' || roomOpen === 'control') render(roomOpen);
+  refreshNow();
 }
-// 방 안을 떠다니는 금빛 먼지
-setInterval(() => { if (FX.length < 90) FX.push({ x: rand(200, 1500), y: rand(150, 700), vx: rand(-.15, .15), vy: rand(-.2, -.05), t0: performance.now(), life: rand(3000, 6000), r: rand(.8, 1.8), hue: 40 }); }, 400);
 
-// ───────── 마법으로 나는 카드 ─────────
-function newCard(at) { const c = card(at); c._s = 1; c._seed = Math.random() * 9; return c; }
-// 곡선(2차 베지어)으로 날기. 날갯짓처럼 살랑이고, 꼬리에 반짝이가 남는다
-function glide(c, to, { ms = 1200, ctrl = null, spin = 0, flutter = 14, s1 = null, trail = 2 } = {}) {
-  const p0 = [c._x, c._y], p2 = to, p1 = ctrl || [(p0[0] + p2[0]) / 2, Math.min(p0[1], p2[1]) - 120];
-  const r0 = c._r, s0 = c._s, t0 = performance.now(); c._hover = false;
-  return new Promise(done => {
-    const step = now => {
-      const u = Math.min(1, (now - t0) / ms), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-      const a = 1 - e;
-      c._x = a * a * p0[0] + 2 * a * e * p1[0] + e * e * p2[0];
-      c._y = a * a * p0[1] + 2 * a * e * p1[1] + e * e * p2[1] + Math.sin(now / 140 + c._seed) * 4 * Math.sin(Math.PI * u);
-      c._r = r0 + spin * e + Math.sin(now / 110 + c._seed) * flutter * Math.sin(Math.PI * u);
-      if (s1 != null) c._s = s0 + (s1 - s0) * e;
-      if (trail && Math.random() < .9) spark(c._x, c._y, trail, .35, 650);
-      if (u < 1) requestAnimationFrame(step); else done();
-    };
-    requestAnimationFrame(step);
-  });
-}
-function note(c, html) {
-  const n = document.createElement('div'); n.className = 'note'; n.innerHTML = html;
-  document.getElementById('front').appendChild(n); c._note = n; requestAnimationFrame(() => n.classList.add('on'));
-}
-async function unnote(c) { if (!c._note) return; c._note.classList.remove('on'); const n = c._note; c._note = null; await sleep(350); n.remove(); }
-async function fade(c, ms = 400) { c.style.transition += ', opacity .4s'; c.style.opacity = 0; await sleep(ms); c.remove(); CARDS.delete(c); }
-
-// 왼쪽 우편함 벽의 칸들: 지식·블로그·라디오 재료가 여기 꽂힌다
-const SHELF = [[80, 548], [140, 553], [200, 563], [260, 570], [320, 580], [80, 628], [140, 630], [200, 633], [260, 636], [320, 638], [110, 705], [230, 700], [350, 695]];
-const HOVER = P.hover;
-let pile = [];
-
-async function sortOne(it, i) {
-  const c = newCard([P.window[0] + rand(-90, 90), P.window[1] + rand(-40, 30)]); c._s = .35; bump('nIn');
-  // 1) 둥근 별창에서 쪽지가 나와 홀로 내려온다
-  await glide(c, [P.window[0] + rand(-60, 60), 330], { ms: 1300, spin: rand(-30, 30), flutter: 18, s1: 1 });
-  // 2) 방 가운데 허공에서 멈춰 판정
-  const hp = [HOVER[0] + rand(-40, 40), HOVER[1] + rand(-25, 25)];
-  await glide(c, hp, { ms: 900, flutter: 10 });
-  c._hover = true;
-  const drop = it.lane === 'drop';
-  note(c, `<span class="tag ${drop ? 'drop' : 'keep'}">${drop ? '버림' : esc(it.lane_ko)}</span>${esc(it.why)}<span class="sub">${esc(it.title)}</span>`);
-  await sleep(2400); await unnote(c);
-  if (drop) {
-    // 3a) 버림: 그 자리에서 불꽃으로 타 없어진다
-    c.classList.add('burn');
-    await glide(c, [c._x, c._y - 30], { ms: 600, s1: .6, spin: rand(-40, 40), flutter: 0, trail: 0 });
-    spark(c._x, c._y, 26, 1.6, 900, 18); fade(c, 250);
-    bump('nDrop'); log(`버림 · ${it.title} — ${it.why}`);
-  } else if (it.lane === 'ai_update') {
-    // 3b) 날아가며 편지로 접혀 책상 위에 쌓임
-    const k = pile.length, spot = [P.pile[0] + (k % 3) * 34 + rand(-6, 6), P.pile[1] - Math.floor(k / 3) * 7];
-    setTimeout(() => c.classList.add('env'), 380);
-    await glide(c, spot, { ms: 1300, ctrl: [1150, 380], spin: rand(-8, 8) - c._r, flutter: 12 });
-    c._r = rand(-6, 6); spark(spot[0], spot[1], 10, .9, 600); pile.push(c); c._it = it;
-    bump('nKeep'); log(`편지로 접어 책상에(AI Update) · ${it.title}`);
-  } else {
-    // 3c) 우편함 칸으로 날아가 꽂힘
-    const slot = SHELF[Math.floor(Math.random() * SHELF.length)];
-    await glide(c, [slot[0] + 40, slot[1] - 10], { ms: 1300, ctrl: [480, 260], spin: 90 - c._r, flutter: 10, s1: .5 });
-    const t0 = performance.now();
-    await new Promise(done => { const st = now => { const u = Math.min(1, (now - t0) / 450); c._x = slot[0] + 40 - 40 * u; c._sx = 1 - .85 * u; if (u < 1) requestAnimationFrame(st); else done(); }; requestAnimationFrame(st); });
-    spark(slot[0], slot[1], 10, .8, 600); fade(c, 300);
-    bump('nKeep'); log(`우편함에 꽂음(${it.lane_ko}) · ${it.title}`);
+function refreshNow() {
+  const el = $('now'), parts = [];
+  if (S.collect && !S.collect.end) parts.push(`<b>수집</b> ${S.collect.done}/${S.collect.total}곳 · ${esc(S.collect.phase)}`);
+  if (S.desk && S.desk.mission && S.desk.mission.tone === 'run') {
+    const m = S.desk.mission; parts.push(`<b>${esc(String(m.title || '').replace(/^Dechive\.dev - /, ''))}</b> ${esc(m.sub || '')}${S.deskRoom ? ' · ' + ROOMS[S.deskRoom].name : ''}`);
   }
+  el.innerHTML = parts.join('<br>');
 }
 
-async function errorOne() {
-  const e = EV.errors[EV.errors.length - 1]; if (!e) return;
-  now('오류 처리 중');
-  const c = newCard([P.window[0] + rand(-60, 60), P.window[1]]); c._s = .35;
-  await glide(c, [P.window[0], 330], { ms: 1200, flutter: 18, s1: 1 });
-  await glide(c, [620, 420], { ms: 700, flutter: 10 });
-  c.classList.add('err');
-  note(c, `<span class="tag err">오류</span>${esc(e.reason)}<span class="sub">${esc(e.key)}</span>`);
-  const t0 = performance.now(), x0 = c._x;   // 부르르 떨기
-  await new Promise(done => { const st = now => { const u = (now - t0) / 1400; c._x = x0 + Math.sin(now / 28) * 5 * (1 - u); if (u < 1) requestAnimationFrame(st); else { c._x = x0; done(); } }; requestAnimationFrame(st); });
-  await unnote(c);
-  $('errbook').classList.add('flash');
-  await glide(c, P.errbook, { ms: 750, ctrl: [1100, 420], s1: .2, spin: 200, flutter: 0, trail: 3 });
-  spark(P.errbook[0], P.errbook[1], 16, 1.2, 700, 12); fade(c, 200);
-  log(`오류함에 적음 · ${e.key} → 다음 일로`);
-  await sleep(900); $('errbook').classList.remove('flash');
+// ───────── 30초마다 숫자 (보류 · 승인 대기 · 오류) ─────────
+async function poll() {
+  const [hq, dash, errs] = await Promise.all([data('hq'), data('dashboard'), data('errors')]);
+  if (hq) S.hq = hq; if (dash) S.dash = dash; if (errs) S.errs = errs;
+  S.red = {};
+  for (const i of (S.errs && S.errs.items) || []) if (i.state && i.state !== 'resolved') S.red[AREA_ROOM(i.area || '')] = 1;
+  $('hold').style.display = S.hq && S.hq.hold ? 'block' : 'none';
+  $('hold').textContent = '보류 중 · 정해진 일을 새로 시작하지 않아요';
+  if (roomOpen) render(roomOpen);
+}
+poll(); setInterval(poll, 30000);
+async function usage() {
+  const u = await data('usage'); if (!u) return;
+  $('uRows').innerHTML = (u.ai || []).map((a) => { const p = a.limit && a.limit.week ? a.limit.week.pct : null;
+    return `<div class="r"><b>${esc(a.name)}</b><i><s style="width:${p ?? 0}%"></s></i><em>${p == null ? '—' : p + '%'}</em></div>`; }).join('');
+}
+usage(); setInterval(usage, 300000);
+
+// ───────── 배경: 낮(07~17시) · 밤 · 휴무(보류이고 아무것도 안 돌 때) ─────────
+function scene() {
+  const h = new Date().getHours(), holdQuiet = S.hq && S.hq.hold && !running();
+  const which = holdQuiet ? 'bg03' : (h >= 7 && h < 17 ? 'bg02' : 'bg01');
+  for (const id of ['bg01', 'bg02', 'bg03']) $(id).style.opacity = id === which ? 1 : 0;
+  $('veil').style.opacity = running() || holdQuiet ? 0 : .22;     // 일이 없으면 조명이 낮아진다
+}
+setInterval(scene, 3000); scene();
+
+// ───────── 종이가 방과 방 사이를 움직인다 ─────────
+function sprite(src, w) { const i = document.createElement('img'); i.src = src; i.className = 'spr'; i.style.width = w + 'px'; $('sprites').appendChild(i); return i; }
+function path(a, b) {   // 방 사이 길: 중앙 관제실을 지나는 부드러운 곡선
+  const [x0, y0] = a, [x1, y1] = b, mx = (x0 + x1) / 2, my = Math.min(y0, y1) - 90;
+  return (t) => { const u = 1 - t; return [u * u * x0 + 2 * u * t * mx + t * t * x1, u * u * y0 + 2 * u * t * my + t * t * y1]; };
+}
+function move(el, f, ms, rot = 0) {
+  const k = []; for (let i = 0; i <= 24; i++) { const [x, y] = f(i / 24); k.push({ transform: `translate(${x}px,${y}px) translate(-50%,-50%) rotate(${rot + Math.sin(i / 3) * 8}deg)`, opacity: i === 0 || i === 24 ? 0 : 1 }); }
+  return el.animate(k, { duration: ms, easing: 'ease-in-out', fill: 'forwards' }).finished.then(() => el.remove());
+}
+function carry(from, to) { const el = sprite('gen/hq/web/12.png', 34); move(el, path(ROOMS[from].at, ROOMS[to].at), 2600, rand(-20, 20)); }
+function flyIn() {     // 바깥 밤하늘에서 수집국 위층으로 들어와 서가에 내려앉는다
+  const el = sprite('gen/hq/web/12.png', 30), y0 = rand(90, 260), end = [rand(240, 360), rand(470, 560)];
+  const f = (t) => { const p = [[-40, y0], [200, rand(220, 300)], end], u = 1 - t; return [u * u * p[0][0] + 2 * u * t * p[1][0] + t * t * p[2][0], u * u * p[0][1] + 2 * u * t * p[1][1] + t * t * p[2][1]]; };
+  move(el, f, rand(2200, 3000), rand(-30, 10)); S.flash.archive = performance.now();
 }
 
-async function deliver(best) {
-  now('오늘의 한 장을 게시판에');
-  // 쌓인 편지 중 오늘의 한 장이 떠올라 게시판에 압정으로 꽂힌다
-  let c = pile.find(p => p._it === best) || pile[pile.length - 1];
-  if (!c) return;
-  pile = pile.filter(p => p !== c);
-  c.classList.remove('env');
-  await glide(c, [c._x, c._y - 80], { ms: 700, flutter: 6 });
-  await glide(c, P.board, { ms: 1500, ctrl: [1380, 300], flutter: 10, s1: 1.7, spin: -c._r - 3 });
-  c.classList.add('pinned'); spark(P.board[0], P.board[1] - 40, 14, .9, 600, 8); bump('nBoss');
-  note(c, `<span class="tag keep">오늘의 한 장</span>${esc((c._it || best).title)}<span class="sub">${esc((c._it || best).why)}</span>`);
-  await sleep(3800); await unnote(c);
-  c.classList.add('sealed'); spark(P.board[0], P.board[1], 30, 1.6, 900, 45);
-  log(`게시판에 꽂음 · ${(c._it || best).title} → 발행`);
-  await sleep(900); c.classList.remove('pinned');
-  // 도장 찍힌 한 장은 둥근 별창으로 날아가 발행
-  await glide(c, P.window, { ms: 1700, ctrl: [1250, 160], s1: .3, spin: -20, trail: 3 });
-  fade(c);
-  // 남은 편지 묶음은 위로 떠올라 사라진다
-  for (const p of pile) { glide(p, [p._x, p._y - 40], { ms: 600, s1: .5, trail: 1 }).then(() => fade(p)); }
-  pile = [];
+// ───────── 빛 (방 조명 · 천구의 · 검증 고리 · 수정구 · 기관실) ─────────
+const fx = $('fx'), g = fx.getContext('2d'), cur = {};
+function glow(x, y, r, a, col = '255,190,100') {
+  if (a <= 0.01) return; const gr = g.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, `rgba(${col},${.55 * a})`); gr.addColorStop(.5, `rgba(${col},${.18 * a})`); gr.addColorStop(1, `rgba(${col},0)`);
+  g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
 }
+const steam = [];
+function frame(t) {
+  requestAnimationFrame(frame);
+  g.clearRect(0, 0, 1672, 941);
+  const run = running(), want = {};
+  for (const k in ROOMS) want[k] = 0;
+  if (S.collect && !S.collect.end) want.archive = .6 + .4 * Math.min(1, S.collect.done / (S.collect.total || 36));
+  if (S.deskRoom) want[S.deskRoom] = 1;
+  if (run) { want.control = Math.max(want.control, .55); want.engine = .6; }
+  if (S.hq && S.hq.waiting && S.hq.waiting.length) want.boss = Math.max(want.boss, .45);
+  for (const k in ROOMS) {
+    cur[k] = (cur[k] || 0) + ((want[k] || 0) - (cur[k] || 0)) * .03;
+    const [x, y, r] = ROOMS[k].glow; glow(x, y, r, cur[k] * (.85 + .15 * Math.sin(t / 900 + x)));
+    if (S.red[k]) glow(x, y, r * .8, .55 + .25 * Math.sin(t / 400), '255,70,50');
+  }
+  // 잠깐 번쩍: 수집 한 곳 들어옴 · 그림 생김 · 수집 실패
+  const since = (k) => S.flash[k] ? (t - S.flash[k]) : 1e9;
+  if (since('archive') < 900) glow(300, 500, 140, 1 - since('archive') / 900);
+  if (since('archiveRed') < 2500) glow(300, 500, 180, 1 - since('archiveRed') / 2500, '255,70,50');
+  // 천구의: 돌고 있으면 궤도 위 빛이 돈다
+  const oc = [650, 365];
+  if (cur.control > .05) for (let i = 0; i < 5; i++) {
+    const a = t / (1400 + i * 300) + i * 1.26, x = oc[0] + Math.cos(a) * (118 - i * 6), y = oc[1] + Math.sin(a) * (34 + i * 3) * (i % 2 ? 1 : -1);
+    glow(x, y, 16, cur.control, '255,214,140');
+  }
+  // 검증실: 확인 중이면 탁자 위에 금빛 고리
+  if (cur.verify > .05) { g.save(); g.globalAlpha = cur.verify; g.strokeStyle = 'rgba(255,205,120,.85)'; g.lineWidth = 2; g.shadowColor = 'rgba(255,190,90,1)'; g.shadowBlur = 12;
+    for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(1035, 520 - i * 22, 70 - i * 14, 16 - i * 3, 0, t / (700 + i * 200) % (Math.PI * 2), t / (700 + i * 200) % (Math.PI * 2) + Math.PI * 1.4); g.stroke(); }
+    g.restore(); }
+  // 이미지 제작실: 그림이 실제로 생기면 수정구가 6초 빛난다
+  const im = since('image') < 6000 ? 1 - since('image') / 6000 : 0;
+  glow(1425, 530, 90, Math.max(im, cur.image * .5), '200,170,255');
+  // 기관실: 돌면 보일러가 숨 쉬고 김이 오른다
+  if (cur.engine > .05) {
+    glow(850, 670, 90, cur.engine * (.7 + .3 * Math.sin(t / 500)));
+    glow(1145, 735, 110, cur.engine * (.7 + .3 * Math.sin(t / 620 + 1)));
+    if (Math.random() < .06 * cur.engine) steam.push({ x: rand(820, 1180), y: rand(650, 700), t0: t });
+  }
+  for (let i = steam.length - 1; i >= 0; i--) { const s = steam[i], k = (t - s.t0) / 3000; if (k > 1) { steam.splice(i, 1); continue; }
+    glow(s.x + k * 20, s.y - k * 90, 18 + k * 30, (1 - k) * .35, '255,235,210'); }
+  // 깃펜: 집필실에서 원고를 쓰는 동안만
+  const q = $('quill'), writing = S.deskRoom === 'writing';
+  q.style.opacity = writing ? 1 : 0;
+  q.style.transform = `translate(${1168 + Math.sin(t / 260) * 10}px, ${300 + Math.sin(t / 170) * 4}px) rotate(${Math.sin(t / 300) * 6}deg)`;
+  // 편지: 폰 승인을 기다리는 결과물이 있을 때만 대표실 책상 위에
+  const l = $('letter'), wait = S.hq && S.hq.waiting && S.hq.waiting.length;
+  l.style.opacity = wait ? 1 : 0; l.style.transform = `translate(1228px, ${134 + Math.sin(t / 900) * 3}px) rotate(-8deg)`;
+}
+requestAnimationFrame(frame);
 
-// ───────── 회사 ─────────
-let EV;
-async function cast() {
-  EV = await fetch('data/events').then(r => r.json()).catch(() => fetch('events.json').then(r => r.json()));
-  $('note').textContent = `실제 이디스 수집 기록 · ${EV.batch.replace('T', ' ')}시 · ${EV.total}개`;
+// ───────── 방 안 (상세) ─────────
+let roomOpen = '';
+function openRoom(key) {
+  roomOpen = key; const r = ROOMS[key], room = $('room');
+  $('rbg').src = `gen/hq/web/${r.img}.jpg`;
+  $('rname').innerHTML = `${r.name}<small>${({ archive: '모아 온 자료와 출처', control: '회사 전체 현황', writing: '지금 쓰는 원고', verify: '확인한 출처와 판단 이유',
+    image: '만든 그림', boss: '폰 승인을 기다리는 결과물', engine: '돌고 있는 일 · 비용 · 오류함 · 보류' })[key]}</small>`;
+  render(key);
+  const [x, y, w, h] = r.box, cx = x + w / 2, cy = y + h / 2;
+  room.classList.add('on');
+  room.animate([{ opacity: 0, transformOrigin: `${cx}px ${cy}px`, transform: 'scale(.35)', filter: 'blur(6px)' },
+                { opacity: 1, transformOrigin: `${cx}px ${cy}px`, transform: 'scale(1)', filter: 'none' }], { duration: 900, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' });
 }
-function pickBatch() {
-  const drops = EV.items.filter(i => i.lane === 'drop').sort(() => Math.random() - .5).slice(0, 5);
-  const keeps = EV.items.filter(i => i.lane !== 'drop' && i.lane !== 'ai_update').sort(() => Math.random() - .5).slice(0, 2);
-  const ups = EV.items.filter(i => i.lane === 'ai_update').sort(() => Math.random() - .5).slice(0, 3);
-  return { list: [...drops, ...keeps, ...ups].sort(() => Math.random() - .5), best: ups[0] };
+function closeRoom() {
+  if (!roomOpen) return; roomOpen = ''; const room = $('room');
+  room.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: 'forwards' }).finished.then(() => { if (!roomOpen) room.classList.remove('on'); });
 }
-async function day() {
-  while (true) {
-    now('쉬는 중', false);
-    await sleep(3500);
-    now(`수집 시작 · ${EV.batch.slice(11)}시`);
-    const { list, best } = pickBatch();
-    const jobs = [];
-    for (const [i, it] of list.entries()) {
-      now(`판단 중 · ${i + 1}/${list.length}`);
-      jobs.push(sortOne(it, i));
-      await sleep(3300);                     // 공장처럼 줄지어 들어온다
+$('rx').onclick = closeRoom;
+const row = (k, v, cls = '') => `<div class="row"><div class="k">${esc(k)}</div><div class="v ${cls}">${v}</div></div>`;
+function md(text) {   // 원고 마크다운 → 읽는 글 (그림·각주·표는 뺀다)
+  return String(text || '').split(/\n\s*\n/).map((b) => b.trim()).filter((b) => b && !/^!\[|^\[\^|^\||^<|^```|^---/.test(b)).map((b) => {
+    const t = esc(b.replace(/^#+\s*/, '').replace(/\[\^[^\]]+\]/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_`]/g, ''));
+    return /^#/.test(b) ? `<h2>${t}</h2>` : `<p>${t}</p>`;
+  }).join('');
+}
+function render(key) {
+  const body = $('pbody'), book = $('book'), panel = $('panel'), d = S.desk, m = d && d.mission, live = m && m.tone === 'run';
+  panel.style.display = 'block'; book.style.display = 'none';
+  let h = '';
+  if (key === 'archive') {
+    data('events').then((ev) => {
+      if (roomOpen !== 'archive') return;
+      let x = '<h2>가장 최근 수집</h2>';
+      if (S.collect && !S.collect.end) x += row('지금', `${S.collect.done}/${S.collect.total}곳 · ${esc(S.collect.phase)}`, 'ok');
+      if (!ev) { body.innerHTML = x + '<div class="empty">수집 기록을 읽지 못했어요</div>'; return; }
+      x += row('묶음', esc(ev.batch || '')) + row('나눈 칸', Object.entries(ev.counts || {}).map(([k, n]) => `<span class="tag">${esc(k)} ${n}</span>`).join(''));
+      x += '<h3>자료</h3>' + (ev.items || []).map((i) => row(i.lane_ko || i.lane, `${esc(i.title)} <span class="dim">· ${esc(i.source)}</span><br><span class="dim">${esc(i.why || '')}</span>`)).join('');
+      body.innerHTML = x;
+    });
+    body.innerHTML = '<div class="empty">읽는 중…</div>'; return;
+  }
+  if (key === 'control') {
+    const s = S.dash;
+    h = '<h2>회사 현황</h2>';
+    h += row('지금', live ? `${esc(m.title)} · ${esc(m.sub || '')}` : (S.collect && !S.collect.end ? `수집 ${S.collect.done}/${S.collect.total}곳` : '쉬는 중'), live ? 'ok' : 'dim');
+    if (S.hq && S.hq.hold) h += row('보류', esc(S.hq.hold), 'bad');
+    if (s) {
+      h += row('수집 시각', esc((s.collect.times || []).join(' · '))) + row('마지막 묶음', `${esc(s.collect.batch)} · ${s.collect.total}건`);
+      h += row('오류함', s.errors.open ? `<span class="bad">안 풀린 것 ${s.errors.open}건</span>` : '<span class="ok">안 풀린 것 없음</span>');
+      h += '<h3>이디스가 한 말</h3>' + (s.said || []).map((n) => row(n.at, `<span class="tag">${esc(n.area)}</span>${esc(n.text)}`)).join('');
     }
-    await Promise.all(jobs);
-    await errorOne();
-    await deliver(best);
-    await sleep(2500);
   }
+  if (key === 'writing') {
+    panel.style.display = 'none'; book.style.display = 'block';
+    // 06 그림 속 펼친 책 두 쪽 (1672×941 기준)
+    Object.assign(book.style, { left: '0', top: '0', width: '1672px', height: '941px' });
+    Object.assign($('bl').style, { left: '440px', top: '380px', width: '360px', height: '320px' });
+    Object.assign($('br').style, { left: '870px', top: '380px', width: '360px', height: '320px' });
+    const w = d && d.writing;
+    if (live && w && w.text) {
+      $('bl').innerHTML = `<h2>${esc(w.title || m.sub || '')}</h2><p class="dim">${esc(m.title)} · ${esc(m.sub || '')}</p><p class="dim">${esc(w.file || '')}</p>`;
+      $('br').innerHTML = md(w.text).replace(new RegExp('^<h2>' + esc(w.title || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '</h2>'), '');
+    } else if (live) {
+      $('bl').innerHTML = `<h2>${esc(m.sub || '')}</h2><p class="dim">${esc(m.title)}</p>`;
+      $('br').innerHTML = `<p class="dim">아직 원고 파일이 없어요. 지금 단계: ${esc(((d.steps || []).find((s) => s.st === 'run') || {}).name || '')}</p>`;
+    } else { $('bl').innerHTML = '<h2>지금 쓰는 원고가 없어요</h2>'; $('br').innerHTML = '<p class="dim">작업대가 돌면 여기에 그 원고가 펼쳐져요.</p>'; }
+    return;
+  }
+  if (key === 'verify') {
+    h = '<h2>확인과 판단</h2>';
+    const pv = d && d.preview;
+    if (live && pv && pv.kind === 'doc') h += row(pv.file || '판단', `<b>${esc(pv.title)}</b><br>${esc(pv.text).replace(/\n/g, '<br>')}`);
+    else if (live) h += row('지금', esc(((d.steps || []).find((s) => s.st === 'run') || {}).name || '대기'), 'dim');
+    if (S.dash && S.dash.collect.verdicts) h += '<h3>마지막 수집 검수</h3>' + row('판정', Object.entries(S.dash.collect.verdicts).map(([k, n]) => `<span class="tag">${esc(k)} ${n}</span>`).join(''));
+    if (!live && !(pv && pv.kind === 'doc')) h += '<div class="empty">지금 확인하는 건이 없어요</div>';
+  }
+  if (key === 'image') {
+    h = '<h2>만든 그림</h2>' + ((S.hq && S.hq.images) || []).map((i) => row(i.at, `<span class="tag">${esc(i.kind)}</span>${esc(i.title)} <span class="dim">· ${esc(i.name)}</span>`)).join('');
+    if (!(S.hq && S.hq.images && S.hq.images.length)) h += '<div class="empty">아직 만든 그림이 없어요</div>';
+  }
+  if (key === 'boss') {
+    const w = (S.hq && S.hq.waiting) || [];
+    h = `<h2>승인 대기 ${w.length}건</h2><p class="dim">승인은 아이폰 승인 탭에서 해요. 승인하면 그날 밤 0시에 공개돼요.</p>`;
+    h += w.map((x) => `<h3><span class="tag">${esc(x.kind)}</span>${esc(x.title)}</h3><p class="dim">${esc(x.state)} · ${esc(x.made_at)}</p><pre>${esc(x.text.slice(0, 1800))}</pre>`).join('');
+    if (!w.length) h += '<div class="empty">기다리는 결과물이 없어요</div>';
+  }
+  if (key === 'engine') {
+    h = '<h2>기관실</h2>';
+    h += row('보류', S.hq && S.hq.hold ? `<span class="bad">켜짐</span> <span class="dim">${esc(S.hq.hold)}</span>` : '<span class="ok">꺼짐 · 정해진 시각에 돌아요</span>');
+    h += row('돌고 있는 일', running() ? [S.collect && !S.collect.end ? '수집' : '', live ? esc(m.title) : ''].filter(Boolean).join(' · ') : '<span class="dim">없음</span>');
+    const open = ((S.errs && S.errs.items) || []).filter((i) => i.state !== 'resolved');
+    h += '<h3>오류함</h3>' + (open.length ? open.map((i) => row(i.area, `<b>${esc(i.title)}</b> <span class="tag">${esc(i.state_ko || i.state)}</span><br><span class="dim">${esc(i.reason || '')}</span>`)).join('') : '<p class="ok">안 풀린 오류가 없어요</p>');
+    if (S.dash) h += '<h3>비용 (claude -p 환산 · 최근 7일)</h3>' + row('주간', S.dash.cost.week.map((w) => `<span class="tag">${w.day} $${w.usd}</span>`).join(''))
+      + (S.dash.cost.recent || []).map((c) => row(c.at, `${esc(c.engine)} · ${esc(c.area)} · ${esc(c.step)} · ${c.seconds}s`, c.ok ? '' : 'bad')).join('');
+  }
+  body.innerHTML = h;
 }
-// ───────── 오류함 · 이디스 현황 (실제 기록, 읽기만) ─────────
-const panel = $('panel'), sheet = $('sheet');
-function closePanel() { panel.classList.remove('on'); }
-panel.addEventListener('click', e => { if (e.target === panel) closePanel(); });
-addEventListener('keydown', e => { if (e.key === 'Escape') closePanel(); });
-const fmt = s => { if (!s) return ''; const d = new Date(s); return isNaN(d) ? s : `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
-async function openErrors() {
-  const d = await fetch('data/errors').then(r => r.json());
-  const c = d.counts || {};
-  const chip = (k, label, cls = '') => `<div class="chip ${cls}">${label}<b>${c[k] || 0}</b></div>`;
-  sheet.innerHTML = `<button class="x" onclick="closePanel()">×</button>
-    <h2>오류함</h2><p class="lead">이디스의 모든 자동 작업 오류가 여기 모여요. 다시 하기 → 고쳐서 다시 → 그래도 안 되면 대표 몫. 줄을 누르면 지나온 길이 보여요.</p>
-    <div class="chips">${chip('escalated', '내가 볼 것', 'esc')}${chip('retrying', '다시 하는 중')}${chip('fixing', '고치는 중')}${chip('resolved', '혼자 해결')}</div>
-    ${d.items.length ? '' : '<p class="lead">오류가 하나도 없어요.</p>'}
-    ${d.items.map(it => `<div class="err"><div class="row">
-        <span class="st ${esc(it.state)}">${esc(it.state_ko)}</span>
-        <div><div class="t">${esc(it.title || it.key)}</div><div class="r">${esc(it.reason)}</div></div>
-        <div class="meta">${esc(it.area)}<br>${fmt(it.updated)}<br>시도 ${it.attempts || 0} · 고침 ${it.fixes || 0}</div></div>
-      <div class="hist">${(it.history || []).map(h => `<div><span class="at">${fmt(h.at)}</span><span class="ev">${esc(h.ev)}</span>${esc(h.text)}</div>`).join('')}</div></div>`).join('')}`;
-  sheet.querySelectorAll('.err .row').forEach(r => r.onclick = () => r.parentElement.classList.toggle('open'));
-  panel.classList.add('on');
-}
-
-async function openDash() {
-  const d = await fetch('data/dashboard').then(r => r.json());
-  const lanes = d.collect.lanes, max = Math.max(1, ...lanes.map(l => l.n));
-  const next = (() => { const now = new Date(); const hm = now.getHours() * 60 + now.getMinutes();
-    const ts = d.collect.times.map(t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; }).sort((a, b) => a - b);
-    const n = ts.find(t => t > hm) ?? ts[0]; return `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`; })();
-  const wmax = Math.max(.01, ...d.cost.week.map(w => w.usd));
-  sheet.innerHTML = `<button class="x" onclick="closePanel()">×</button>
-    <h2>이디스 현황</h2><p class="lead">${esc(d.now)} 기준 · 이디스가 실제로 남긴 기록을 그대로 보여 줘요.</p>
-    <div class="grid">
-      <div class="card2"><h3>수집</h3><div class="big">${d.collect.total}<span class="small"> 개</span></div>
-        <div class="small">마지막 수집 ${esc(d.collect.last || '없음')}<br>다음 수집 ${next} (매일 ${d.collect.times.join(' · ')})<br>오늘 ${d.collect.today.length}번 돌았어요</div></div>
-      <div class="card2"><h3>오류함</h3><div class="big" style="color:${d.errors.open ? '#c0392b' : '#4f8a68'}">${d.errors.open}<span class="small"> 건 열림</span></div>
-        <div class="small">${d.errors.open ? d.errors.top.map(t => `· ${esc(t.state_ko)} — ${esc(t.title)}`).join('<br>') : '지금 볼 오류 없음'}<br>혼자 해결 누적 ${d.errors.counts.resolved || 0}건</div>
-        <button class="linkbtn" onclick="openErrors()">오류함 열기</button></div>
-      <div class="card2"><h3>오늘 일한 비용 (환산)</h3><div class="big">$${d.cost.today_usd}</div>
-        <div class="small">${Object.entries(d.cost.runs_today).map(([k, v]) => `${esc(k)} ${v}번`).join(' · ') || '오늘 실행 없음'} · 실제 지출은 구독료</div>
-        <div class="week">${d.cost.week.map(w => `<div><i style="height:${Math.round(w.usd / wmax * 52)}px"></i>${w.day.slice(3)}</div>`).join('')}</div></div>
-      <div class="card2 wide"><h3>마지막 수집 판정 · ${esc(d.collect.batch)}</h3>
-        ${lanes.map(l => `<div class="bar ${l.lane === 'drop' ? 'drop' : ''}"><span>${esc(l.ko)}</span><i style="width:${Math.round(l.n / max * 100)}%"></i><b>${l.n}</b></div>`).join('')}
-        <div class="small">검토 통과 ${d.collect.verdicts.pass || 0} · 보류 ${d.collect.verdicts.hold || 0}</div></div>
-      <div class="card2"><h3>최근 작업</h3>${d.cost.recent.map(r => `<div class="small">${r.ok ? '✓' : '✗'} ${esc(r.at)} · ${esc(r.engine)} · ${esc(r.area)} ${esc(r.step || '')}</div>`).join('')}</div>
-      <div class="card2 full said"><h3>이디스가 한 말</h3>${d.said.map(n => `<div><span class="at">${esc(n.at)}</span><span class="ar">${esc(n.area)}</span>${esc(n.text)}</div>`).join('')}</div>
-    </div>`;
-  panel.classList.add('on');
-}
-// 이디스 앱 안(메인 화면)에서는 앱이 누름·휠을 받아 여기로 넘긴다 (eidis-room.html → office.hit / office.scroll)
+// ───────── 앱이 부르는 통로 (eidis-room.html → office.*) ─────────
 window.office = {
   hit(x, y) {
     const el = document.elementFromPoint(x, y); if (!el) return '';
-    if (el === panel) { closePanel(); return 'office'; }
-    const t = el.closest('.x, .linkbtn, .err .row, #errbook, #monHot, #hud');
-    if (t) { t.click(); return 'office'; }
-    return el.closest('#panel') ? 'office' : '';
+    if (roomOpen) { if (el.id === 'rx') { closeRoom(); return 'office'; } if (!el.closest('#panel, #book')) { closeRoom(); return 'office'; } return 'office'; }
+    const h = el.closest('.hot'); if (h) { openRoom(h.dataset.room); return 'office'; }
+    return '';
   },
-  scroll(dy) { if (!panel.classList.contains('on')) return false; sheet.scrollTop -= dy; return true; },
-  close: closePanel,
-  isOpen: () => panel.classList.contains('on'),
+  scroll(dy) { if (!roomOpen) return false; $('pbody').scrollTop -= dy; return true; },
+  close: closeRoom,
+  isOpen: () => !!roomOpen,
+  collect, collectLeave, write, writeLeave() {},
+  collectDemo() { demoCollect(); }, writeDemo() { demoDesk(); },
 };
-// ───────── 수집국 ─────────
-// 12-16 DECHIVE: "빛이 날라오고 그게 쌓이기만 하면 되거든" — 0시·12시 수집이 시작되면 홀 안쪽 아치를 지나 수집국으로.
-// 수집기가 한 곳 끝낼 때마다(진짜 신호 done) 탑 꼭대기 열린 하늘에서 빛 한 줄기가 떨어져 가운데 수반에 쌓인다.
-// 끝(distributed/error/fail)이 나면 잠깐 머물다 홀로 돌아온다. 시험: office.collectDemo()
-const bureau = (() => {
-  const root = $('bureau'), cv = $('bfx'), g = cv.getContext('2d'), sub = $('bTitle').querySelector('small'), cnt = $('bCount');
-  const SKY = { x: 835, y: 95, rx: 230, ry: 55 }, POOL = { x: 834, y: 726, rx: 358, ry: 36 };
-  let on = false, total = 36, done = 0, beams = [], motes = [], rings = [], raf = 0, quiet = 0, phaseT = '';
-  const counter = () => { cnt.innerHTML = `${done} / ${total}<small>${phaseT}</small>`; };
-  function phase(t) { phaseT = t; counter(); }
-  function enter() {
-    try { window.office.writeLeave && window.office.writeLeave(); } catch (_) {}   // 집필 중에 수집 시각이 되면 수집국으로
-    if (on) return; on = true; done = 0; lv = 0; beams = []; motes = []; rings = [];
-    root.animate([{ opacity: 0, transform: 'scale(1.18)', filter: 'blur(6px)' }, { opacity: 1, transform: 'scale(1)', filter: 'none' }],
-                 { duration: 1600, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' });
-    if (!raf) raf = requestAnimationFrame(draw);
-  }
-  function leave() {
-    if (!on) return; on = false;
-    root.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.92)' }], { duration: 1400, easing: 'ease-in', fill: 'forwards' })
-      .finished.then(() => { if (!on) { cancelAnimationFrame(raf); raf = 0; g.clearRect(0, 0, 1672, 941); } });
-  }
-  // 12-16 DECHIVE "배경이미지랑 동 떨어지네" → 하얀 선 대신 등불과 같은 호박빛 불씨가 천천히 내려앉고,
-  // 쌓인 빛은 수반 안에만 고이며 방(바닥·테두리·벽 아래)을 은은하게 비춘다.
-  function beam(bad) {
-    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * .8;
-    const ang = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * .8;
-    beams.push({ x0: SKY.x + Math.cos(a) * SKY.rx * r, y0: SKY.y + 40 + Math.sin(a) * SKY.ry * r,
-                 x1: POOL.x + Math.cos(ang) * POOL.rx * rr, y1: POOL.y + Math.sin(ang) * POOL.ry * rr,
-                 t0: performance.now(), ms: rand(2200, 3000), sw: rand(-40, 40), ph: Math.random() * 6.3, bad });
-  }
-  function land(b) {
-    rings.push({ x: b.x1, y: b.y1, t0: performance.now(), bad: b.bad });
-    motes.push({ x: b.x1, y: b.y1, ph: Math.random() * 6.3, s: rand(2, 4), bad: b.bad });
-  }
-  const glow = (x, y, r, c, a) => { const gg = g.createRadialGradient(x, y, 0, x, y, r); gg.addColorStop(0, `rgba(${c},${a})`); gg.addColorStop(1, `rgba(${c},0)`);
-    g.fillStyle = gg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
-  const GOLD = '255,196,110', EMBER = '255,226,170', RED = '255,96,60';
-  let lv = 0;
-  function draw(t) {
-    raf = requestAnimationFrame(draw);
-    g.clearRect(0, 0, 1672, 941);
-    lv += (Math.min(1, done / Math.max(1, total)) - lv) * .04;          // 밝기는 천천히 따라 오른다
-    g.save(); g.globalCompositeOperation = 'lighter';
-    // 1) 방 전체: 쌓인 빛이 바닥과 벽 아래를 비춘다 (그림의 등불과 같은 색)
-    g.save(); g.translate(POOL.x, POOL.y); g.scale(1, .42);
-    glow(0, 0, 900, GOLD, .05 + .16 * lv); g.restore();
-    glow(POOL.x, POOL.y + 120, 420, GOLD, .03 + .08 * lv);              // 수반 앞 바닥 반사
-    // 2) 하늘에서 내려오는 아주 옅은 빛 (위로 갈수록 사라짐)
-    for (let k = 1; k <= 8; k++) {
-      const w = k / 8, col = g.createLinearGradient(0, SKY.y + 60, 0, POOL.y);
-      col.addColorStop(0, 'rgba(255,220,160,0)'); col.addColorStop(.35, `rgba(255,214,150,${.006 + .012 * lv})`); col.addColorStop(1, `rgba(255,196,110,${.004 + .012 * lv})`);
-      g.fillStyle = col; g.beginPath(); g.moveTo(SKY.x - 150 * w, SKY.y + 60); g.lineTo(SKY.x + 150 * w, SKY.y + 60);
-      g.lineTo(POOL.x + 320 * w, POOL.y); g.lineTo(POOL.x - 320 * w, POOL.y); g.fill();
-    }
-    // 3) 수반 안: 빛이 고인 수면 (수반 안쪽 타원 밖으로는 안 나간다)
-    g.save(); g.beginPath(); g.ellipse(POOL.x, POOL.y, POOL.rx, POOL.ry, 0, 0, Math.PI * 2); g.clip();
-    g.save(); g.translate(POOL.x, POOL.y); g.scale(1, POOL.ry / POOL.rx);
-    glow(0, 0, POOL.rx * (.35 + .75 * lv), GOLD, .12 + .5 * lv); g.restore();
-    for (const m of motes) {
-      const a = .5 + .5 * Math.sin(t / 900 + m.ph), x = m.x + Math.sin(t / 2300 + m.ph) * 4;
-      glow(x, m.y, m.s * 5, m.bad ? RED : GOLD, .35 * a); glow(x, m.y, m.s, m.bad ? RED : EMBER, .9 * a);
-    }
-    rings = rings.filter(r => { const k = (t - r.t0) / 1400; if (k > 1) return false;
-      g.strokeStyle = `rgba(${r.bad ? RED : EMBER},${.55 * (1 - k)})`; g.lineWidth = 1.5;
-      g.beginPath(); g.ellipse(r.x, r.y, 8 + 70 * k, 1.5 + 7 * k, 0, 0, Math.PI * 2); g.stroke(); return true; });
-    g.restore();
-    // 수반 금테가 안쪽 빛을 받아 반짝인다
-    g.strokeStyle = `rgba(${GOLD},${.04 + .22 * lv})`; g.lineWidth = 3;
-    g.beginPath(); g.ellipse(POOL.x, POOL.y + 2, POOL.rx + 6, POOL.ry + 4, 0, 0, Math.PI); g.stroke();
-    // 4) 내려앉는 불씨: 천천히 흔들리며 떨어지고, 꼬리는 짧고 부드럽다
-    beams = beams.filter(b => { const k = Math.min(1, (t - b.t0) / b.ms), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-      const pos = q => [b.x0 + (b.x1 - b.x0) * q + Math.sin(q * 3.2 + b.ph) * b.sw * (1 - q), b.y0 + (b.y1 - b.y0) * q];
-      const [x, y] = pos(e), c = b.bad ? RED : GOLD;
-      for (let n = 1; n <= 6; n++) { const [tx, ty] = pos(Math.max(0, e - n * .018)); glow(tx, ty, 9 - n, c, .22 * (1 - n / 7)); }
-      glow(x, y, 30, c, .28); glow(x, y, 6, b.bad ? RED : EMBER, .95);
-      if (k >= 1) { land(b); return false; } return true; });
-    g.restore();
-  }
-  let bye = 0;
-  function done1(ev) { done++; beam(ev.status && ev.status !== 'ok'); counter(); }
-  function event(ev) {
-    if (typeof ev === 'string') { try { ev = JSON.parse(ev); } catch (_) { return; } }
-    if (!ev || !ev.event) return;
-    clearTimeout(quiet); quiet = setTimeout(leave, 20 * 60 * 1000);   // 20분 동안 아무 신호가 없으면 홀로
-    if (ev.event === 'begin') {
-      clearTimeout(bye); total = ev.total || (ev.sources || []).length || 36;
-      const hh = new Date().getHours(); sub.textContent = `${hh < 6 ? '0시' : hh < 18 ? '12시' : '0시'} 수집 · ${total}곳`;
-      enter(); phase('소식을 모으는 중'); return;
-    }
-    if (!on) return;
-    if (ev.event === 'done') done1(ev);
-    if (ev.event === 'finish') phase(`다 모았어요 · 후보 ${(ev.candidates || []).length}개 거르는 중`);
-    if (ev.event === 'sorted') phase('나누는 중');
-    if (ev.event === 'reviewed') phase('검수 중');
-    if (ev.event === 'refind_start') phase('확인 필요한 것 다시 찾는 중');
-    if (ev.event === 'distributed' || ev.event === 'error' || ev.event === 'fail') {
-      phase(ev.event === 'distributed' ? '끝 · 홀로 돌아갑니다' : '멈췄어요 · 오류함에 적었어요');
-      clearTimeout(bye); bye = setTimeout(leave, 6000);
-    }
-  }
-  function demo(n = 36) {
-    event({ event: 'begin', total: n });
-    for (let i = 0; i < n; i++) setTimeout(() => event({ event: 'done', status: i === 7 ? 'error' : 'ok' }), 1800 + i * 450 + Math.random() * 300);
-    setTimeout(() => event({ event: 'finish', candidates: new Array(42) }), 2200 + n * 450);
-    setTimeout(() => event({ event: 'sorted' }), 5200 + n * 450);
-    setTimeout(() => event({ event: 'reviewed' }), 8200 + n * 450);
-    setTimeout(() => event({ event: 'distributed' }), 11000 + n * 450);
-  }
-  return { event, leave, demo, active: () => on };
-})();
-window.office.collect = bureau.event;
-window.office.collectLeave = bureau.leave;
-window.office.collectDemo = bureau.demo;
-// ───────── 집필실 ─────────
-// 12-16 DECHIVE "수집을 했으면 작업을 해야되자나" → 수집 뒤 작업대(AI Update · Knowledge)가 돌면 집필실로.
-// 같은 날 "지금 진행하고 있는 걸 써줘야 되는데 검수 검토중만 나오자나" → 오른쪽 쪽에 깃펜이 **지금 쓰는 원고 본문**(article.md · update.md)과
-// 판단 이유를 받아 적는다. 왼쪽 쪽은 진행 기록을 흐린 잉크로 짧게. 지어내지 않는다: 앱이 넘긴 진짜 기록만.
-const scribe = (() => {
-  const root = $('scribe'), pg = $('spage'), L = pg.querySelector('.pl'), Rp = pg.querySelector('.pr'), q = $('squill'), sub = $('sTitle').querySelector('small');
-  const QUAD = [[486, 312], [1214, 312], [1232, 676], [446, 676]];   // 그림 속 펼친 책 네 모서리
-  (function warp() {
-    const W = 1000, H = 560, src = [[0, 0], [W, 0], [W, H], [0, H]], A = [], b = [];
-    for (let i = 0; i < 4; i++) { const [x, y] = src[i], [u, w] = QUAD[i]; A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u); A.push([0, 0, 0, x, y, 1, -w * x, -w * y]); b.push(w); }
-    for (let i = 0; i < 8; i++) { let m = i; for (let r = i + 1; r < 8; r++) if (Math.abs(A[r][i]) > Math.abs(A[m][i])) m = r; [A[i], A[m]] = [A[m], A[i]]; [b[i], b[m]] = [b[m], b[i]];
-      for (let r = i + 1; r < 8; r++) { const f = A[r][i] / A[i][i]; for (let c = i; c < 8; c++) A[r][c] -= f * A[i][c]; b[r] -= f * b[i]; } }
-    const x = []; for (let i = 7; i >= 0; i--) { let t = b[i]; for (let c = i + 1; c < 8; c++) t -= A[i][c] * x[c]; x[i] = t / A[i][i]; }
-    pg.style.transform = `matrix3d(${x[0]},${x[3]},0,${x[6]},${x[1]},${x[4]},0,${x[7]},0,0,1,0,${x[2]},${x[5]},0,1)`;
-  })();
-  let on = false, job = '', since = 0, tail = [], item = '', docKey = '', wrote = '', wroteFile = '', wroteN = 0, queue = [], busy = false, bye = 0, qx = 1100, qy = 420, rest = true;
-  const caret = document.createElement('span');
-  function enter() {
-    clearTimeout(bye); if (on) return; on = true;
-    try { if (bureau.active()) bureau.leave(); } catch (_) {}
-    root.animate([{ opacity: 0, transform: 'scale(1.12)', filter: 'blur(6px)' }, { opacity: 1, transform: 'scale(1)', filter: 'none' }], { duration: 1600, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' });
-  }
-  function leave() { if (!on) return; on = false; queue = []; root.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.94)' }], { duration: 1400, easing: 'ease-in', fill: 'forwards' }); }
-  // 깃펜: 쓸 때는 글자 끝을 따라가고, 쉴 때는 책 오른쪽 아래 잉크병 쪽에서 천천히 떠 있다
-  const TIP = [2, 180];    // 깃펜 그림(폭 170) 안 펜촉 끝 위치
-  (function hover(t) {
-    requestAnimationFrame(hover); if (!on) return;
-    let tx = qx, ty = qy;
-    if (rest || !caret.isConnected) { tx = 1180 + Math.sin(t / 1300) * 8; ty = 600 + Math.sin(t / 900) * 10; }
-    else { const r = caret.getBoundingClientRect(), sr = stage.getBoundingClientRect(), k = sr.width / 1672; tx = (r.left - sr.left) / k; ty = (r.bottom - sr.top) / k - 4; }
-    qx += (tx - qx) * .25; qy += (ty - qy) * .25;
-    const wob = rest ? Math.sin(t / 700) * 4 : Math.sin(t / 70) * 2.5;
-    q.style.transform = `translate(${qx - TIP[0]}px, ${qy - TIP[1]}px) rotate(${wob}deg)`;
-  })(0);
-  // 12-16 DECHIVE "전부 영어 필기체로 써줄래 눈에 안보여도 돼": 한글은 로마자로 바꿔 필기체로 쓴다 (내용은 그대로, 보이는 모양만)
-  const I = ['g','kk','n','d','tt','r','m','b','pp','s','ss','','j','jj','ch','k','t','p','h'];
-  const V = ['a','ae','ya','yae','eo','e','yeo','ye','o','wa','wae','oe','yo','u','wo','we','wi','yu','eu','ui','i'];
-  const F = ['','k','k','k','n','n','n','t','l','k','m','l','l','l','p','l','m','p','p','t','t','ng','t','t','k','t','p','t'];
-  const roman = (t) => String(t).replace(/[\uAC00-\uD7A3]+/g, w => [...w].map(c => { const n = c.charCodeAt(0) - 0xAC00;
-      return I[Math.floor(n / 588)] + V[Math.floor(n % 588 / 28)] + F[n % 28]; }).join('')).replace(/[·→✓✗—]/g, m => ({ '·': ',', '→': '~', '✓': '', '✗': '', '—': '~' })[m]);
-  const over = (el) => el.scrollHeight > el.clientHeight + 2;
-  async function turn(el) { el.style.opacity = 0; await sleep(600); el.innerHTML = ''; el.style.opacity = 1; }
-  // 왼쪽 쪽: 깃펜 없이 잉크가 번지듯 한 줄씩. 넘치면 위에서부터 지운다
-  function log(text, cls = '') {
-    text = roman(String(text || '').trim()).trim(); if (!text) return;
-    const el = document.createElement('p'); el.className = cls; el.textContent = text.slice(0, 140); el.style.opacity = 0; L.appendChild(el);
-    el.animate([{ opacity: 0, filter: 'blur(3px)' }, { opacity: 1, filter: 'none' }], { duration: 900, fill: 'forwards' });
-    while (over(L) && L.children.length > 3) L.children[2].remove();
-  }
-  // 오른쪽 쪽: 깃펜이 한 글자씩
-  async function pump() {
-    if (busy) return; busy = true;
-    while (queue.length && on) {
-      const { tag, cls, text, fresh } = queue.shift();
-      if (fresh) await turn(Rp);
-      const el = document.createElement(tag); if (cls) el.className = cls; Rp.appendChild(el); rest = false;
-      const speed = queue.length > 8 ? 4 : queue.length > 3 ? 10 : 22;   // 밀리면 빨리 쓴다
-      for (const ch of text) {
-        if (!on) break;
-        const sp = document.createElement('span'); sp.textContent = ch; sp.className = 'fresh'; el.appendChild(sp); el.appendChild(caret);
-        setTimeout(() => sp.className = '', 1100);
-        if (over(Rp)) { el.remove(); await turn(Rp); Rp.appendChild(el); }
-        await sleep(ch === ' ' ? speed * .5 : /[.,·:。]/.test(ch) ? speed * 5 : speed);
-      }
-      await sleep(180);
-    }
-    busy = false; rest = true;
-  }
-  const put = (tag, text, cls = '', fresh = false) => { text = roman(String(text || '').trim()).trim(); if (text) { queue.push({ tag, cls, text, fresh }); pump(); } };
-  // 원고 마크다운 → 쓸 문단들 (그림·각주·표·링크 주소는 빼고 읽는 글만)
-  function paras(md) {
-    return md.split(/\n\s*\n/).map(b => b.trim()).filter(b => b && !/^!\[|^\[\^|^\||^<|^```|^---/.test(b)).map(b => {
-      const tag = /^#{1,2}\s/.test(b) ? 'h2' : /^#{3,}\s/.test(b) ? 'h3' : 'p';
-      const t = b.replace(/^#+\s*/, '').replace(/\[\^[^\]]+\]/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_`]/g, '').replace(/^[-*]\s+/gm, '· ').replace(/\s*\n\s*/g, ' ');
-      return { tag, t };
-    }).filter(x => x.t);
-  }
-  const human = (l) => { let t = String(l.t || ''); if (l.k === 'cmd') t = (t.split('#')[1] || '').trim(); return t.replace(/^\[OK\]\s*/, '✓ ').replace(/^\[FAIL\]\s*/, '✗ ').replace(/^\s*↳ 끝$/, ''); };
-  function feed(d) {
-    if (typeof d === 'string') { try { d = JSON.parse(d); } catch (_) { return; } }
-    const m = d && d.mission; if (!m || m.job === 'collect') return;     // 수집은 수집국이 맡는다
-    const run = m.tone === 'run';
-    if (!on && !run) return;
-    const name = String(m.title || '').replace(/^Dechive\.dev - /, '');
-    if (run && (m.job !== job || (m.since || 0) !== since)) {             // 새 작업대 = 새 장
-      job = m.job || ''; since = m.since || 0; tail = []; item = ''; docKey = ''; wrote = ''; wroteFile = ''; wroteN = 0; queue = []; enter();
-      L.innerHTML = ''; Rp.innerHTML = '';
-      const h = document.createElement('h1'); h.textContent = roman(name); L.appendChild(h);
-      const s2 = document.createElement('p'); s2.className = 'sub'; s2.textContent = roman(m.sub || ''); L.appendChild(s2);
-    }
-    sub.textContent = [name, m.sub].filter(Boolean).join(' · ');
-    // 앱은 최근 80줄만 넘긴다 → 몇 줄째인지 세지 말고, 지난번 마지막 몇 줄이 어디 있는지 찾아 그 뒤만 쓴다
-    const term = (d.term || []).map(l => (l.k || '') + '\u0001' + (l.t || ''));
-    let from = 0;
-    if (tail.length) {
-      from = -1;
-      for (let i = term.length; i >= tail.length; i--) if (tail.every((x, j) => term[i - tail.length + j] === x)) { from = i; break; }
-      if (from < 0) from = Math.max(0, term.length - 4);          // 못 찾으면(크게 밀렸으면) 마지막 몇 줄만
-    }
-    for (const raw of term.slice(from)) { const [k, t0] = raw.split('\u0001'), t = human({ k, t: t0 }); if (t) log(t, k === 'fail' ? 'bad' : k === 'ok' ? 'ok' : ''); }
-    if (term.length) tail = term.slice(-4);
-    // 지금 다루는 한 건이 바뀌면 오른쪽 쪽을 넘기고 그 제목부터
-    const cur = run ? String(m.sub || '').replace(/\s*·\s*\d+\/\d+건.*$/, '').trim() : '';
-    if (cur && cur !== item) { item = cur; docKey = ''; put('h2', cur, '', true); }
-    // 판단 중인 문서(겹침 판단 · 직접 확인 · 사실 카드): 제목과 이유를 오른쪽에
-    const pv = d.preview || {};
-    if (pv.kind === 'doc') { const key = (pv.file || '') + '|' + (pv.title || ''); if (key !== docKey) { docKey = key; if (pv.title && pv.title !== item) put('h3', pv.title); put('p', pv.text, 'why'); } }
-    // 진짜 원고: 새로 늘어난 부분만 이어 쓰고, 다른 원고면 새 장에서 처음부터
-    const w = d.writing;
-    if (w && w.text && w.text !== wrote) {
-      const all = paras(w.text);
-      if (w.file !== wroteFile) { wroteFile = w.file; wroteN = 0; if (w.title && w.title !== item) put('h3', w.title); }
-      for (const x of all.slice(wroteN)) if (!(x.tag !== 'p' && (x.t === item || x.t === w.title))) put(x.tag, x.t);
-      wroteN = all.length; wrote = w.text;
-    }
-    if (!run) { log(m.tone === 'fail' ? '— 멈췄어요' : '— 끝', m.tone === 'fail' ? 'bad' : 'ok'); clearTimeout(bye); bye = setTimeout(leave, 12000); }
-  }
-  function demo() {   // 시험: 실제 기록과 같은 모양 (원고는 이디스가 쓴 실제 위키 초안 일부)
-    const t0 = Math.floor(Date.now() / 1000), term = [];
-    const send = (tone, extra = {}) => feed({ mission: { title: 'Dechive.dev - Knowledge', job: 'knowledge', tone, since: t0, sub: '시험 기록' }, term: term.slice(), preview: {}, ...extra });
-    const art = `---\ntitle: "MIT Lincoln Laboratory — SAGE를 만든 연구소"\n---\nMIT Lincoln Laboratory is a federally funded research and development center managed by the Massachusetts Institute of Technology for the U.S. Department of Defense. Established in 1951, it began with an urgent Cold War problem: how to detect and respond to a possible air attack on the United States.\n\nIts first great undertaking was the Semi-Automatic Ground Environment, or SAGE, a network that linked radars and other data sources to digital computers that tracked aircraft and guided air-defence weapons.\n\n## At a glance\n\nThe project helped make real-time computing a practical systems problem.`;
-    [['cmd', '$ claude -p  # 공개된 Knowledge 121편과 겹치는지'], ['ok', '[OK] 새 글감 · 겹치지 않음']].forEach(([k, t]) => term.push({ k, t }));
-    setTimeout(() => send('run', { preview: { kind: 'doc', file: '겹침 판단', title: 'MIT Lincoln Laboratory란', text: '공개된 글들은 SAGE 자체를 다루지만, 그걸 만든 연구소가 어떤 곳인지는 아무도 다루지 않았다. 오래 찾아볼 기본 개념이다.' } }), 600);
-    setTimeout(() => { term.push({ k: 'cmd', t: '$ codex exec -m gpt  # 원고·그림' }, { k: 'dim', t: '공식 자료 세 곳을 먼저 읽고 연표부터 잡는다' }); send('run'); }, 9000);
-    setTimeout(() => { term.push({ k: 'ok', t: '파일 · article.md' }); send('run', { writing: { file: 'article.md', title: 'MIT Lincoln Laboratory — SAGE를 만든 연구소', text: art.split('\n---\n')[1] } }); }, 11000);
-    setTimeout(() => { term.push({ k: 'ok', t: '[OK] 검사 통과 · 승인 탭에 올림' }); send('done'); }, 40000);
-  }
-  return { feed, leave, demo, active: () => on };
-})();
-window.office.write = scribe.feed;
-window.office.writeLeave = scribe.leave;
-window.office.writeDemo = scribe.demo;
-$('errbook').addEventListener('click', openErrors);
-$('monHot').addEventListener('click', openDash);
-$('hud').addEventListener('click', openDash);
-// 열린 오류가 있으면 오류함에 빨간 숫자
-async function refreshBadge() {
-  try { const d = await fetch('data/dashboard').then(r => r.json());
-    $('errbook').classList.toggle('has', d.errors.open > 0); $('errbook').querySelector('.badge').textContent = d.errors.open; } catch (e) {}
+// 시험 (실제 기록과 같은 모양)
+function demoCollect() {
+  collect({ event: 'begin', total: 36 });
+  for (let i = 0; i < 36; i++) setTimeout(() => collect({ event: 'done', id: 's' + i, status: i === 7 ? 'fail' : 'ok' }), 400 + i * 260);
+  setTimeout(() => collect({ event: 'finish', ok: 35, total: 36 }), 10500);
+  setTimeout(() => collect({ event: 'refind_start', ids: [] }), 12500);
+  setTimeout(() => collect({ event: 'distributed', lanes: {} }), 15000);
 }
-refreshBadge(); setInterval(refreshBadge, 30000);
-
-// 12-16 DECHIVE: 편지 날아오는 연출은 끈다 (마법 깃펜 자리를 찾는 중). 다시 켜려면 LETTERS = true
-const LETTERS = false;
-if (!LETTERS) { $('log').style.display = 'none'; $('note').style.display = 'none'; }
-setupScene().then(cast).then(() => { requestAnimationFrame(render); setTimeout(shootingStar, 3000); if (LETTERS) day(); });
+function demoDesk() {
+  const names = ['받기', '겹침 판단', '직접 확인', '원고 · 그림', '마무리 검사', '승인 대기'], t0 = Math.floor(Date.now() / 1000);
+  const send = (i, tone = 'run', extra = {}) => write({ mission: { title: 'Dechive.dev - Knowledge', job: 'knowledge', tone, since: t0, sub: 'AI 레드팀 · 7/10건' },
+    steps: names.map((n, k) => ({ name: n, st: k < i ? 'done' : k === i ? (tone === 'run' ? 'run' : 'done') : 'wait' })), term: [], preview: {}, files: extra.files || [], ...extra });
+  [1, 2, 3, 4, 5].forEach((i, k) => setTimeout(() => send(i, 'run', i >= 3 ? { files: [{ name: 'cover.png', note: '그림' }], writing: { file: 'article.md', title: 'AI 레드팀이란 무엇일까', text: '# AI 레드팀이란 무엇일까\n\nAI 레드팀은 일부러 공격자처럼 AI를 시험해 약점을 찾는 방법이에요.' } } : {}), k * 5000));
+  setTimeout(() => send(5, 'done'), 27000);
+}
 </script>
 </body>
 </html>

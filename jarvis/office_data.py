@@ -370,4 +370,48 @@ def fmt_kst(ts):
 
 
 
-API = ("errors", "dashboard", "events", "usage")
+API = ("errors", "dashboard", "events", "usage", "hq")
+
+# ───────── 본사 화면 (2026-12-17 DECHIVE "1인 기업처럼 24시간 돌아가는 회사") ─────────
+def _strip_front(md):
+    if md.startswith("---"):
+        end = md.find("\n---", 3)
+        if end > 0:
+            return md[end + 4:].lstrip()
+    return md
+
+
+def hq():
+    """본사 화면이 30초마다 읽는 것: 보류 스위치, 승인 대기(진짜로 폰 승인을 기다리는 것만), 최근 그림.
+    승인 대기 = sanity-stage.json은 있고 sanity-publish.json(폰에서 승인됨)은 아직 없는 결과물."""
+    hold_path = os.path.join(LAB, "hold")
+    hold = None
+    if os.path.exists(hold_path):
+        try:
+            hold = open(hold_path, encoding="utf-8").read().strip()[:160]
+        except Exception:
+            hold = "보류"
+    waiting, images = [], []
+    for kind, pattern, meta_name, doc in (
+        ("Knowledge", os.path.join(LAB, "knowledge-desk", "packages", "*"), "meta.json", "article.md"),
+        ("AI Update", os.path.join(LAB, "ai-update", "runs", "*"), "desk-meta.json", "update.md"),
+    ):
+        for d in sorted(glob.glob(pattern))[-40:]:
+            for img in ("cover.png", "body-01.png", "cover.webp"):
+                f = os.path.join(d, img)
+                if os.path.exists(f):
+                    images.append({"kind": kind, "file": f, "at": os.path.getmtime(f), "title": os.path.basename(d)})
+            if not os.path.exists(os.path.join(d, "sanity-stage.json")) or os.path.exists(os.path.join(d, "sanity-publish.json")):
+                continue
+            meta = read_json(os.path.join(d, meta_name), {})
+            text = ""
+            try:
+                text = _strip_front(open(os.path.join(d, doc), encoding="utf-8").read())[:5000]
+            except Exception:
+                pass
+            waiting.append({"kind": kind, "title": meta.get("title") or os.path.basename(d), "slug": meta.get("slug") or os.path.basename(d),
+                            "state": meta.get("state", ""), "made_at": meta.get("made_at", ""), "text": text})
+    images.sort(key=lambda x: -x["at"])
+    return {"now": dt.datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "hold": hold, "waiting": waiting,
+            "images": [{"kind": i["kind"], "title": i["title"], "name": os.path.basename(i["file"]),
+                        "at": dt.datetime.fromtimestamp(i["at"], KST).strftime("%m-%d %H:%M")} for i in images[:8]]}
