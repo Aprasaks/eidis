@@ -16,10 +16,9 @@ enum JARVISMorningBackup {
     static let skippedKey = "jarvis.morningBackup.skipped"
     static let title = "이디스 예비 알람 · 맥에서 못 깨웠어요"
 
-    static var enabled: Bool {
-        get { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: enabledKey) }
-    }
+    /// 2026-12-16 DECHIVE "예비 알람 끄기": 폰 06:30 예비 알람은 쓰지 않는다.
+    /// 앱이 열리거나 푸시가 올 때 topUp()이 이미 걸린 7일치를 전부 지운다. (다시 켜려면 true로)
+    static let enabled = false
 
     static var calendar: Calendar {
         var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Asia/Seoul")!; return c

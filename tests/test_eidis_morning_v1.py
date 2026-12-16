@@ -70,6 +70,9 @@ class PhoneBackup(unittest.TestCase):
         self.assertIn("static let minute = 30", b)
         self.assertIn('sound: "luna_0630.caf"', b)
         self.assertIn(".fixed(date)", b)
+        # 2026-12-16 DECHIVE "예비 알람 끄기": 꺼 두고, 이미 걸린 것은 지운다
+        self.assertIn("static let enabled = false", b)
+        self.assertIn("guard enabled else { removeAll(); return }", b)
         push = (IOS / "JARVISPush.swift").read_text(encoding="utf-8")
         self.assertIn('userInfo["cancelMorningBackup"]', push)
         self.assertIn("JARVISMorningBackup.cancel(day: day)", push)
