@@ -718,7 +718,7 @@ const scribe = (() => {
     const x = []; for (let i = 7; i >= 0; i--) { let t = b[i]; for (let c = i + 1; c < 8; c++) t -= A[i][c] * x[c]; x[i] = t / A[i][i]; }
     pg.style.transform = `matrix3d(${x[0]},${x[3]},0,${x[6]},${x[1]},${x[4]},0,${x[7]},0,0,1,0,${x[2]},${x[5]},0,1)`;
   })();
-  let on = false, job = '', since = 0, termN = 0, docKey = '', wrote = '', wroteFile = '', wroteN = 0, queue = [], busy = false, bye = 0, qx = 1100, qy = 420, rest = true;
+  let on = false, job = '', since = 0, tail = [], item = '', docKey = '', wrote = '', wroteFile = '', wroteN = 0, queue = [], busy = false, bye = 0, qx = 1100, qy = 420, rest = true;
   const caret = document.createElement('span');
   function enter() {
     clearTimeout(bye); if (on) return; on = true;
@@ -788,24 +788,34 @@ const scribe = (() => {
     if (!on && !run) return;
     const name = String(m.title || '').replace(/^Dechive\.dev - /, '');
     if (run && (m.job !== job || (m.since || 0) !== since)) {             // 새 작업대 = 새 장
-      job = m.job || ''; since = m.since || 0; termN = 0; docKey = ''; wrote = ''; wroteFile = ''; wroteN = 0; queue = []; enter();
+      job = m.job || ''; since = m.since || 0; tail = []; item = ''; docKey = ''; wrote = ''; wroteFile = ''; wroteN = 0; queue = []; enter();
       L.innerHTML = ''; Rp.innerHTML = '';
       const h = document.createElement('h1'); h.textContent = roman(name); L.appendChild(h);
       const s2 = document.createElement('p'); s2.className = 'sub'; s2.textContent = roman(m.sub || ''); L.appendChild(s2);
     }
     sub.textContent = [name, m.sub].filter(Boolean).join(' · ');
-    const term = d.term || [];
-    for (const l of term.slice(termN)) { const t = human(l); if (t) log(t, l.k === 'fail' ? 'bad' : l.k === 'ok' ? 'ok' : ''); }
-    termN = term.length;
+    // 앱은 최근 80줄만 넘긴다 → 몇 줄째인지 세지 말고, 지난번 마지막 몇 줄이 어디 있는지 찾아 그 뒤만 쓴다
+    const term = (d.term || []).map(l => (l.k || '') + '\u0001' + (l.t || ''));
+    let from = 0;
+    if (tail.length) {
+      from = -1;
+      for (let i = term.length; i >= tail.length; i--) if (tail.every((x, j) => term[i - tail.length + j] === x)) { from = i; break; }
+      if (from < 0) from = Math.max(0, term.length - 4);          // 못 찾으면(크게 밀렸으면) 마지막 몇 줄만
+    }
+    for (const raw of term.slice(from)) { const [k, t0] = raw.split('\u0001'), t = human({ k, t: t0 }); if (t) log(t, k === 'fail' ? 'bad' : k === 'ok' ? 'ok' : ''); }
+    if (term.length) tail = term.slice(-4);
+    // 지금 다루는 한 건이 바뀌면 오른쪽 쪽을 넘기고 그 제목부터
+    const cur = run ? String(m.sub || '').replace(/\s*·\s*\d+\/\d+건.*$/, '').trim() : '';
+    if (cur && cur !== item) { item = cur; docKey = ''; put('h2', cur, '', true); }
     // 판단 중인 문서(겹침 판단 · 직접 확인 · 사실 카드): 제목과 이유를 오른쪽에
     const pv = d.preview || {};
-    if (pv.kind === 'doc' && !wrote) { const key = (pv.file || '') + '|' + (pv.title || ''); if (key !== docKey) { docKey = key; put('h2', pv.title, '', true); put('p', pv.text, 'why'); } }
+    if (pv.kind === 'doc') { const key = (pv.file || '') + '|' + (pv.title || ''); if (key !== docKey) { docKey = key; if (pv.title && pv.title !== item) put('h3', pv.title); put('p', pv.text, 'why'); } }
     // 진짜 원고: 새로 늘어난 부분만 이어 쓰고, 다른 원고면 새 장에서 처음부터
     const w = d.writing;
     if (w && w.text && w.text !== wrote) {
       const all = paras(w.text);
-      if (w.file !== wroteFile) { wroteFile = w.file; wroteN = 0; if (w.title) put('h2', w.title, '', true); else if (all[0]) all[0].fresh = true; }
-      for (const x of all.slice(wroteN)) put(x.tag, x.t, '', !!x.fresh);
+      if (w.file !== wroteFile) { wroteFile = w.file; wroteN = 0; if (w.title && w.title !== item) put('h3', w.title); }
+      for (const x of all.slice(wroteN)) if (!(x.tag !== 'p' && (x.t === item || x.t === w.title))) put(x.tag, x.t);
       wroteN = all.length; wrote = w.text;
     }
     if (!run) { log(m.tone === 'fail' ? '— 멈췄어요' : '— 끝', m.tone === 'fail' ? 'bad' : 'ok'); clearTimeout(bye); bye = setTimeout(leave, 12000); }

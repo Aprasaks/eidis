@@ -9,6 +9,9 @@ import Foundation
 ///  - term     터미널 (오른쪽 세로 칸): 수집기 줄 · claude -p 동작 줄(EidisLive)
 /// 무엇을 보여 주나: 수집 중이면 수집 → 다른 일이 돌면 그 일(EidisWorkroom 기록) → 아무것도 안 돌면 마지막 수집.
 extension EidisStudio {
+    /// 12-16 DECHIVE "집필실 계속 버벅된다": 900px 그림을 base64로 2초마다 만들어 넘기던 게 원인.
+    /// 그림은 작업실(현황판)이 열려 있을 때만 쓴다 — 닫혀 있으면(사무실·집필실만 볼 때) 그림은 만들지도 넘기지도 않는다.
+    private var liveThumb: (URL) -> String? { isOpen ? { EidisLive.thumb($0, maxSide: 900) } : { _ in nil } }
     func livePayload(now: Date = Date()) -> [String: Any] {
         let c = JarvisCollector.shared
         if c.running { return Self.collectorLive(c.events, running: true, started: c.startedAt, now: now) }
@@ -16,13 +19,13 @@ extension EidisStudio {
         // 2026-12-08 AI Update 작업대 (위 띠 "Dechive.dev - AI Update") — 수집 → AI Update → Knowledge 순서로 같은 화면
         let a = EidisAIUpdateDesk.shared
         if a.running {
-            var p = EidisAIUpdateDesk.live(a.events, running: true, started: a.startedAt, now: now, thumb: { EidisLive.thumb($0, maxSide: 900) })
+            var p = EidisAIUpdateDesk.live(a.events, running: true, started: a.startedAt, now: now, thumb: liveThumb)
             p["writing"] = Self.writingNow(under: EidisAIUpdateDesk.home.deletingLastPathComponent().appendingPathComponent("runs"), names: ["update.md"], since: a.startedAt)
             return p
         }
         let k = EidisKnowledgeDesk.shared
         if k.running {
-            var p = EidisKnowledgeDesk.live(k.events, running: true, started: k.startedAt, now: now, thumb: { EidisLive.thumb($0, maxSide: 900) })
+            var p = EidisKnowledgeDesk.live(k.events, running: true, started: k.startedAt, now: now, thumb: liveThumb)
             p["writing"] = Self.writingNow(under: EidisKnowledgeDesk.home.appendingPathComponent("packages"), names: ["article.md"], since: k.startedAt)
             return p
         }
@@ -33,8 +36,8 @@ extension EidisStudio {
         let aAt = EidisAIUpdateDesk.lastRunAt() ?? .distantPast, kAt0 = EidisKnowledgeDesk.lastRunAt() ?? .distantPast
         if max(aAt, kAt0) > cAt {
             var p = aAt > kAt0
-                ? EidisAIUpdateDesk.live(a.lastEvents(), running: false, started: aAt, now: now, thumb: { EidisLive.thumb($0, maxSide: 900) })
-                : EidisKnowledgeDesk.live(k.lastEvents(), running: false, started: kAt0, now: now, thumb: { EidisLive.thumb($0, maxSide: 900) })
+                ? EidisAIUpdateDesk.live(a.lastEvents(), running: false, started: aAt, now: now, thumb: liveThumb)
+                : EidisKnowledgeDesk.live(k.lastEvents(), running: false, started: kAt0, now: now, thumb: liveThumb)
             var m = p["mission"] as? [String: Any] ?? [:]
             m["tone"] = "idle"
             m["sub"] = [(m["sub"] as? String) ?? "", "다음 수집 " + JarvisCollector.nextSlot(now: now, times: JarvisCollector.times())].joined(separator: " · ")
