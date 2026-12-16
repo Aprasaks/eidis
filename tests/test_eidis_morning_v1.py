@@ -16,8 +16,8 @@ class MorningAlarm(unittest.TestCase):
     def test_times_and_saved_sound(self):
         self.assertIn("prepareMinute = 5 * 60 + 30", self.m)
         self.assertIn("alarmMinute = 6 * 60", self.m)
-        self.assertIn("repeatSeconds: TimeInterval = 180", self.m)
         self.assertIn("lastRingMinute = 6 * 60 + 27", self.m)
+        self.assertIn("closeMinute = 12 * 60", self.m)
         self.assertIn(".jarvis-lab/alarm/luna_0600.caf", self.m)
         self.assertIn("일어나세요, 주인님", self.m)
         self.assertIn("6시에요", self.m)
@@ -28,6 +28,19 @@ class MorningAlarm(unittest.TestCase):
         for word in ['"일어났"', '"응"', '"알아"']:
             self.assertIn(word, self.m)
         self.assertIn('s.contains("일어나실")', self.m)   # 알람 말 자체는 대답이 아니다
+
+    def test_rings_once_and_waits_for_confirm(self):
+        # 2026-12-16 DECHIVE: 폰 알림과 상관없이 6시에 딱 한 번만 · 맥에서 확인 누르면 브리핑
+        self.assertNotIn("repeatSeconds", self.m)
+        self.assertIn('"eidis.morning.rang."', self.m)
+        self.assertIn("!UserDefaults.standard.bool(forKey: rangKey)", self.m)
+        self.assertIn("UserDefaults.standard.set(true, forKey: rangKey)", self.m)
+        self.assertNotIn("self.listen?()", self.m)
+        self.assertIn('Text("확인")', self.m)
+        self.assertIn('self?.answered(how: "button")', self.m)
+        conv = (MAC / "JarvisOverlayConversation.swift").read_text(encoding="utf-8")
+        self.assertIn("EidisMorning.shared.ringing, EidisMorning.isAwakeAnswer(questionText)", conv)
+        self.assertNotIn("heard something else while ringing", conv)
 
     def test_room_picture_untouched(self):
         self.assertNotIn("eidis-room", self.m)

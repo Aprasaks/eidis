@@ -10,8 +10,9 @@ import SwiftUI
 ///   뉴스 고르기·말로 쓰기는 Claude API(Max 플랜 매달 $100 크레딧, EidisClaudeChat과 같은 장부) — DECHIVE 지정.
 ///   연합뉴스는 RSS에 "AI 학습 및 활용 금지"가 붙어 있어 쓰지 않는다. 주식은 넣지 않는다.
 /// - 06:00 맥 알람: 방 화면 위에 "일어나세요, 주인님 · 6시에요" 창 + 저장된 루나 목소리(~/.jarvis-lab/alarm/luna_0600.caf).
-///   대답이 없으면 3분마다 다시 울리고(06:27까지), 그 뒤는 아이폰의 06:30 예비 알람(AlarmKit)이 맡는다.
-/// - "일어났어 / 응 / 알아…" → 알람 끄기 → 폰 예비 알람 취소(조용한 푸시) → "아침 브리핑 시작할게요" → 브리핑.
+///   2026-12-16 DECHIVE "폰 알림과 상관없이 6시에 딱 한 번만": 소리는 하루 한 번(다시 켜져도 또 울리지 않음).
+///   창은 "확인"을 누를 때까지 남는다 (12:00이 지나면 조용히 닫는다).
+/// - 창의 "확인"(또는 "일어났어 / 응 / 알아…") → 창 닫기 → 폰 예비 알람 취소(조용한 푸시) → "아침 브리핑 시작할게요" → 브리핑.
 /// - 화면(방 그림)은 바꾸지 않는다 (DECHIVE 12-14).
 @MainActor
 final class EidisMorning {
@@ -19,8 +20,10 @@ final class EidisMorning {
 
     nonisolated static let prepareMinute = 5 * 60 + 30
     nonisolated static let alarmMinute = 6 * 60
-    nonisolated static let repeatSeconds: TimeInterval = 180
+    /// 06:00~06:27 사이에 맥이 켜져 있으면 한 번 울린다 (그 뒤에 켜지면 울리지 않는다)
     nonisolated static let lastRingMinute = 6 * 60 + 27
+    /// 확인을 안 눌러도 창은 이때 닫는다 (아침 브리핑은 아침에만)
+    nonisolated static let closeMinute = 12 * 60
     nonisolated static let phoneBackupMinute = 6 * 60 + 30
     nonisolated static let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".jarvis-lab/morning")
     nonisolated static let alarmSound = FileManager.default.homeDirectoryForCurrentUser
@@ -53,7 +56,7 @@ final class EidisMorning {
                 do { try await Task.sleep(for: .seconds(15)) } catch { return }
             }
         }
-        NSLog("EIDIS morning: 05:30 briefing · 06:00 alarm · 06:30 phone backup")
+        NSLog("EIDIS morning: 05:30 briefing · 06:00 alarm once · confirm button → briefing")
     }
 
     nonisolated static func minutes(_ date: Date = Date()) -> Int {
@@ -70,6 +73,7 @@ final class EidisMorning {
 
     private var answeredKey: String { "eidis.morning.answered." + Self.dayKey() }
     private var gaveUpKey: String { "eidis.morning.gaveUp." + Self.dayKey() }
+    private var rangKey: String { "eidis.morning.rang." + Self.dayKey() }
     var answeredToday: Bool { UserDefaults.standard.bool(forKey: answeredKey) }
 
     private func tick() async {
@@ -78,9 +82,10 @@ final class EidisMorning {
             await prepare()
         }
         guard !answeredToday, !UserDefaults.standard.bool(forKey: gaveUpKey) else { return }
-        if (Self.alarmMinute..<Self.lastRingMinute).contains(m) {
-            if !ringing || Date().timeIntervalSince(lastRingAt ?? .distantPast) >= Self.repeatSeconds { ring() }
-        } else if ringing, m >= Self.lastRingMinute {
+        // 딱 한 번: 오늘 울렸으면(앱을 다시 켜도) 다시 울리지 않는다
+        if (Self.alarmMinute..<Self.lastRingMinute).contains(m), !UserDefaults.standard.bool(forKey: rangKey) {
+            ring()
+        } else if m >= Self.closeMinute, ringing {
             giveUp()
         }
     }
@@ -89,6 +94,7 @@ final class EidisMorning {
 
     /// jarvis-mac://morning?do=ring 으로도 부른다 (시험)
     func ring() {
+        UserDefaults.standard.set(true, forKey: rangKey)
         ringing = true
         rings += 1
         lastRingAt = Date()
@@ -99,7 +105,7 @@ final class EidisMorning {
         stopListening?()          // 알람 소리를 받아 적지 않게
         player?.stop()
         if let p = try? AVAudioPlayer(contentsOf: Self.alarmSound) {
-            p.volume = min(1, 0.7 + Double(rings - 1) * 0.1).float
+            p.volume = 0.8
             p.prepareToPlay(); p.play(); player = p
             NSLog("EIDIS morning: ring #\(rings) · luna_0600")
         } else {
@@ -109,15 +115,15 @@ final class EidisMorning {
         }
         let started = lastRingAt
         Task { [weak self] in
-            // 소리가 끝나면 듣는다 (21.6초짜리 · 최대 30초 기다림)
+            // 소리가 끝나면 소리 크기만 되돌린다. 창은 확인을 누를 때까지 남는다 (다시 울리지 않음).
             for _ in 0..<60 {
                 try? await Task.sleep(for: .milliseconds(500))
                 guard let self, self.ringing, self.lastRingAt == started else { return }
                 if self.player?.isPlaying != true { break }
             }
             guard let self, self.ringing, self.lastRingAt == started else { return }
-            try? await Task.sleep(for: .milliseconds(400))
-            self.listen?()
+            self.player = nil
+            self.restoreVolume()
         }
     }
 
@@ -145,7 +151,7 @@ final class EidisMorning {
     private func giveUp() {
         UserDefaults.standard.set(true, forKey: gaveUpKey)
         log(["event": "noAnswer", "rings": rings, "at": ISO8601DateFormatter().string(from: Date())])
-        NSLog("EIDIS morning: no answer by 06:27 · phone backup alarm at 06:30 takes over")
+        NSLog("EIDIS morning: not confirmed by 12:00 · closing the alarm window")
         stopRinging()
     }
 
@@ -356,11 +362,11 @@ struct EidisMorningModalView: View {
             Text("6시에요")
                 .font(.eidis(size: 64, weight: .light, design: .rounded))
                 .foregroundStyle(.white.opacity(0.95))
-            Text("\"일어났어\"라고 말해 주세요")
+            Text("확인을 누르면 아침 브리핑을 시작해요")
                 .font(.eidis(size: 16))
                 .foregroundStyle(.white.opacity(0.7))
             Button(action: awake) {
-                Text("일어났어요").font(.eidis(size: 17, weight: .medium))
+                Text("확인").font(.eidis(size: 17, weight: .medium))
                     .padding(.horizontal, 26).padding(.vertical, 9)
                     .background(Capsule().fill(Color.white.opacity(0.18)))
                     .foregroundStyle(.white)

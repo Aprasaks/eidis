@@ -707,18 +707,12 @@ final class JarvisOverlayConversation: ObservableObject {
                 }
                 return
             }
-            // 2026-12-14 아침 알람이 울리는 중: "일어났어 · 응 · 알아…"만 받고, 다른 말은 흘려듣고 다시 듣는다
-            if EidisMorning.shared.ringing {
+            // 2026-12-14 아침 알람 창이 떠 있는 동안 "일어났어 · 응 · 알아…"도 확인으로 받는다.
+            // 2026-12-16: 창은 확인 단추를 누를 때까지 남으므로, 다른 말은 삼키지 않고 평소 대화로 넘긴다.
+            if EidisMorning.shared.ringing, EidisMorning.isAwakeAnswer(questionText) {
                 self.liveTranscript = ""
-                if EidisMorning.isAwakeAnswer(questionText) {
-                    NSLog("EIDIS morning: awake answer heard")
-                    EidisMorning.shared.answered(how: "voice")
-                } else {
-                    NSLog("EIDIS morning: heard something else while ringing")
-                    do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
-                    guard token == self.generation, !Task.isCancelled, EidisMorning.shared.ringing else { return }
-                    self.activateListening()
-                }
+                NSLog("EIDIS morning: awake answer heard")
+                EidisMorning.shared.answered(how: "voice")
                 return
             }
             self.speechCaptureNotice = recovered != nil
