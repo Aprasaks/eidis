@@ -47,9 +47,12 @@
   #log { position: absolute; z-index: 5; right: 26px; top: 24px; width: 560px; text-align: right; font: 500 13px/1.6 Pretendard; color: #fff1d6;
          text-shadow: 0 1px 3px rgba(0,0,0,.7); }
   #log div { opacity: .55; } #log div:last-child { opacity: 1; }
-  #errbook { position: absolute; left: 0; top: 0; width: 74px; height: 50px; transform: rotate(-8deg); border-radius: 4px 7px 7px 4px;
-             background: linear-gradient(90deg, #6b2f25 0 12%, #9c4a38 12%); box-shadow: 0 4px 8px rgba(0,0,0,.35);
-             color: #ffe9cf; font: 700 11px/50px Pretendard; text-align: center; }
+  /* 오류함 = 그림 속 책상 위 황동 상자. 상자 위에 투명하게 덮어 누르면 열린다 */
+  #errbook { position: absolute; left: 0; top: 0; width: 130px; height: 50px; border-radius: 8px; background: transparent;
+             color: transparent; font: 700 11px/50px Pretendard; text-align: center; }
+  #errbook::after { content: "오류함"; position: absolute; left: 50%; bottom: -28px; transform: translateX(-50%); white-space: nowrap; font: 700 13px Pretendard;
+             color: #fff3dc; background: rgba(20,16,30,.6); padding: 3px 10px; border-radius: 8px; opacity: 0; transition: opacity .2s; }
+  #errbook:hover { background: rgba(255,200,120,.1); box-shadow: 0 0 0 3px rgba(255,210,140,.6), 0 0 26px rgba(255,190,110,.5); }
   #errbook.flash { animation: flash .6s 3; }
   @keyframes flash { 50% { box-shadow: 0 0 22px 6px rgba(255,120,80,.9) } }
   #note { position: absolute; z-index: 5; right: 22px; bottom: 16px; font: 500 12px Pretendard; color: rgba(255,240,215,.6); }
@@ -80,7 +83,7 @@
                     color: #fff; font: 800 13px/22px Pretendard; text-align: center; box-shadow: 0 0 10px rgba(255,80,50,.9); display: none; }
   #errbook.has .badge { display: block; animation: pulse 1.6s infinite; }
   @keyframes pulse { 50% { transform: scale(1.15) } }
-  #monHot { position: absolute; left: 0; top: 0; width: 230px; height: 250px; border-radius: 50%; pointer-events: auto; cursor: pointer; transition: box-shadow .2s, background .2s; }
+  #monHot { position: absolute; left: 0; top: 0; width: 180px; height: 260px; border-radius: 50%; pointer-events: auto; cursor: pointer; transition: box-shadow .2s, background .2s; }
   #monHot:hover { background: rgba(255,220,150,.08); box-shadow: 0 0 0 3px rgba(255,210,140,.6), 0 0 30px rgba(255,200,120,.5); }
   #monHot span { position: absolute; left: 50%; bottom: -30px; transform: translateX(-50%); white-space: nowrap; font: 700 13px Pretendard; color: #fff3dc;
                  background: rgba(20,16,30,.6); padding: 3px 10px; border-radius: 8px; opacity: 0; transition: opacity .2s; }
@@ -136,7 +139,7 @@
   <canvas id="bg" width="1672" height="941"></canvas>
   <div id="world"></div>
   <div id="front"><canvas id="fx" width="1672" height="941"></canvas><div id="errbook">오류함<span class="badge"></span></div><div id="monHot" title="이디스 현황"><span>이디스 현황 보기</span></div></div>
-  <div id="hint">큰 시계 = 이디스 현황 · 빨간 책 = 오류함 (눌러 보세요)</div>
+  <div id="hint">큰 시계 = 이디스 현황 · 책상 위 황동 상자 = 오류함 (눌러 보세요)</div>
   <div id="panel"><div class="sheet" id="sheet"></div></div>
   <div id="hud">
     <div class="ut">AI 사용량 · 이번 주 <span id="uAt"></span></div>
@@ -149,13 +152,14 @@
 <script>
 // ───────── 마법 관청 (배경 1672×941 기준) ─────────
 // 2026-12-16 DECHIVE: "해리포터 마법부 느낌, 내 캐릭터 빼고" → 사람 없는 마법 관청. 물건만 스스로 움직인다
+// 같은 날 "초록빛 빼고 다크하게" → 검정·금빛 지하 대관청(D2)
 const P = {
-  window:  [850, 200],    // 별이 보이는 둥근 창: 소식이 여기로 들어온다
-  hover:   [836, 470],    // 홀 가운데 허공: 여기서 판정
-  board:   [1465, 360],   // 오른쪽 게시판: 오늘의 한 장이 수배지처럼 꽂힌다
-  pile:    [1330, 652],   // 깃펜 책상 위: AI Update 편지가 쌓인다
-  errbook: [250, 648],    // 왼쪽 서랍장 위 오류함
-  clock:   [215, 185],    // 큰 벽시계 = 이디스 현황
+  window:  [836, 110],    // 천장의 둥근 별창: 소식이 여기로 들어온다
+  hover:   [836, 430],    // 홀 가운데 허공: 여기서 판정
+  board:   [1500, 500],   // 오른쪽 게시판: 오늘의 한 장이 수배지처럼 꽂힌다
+  pile:    [1300, 688],   // 깃펜 책상 위: AI Update 편지가 쌓인다
+  errbook: [1445, 672],   // 책상 위 황동 상자 = 오류함
+  clock:   [262, 198],    // 왼쪽 큰 벽시계 = 이디스 현황
 };
 const stage = document.getElementById('stage');
 function fit() {
@@ -280,9 +284,9 @@ async function setupScene() {
 addEventListener('mousemove', e => { cam.mx = (e.clientX / innerWidth - .5) * 2; cam.my = (e.clientY / innerHeight - .5) * 2; });
 function shootingStar() {
   const s = document.createElement('div'); s.className = 'star'; document.getElementById('world').appendChild(s);
-  const x0 = rand(860, 1000), y0 = rand(70, 170), t0 = performance.now();
+  const x0 = rand(880, 960), y0 = rand(60, 110), t0 = performance.now();
   const step = now => { const t = (now - t0) / 1100; if (t > 1) { s.remove(); return; }
-    const [X, Y] = project(x0 - t * 190, y0 + t * 70); s.style.opacity = Math.sin(Math.PI * t);
+    const [X, Y] = project(x0 - t * 150, y0 + t * 40); s.style.opacity = Math.sin(Math.PI * t);
     s.style.transform = `translate(${X}px, ${Y}px) rotate(160deg)`; requestAnimationFrame(step); };
   requestAnimationFrame(step); setTimeout(shootingStar, rand(7000, 15000));
 }
@@ -309,9 +313,9 @@ function render(t) {
     if (c._note) c._note.style.transform = X > 1150 ? `translate(${X - 36}px, ${Y - 40}px) translate(-100%, -100%)` : `translate(${X + 36}px, ${Y - 40}px) translateY(-100%)`;
   }
   drawFX(t);
-  const eb = document.getElementById('errbook'); const [ex, ey] = project(P.errbook[0] - 37, P.errbook[1] - 25);
+  const eb = document.getElementById('errbook'); const [ex, ey] = project(P.errbook[0] - 65, P.errbook[1] - 25);
   eb.style.transform = `translate(${ex}px, ${ey}px) rotate(-8deg)`;
-  const [mx, my] = project(P.clock[0] - 115, P.clock[1] - 125); document.getElementById('monHot').style.transform = `translate(${mx}px, ${my}px)`;
+  const [mx, my] = project(P.clock[0] - 90, P.clock[1] - 130); document.getElementById('monHot').style.transform = `translate(${mx}px, ${my}px)`;
 }
 
 // ───────── 반짝이 (카드 꼬리·터짐·떠다니는 먼지) ─────────
@@ -369,12 +373,12 @@ async function unnote(c) { if (!c._note) return; c._note.classList.remove('on');
 async function fade(c, ms = 400) { c.style.transition += ', opacity .4s'; c.style.opacity = 0; await sleep(ms); c.remove(); CARDS.delete(c); }
 
 // 왼쪽 우편함 벽의 칸들: 지식·블로그·라디오 재료가 여기 꽂힌다
-const SHELF = [[40, 385], [85, 385], [130, 385], [175, 385], [220, 385], [40, 435], [85, 435], [130, 435], [175, 435], [220, 435], [60, 488], [150, 488], [215, 488]];
+const SHELF = [[80, 548], [140, 553], [200, 563], [260, 570], [320, 580], [80, 628], [140, 630], [200, 633], [260, 636], [320, 638], [110, 705], [230, 700], [350, 695]];
 const HOVER = P.hover;
 let pile = [];
 
 async function sortOne(it, i) {
-  const c = newCard([P.window[0] + rand(-90, 90), P.window[1] + rand(-70, 50)]); c._s = .35; bump('nIn');
+  const c = newCard([P.window[0] + rand(-90, 90), P.window[1] + rand(-40, 30)]); c._s = .35; bump('nIn');
   // 1) 둥근 별창에서 쪽지가 나와 홀로 내려온다
   await glide(c, [P.window[0] + rand(-60, 60), 330], { ms: 1300, spin: rand(-30, 30), flutter: 18, s1: 1 });
   // 2) 방 가운데 허공에서 멈춰 판정
@@ -420,7 +424,7 @@ async function errorOne() {
   await new Promise(done => { const st = now => { const u = (now - t0) / 1400; c._x = x0 + Math.sin(now / 28) * 5 * (1 - u); if (u < 1) requestAnimationFrame(st); else { c._x = x0; done(); } }; requestAnimationFrame(st); });
   await unnote(c);
   $('errbook').classList.add('flash');
-  await glide(c, P.errbook, { ms: 750, ctrl: [420, 420], s1: .2, spin: 200, flutter: 0, trail: 3 });
+  await glide(c, P.errbook, { ms: 750, ctrl: [1100, 420], s1: .2, spin: 200, flutter: 0, trail: 3 });
   spark(P.errbook[0], P.errbook[1], 16, 1.2, 700, 12); fade(c, 200);
   log(`오류함에 적음 · ${e.key} → 다음 일로`);
   await sleep(900); $('errbook').classList.remove('flash');
