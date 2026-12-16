@@ -141,6 +141,15 @@
   .linkbtn { margin-top: 10px; padding: 7px 12px; border-radius: 10px; border: 1px solid #d8b36a; background: #fff8ea; font: 700 13px Pretendard; color: #7a5a30; cursor: pointer; }
   .zz { position: absolute; z-index: 3000; color: #fff3d6; font-family: Pretendard; font-weight: 800; text-shadow: 0 0 8px rgba(255,210,140,.9); pointer-events: none;
         animation: zz 2.6s ease-out forwards; }
+  /* ───── 수집국 (12-16 DECHIVE: 빛이 날아와 쌓이기만 하면 된다) ───── */
+  #bureau { position: absolute; inset: 0; z-index: 40; opacity: 0; pointer-events: none; transform-origin: 50% 62%; }
+  #bureau img, #bureau canvas { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; }
+  #bTitle { position: absolute; left: 26px; top: 22px; font: 800 22px AppleMyungjo, Georgia, serif; color: #f6e2b4; letter-spacing: 2px;
+            text-shadow: 0 0 14px rgba(255,190,90,.6); }
+  #bTitle small { display: block; margin-top: 6px; font: 500 13px Pretendard; letter-spacing: 0; color: #cdb488; }
+  #bCount { position: absolute; left: 0; right: 0; top: 820px; text-align: center; font: 800 34px Georgia, serif; color: #ffe6ad;
+            text-shadow: 0 0 18px rgba(255,190,90,.75); }
+  #bCount small { display: block; margin-top: 4px; font: 600 14px Pretendard; color: #d9c194; letter-spacing: 1px; }
 </style>
 </head>
 <body>
@@ -156,6 +165,8 @@
   </div>
   <div id="log"></div>
   <div id="note"></div>
+  <div id="bureau"><img src="gen/bg-collect.jpg" alt=""><canvas id="bfx" width="1672" height="941"></canvas>
+    <div id="bTitle">수집국<small></small></div><div id="bCount"></div></div>
 </div>
 
 <script>
@@ -555,6 +566,107 @@ window.office = {
   close: closePanel,
   isOpen: () => panel.classList.contains('on'),
 };
+// ───────── 수집국 ─────────
+// 12-16 DECHIVE: "빛이 날라오고 그게 쌓이기만 하면 되거든" — 0시·12시 수집이 시작되면 홀 안쪽 아치를 지나 수집국으로.
+// 수집기가 한 곳 끝낼 때마다(진짜 신호 done) 탑 꼭대기 열린 하늘에서 빛 한 줄기가 떨어져 가운데 수반에 쌓인다.
+// 끝(distributed/error/fail)이 나면 잠깐 머물다 홀로 돌아온다. 시험: office.collectDemo()
+const bureau = (() => {
+  const root = $('bureau'), cv = $('bfx'), g = cv.getContext('2d'), sub = $('bTitle').querySelector('small'), cnt = $('bCount');
+  const SKY = { x: 835, y: 95, rx: 230, ry: 55 }, POOL = { x: 835, y: 728, rx: 360, ry: 34 };
+  let on = false, total = 36, done = 0, beams = [], motes = [], rings = [], raf = 0, quiet = 0, phaseT = '';
+  const counter = () => { cnt.innerHTML = `${done} / ${total}<small>${phaseT}</small>`; };
+  function phase(t) { phaseT = t; counter(); }
+  function enter() {
+    if (on) return; on = true; done = 0; beams = []; motes = []; rings = [];
+    root.animate([{ opacity: 0, transform: 'scale(1.18)', filter: 'blur(6px)' }, { opacity: 1, transform: 'scale(1)', filter: 'none' }],
+                 { duration: 1600, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' });
+    if (!raf) raf = requestAnimationFrame(draw);
+  }
+  function leave() {
+    if (!on) return; on = false;
+    root.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.92)' }], { duration: 1400, easing: 'ease-in', fill: 'forwards' })
+      .finished.then(() => { if (!on) { cancelAnimationFrame(raf); raf = 0; g.clearRect(0, 0, 1672, 941); } });
+  }
+  function beam(bad) {
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random());
+    const ang = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * .85;
+    beams.push({ x0: SKY.x + Math.cos(a) * SKY.rx * r, y0: SKY.y + Math.sin(a) * SKY.ry * r,
+                 x1: POOL.x + Math.cos(ang) * POOL.rx * rr, y1: POOL.y + Math.sin(ang) * POOL.ry * rr, t0: performance.now(), ms: rand(1100, 1500), bad });
+  }
+  function land(b) {
+    rings.push({ x: b.x1, y: b.y1, t0: performance.now(), bad: b.bad });
+    motes.push({ x: b.x1, y: b.y1 - rand(0, 6), ph: Math.random() * 6.3, s: rand(1.6, 3.2), bad: b.bad });
+  }
+  function draw(t) {
+    raf = requestAnimationFrame(draw);
+    g.clearRect(0, 0, 1672, 941);
+    const lvl = Math.min(1, done / Math.max(1, total));
+    // 하늘에서 수반까지 옅은 빛기둥 (쌓일수록 진해진다)
+    // 가장자리가 잘려 보이지 않게 폭이 다른 얇은 층 여러 장을 겹친다
+    for (let i = 1; i <= 6; i++) {
+      const w = i / 6, col = g.createLinearGradient(0, SKY.y, 0, POOL.y);
+      col.addColorStop(0, 'rgba(255,236,190,0)'); col.addColorStop(.2, `rgba(255,236,190,${(.012 + .03 * lvl)})`); col.addColorStop(1, `rgba(255,200,120,${(.006 + .02 * lvl)})`);
+      g.fillStyle = col; g.beginPath(); g.moveTo(SKY.x - 170 * w, SKY.y); g.lineTo(SKY.x + 170 * w, SKY.y);
+      g.lineTo(POOL.x + 330 * w, POOL.y); g.lineTo(POOL.x - 330 * w, POOL.y); g.fill();
+    }
+    // 수반에 고인 빛
+    g.save(); g.globalCompositeOperation = 'lighter';
+    const pg = g.createRadialGradient(POOL.x, POOL.y, 0, POOL.x, POOL.y, POOL.rx);
+    pg.addColorStop(0, `rgba(255,220,150,${.1 + .55 * lvl})`); pg.addColorStop(.7, `rgba(255,180,90,${.05 + .25 * lvl})`); pg.addColorStop(1, 'rgba(255,160,60,0)');
+    g.fillStyle = pg; g.beginPath(); g.ellipse(POOL.x, POOL.y, POOL.rx, POOL.ry, 0, 0, Math.PI * 2); g.fill();
+    for (const m of motes) {
+      const a = .55 + .45 * Math.sin(t / 700 + m.ph);
+      g.fillStyle = m.bad ? `rgba(255,110,80,${a})` : `rgba(255,240,200,${a})`;
+      g.beginPath(); g.arc(m.x + Math.sin(t / 1900 + m.ph) * 3, m.y, m.s, 0, Math.PI * 2); g.fill();
+    }
+    rings = rings.filter(r => { const k = (t - r.t0) / 900; if (k > 1) return false;
+      g.strokeStyle = r.bad ? `rgba(255,110,80,${1 - k})` : `rgba(255,232,180,${1 - k})`; g.lineWidth = 2;
+      g.beginPath(); g.ellipse(r.x, r.y, 10 + 60 * k, 3 + 9 * k, 0, 0, Math.PI * 2); g.stroke(); return true; });
+    beams = beams.filter(b => { const k = Math.min(1, (t - b.t0) / b.ms), e = k * k;
+      const x = b.x0 + (b.x1 - b.x0) * e, y = b.y0 + (b.y1 - b.y0) * e;
+      const k2 = Math.max(0, k - .18), e2 = k2 * k2, tx = b.x0 + (b.x1 - b.x0) * e2, ty = b.y0 + (b.y1 - b.y0) * e2;
+      const lg = g.createLinearGradient(tx, ty, x, y); lg.addColorStop(0, 'rgba(255,240,200,0)'); lg.addColorStop(1, b.bad ? 'rgba(255,120,90,.95)' : 'rgba(255,246,215,.95)');
+      g.strokeStyle = lg; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(tx, ty); g.lineTo(x, y); g.stroke();
+      const hg = g.createRadialGradient(x, y, 0, x, y, 16); hg.addColorStop(0, b.bad ? 'rgba(255,140,110,1)' : 'rgba(255,250,230,1)'); hg.addColorStop(1, 'rgba(255,200,120,0)');
+      g.fillStyle = hg; g.beginPath(); g.arc(x, y, 16, 0, Math.PI * 2); g.fill();
+      if (k >= 1) { land(b); return false; } return true; });
+    g.restore();
+  }
+  let bye = 0;
+  function done1(ev) { done++; beam(ev.status && ev.status !== 'ok'); counter(); }
+  function event(ev) {
+    if (typeof ev === 'string') { try { ev = JSON.parse(ev); } catch (_) { return; } }
+    if (!ev || !ev.event) return;
+    clearTimeout(quiet); quiet = setTimeout(leave, 20 * 60 * 1000);   // 20분 동안 아무 신호가 없으면 홀로
+    if (ev.event === 'begin') {
+      clearTimeout(bye); total = ev.total || (ev.sources || []).length || 36;
+      const hh = new Date().getHours(); sub.textContent = `${hh < 6 ? '0시' : hh < 18 ? '12시' : '0시'} 수집 · ${total}곳`;
+      enter(); phase('소식을 모으는 중'); return;
+    }
+    if (!on) return;
+    if (ev.event === 'done') done1(ev);
+    if (ev.event === 'finish') phase(`다 모았어요 · 후보 ${(ev.candidates || []).length}개 거르는 중`);
+    if (ev.event === 'sorted') phase('나누는 중');
+    if (ev.event === 'reviewed') phase('검수 중');
+    if (ev.event === 'refind_start') phase('확인 필요한 것 다시 찾는 중');
+    if (ev.event === 'distributed' || ev.event === 'error' || ev.event === 'fail') {
+      phase(ev.event === 'distributed' ? '끝 · 홀로 돌아갑니다' : '멈췄어요 · 오류함에 적었어요');
+      clearTimeout(bye); bye = setTimeout(leave, 6000);
+    }
+  }
+  function demo(n = 36) {
+    event({ event: 'begin', total: n });
+    for (let i = 0; i < n; i++) setTimeout(() => event({ event: 'done', status: i === 7 ? 'error' : 'ok' }), 1800 + i * 450 + Math.random() * 300);
+    setTimeout(() => event({ event: 'finish', candidates: new Array(42) }), 2200 + n * 450);
+    setTimeout(() => event({ event: 'sorted' }), 5200 + n * 450);
+    setTimeout(() => event({ event: 'reviewed' }), 8200 + n * 450);
+    setTimeout(() => event({ event: 'distributed' }), 11000 + n * 450);
+  }
+  return { event, leave, demo, active: () => on };
+})();
+window.office.collect = bureau.event;
+window.office.collectLeave = bureau.leave;
+window.office.collectDemo = bureau.demo;
 $('errbook').addEventListener('click', openErrors);
 $('monHot').addEventListener('click', openDash);
 $('hud').addEventListener('click', openDash);

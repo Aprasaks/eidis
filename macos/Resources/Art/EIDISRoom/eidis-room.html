@@ -825,6 +825,9 @@ void main() {
 (() => {
   const $ = (id) => document.getElementById(id);
   const coll = $("coll"), cst = $("cstage"), view = $("cview");
+  // 2026-12-16 사무실 화면이면 수집 신호를 사무실(office/index.html)의 수집국으로 넘긴다
+  const OFFICE = new URLSearchParams(location.search).get("scene") === "office";
+  const officeWin = () => { const f = document.querySelector("iframe#office"); return (OFFICE && f && f.contentWindow && f.contentWindow.office) || null; };
   // 방(캔버스+무대)을 한 겹으로 감싸서 통째로 밀고 들어갈 수 있게 한다
   const mainview = document.createElement("div"); mainview.id = "mainview";
   const cv = $("c"), stage = $("stage");
@@ -1293,6 +1296,8 @@ void main() {
   function event(ev) {
     if (typeof ev === "string") { try { ev = JSON.parse(ev); } catch (_) { return; } }
     if (!ev || !ev.event) return;
+    // 2026-12-16 마법 관청: 사무실 화면에서는 옛 수집실 대신 사무실 안의 수집국(빛이 떨어져 쌓이는 탑)이 받는다
+    if (OFFICE) { const w = officeWin(); if (w && w.collect) w.collect(ev); return; }
     if (ev.event === "begin") return begin(ev);
     if (state !== "work") return;
     if (ev.event === "done") queue.push(ev);
@@ -1333,7 +1338,8 @@ void main() {
   }
   const hook = () => {
     if (!window.eidis) return setTimeout(hook, 200);
-    eidis.collect = { event, leave, demo, state: () => state };
+    const officeLeave = () => { const w = officeWin(); if (w && w.collectLeave) w.collectLeave(); };
+    eidis.collect = { event, leave: () => (OFFICE ? officeLeave() : leave()), demo, state: () => state };
   };
   hook();
 })();
