@@ -30,6 +30,20 @@ class LetterPhone(unittest.TestCase):
         # 공개 빌드를 통과해야만 푸시한다
         self.assertLess(decide.index("npm run build"), decide.index("git push"))
 
+    def test_approvals_publish_as_one_batch_per_day(self):
+        # 2026-12-16 DECHIVE: 10개 중 9개만 결정됐으면 올리지 않고, 전부 결정되면 한 커밋으로 한꺼번에 올린다
+        decide = MAC[MAC.index("private func decide"):MAC.index("// MARK: 구독자")]
+        before_batch = decide[:decide.index("private func publishBatch")]
+        first_part = before_batch[:before_batch.index("// MARK: 한꺼번에 올리기")]
+        self.assertNotIn("git push", first_part)
+        self.assertIn("if left > 0 {", first_part)
+        self.assertIn("return await publishBatch(day: day)", first_part)
+        batch = decide[decide.index("private func publishBatch"):]
+        self.assertEqual(batch.count("git commit"), 1)
+        self.assertLess(batch.index("npm run build"), batch.index("git push"))
+        self.assertIn('$0.status == "pending"', MAC)
+        self.assertIn('row["queued"] = true', MAC)
+
     def test_unsubscribe_checks_current_list(self):
         unsub = MAC[MAC.index("private func unsubscribe"):]
         self.assertIn('request["ownerApproved"] as? Bool == true', unsub)
@@ -44,7 +58,7 @@ class LetterPhone(unittest.TestCase):
         chain = (MAC_DIR / "EidisNightChain.swift").read_text(encoding="utf-8")
         self.assertIn("let letter = Self.letterLine()", chain)
         self.assertIn('"레터 초안 ', chain)
-        self.assertIn("승인 탭 Letter에서 승인하면 바로 게시돼요", chain)
+        self.assertIn("승인 탭 Letter에서 전부 결정하면 한꺼번에 게시돼요", chain)
         self.assertIn('let page = "approval"', chain)
 
     def test_phone_keeps_drafts_and_previews_for_offline_mac(self):

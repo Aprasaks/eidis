@@ -296,7 +296,7 @@ final class EidisNightChain {
         if articles + briefs > 0 {
             let what = [articles > 0 ? "기사 \(articles)편" : nil, briefs > 0 ? "짧은 소식" : nil].compactMap { $0 }.joined(separator: " + ")
             return ("레터 초안 \(articles > 0 ? "\(articles)편" : "짧은 소식")",
-                    "레터: \(what) · 승인 탭 Letter에서 승인하면 바로 게시돼요 (맥이 꺼져 있으면 맥이 켜질 때).", articles + briefs)
+                    "레터: \(what) · 승인 탭 Letter에서 전부 결정하면 한꺼번에 게시돼요 (맥이 꺼져 있으면 맥이 켜질 때).", articles + briefs)
         }
         let summary = (record["summary"] as? String ?? "").trimmingCharacters(in: .whitespaces)
         switch record["state"] as? String {

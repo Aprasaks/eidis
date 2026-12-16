@@ -75,10 +75,17 @@ final class JarvisLetterPhone {
         }
         let running = JarvisLetterDaily.shared.running
         let today = JarvisWikiNightShift.dayKey()   // yyyyMMdd
+        let queued = Dictionary(Self.loadQueue().map { ($0.key, $0) }, uniquingKeysWith: { $1 })
         let rows = Self.items(root: work).compactMap { item -> [String: Any]? in
             // 편집 중에는 오늘 폴더가 반쯤 쓰인 상태일 수 있다 → 끝날 때까지 숨긴다
             if running, item.date.replacingOccurrences(of: "-", with: "") == today { return nil }
-            return item.payload
+            var row = item.payload
+            // 결정해 두고 아직 안 올린 것 (그 날 전부 결정하면 한꺼번에 올라간다)
+            if let d = queued["\(item.type)|\(item.date)|\(item.slug)"], item.status != "approved" {
+                row["status"] = d.approve ? "approved" : "held"
+                row["queued"] = true
+            }
+            return row
         }
         var out: [String: Any] = ["items": rows]
         if let note { out["note"] = note }
@@ -323,41 +330,103 @@ final class JarvisLetterPhone {
         guard item.status != "approved" else { return "이미 게시된 초안이에요." }
         if !approve, item.status == "held" { return "이미 보류한 초안이에요." }
 
-        let command = type == "briefs"
-            ? "node scripts/letter-drafts.mjs briefs \(day) \(approve ? "approve" : "hold")"
-            : "node scripts/letter-drafts.mjs \(approve ? "approve" : "hold") \(day) \(slug)"
-        let step = await Self.shell(command, in: work)
-        guard step.code == 0 else {
-            _ = await Self.shell("git reset -q --hard origin/main", in: work)
-            let message = (try? JSONSerialization.jsonObject(with: Data(step.output.utf8)) as? [String: Any])?["message"] as? String
-            return message ?? "처리하지 못했어요."
+        // 2026-12-16 DECHIVE: 하나씩 올리지 말고, 그 날 초안을 전부 결정했을 때 한 커밋으로 한꺼번에 올린다.
+        // (10개 중 9개만 결정됐으면 아무것도 올리지 않는다 — 결정은 맥의 대기열에만 쌓아 둔다.)
+        var queue = Self.loadQueue()
+        guard !queue.contains(where: { $0.key == "\(type)|\(day)|\(slug)" }) else { return "이미 결정해 둔 초안이에요." }
+        queue.append(Decision(type: type, date: day, slug: slug, approve: approve, digest: digest, title: item.title))
+        Self.saveQueue(queue)
+        NSLog("EIDIS LETTER queued %@ from iPhone: %@ %@", approve ? "approve" : "hold", day, slug)
+
+        let left = Self.undecided(day: day, root: work, queue: queue)
+        let verb = approve ? "승인" : "보류"
+        if left > 0 {
+            return "'\(item.title)' \(verb)해 뒀어요. \(day) 초안 \(left)개가 남았어요. 전부 결정하면 한꺼번에 올려요."
         }
-        if approve {
-            // 공개 빌드가 통과해야만 올린다 (Vercel에서 실패하지 않게)
-            let build = await Self.shell("npm run build >/dev/null 2>&1 && git checkout -- src/data/published-reports.json", in: work, timeout: 240)
+        return await publishBatch(day: day)
+    }
+
+    // MARK: 한꺼번에 올리기
+
+    struct Decision: Codable {
+        let type: String, date: String, slug: String, approve: Bool, digest: String, title: String
+        var key: String { "\(type)|\(date)|\(slug)" }
+    }
+
+    nonisolated static var queueURL: URL { JarvisLetterDaily.lab.appendingPathComponent("phone-decisions.json") }
+
+    nonisolated static func loadQueue() -> [Decision] {
+        (try? Data(contentsOf: queueURL)).flatMap { try? JSONDecoder().decode([Decision].self, from: $0) } ?? []
+    }
+
+    nonisolated static func saveQueue(_ queue: [Decision]) {
+        guard let data = try? JSONEncoder().encode(queue) else { return }
+        try? data.write(to: queueURL, options: .atomic)
+    }
+
+    /// 그 날 아직 승인도 보류도 안 한 초안 수 (대기열에 넣어 둔 것은 결정한 것으로 친다)
+    nonisolated static func undecided(day: String, root: URL, queue: [Decision]) -> Int {
+        let decided = Set(queue.map(\.key))
+        return items(root: root).filter {
+            $0.date == day && $0.status == "pending" && !decided.contains("\($0.type)|\($0.date)|\($0.slug)")
+        }.count
+    }
+
+    /// 그 날 대기열 전부를 적용 → 공개 빌드 한 번 → 커밋 하나 → 푸시 한 번 (Vercel 배포 한 번)
+    private func publishBatch(day: String) async -> String {
+        let all = Self.loadQueue()
+        let batch = all.filter { $0.date == day }
+        guard !batch.isEmpty else { return "올릴 결정이 없어요." }
+        let current = Self.items(root: work)
+        var applied: [Decision] = [], dropped: [String] = []
+        for d in batch {
+            // 결정한 뒤 초안이 바뀌었으면 그 결정은 버리고 다시 보게 한다
+            guard let item = current.first(where: { $0.date == d.date && $0.slug == d.slug && $0.type == d.type }),
+                  item.digest == d.digest, item.status != "approved" else { dropped.append(d.title); continue }
+            let command = d.type == "briefs"
+                ? "node scripts/letter-drafts.mjs briefs \(d.date) \(d.approve ? "approve" : "hold")"
+                : "node scripts/letter-drafts.mjs \(d.approve ? "approve" : "hold") \(d.date) \(d.slug)"
+            let step = await Self.shell(command, in: work)
+            guard step.code == 0 else {
+                _ = await Self.shell("git checkout -- . && git reset -q --hard origin/main", in: work)
+                let message = (try? JSONSerialization.jsonObject(with: Data(step.output.utf8)) as? [String: Any])?["message"] as? String
+                return "'\(d.title)' 처리에서 멈췄어요. 아무것도 올리지 않았어요. \(message ?? "")"
+            }
+            applied.append(d)
+        }
+        let keep = all.filter { $0.date != day }
+        guard !applied.isEmpty else {
+            Self.saveQueue(keep)
+            return "초안이 그사이 바뀌어서 올리지 않았어요: \(dropped.joined(separator: ", ")). 새로고침한 뒤 다시 결정해 주세요."
+        }
+        let approvedCount = applied.filter(\.approve).count
+        let heldCount = applied.count - approvedCount
+        if approvedCount > 0 {
+            // 공개 빌드가 통과해야만 올린다 (Vercel에서 실패하지 않게). 실패하면 대기열은 그대로 둔다.
+            let build = await Self.shell("npm run build >/dev/null 2>&1 && git checkout -- src/data/published-reports.json", in: work, timeout: 300)
             guard build.code == 0 else {
                 _ = await Self.shell("git checkout -- . && git reset -q --hard origin/main", in: work)
-                NSLog("EIDIS LETTER approve: build failed for %@", slug)
-                return "'\(item.title)' 빌드가 실패해서 올리지 않았어요. 맥에서 확인이 필요해요."
+                NSLog("EIDIS LETTER batch: build failed for %@", day)
+                return "\(day) 묶음 빌드가 실패해서 올리지 않았어요. 결정은 맥에 남아 있어요. 맥에서 확인이 필요해요."
             }
         }
-        let verb = approve ? "승인" : "보류"
-        let what = type == "briefs" ? "\(day) 짧은 소식" : slug
+        let summary = [approvedCount > 0 ? "승인 \(approvedCount)건" : nil, heldCount > 0 ? "보류 \(heldCount)건" : nil]
+            .compactMap { $0 }.joined(separator: " · ")
         let commit = """
         git add editorial/daily src/data/approved-editorial-articles.json editorial/ledger.json && \
-        git commit -qm "레터: \(what) \(verb) (DECHIVE 아이폰)" && \
+        git commit -qm "레터: \(day) \(summary) (DECHIVE 아이폰)" && \
         (git push -q origin HEAD:main || (git pull -q --rebase origin main && git push -q origin HEAD:main))
         """
         guard await Self.shell(commit, in: work, timeout: 90).code == 0 else {
             _ = await Self.shell("git reset -q --hard origin/main", in: work)
-            return "깃허브에 올리지 못했어요. 잠시 뒤 다시 해 주세요."
+            return "깃허브에 올리지 못했어요. 결정은 맥에 남아 있어요. 잠시 뒤 아무 초안이나 새로고침해 주세요."
         }
+        Self.saveQueue(keep)
         JarvisLetterRemote.invalidate()
-        NSLog("EIDIS LETTER %@ from iPhone: %@ %@", verb, day, slug)
-        if !approve { return "'\(item.title)' 보류했어요. 사이트에 올리지 않아요. 나중에 다시 승인할 수 있어요." }
-        return type == "briefs"
-            ? "\(day) 짧은 소식을 게시했어요. 1~2분 뒤 letter.dechive.app/briefs 에 보여요."
-            : "'\(item.title)' 게시했어요. 1~2분 뒤 letter.dechive.app/reports/\(slug)/ 에 보여요."
+        NSLog("EIDIS LETTER batch from iPhone: %@ %@", day, summary)
+        var message = "\(day) \(summary) 한꺼번에 올렸어요. 1~2분 뒤 letter.dechive.app 에 보여요."
+        if !dropped.isEmpty { message += " 그사이 바뀐 초안은 빼고 올렸어요: \(dropped.joined(separator: ", "))." }
+        return message
     }
 
     // MARK: 구독자 (전체 이메일 · 폰 전용)
