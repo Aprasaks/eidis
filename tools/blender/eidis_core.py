@@ -1,15 +1,19 @@
 """
-EIDIS 지식 코어 – Blender 5.x 절차적 장면 (2026-12-17 DECHIVE "코어를 누르면 확 커져서 저장된 지식을 그래프뷰처럼")
+EIDIS 코어 – Blender 5.x 절차적 장면 (2026-12-17)
 
-생각: 코어 자체가 '접혀 있는 지식 그래프'다.
-  - 겉껍질 = 점(지식 하나)과 선(이어짐)으로 된 구. 누르면 이 점들이 펼쳐져 그래프 화면이 된다.
-  - 가운데 = 뜨거운 핵 (이디스의 판단).
-  - 둘레 = 기울어진 고리 셋(눈금·끊긴 호), 떠다니는 데이터 조각, 먼지.
-10초(240프레임 @24fps) 끊김 없는 반복.
+DECHIVE: "점하고 선이 너무 돋보인다. 진짜 뭔가 코어 같은 느낌이어야 한다."
+→ 점·선 그래프 대신 '살아 있는 원자로 심장'.
+  - 핵: 끓는 플라스마 공 두 겹 (서로 반대로 돌며 무늬가 섞인다)
+  - 핵 둘레를 감는 빛 줄기 (빠르게 도는 짧은 호들)
+  - 보호막 세 겹: 구 표면을 나눈 곡면 판들 (일부 빠짐), 판 안은 유리처럼 희미하고 테두리만 은은히 빛남
+  - 적도 띠: 칸이 새겨진 두꺼운 고리
+  - 안개: 핵 빛이 공기 중에 번지는 부피 빛
+나중에 누르면 이 껍질이 열리고 안에서 지식 지도가 펼쳐진다 (앱에서).
+10초(240프레임 @24fps) 끊김 없는 반복: 모든 회전이 정수 바퀴.
 
 사용법:
-  blender -b -P eidis_core.py -- --still out.png [--frame 60] [--alpha]
-  blender -b -P eidis_core.py -- --anim /dir/frame_ [--alpha]
+  blender -b -P eidis_core.py -- --still out.png [--frame 60] [--alpha] [--size 1080]
+  blender -b -P eidis_core.py -- --anim /dir/f_ [--alpha]
 """
 import bpy, bmesh, math, random, sys
 from mathutils import Vector, Matrix
@@ -20,13 +24,11 @@ def arg(name, default=None):
 
 FPS, LOOP = 24, 240
 SIZE = int(arg("--size", "1080"))
-GOLD = (1.0, 0.55, 0.12, 1)
-AMBER = (1.0, 0.36, 0.04, 1)
-HOT = (1.0, 0.86, 0.62, 1)
-CYAN = (0.35, 0.85, 1.0, 1)
-random.seed(17)
+GOLD = (1.0, 0.52, 0.10, 1)
+AMBER = (1.0, 0.30, 0.03, 1)
+HOT = (1.0, 0.80, 0.50, 1)
+random.seed(23)
 
-# ───────── 초기화
 for ob in list(bpy.data.objects):
     bpy.data.objects.remove(ob, do_unlink=True)
 for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.curves, bpy.data.lights, bpy.data.cameras):
@@ -41,274 +43,317 @@ for eng in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"):
         scn.render.engine = eng; break
     except Exception:
         pass
-try:
-    scn.eevee.taa_render_samples = 32
-except Exception:
-    pass
+for k, v in (("taa_render_samples", 48), ("volumetric_tile_size", "4"), ("volumetric_samples", 64), ("volumetric_end", 20.0)):
+    try:
+        setattr(scn.eevee, k, v)
+    except Exception:
+        pass
 scn.view_settings.view_transform = "Standard"
 scn.view_settings.look = "None"
 scn.render.film_transparent = "--alpha" in argv
-world = bpy.data.worlds.new("w") if not scn.world else scn.world
-scn.world = world
-world.use_nodes = True
-bg = world.node_tree.nodes.get("Background")
-bg.inputs[0].default_value = (0.004, 0.006, 0.012, 1)
-bg.inputs[1].default_value = 1.0
+if not scn.world:
+    scn.world = bpy.data.worlds.new("w")
+scn.world.use_nodes = True
+bgn = scn.world.node_tree.nodes.get("Background")
+bgn.inputs[0].default_value = (0.003, 0.004, 0.008, 1)
 
-# ───────── 재료: 빛만 내는 것 (알파로 은은하게)
-def emit(name, color, strength, alpha=1.0):
+# ───────── 재료 도우미
+def mat(name):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
     for n in list(nt.nodes):
         nt.nodes.remove(n)
-    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    return m, nt, nt.nodes.new("ShaderNodeOutputMaterial")
+
+def blended(m):
+    try:
+        m.surface_render_method = "BLENDED"
+    except Exception:
+        m.blend_method = "BLEND"
+    try:
+        m.use_backface_culling = False
+    except Exception:
+        pass
+
+def plasma(name, scale, strength, alpha_cut=None):
+    """끓는 무늬: 물체 좌표 노이즈 → 색 띠 → 빛. 물체가 돌면 무늬가 따라 돈다 (반복 끊김 없음)."""
+    m, nt, out = mat(name)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    nz = nt.nodes.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = scale
+    nz.inputs["Detail"].default_value = 10
+    nz.inputs["Roughness"].default_value = 0.62
+    try:
+        nz.inputs["Distortion"].default_value = 0.6
+    except Exception:
+        pass
+    nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    cr = ramp.color_ramp
+    cr.elements[0].position, cr.elements[0].color = 0.32, (0.35, 0.05, 0.0, 1)
+    cr.elements[1].position, cr.elements[1].color = 0.72, HOT
+    mid = cr.elements.new(0.52); mid.color = GOLD
+    nt.links.new(nz.outputs["Fac"], ramp.inputs["Fac"])
+    fr = nt.nodes.new("ShaderNodeFresnel"); fr.inputs["IOR"].default_value = 1.35
+    mul = nt.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY_ADD"
+    nt.links.new(fr.outputs[0], mul.inputs[0]); mul.inputs[1].default_value = -0.6; mul.inputs[2].default_value = 1.0
+    st = nt.nodes.new("ShaderNodeMath"); st.operation = "MULTIPLY"
+    nt.links.new(mul.outputs[0], st.inputs[0]); st.inputs[1].default_value = strength
     em = nt.nodes.new("ShaderNodeEmission")
-    em.inputs["Color"].default_value = color
-    em.inputs["Strength"].default_value = strength
-    if alpha < 1.0:
-        tr = nt.nodes.new("ShaderNodeBsdfTransparent")
-        mix = nt.nodes.new("ShaderNodeMixShader")
-        mix.inputs[0].default_value = alpha
-        nt.links.new(tr.outputs[0], mix.inputs[1])
-        nt.links.new(em.outputs[0], mix.inputs[2])
-        nt.links.new(mix.outputs[0], out.inputs[0])
-        try:
-            m.surface_render_method = "BLENDED"
-        except Exception:
-            m.blend_method = "BLEND"
-    else:
+    nt.links.new(ramp.outputs["Color"], em.inputs["Color"]); nt.links.new(st.outputs[0], em.inputs["Strength"])
+    if alpha_cut is None:
         nt.links.new(em.outputs[0], out.inputs[0])
+        return m
+    # 바깥 겹: 노이즈 밝은 곳만 남긴다 (불꽃이 겉으로 일렁이는 느낌)
+    mr = nt.nodes.new("ShaderNodeMapRange")
+    mr.inputs["From Min"].default_value = alpha_cut; mr.inputs["From Max"].default_value = alpha_cut + 0.18
+    nt.links.new(nz.outputs["Fac"], mr.inputs["Value"])
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(mr.outputs[0], mix.inputs[0]); nt.links.new(tr.outputs[0], mix.inputs[1]); nt.links.new(em.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs[0])
+    blended(m)
     return m
 
-M_NODE = emit("node", GOLD, 4.0)
-M_NODE_HOT = emit("node_hot", HOT, 7.0)
-M_NODE_CY = emit("node_cyan", CYAN, 5.0)
-M_EDGE = emit("edge", AMBER, 1.6, 0.6)
-M_EDGE_FAINT = emit("edge_faint", AMBER, 1.0, 0.3)
-M_RING = emit("ring", GOLD, 2.6, 0.9)
-M_TICK = emit("tick", AMBER, 2.0, 0.7)
-M_FRAG = emit("frag", GOLD, 1.8, 0.5)
-M_CORE = emit("core", HOT, 18.0)
-M_HALO = emit("halo", AMBER, 1.2, 0.14)
-M_DUST = emit("dust", GOLD, 3.0, 0.7)
+def panel_mat(name, body, edge, strength, line_n=7):
+    """곡면 판: UV 테두리는 빛나고, 안은 희미한 유리 + 가는 결."""
+    m, nt, out = mat(name)
+    uv = nt.nodes.new("ShaderNodeUVMap")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(uv.outputs[0], sep.inputs[0])
+    def edge_of(sock):
+        a = nt.nodes.new("ShaderNodeMath"); a.operation = "SUBTRACT"; nt.links.new(sock, a.inputs[0]); a.inputs[1].default_value = 0.5
+        b = nt.nodes.new("ShaderNodeMath"); b.operation = "ABSOLUTE"; nt.links.new(a.outputs[0], b.inputs[0])
+        return b.outputs[0]
+    mx = nt.nodes.new("ShaderNodeMath"); mx.operation = "MAXIMUM"
+    nt.links.new(edge_of(sep.outputs[0]), mx.inputs[0]); nt.links.new(edge_of(sep.outputs[1]), mx.inputs[1])
+    e = nt.nodes.new("ShaderNodeMapRange"); e.inputs["From Min"].default_value = 0.43; e.inputs["From Max"].default_value = 0.5
+    nt.links.new(mx.outputs[0], e.inputs["Value"])
+    # 가는 결 (판 안쪽 가로줄)
+    wv = nt.nodes.new("ShaderNodeMath"); wv.operation = "MULTIPLY"; nt.links.new(sep.outputs[1], wv.inputs[0]); wv.inputs[1].default_value = line_n * math.pi * 2
+    sn = nt.nodes.new("ShaderNodeMath"); sn.operation = "SINE"; nt.links.new(wv.outputs[0], sn.inputs[0])
+    ln = nt.nodes.new("ShaderNodeMapRange"); ln.inputs["From Min"].default_value = 0.9; ln.inputs["From Max"].default_value = 1.0
+    nt.links.new(sn.outputs[0], ln.inputs["Value"])
+    lsc = nt.nodes.new("ShaderNodeMath"); lsc.operation = "MULTIPLY"; nt.links.new(ln.outputs[0], lsc.inputs[0]); lsc.inputs[1].default_value = 0.35
+    amt = nt.nodes.new("ShaderNodeMath"); amt.operation = "MAXIMUM"; nt.links.new(e.outputs[0], amt.inputs[0]); nt.links.new(lsc.outputs[0], amt.inputs[1])
+    a2 = nt.nodes.new("ShaderNodeMath"); a2.operation = "ADD"; nt.links.new(amt.outputs[0], a2.inputs[0]); a2.inputs[1].default_value = body
+    cl = nt.nodes.new("ShaderNodeMath"); cl.operation = "MINIMUM"; nt.links.new(a2.outputs[0], cl.inputs[0]); cl.inputs[1].default_value = 1.0
+    em = nt.nodes.new("ShaderNodeEmission"); em.inputs["Color"].default_value = edge; em.inputs["Strength"].default_value = strength
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(cl.outputs[0], mix.inputs[0]); nt.links.new(tr.outputs[0], mix.inputs[1]); nt.links.new(em.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs[0])
+    blended(m)
+    return m
 
-def new_obj(name, data, mat=None, parent=None):
-    ob = bpy.data.objects.new(name, data)
+def emit(name, color, strength, alpha=1.0):
+    m, nt, out = mat(name)
+    em = nt.nodes.new("ShaderNodeEmission"); em.inputs["Color"].default_value = color; em.inputs["Strength"].default_value = strength
+    if alpha >= 1:
+        nt.links.new(em.outputs[0], out.inputs[0]); return m
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent"); mix = nt.nodes.new("ShaderNodeMixShader"); mix.inputs[0].default_value = alpha
+    nt.links.new(tr.outputs[0], mix.inputs[1]); nt.links.new(em.outputs[0], mix.inputs[2]); nt.links.new(mix.outputs[0], out.inputs[0])
+    blended(m); return m
+
+def haze(name, density, strength):
+    m, nt, out = mat(name)
+    v = nt.nodes.new("ShaderNodeVolumePrincipled")
+    v.inputs["Color"].default_value = (1, 0.5, 0.15, 1)
+    v.inputs["Emission Color"].default_value = GOLD
+    # 가운데일수록 진하게: 물체 좌표 길이로 감쇠
+    tc = nt.nodes.new("ShaderNodeTexCoord"); ln = nt.nodes.new("ShaderNodeVectorMath"); ln.operation = "LENGTH"
+    nt.links.new(tc.outputs["Object"], ln.inputs[0])
+    mr = nt.nodes.new("ShaderNodeMapRange"); mr.inputs["From Min"].default_value = 0.25; mr.inputs["From Max"].default_value = 1.0
+    mr.inputs["To Min"].default_value = 1.0; mr.inputs["To Max"].default_value = 0.0
+    nt.links.new(ln.outputs["Value"], mr.inputs["Value"])
+    pw = nt.nodes.new("ShaderNodeMath"); pw.operation = "POWER"; nt.links.new(mr.outputs[0], pw.inputs[0]); pw.inputs[1].default_value = 2.2
+    md = nt.nodes.new("ShaderNodeMath"); md.operation = "MULTIPLY"; nt.links.new(pw.outputs[0], md.inputs[0]); md.inputs[1].default_value = density
+    nt.links.new(md.outputs[0], v.inputs["Density"])
+    me = nt.nodes.new("ShaderNodeMath"); me.operation = "MULTIPLY"; nt.links.new(pw.outputs[0], me.inputs[0]); me.inputs[1].default_value = strength
+    nt.links.new(me.outputs[0], v.inputs["Emission Strength"])
+    nt.links.new(v.outputs[0], out.inputs["Volume"])
+    return m
+
+# ───────── 물체 도우미
+def link(ob, parent=None):
     scn.collection.objects.link(ob)
-    if mat:
-        ob.data.materials.append(mat)
     if parent:
         ob.parent = parent
     return ob
 
 def empty(name, parent=None):
-    ob = bpy.data.objects.new(name, None)
-    scn.collection.objects.link(ob)
-    if parent:
-        ob.parent = parent
-    return ob
+    return link(bpy.data.objects.new(name, None), parent)
 
-def curve_obj(name, polylines, depth, mat, parent=None, closed=False):
-    cu = bpy.data.curves.new(name, "CURVE")
-    cu.dimensions = "3D"
-    cu.bevel_depth = depth
-    cu.bevel_resolution = 1
-    for pts in polylines:
-        sp = cu.splines.new("POLY")
-        sp.points.add(len(pts) - 1)
-        for i, p in enumerate(pts):
-            sp.points[i].co = (p[0], p[1], p[2], 1)
-        sp.use_cyclic_u = closed
-    return new_obj(name, cu, mat, parent)
-
-def spheres(name, centers, radii, mat, parent=None, subdiv=1):
-    bm = bmesh.new()
-    for c, r in zip(centers, radii):
-        bmesh.ops.create_icosphere(bm, subdivisions=subdiv, radius=r, matrix=Matrix.Translation(c))
-    me = bpy.data.meshes.new(name)
-    bm.to_mesh(me)
-    bm.free()
+def sphere(name, r, m, parent=None, sub=5):
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=r)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
     for p in me.polygons:
         p.use_smooth = True
-    return new_obj(name, me, mat, parent)
+    ob = link(bpy.data.objects.new(name, me), parent); me.materials.append(m)
+    return ob
 
-def fib_sphere(n, r, jitter=0.0):
-    pts = []
-    g = math.pi * (3 - math.sqrt(5))
-    for i in range(n):
-        y = 1 - 2 * (i + 0.5) / n
-        rr = math.sqrt(1 - y * y)
-        a = g * i
-        v = Vector((math.cos(a) * rr, math.sin(a) * rr, y))
-        pts.append(v * (r * (1 + random.uniform(-jitter, jitter))))
-    return pts
+def shell_panels(name, r, lat_n, lon_n, keep, m, parent, gap=0.035, thick=0.012, lat_lim=1.35):
+    """구 표면을 위도·경도 칸으로 나눈 곡면 판들 (일부만 남김). 판마다 UV 0~1."""
+    bm = bmesh.new(); uvl = bm.loops.layers.uv.new("UVMap")
+    sub = 5
+    for i in range(lat_n):
+        p0 = -lat_lim + 2 * lat_lim * i / lat_n + gap
+        p1 = -lat_lim + 2 * lat_lim * (i + 1) / lat_n - gap
+        cm = max(0.25, math.cos((p0 + p1) / 2))
+        cols = max(3, int(lon_n * cm))
+        for j in range(cols):
+            if random.random() > keep:
+                continue
+            t0 = 2 * math.pi * j / cols + gap / cm
+            t1 = 2 * math.pi * (j + 1) / cols - gap / cm
+            grid = [[None] * (sub + 1) for _ in range(sub + 1)]
+            for a in range(sub + 1):
+                for b in range(sub + 1):
+                    ph = p0 + (p1 - p0) * a / sub; th = t0 + (t1 - t0) * b / sub
+                    grid[a][b] = bm.verts.new((math.cos(ph) * math.cos(th) * r, math.cos(ph) * math.sin(th) * r, math.sin(ph) * r))
+            for a in range(sub):
+                for b in range(sub):
+                    f = bm.faces.new((grid[a][b], grid[a][b + 1], grid[a + 1][b + 1], grid[a + 1][b]))
+                    for lp, (aa, bb) in zip(f.loops, ((a, b), (a, b + 1), (a + 1, b + 1), (a + 1, b))):
+                        lp[uvl].uv = (bb / sub, aa / sub)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    for p in me.polygons:
+        p.use_smooth = True
+    ob = link(bpy.data.objects.new(name, me), parent); me.materials.append(m)
+    if thick:
+        sd = ob.modifiers.new("solid", "SOLIDIFY"); sd.thickness = thick; sd.offset = 0
+    return ob
 
+def arcs(name, items, depth, m, parent):
+    cu = bpy.data.curves.new(name, "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = depth; cu.bevel_resolution = 2
+    for pts in items:
+        sp = cu.splines.new("POLY"); sp.points.add(len(pts) - 1)
+        for i, p in enumerate(pts):
+            sp.points[i].co = (p[0], p[1], p[2], 1)
+    ob = link(bpy.data.objects.new(name, cu), parent); cu.materials.append(m)
+    return ob
+
+def band(name, r, h, segs, m, parent):
+    """적도 띠: 칸이 새겨진 낮은 원통 조각들"""
+    bm = bmesh.new(); uvl = bm.loops.layers.uv.new("UVMap")
+    for s in range(segs):
+        if random.random() < 0.12:
+            continue
+        a0 = 2 * math.pi * s / segs + 0.012; a1 = 2 * math.pi * (s + 1) / segs - 0.012
+        vs, n = [], 6
+        for k in range(n + 1):
+            a = a0 + (a1 - a0) * k / n
+            vs.append((bm.verts.new((math.cos(a) * r, math.sin(a) * r, -h / 2)), bm.verts.new((math.cos(a) * r, math.sin(a) * r, h / 2))))
+        for k in range(n):
+            f = bm.faces.new((vs[k][0], vs[k + 1][0], vs[k + 1][1], vs[k][1]))
+            for lp, uvv in zip(f.loops, ((k / n, 0), ((k + 1) / n, 0), ((k + 1) / n, 1), (k / n, 1))):
+                lp[uvl].uv = uvv
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    ob = link(bpy.data.objects.new(name, me), parent); me.materials.append(m)
+    sd = ob.modifiers.new("solid", "SOLIDIFY"); sd.thickness = 0.02; sd.offset = 0
+    return ob
+
+# ───────── 장면
 root = empty("EIDIS_core")
+root.rotation_euler = (math.radians(14), math.radians(-10), 0)
 
-# ───────── 겉껍질: 지식 그래프가 접혀 있는 구 (점 = 지식, 선 = 이어짐)
-shell = empty("graph_shell", root)
-N = 260
-pts = fib_sphere(N, 1.0, 0.025)
-edges = set()
-for i, p in enumerate(pts):
-    near = sorted(range(N), key=lambda j: (pts[j] - p).length)[1:4]
-    for j in near:
-        edges.add(tuple(sorted((i, j))))
-# 몇 개는 멀리 건너뛰는 연결 (다른 주제끼리 이어짐) — 구 안쪽을 가로지른다
-far = []
-for _ in range(26):
-    i, j = random.sample(range(N), 2)
-    a, b = pts[i], pts[j]
-    mid = (a + b) * 0.5 * 0.55
-    far.append([a, a.lerp(mid, 0.5), mid, b.lerp(mid, 0.5), b])
-curve_obj("graph_edges", [[pts[i], pts[j]] for i, j in edges], 0.0026, M_EDGE, shell)
-curve_obj("graph_far", far, 0.0018, M_EDGE_FAINT, shell)
-hub = set(random.sample(range(N), 22))
-cy = set(random.sample([i for i in range(N) if i not in hub], 10))
-spheres("graph_nodes", [pts[i] for i in range(N) if i not in hub and i not in cy],
-        [random.uniform(0.009, 0.016) for i in range(N) if i not in hub and i not in cy], M_NODE, shell)
-spheres("graph_hubs", [pts[i] for i in hub], [random.uniform(0.016, 0.024) for _ in hub], M_NODE_HOT, shell, 2)
-spheres("graph_cyan", [pts[i] for i in cy], [0.014 for _ in cy], M_NODE_CY, shell)
+core_in = sphere("plasma_in", 0.36, plasma("plasma_in", 3.2, 2.6), root)
+core_out = sphere("plasma_out", 0.43, plasma("plasma_out", 2.4, 2.2, alpha_cut=0.5), root)
+sphere("haze", 1.25, haze("haze", 0.35, 0.35), root, sub=3)
 
-# 안쪽 껍질: 더 작고 빽빽한 두 번째 층 (반대로 돈다)
-inner = empty("inner_shell", root)
-ipts = fib_sphere(120, 0.55, 0.05)
-iedges = set()
-for i, p in enumerate(ipts):
-    for j in sorted(range(len(ipts)), key=lambda j: (ipts[j] - p).length)[1:3]:
-        iedges.add(tuple(sorted((i, j))))
-curve_obj("inner_edges", [[ipts[i], ipts[j]] for i, j in iedges], 0.0018, M_EDGE_FAINT, inner)
-spheres("inner_nodes", ipts, [0.008] * len(ipts), M_NODE, inner)
+# 핵을 감는 빛 줄기
+swirl = empty("swirl", root)
+streaks = []
+for _ in range(46):
+    r = random.uniform(0.40, 0.52)
+    axis = Vector((random.gauss(0, 1), random.gauss(0, 1), random.gauss(0, 1))).normalized()
+    ref = Vector((0, 0, 1)) if abs(axis.z) < 0.9 else Vector((1, 0, 0))
+    u = axis.cross(ref).normalized(); v = axis.cross(u)
+    a0 = random.uniform(0, 2 * math.pi); ln = random.uniform(0.6, 1.8)
+    streaks.append([(u * math.cos(a0 + ln * k / 16) + v * math.sin(a0 + ln * k / 16)) * r for k in range(17)])
+arcs("streaks", streaks, 0.0045, emit("streak", HOT, 4.0, 0.85), swirl)
 
-# ───────── 핵
-spheres("core", [Vector((0, 0, 0))], [0.13], M_CORE, root, 3)
-spheres("core_halo1", [Vector((0, 0, 0))], [0.22], M_HALO, root, 3)
-spheres("core_halo2", [Vector((0, 0, 0))], [0.34], M_HALO, root, 3)
-# 핵에서 겉껍질 허브로 뻗는 빛줄기
-curve_obj("spokes", [[Vector((0, 0, 0)), pts[i] * 0.97] for i in list(hub)[:12]], 0.0022, M_EDGE_FAINT, shell)
+# 보호막 세 겹 (안쪽일수록 밝고 촘촘)
+sh1 = empty("shell1", root); sh2 = empty("shell2", root); sh3 = empty("shell3", root)
+shell_panels("shell1_p", 0.62, 4, 9, 0.8, panel_mat("p1", 0.05, GOLD, 2.0, 3), sh1, gap=0.045, thick=0.02)
+shell_panels("shell2_p", 0.82, 5, 12, 0.55, panel_mat("p2", 0.035, AMBER, 1.8, 0), sh2, gap=0.035, thick=0.014, lat_lim=1.1)
+shell_panels("shell3_p", 1.02, 7, 16, 0.32, panel_mat("p3", 0.02, AMBER, 1.6, 0), sh3, gap=0.03, thick=0.01, lat_lim=1.0)
 
-# ───────── 고리 셋 (끊긴 호 + 눈금), 서로 다른 기울기
-def ring(name, r, tilt, gaps, ticks, parent):
-    holder = empty(name, parent)
-    holder.rotation_euler = tilt
-    arcs, cur, seg = [], 0.0, 2 * math.pi / gaps
-    for g in range(gaps):
-        a0 = g * seg + random.uniform(0.04, 0.12)
-        a1 = (g + 1) * seg - random.uniform(0.04, 0.16)
-        n = max(4, int((a1 - a0) * 40))
-        arcs.append([Vector((math.cos(a0 + (a1 - a0) * k / n) * r, math.sin(a0 + (a1 - a0) * k / n) * r, 0)) for k in range(n + 1)])
-    curve_obj(name + "_arcs", arcs, 0.006, M_RING, holder)
-    tk = []
-    for t in range(ticks):
-        a = 2 * math.pi * t / ticks
-        L = 0.05 if t % 6 == 0 else 0.022
-        d = Vector((math.cos(a), math.sin(a), 0))
-        tk.append([d * (r + 0.02), d * (r + 0.02 + L)])
-    curve_obj(name + "_ticks", tk, 0.0022, M_TICK, holder)
-    return holder
+# 적도 띠 + 바깥 얇은 고리
+belt = empty("belt", root)
+band("belt_band", 1.14, 0.07, 36, panel_mat("belt", 0.08, GOLD, 2.2, 2), belt)
+ring = []
+for k in range(3):
+    a0 = 2 * math.pi * k / 3 + 0.2; a1 = a0 + 2 * math.pi / 3 - 0.4
+    ring.append([Vector((math.cos(a0 + (a1 - a0) * t / 60) * 1.24, math.sin(a0 + (a1 - a0) * t / 60) * 1.24, 0)) for t in range(61)])
+arcs("belt_ring", ring, 0.004, emit("belt_ring", GOLD, 2.2, 0.8), belt)
 
-rings = [
-    ring("ring_a", 1.5, (math.radians(16), 0, 0), 5, 144, root),
-    ring("ring_b", 1.3, (math.radians(48), 0, math.radians(38)), 3, 96, root),
-    ring("ring_c", 1.18, (math.radians(46), 0, math.radians(-40)), 7, 72, root),
-]
-spinners = [empty("spin_" + r.name, r.parent) for r in rings]
-for s, r in zip(spinners, rings):
-    s.rotation_euler = r.rotation_euler
-    for c in list(r.children):
-        c.parent = s
-    r.rotation_euler = (0, 0, 0)
+# 떠도는 불티
+emb = empty("embers", root)
+bm = bmesh.new()
+for _ in range(140):
+    d = Vector((random.gauss(0, 1), random.gauss(0, 1), random.gauss(0, 1))).normalized() * random.uniform(0.7, 1.6)
+    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=random.uniform(0.003, 0.008), matrix=Matrix.Translation(d))
+me = bpy.data.meshes.new("embers"); bm.to_mesh(me); bm.free()
+link(bpy.data.objects.new("embers_m", me), emb); me.materials.append(emit("ember", GOLD, 3.0, 0.8))
 
-# ───────── 떠다니는 데이터 조각 (곡면 위 짧은 띠·칸)
-frag = empty("fragments", root)
-strips = []
-for _ in range(70):
-    r = random.uniform(1.04, 1.42)
-    th = random.uniform(0, 2 * math.pi)
-    ph = random.uniform(-1.2, 1.2)
-    ln = random.uniform(0.08, 0.32)
-    n = 6
-    line = []
-    for k in range(n + 1):
-        t = th + ln * k / n
-        line.append(Vector((math.cos(ph) * math.cos(t) * r, math.cos(ph) * math.sin(t) * r, math.sin(ph) * r)))
-    strips.append(line)
-    if random.random() < 0.45:   # 짝을 이루는 두 번째 줄 (칸처럼 보이게)
-        strips.append([v * 1.025 for v in line])
-curve_obj("frag_strips", strips, 0.0035, M_FRAG, frag)
+# 핵 빛이 판을 비추게: 가운데 점광원
+L = bpy.data.lights.new("core_light", "POINT"); L.energy = 60; L.color = GOLD[:3]; L.shadow_soft_size = 0.3
+link(bpy.data.objects.new("core_light", L), root)
 
-# 먼지
-dust = [Vector((random.gauss(0, 0.9), random.gauss(0, 0.9), random.gauss(0, 0.9))) for _ in range(160)]
-spheres("dust", dust, [random.uniform(0.003, 0.007) for _ in dust], M_DUST, root, 1)
-
-# ───────── 움직임 (240프레임에서 딱 맞게 돈다)
+# ───────── 움직임: 모두 240프레임에 정수 바퀴
 def spin(ob, axis, turns):
     ob.rotation_mode = "XYZ"
     base = list(ob.rotation_euler)
     ob.keyframe_insert("rotation_euler", frame=1)
-    v = base[:]
-    v[axis] += 2 * math.pi * turns
+    v = base[:]; v[axis] += 2 * math.pi * turns
     ob.rotation_euler = v
     ob.keyframe_insert("rotation_euler", frame=LOOP + 1)
-    for fc in (ob.animation_data.action.fcurves if hasattr(ob.animation_data.action, "fcurves") else []):
+    ob.rotation_euler = base
+
+def tilted(ob, tilt):
+    """기울기는 부모 빈 물체에, 회전은 자식에 — 기울어진 축으로 돈다"""
+    holder = empty(ob.name + "_tilt", ob.parent); holder.rotation_euler = tilt
+    ob.parent = holder
+    return ob
+
+spin(core_in, 2, 1); spin(core_out, 0, -1)
+spin(tilted(swirl, (math.radians(30), 0, 0)), 2, 3)
+spin(tilted(sh1, (math.radians(-20), math.radians(15), 0)), 2, 1)
+spin(tilted(sh2, (math.radians(25), 0, math.radians(30))), 2, -1)
+spin(sh3, 2, 1)
+spin(tilted(belt, (math.radians(8), 0, 0)), 2, -1)
+spin(emb, 2, 1)
+
+for ob in scn.objects:
+    ad = ob.animation_data
+    if not ad or not ad.action:
+        continue
+    try:
+        curves = list(ad.action.fcurves)
+    except AttributeError:
+        curves = [fc for layer in ad.action.layers for strip in layer.strips for bag in strip.channelbags for fc in bag.fcurves]
+    for fc in curves:
         for kp in fc.keyframe_points:
             kp.interpolation = "LINEAR"
 
-def linear_all():
-    for ob in scn.objects:
-        ad = ob.animation_data
-        if not ad or not ad.action:
-            continue
-        try:
-            curves = ad.action.fcurves
-        except AttributeError:
-            curves = [fc for layer in ad.action.layers for strip in layer.strips for bag in strip.channelbags for fc in bag.fcurves]
-        for fc in curves:
-            for kp in fc.keyframe_points:
-                kp.interpolation = "LINEAR"
-
-spin(shell, 2, 1)
-spin(inner, 2, -2)
-spin(frag, 2, 1)
-spin(spinners[0], 2, 1)
-spin(spinners[1], 2, -1)
-spin(spinners[2], 2, 2)
-linear_all()
-
-# 핵 맥박 (두 번 숨 쉰다)
-core_em = M_CORE.node_tree.nodes["Emission"].inputs["Strength"]
-for f in range(1, LOOP + 2, 10):
-    core_em.default_value = 18 + 6 * math.sin(2 * math.pi * 2 * (f - 1) / LOOP)
-    core_em.keyframe_insert("default_value", frame=f)
-
-# ───────── 카메라
-cam_data = bpy.data.cameras.new("cam")
-cam_data.lens = 60
-cam = bpy.data.objects.new("cam", cam_data)
-scn.collection.objects.link(cam)
-cam.location = (0.0, -6.2, 1.1)
-cam.rotation_euler = (math.radians(80), 0, 0)
+# ───────── 카메라 · 블룸
+cd = bpy.data.cameras.new("cam"); cd.lens = 70
+cam = link(bpy.data.objects.new("cam", cd))
+cam.location = (0, -6.0, 0.9); cam.rotation_euler = (math.radians(81.5), 0, 0)
 scn.camera = cam
-root.rotation_euler = (math.radians(8), math.radians(-6), 0)
 
-# ───────── 블룸 (Blender 5: 합성 노드 그룹)
 scn.render.use_compositing = True
-ng = bpy.data.node_groups.new("glow", "CompositorNodeTree")
-scn.compositing_node_group = ng
-rl = ng.nodes.new("CompositorNodeRLayers")
-gl = ng.nodes.new("CompositorNodeGlare")
+ng = bpy.data.node_groups.new("glow", "CompositorNodeTree"); scn.compositing_node_group = ng
+rl = ng.nodes.new("CompositorNodeRLayers"); gl = ng.nodes.new("CompositorNodeGlare")
 gl.inputs["Type"].default_value = "Bloom"
 try:
-    gl.inputs["Threshold"].default_value = 1.0
-    gl.inputs["Strength"].default_value = 0.75
-    gl.inputs["Size"].default_value = 0.8
+    gl.inputs["Threshold"].default_value = 1.1; gl.inputs["Strength"].default_value = 0.6; gl.inputs["Size"].default_value = 0.85
 except Exception as e:
     print("glare opts:", e)
-outn = ng.nodes.new("NodeGroupOutput")
-ng.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
-ng.links.new(rl.outputs["Image"], gl.inputs["Image"])
-ng.links.new(gl.outputs["Image"], outn.inputs[0])
+outn = ng.nodes.new("NodeGroupOutput"); ng.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+ng.links.new(rl.outputs["Image"], gl.inputs["Image"]); ng.links.new(gl.outputs["Image"], outn.inputs[0])
 
 if arg("--save"):
     bpy.ops.wm.save_as_mainfile(filepath=arg("--save"))
