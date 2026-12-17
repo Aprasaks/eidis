@@ -199,9 +199,9 @@ usage(); setInterval(usage, 300000);
 // ───────── 배경: 낮(07~17시) · 밤 · 휴무(보류이고 아무것도 안 돌 때) ─────────
 function scene() {
   const h = new Date().getHours(), holdQuiet = S.hq && S.hq.hold && !running();
-  const which = holdQuiet ? 'bg03' : (h >= 7 && h < 17 ? 'bg02' : 'bg01');
+  const which = h >= 7 && h < 17 ? 'bg02' : 'bg01';   // 보류여도 불은 켜 둔다 (보류는 위 띠로만)
   for (const id of ['bg01', 'bg02', 'bg03']) $(id).style.opacity = id === which ? 1 : 0;
-  $('veil').style.opacity = running() || holdQuiet ? 0 : .22;     // 일이 없으면 조명이 낮아진다
+  $('veil').style.opacity = running() ? 0 : .1;     // 일이 없으면 조명이 낮아진다
 }
 setInterval(scene, 3000); scene();
 
@@ -230,10 +230,40 @@ function glow(x, y, r, a, col = '255,190,100') {
   g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
 }
 const steam = [];
+// ───────── 평소에도 살아 있는 본사 (일과 무관한 은은한 빛·움직임) ─────────
+const LAMPS = [[57,345],[258,322],[118,675],[412,640],[497,525],[790,525],[882,155],[956,268],[1190,72],[1422,85],[1492,200],
+  [1532,400],[1357,305],[1198,310],[1555,815],[1388,870],[740,840],[1225,730],[1440,805],[1048,800]];
+const motes = Array.from({ length: 46 }, () => ({ x: rand(470, 830), y: rand(60, 520), s: rand(.6, 1.6), p: rand(0, 6.3), v: rand(.006, .016) }));
+const winks = Array.from({ length: 16 }, () => Math.random() < .6 ? [rand(5, 380), rand(5, 190)] : [rand(1560, 1665), rand(5, 330)]).map(([x, y]) => ({ x, y, p: rand(0, 6.3), w: rand(2500, 7000) }));
+const tubes = [];   // 관 속을 지나가는 작은 빛 (24시간 돌아가는 공장 느낌)
+const TUBE = [[[172, 372], [300, 350], [398, 388], [408, 520]], [[520, 650], [500, 700], [510, 760], [540, 800]]];
+function bez(P, k) { const u = 1 - k; return [0, 1].map((i) => u*u*u*P[0][i] + 3*u*u*k*P[1][i] + 3*u*k*k*P[2][i] + k*k*k*P[3][i]); }
+function flick(t, seed) { return .62 + .16 * Math.sin(t / 130 + seed * 7.1) + .12 * Math.sin(t / 47 + seed * 3.3) + .1 * Math.sin(t / 900 + seed); }
+function ambient(t, busy) {
+  const day = $('bg02').style.opacity === '1', amb = day ? .45 : 1;
+  for (let i = 0; i < LAMPS.length; i++) glow(LAMPS[i][0], LAMPS[i][1], 34, .55 * amb * flick(t, i), '255,196,110');
+  glow(648, 70, 150, (.35 + .1 * Math.sin(t / 2400)) * amb, '255,214,150');            // 돔 꼭대기
+  for (const m of motes) {                                                               // 돔 빛줄기 속 먼지
+    m.y += m.v * 16; m.x += Math.sin(t / 1800 + m.p) * .12; if (m.y > 560) { m.y = rand(50, 120); m.x = rand(470, 830); }
+    g.fillStyle = `rgba(255,226,170,${(.25 + .25 * Math.sin(t / 700 + m.p)) * amb})`; g.beginPath(); g.arc(m.x, m.y, m.s, 0, 7); g.fill();
+  }
+  for (const w of winks) { const a = Math.max(0, Math.sin(t / w.w + w.p)); glow(w.x, w.y, 9, a * .7, '255,205,130'); }   // 바깥 도시 창문
+  const oc = [648, 362], sp = busy ? 1 : 3.2;                                            // 천구의: 평소엔 천천히
+  for (let i = 0; i < 5; i++) { const a = t / ((1400 + i * 300) * sp) + i * 1.26;
+    glow(oc[0] + Math.cos(a) * (112 - i * 6), oc[1] + Math.sin(a) * (36 + i * 3) * (i % 2 ? 1 : -1), 12, .45 * amb, '255,214,140'); }
+  glow(648, 362, 60, (.3 + .1 * Math.sin(t / 1500)) * amb, '255,200,120');
+  glow(1425, 530, 70, (.32 + .12 * Math.sin(t / 1300)) * amb, '200,170,255');          // 수정구
+  glow(850, 672, 70, (.3 + .1 * Math.sin(t / 1100)) * amb); glow(1145, 735, 85, (.3 + .1 * Math.sin(t / 1300 + 1)) * amb);   // 보일러
+  if (Math.random() < .012) steam.push({ x: rand(830, 1170), y: rand(650, 700), t0: t });
+  if (Math.random() < (busy ? .02 : .006)) tubes.push({ P: TUBE[Math.random() < .7 ? 0 : 1], t0: t, d: rand(2200, 3400) });
+  for (let i = tubes.length - 1; i >= 0; i--) { const b = tubes[i], k = (t - b.t0) / b.d; if (k > 1) { tubes.splice(i, 1); continue; }
+    const [x, y] = bez(b.P, k); glow(x, y, 22, Math.sin(k * Math.PI) * .9, '255,222,160'); }
+}
 function frame(t) {
   requestAnimationFrame(frame);
   g.clearRect(0, 0, 1672, 941);
   const run = running(), want = {};
+  ambient(t, run || (S.collect && !S.collect.end));
   for (const k in ROOMS) want[k] = 0;
   if (S.collect && !S.collect.end) want.archive = .6 + .4 * Math.min(1, S.collect.done / (S.collect.total || 36));
   if (S.deskRoom) want[S.deskRoom] = 1;
