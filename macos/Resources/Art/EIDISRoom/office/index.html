@@ -36,16 +36,16 @@
   #hud .r i s { display: block; height: 100%; background: linear-gradient(90deg,#c99a4a,#ffd88f); }
   #hud .r em { font-style: normal; width: 30px; text-align: right; color: #d8c29c; }
   /* 방 안 (상세) */
-  #room { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+  #room { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(6,4,10,.35), rgba(6,4,10,.6)); }
   #room.on { pointer-events: auto; }
-  #room > img { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; }
-  #rname { position: absolute; left: 26px; top: 20px; font: 700 26px "Apple SD Gothic Neo"; letter-spacing: 2px; color: #ffe2a8; text-shadow: 0 2px 12px #000; }
+  #room > img { display: none; }
+  #rname { position: absolute; left: 392px; top: 168px; z-index: 2; font: 700 26px "Apple SD Gothic Neo"; letter-spacing: 2px; color: #ffe2a8; text-shadow: 0 2px 12px #000; }
   #rname small { display: block; font: 500 13px -apple-system; letter-spacing: 0; color: #e2cfa8; margin-top: 4px; }
-  #rx { position: absolute; right: 26px; top: 20px; width: 44px; height: 44px; border-radius: 22px; background: rgba(12,9,16,.6);
+  #rx { position: absolute; left: 1238px; top: 160px; z-index: 2; width: 44px; height: 44px; border-radius: 22px; background: rgba(12,9,16,.6);
         border: 1px solid rgba(255,214,150,.4); color: #ffe2a8; font: 400 26px/42px -apple-system; text-align: center; cursor: pointer; }
-  #panel { position: absolute; left: 286px; top: 150px; width: 1100px; height: 640px; background: url(gen/hq/web/11.jpg) center / 100% 100%;
-           border-radius: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.6); opacity: .97; }
-  #pbody { position: absolute; left: 56px; right: 56px; top: 48px; bottom: 44px; overflow: auto; font-size: 16px; line-height: 1.65; color: #f2e4c8; }
+  #panel { position: absolute; left: 356px; top: 140px; width: 960px; height: 660px; background: rgba(14,10,18,.62); backdrop-filter: blur(14px) saturate(1.2);
+           -webkit-backdrop-filter: blur(14px) saturate(1.2); border: 1px solid rgba(255,214,150,.28); border-radius: 18px; box-shadow: 0 24px 70px rgba(0,0,0,.55); }
+  #pbody { position: absolute; left: 36px; right: 30px; top: 92px; bottom: 28px; overflow: auto; font-size: 16px; line-height: 1.65; color: #f2e4c8; }
   #pbody::-webkit-scrollbar { width: 6px; } #pbody::-webkit-scrollbar-thumb { background: rgba(255,214,150,.3); border-radius: 3px; }
   #pbody h2 { font: 700 22px "Apple SD Gothic Neo"; color: #ffd894; margin: 0 0 14px; }
   #pbody h3 { font: 700 16px -apple-system; color: #f0c97e; margin: 18px 0 6px; }
@@ -53,6 +53,7 @@
   #pbody .row .k { color: #c9b28a; width: 120px; flex: none; } #pbody .row .v { flex: 1; }
   #pbody .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 8px; background: rgba(255,214,150,.14); color: #ffd894; margin-right: 6px; }
   #pbody .bad { color: #ff9a80; } #pbody .ok { color: #b9e3a5; } #pbody .dim { color: #a8977a; }
+  #pbody .draft h2 { font: 700 20px AppleMyungjo, serif; color: #ffe2a8; margin: 16px 0 8px; } #pbody .draft p { font: 16px/1.8 AppleMyungjo, serif; color: #f4e6cb; margin: 0 0 10px; }
   #pbody pre { white-space: pre-wrap; font: 15px/1.7 AppleMyungjo, serif; color: #f4e6cb; margin: 0; }
   #pbody .empty { color: #b7a382; font-size: 17px; padding: 40px 0; text-align: center; }
   /* 집필실은 판 대신 책 두 쪽에 */
@@ -282,18 +283,16 @@ requestAnimationFrame(frame);
 let roomOpen = '';
 function openRoom(key) {
   roomOpen = key; const r = ROOMS[key], room = $('room');
-  $('rbg').src = `gen/hq/web/${r.img}.jpg`;
   $('rname').innerHTML = `${r.name}<small>${({ archive: '모아 온 자료와 출처', control: '회사 전체 현황', writing: '지금 쓰는 원고', verify: '확인한 출처와 판단 이유',
     image: '만든 그림', boss: '폰 승인을 기다리는 결과물', engine: '돌고 있는 일 · 비용 · 오류함 · 보류' })[key]}</small>`;
   render(key);
-  const [x, y, w, h] = r.box, cx = x + w / 2, cy = y + h / 2;
   room.classList.add('on');
-  room.animate([{ opacity: 0, transformOrigin: `${cx}px ${cy}px`, transform: 'scale(.35)', filter: 'blur(6px)' },
-                { opacity: 1, transformOrigin: `${cx}px ${cy}px`, transform: 'scale(1)', filter: 'none' }], { duration: 900, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' });
+  room.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out', fill: 'forwards' });
+  $('panel').animate([{ transform: 'translateY(14px) scale(.98)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.7,.2,1)' });
 }
 function closeRoom() {
   if (!roomOpen) return; roomOpen = ''; const room = $('room');
-  room.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: 'forwards' }).finished.then(() => { if (!roomOpen) room.classList.remove('on'); });
+  room.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }).finished.then(() => { if (!roomOpen) room.classList.remove('on'); });
 }
 $('rx').onclick = closeRoom;
 const row = (k, v, cls = '') => `<div class="row"><div class="k">${esc(k)}</div><div class="v ${cls}">${v}</div></div>`;
@@ -331,20 +330,12 @@ function render(key) {
     }
   }
   if (key === 'writing') {
-    panel.style.display = 'none'; book.style.display = 'block';
-    // 06 그림 속 펼친 책 두 쪽 (1672×941 기준)
-    Object.assign(book.style, { left: '0', top: '0', width: '1672px', height: '941px' });
-    Object.assign($('bl').style, { left: '440px', top: '380px', width: '360px', height: '320px' });
-    Object.assign($('br').style, { left: '870px', top: '380px', width: '360px', height: '320px' });
-    const w = d && d.writing;
+    const w = d && d.writing, run = live && ((d.steps || []).find((s) => s.st === 'run') || {}).name;
     if (live && w && w.text) {
-      $('bl').innerHTML = `<h2>${esc(w.title || m.sub || '')}</h2><p class="dim">${esc(m.title)} · ${esc(m.sub || '')}</p><p class="dim">${esc(w.file || '')}</p>`;
-      $('br').innerHTML = md(w.text).replace(new RegExp('^<h2>' + esc(w.title || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '</h2>'), '');
-    } else if (live) {
-      $('bl').innerHTML = `<h2>${esc(m.sub || '')}</h2><p class="dim">${esc(m.title)}</p>`;
-      $('br').innerHTML = `<p class="dim">아직 원고 파일이 없어요. 지금 단계: ${esc(((d.steps || []).find((s) => s.st === 'run') || {}).name || '')}</p>`;
-    } else { $('bl').innerHTML = '<h2>지금 쓰는 원고가 없어요</h2>'; $('br').innerHTML = '<p class="dim">작업대가 돌면 여기에 그 원고가 펼쳐져요.</p>'; }
-    return;
+      h = `<h2>${esc(w.title || m.sub || '')}</h2>` + row('작업', `${esc(m.title)} · ${esc(m.sub || '')}`) + row('파일', esc(w.file || ''), 'dim');
+      h += '<div class="draft">' + md(w.text).replace(new RegExp('^<h2>' + esc(w.title || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '</h2>'), '') + '</div>';
+    } else if (live) h = `<h2>${esc(m.sub || '')}</h2>` + row('작업', esc(m.title)) + `<div class="empty">아직 원고 파일이 없어요 · 지금 단계: ${esc(run || '')}</div>`;
+    else h = '<h2>지금 쓰는 원고</h2><div class="empty">지금 쓰는 원고가 없어요. 작업대가 돌면 여기에 그 원고가 떠요.</div>';
   }
   if (key === 'verify') {
     h = '<h2>확인과 판단</h2>';
@@ -365,7 +356,7 @@ function render(key) {
     if (!w.length) h += '<div class="empty">기다리는 결과물이 없어요</div>';
   }
   if (key === 'engine') {
-    h = '<h2>기관실</h2>';
+    h = '';
     h += row('보류', S.hq && S.hq.hold ? `<span class="bad">켜짐</span> <span class="dim">${esc(S.hq.hold)}</span>` : '<span class="ok">꺼짐 · 정해진 시각에 돌아요</span>');
     h += row('돌고 있는 일', running() ? [S.collect && !S.collect.end ? '수집' : '', live ? esc(m.title) : ''].filter(Boolean).join(' · ') : '<span class="dim">없음</span>');
     const open = ((S.errs && S.errs.items) || []).filter((i) => i.state !== 'resolved');
