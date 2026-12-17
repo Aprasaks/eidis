@@ -19,31 +19,43 @@
   #letter { width: 46px; opacity: 0; transition: opacity 1.5s; filter: drop-shadow(0 0 10px rgba(255,190,110,.9)); }
   .hot { position: absolute; cursor: pointer; border-radius: 18px; }
   .hot:hover { background: rgba(255,214,150,.06); box-shadow: inset 0 0 0 1px rgba(255,220,160,.25); }
+  /* 2026-12-17 DECHIVE "어디를 눌러야 하는지 안 보여": 앱 창은 마우스 올림(hover)을 못 받는다 → 방 이름표는 늘 보이게 */
   .hot span { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font: 600 13px -apple-system; color: #ffe8bf;
-              background: rgba(10,8,14,.55); padding: 3px 9px; border-radius: 9px; opacity: 0; transition: opacity .3s; white-space: nowrap; }
-  .hot:hover span { opacity: 1; }
-  #now { position: absolute; left: 22px; bottom: 18px; font: 500 14px -apple-system; color: #f3dfb8; text-shadow: 0 1px 6px #000;
-         opacity: .85; max-width: 900px; }
+              background: rgba(10,8,14,.62); border: 1px solid rgba(255,220,160,.28); padding: 3px 10px; border-radius: 10px; white-space: nowrap; }
+  .hot.live { box-shadow: inset 0 0 0 2px rgba(255,214,140,.75), 0 0 28px rgba(255,190,100,.35); animation: livebox 1.8s ease-in-out infinite; }
+  .hot.live span { background: rgba(255,196,96,.92); color: #1c1206; border-color: #ffe2a8; font-weight: 800; }
+  .hot.live span::before { content: "● 작업 중 · "; }
+  @keyframes livebox { 50% { box-shadow: inset 0 0 0 2px rgba(255,214,140,.35), 0 0 12px rgba(255,190,100,.15); } }
+  /* 2026-12-17 DECHIVE "위에 사용량, 밑에 설명 다 잘린다": 글씨·판은 그림(#stage, 화면을 꽉 채우며 잘림) 밖, 창 모서리에 붙인다 */
+  #ui { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  #ui > * { pointer-events: auto; }
+  #now { position: absolute; left: 18px; bottom: 18px; max-width: min(760px, calc(100vw - 36px)); box-sizing: border-box; padding: 12px 16px; border-radius: 14px;
+         background: rgba(12,9,16,.72); border: 1px solid rgba(255,214,150,.3); font: 500 14px/1.5 -apple-system; color: #f3dfb8; }
   #now b { color: #ffd894; font-weight: 700; }
+  #now .lbl { font-size: 11px; font-weight: 700; letter-spacing: 1px; color: #c9b28a; margin-bottom: 4px; }
+  #now .line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #now .go { display: inline-block; margin-top: 8px; padding: 5px 12px; border-radius: 10px; background: rgba(255,196,96,.92); color: #1c1206; font-weight: 800; cursor: pointer; }
+  #now .dim { color: #a8977a; }
   #hold { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); font: 600 14px -apple-system; color: #ffdca0;
           background: rgba(12,9,16,.6); border: 1px solid rgba(255,210,140,.35); padding: 6px 16px; border-radius: 12px; display: none; }
   /* 사용량: 왼쪽 위 작게 */
-  #hud { position: absolute; left: 18px; top: 16px; width: 200px; padding: 8px 11px; border-radius: 12px; background: rgba(10,8,14,.28);
-         border: 1px solid rgba(255,225,170,.18); font-size: 11px; }
+  #hud { position: absolute; left: 18px; top: 18px; width: 210px; padding: 9px 12px; border-radius: 12px; background: rgba(10,8,14,.62);
+         border: 1px solid rgba(255,225,170,.25); font-size: 11px; color: #f6e8cc; }
+  #hud .dim { color: #a8977a; font-weight: 500; }
   #hud .t { font-weight: 700; color: #f3e2c2; margin-bottom: 4px; }
   #hud .r { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
   #hud .r b { width: 62px; font-weight: 600; } #hud .r i { flex: 1; height: 4px; border-radius: 3px; background: rgba(255,230,190,.15); overflow: hidden; }
   #hud .r i s { display: block; height: 100%; background: linear-gradient(90deg,#c99a4a,#ffd88f); }
   #hud .r em { font-style: normal; width: 30px; text-align: right; color: #d8c29c; }
   /* 방 안 (상세) */
-  #room { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(6,4,10,.35), rgba(6,4,10,.6)); }
+  #room { position: fixed; inset: 0; z-index: 6; opacity: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(6,4,10,.35), rgba(6,4,10,.6)); }
   #room.on { pointer-events: auto; }
   #room > img { display: none; }
-  #rname { position: absolute; left: 392px; top: 168px; z-index: 2; font: 700 26px "Apple SD Gothic Neo"; letter-spacing: 2px; color: #ffe2a8; text-shadow: 0 2px 12px #000; }
+  #rname { position: absolute; left: 36px; top: 26px; z-index: 2; font: 700 26px "Apple SD Gothic Neo"; letter-spacing: 2px; color: #ffe2a8; text-shadow: 0 2px 12px #000; }
   #rname small { display: block; font: 500 13px -apple-system; letter-spacing: 0; color: #e2cfa8; margin-top: 4px; }
-  #rx { position: absolute; left: 1238px; top: 160px; z-index: 2; width: 44px; height: 44px; border-radius: 22px; background: rgba(12,9,16,.6);
+  #rx { position: absolute; right: 20px; top: 20px; z-index: 2; width: 44px; height: 44px; border-radius: 22px; background: rgba(12,9,16,.6);
         border: 1px solid rgba(255,214,150,.4); color: #ffe2a8; font: 400 26px/42px -apple-system; text-align: center; cursor: pointer; }
-  #panel { position: absolute; left: 356px; top: 140px; width: 960px; height: 660px; background: rgba(14,10,18,.62); backdrop-filter: blur(14px) saturate(1.2);
+  #panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(960px, calc(100vw - 48px)); height: min(660px, calc(100vh - 48px)); background: rgba(14,10,18,.62); backdrop-filter: blur(14px) saturate(1.2);
            -webkit-backdrop-filter: blur(14px) saturate(1.2); border: 1px solid rgba(255,214,150,.28); border-radius: 18px; box-shadow: 0 24px 70px rgba(0,0,0,.55); }
   #pbody { position: absolute; left: 36px; right: 30px; top: 92px; bottom: 28px; overflow: auto; font-size: 16px; line-height: 1.65; color: #f2e4c8; }
   #pbody::-webkit-scrollbar { width: 6px; } #pbody::-webkit-scrollbar-thumb { background: rgba(255,214,150,.3); border-radius: 3px; }
@@ -55,6 +67,7 @@
   #pbody .bad { color: #ff9a80; } #pbody .ok { color: #b9e3a5; } #pbody .dim { color: #a8977a; }
   #pbody .draft h2 { font: 700 20px AppleMyungjo, serif; color: #ffe2a8; margin: 16px 0 8px; } #pbody .draft p { font: 16px/1.8 AppleMyungjo, serif; color: #f4e6cb; margin: 0 0 10px; }
   #pbody pre { white-space: pre-wrap; font: 15px/1.7 AppleMyungjo, serif; color: #f4e6cb; margin: 0; }
+  #pbody .more { position: sticky; bottom: -2px; text-align: center; font-size: 12px; color: #ffd894; background: linear-gradient(transparent, rgba(14,10,18,.95) 60%); padding: 14px 0 4px; pointer-events: none; }
   #pbody .empty { color: #b7a382; font-size: 17px; padding: 40px 0; text-align: center; }
   /* 집필실은 판 대신 책 두 쪽에 */
   #book { position: absolute; display: none; font: 17px/1.75 AppleMyungjo, serif; color: #2b1a08; }
@@ -75,16 +88,16 @@
     <img class="spr" id="letter" src="gen/hq/web/13.png" alt="">
   </div>
   <div id="hots"></div>
+</div>
+<div id="ui">
   <div id="hud"><div class="t">AI 사용량 <span class="dim">이번 주</span></div><div id="uRows"></div></div>
   <div id="hold"></div>
   <div id="now"></div>
-  <div id="room">
-    <img id="rbg" src="" alt="">
-    <div id="panel"><div id="pbody"></div></div>
-    <div id="book"><div class="pg" id="bl"></div><div class="pg" id="br"></div></div>
-    <div id="rname"></div>
-    <div id="rx">×</div>
-  </div>
+</div>
+<div id="room">
+  <img id="rbg" src="" alt="">
+  <div id="panel"><div id="rname"></div><div id="rx">×</div><div id="pbody"></div></div>
+  <div id="book"><div class="pg" id="bl"></div><div class="pg" id="br"></div></div>
 </div>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -169,13 +182,26 @@ function write(d) {
   refreshNow();
 }
 
+// 2026-12-17 DECHIVE "지금 어디가 돌아가는지 확인이 안 돼": 왼쪽 아래 판이 늘 지금 일 · 단계 · 그 방 · 들어가는 단추를 보여 준다
+function liveRoom() { return S.deskRoom || (S.collect && !S.collect.end ? 'archive' : ''); }
 function refreshNow() {
   const el = $('now'), parts = [];
-  if (S.collect && !S.collect.end) parts.push(`<b>수집</b> ${S.collect.done}/${S.collect.total}곳 · ${esc(S.collect.phase)}`);
+  if (S.collect && !S.collect.end) parts.push(`<div class="line"><b>수집</b> ${S.collect.done}/${S.collect.total}곳 · ${esc(S.collect.phase)}</div>`);
   if (S.desk && S.desk.mission && S.desk.mission.tone === 'run') {
-    const m = S.desk.mission; parts.push(`<b>${esc(String(m.title || '').replace(/^Dechive\.dev - /, ''))}</b> ${esc(m.sub || '')}${S.deskRoom ? ' · ' + ROOMS[S.deskRoom].name : ''}`);
+    const m = S.desk.mission, st = S.desk.steps || [], i = st.findIndex((s) => s.st === 'run');
+    parts.push(`<div class="line"><b>${esc(String(m.title || '').replace(/^Dechive\.dev - /, ''))}</b> ${esc(m.sub || '')}</div>`);
+    if (i >= 0) parts.push(`<div class="line dim">단계 ${i + 1}/${st.length} · ${esc(st[i].name)}</div>`);
   }
-  el.innerHTML = parts.join('<br>');
+  const r = liveRoom();
+  for (const h of document.querySelectorAll('.hot')) h.classList.toggle('live', h.dataset.room === r);
+  if (!parts.length) {
+    const t = (S.dash && S.dash.collect && S.dash.collect.times) || [];
+    el.innerHTML = `<div class="lbl">지금</div><div class="line">쉬는 중${t.length ? ` <span class="dim">· 정해진 시각 ${esc(t.join(' · '))}</span>` : ''}</div>`
+      + `<div class="line dim">방 이름표를 누르면 그 방 기록을 볼 수 있어요</div>`;
+    return;
+  }
+  el.innerHTML = `<div class="lbl">지금 돌아가는 일</div>${parts.join('')}`
+    + (r ? `<div class="go" data-room="${r}">${esc(ROOMS[r].name)} 들어가 보기 ▸</div>` : '');
 }
 
 // ───────── 30초마다 숫자 (보류 · 승인 대기 · 오류) ─────────
@@ -187,6 +213,7 @@ async function poll() {
   $('hold').style.display = S.hq && S.hq.hold ? 'block' : 'none';
   $('hold').textContent = '보류 중 · 정해진 일을 새로 시작하지 않아요';
   if (roomOpen) render(roomOpen);
+  refreshNow();
 }
 poll(); setInterval(poll, 30000);
 async function usage() {
@@ -318,7 +345,7 @@ function openRoom(key) {
   render(key);
   room.classList.add('on');
   room.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out', fill: 'forwards' });
-  $('panel').animate([{ transform: 'translateY(14px) scale(.98)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.7,.2,1)' });
+  $('panel').animate([{ transform: 'translate(-50%, -50%) translateY(14px) scale(.98)' }, { transform: 'translate(-50%, -50%)' }], { duration: 320, easing: 'cubic-bezier(.2,.7,.2,1)' });
 }
 function closeRoom() {
   if (!roomOpen) return; roomOpen = ''; const room = $('room');
@@ -344,7 +371,7 @@ function render(key) {
       if (!ev) { body.innerHTML = x + '<div class="empty">수집 기록을 읽지 못했어요</div>'; return; }
       x += row('묶음', esc(ev.batch || '')) + row('나눈 칸', Object.entries(ev.counts || {}).map(([k, n]) => `<span class="tag">${esc(k)} ${n}</span>`).join(''));
       x += '<h3>자료</h3>' + (ev.items || []).map((i) => row(i.lane_ko || i.lane, `${esc(i.title)} <span class="dim">· ${esc(i.source)}</span><br><span class="dim">${esc(i.why || '')}</span>`)).join('');
-      body.innerHTML = x;
+      body.innerHTML = x; moreHint();
     });
     body.innerHTML = '<div class="empty">읽는 중…</div>'; return;
   }
@@ -395,6 +422,14 @@ function render(key) {
       + (S.dash.cost.recent || []).map((c) => row(c.at, `${esc(c.engine)} · ${esc(c.area)} · ${esc(c.step)} · ${c.seconds}s`, c.ok ? '' : 'bad')).join('');
   }
   body.innerHTML = h;
+  moreHint();
+}
+// 2026-12-17 DECHIVE "스크롤도 안 돼": 판 안 글이 넘치면 아래에 "휠·두 손가락으로 내리기"를 띄운다 (끝까지 내리면 사라진다)
+function moreHint() {
+  const b = $('pbody'); let m = b.querySelector('.more');
+  const over = b.scrollHeight - b.clientHeight - b.scrollTop > 24;
+  if (over && !m) { m = document.createElement('div'); m.className = 'more'; m.textContent = '▼ 더 있어요 · 휠이나 두 손가락으로 내리기'; b.appendChild(m); }
+  if (!over && m) m.remove();
 }
 
 // ───────── 앱이 부르는 통로 (eidis-room.html → office.*) ─────────
@@ -402,10 +437,11 @@ window.office = {
   hit(x, y) {
     const el = document.elementFromPoint(x, y); if (!el) return '';
     if (roomOpen) { if (el.id === 'rx') { closeRoom(); return 'office'; } if (!el.closest('#panel, #book')) { closeRoom(); return 'office'; } return 'office'; }
-    const h = el.closest('.hot'); if (h) { openRoom(h.dataset.room); return 'office'; }
+    const h = el.closest('.hot, .go'); if (h) { openRoom(h.dataset.room); return 'office'; }
+    if (el.closest('#ui')) return 'office';
     return '';
   },
-  scroll(dy) { if (!roomOpen) return false; $('pbody').scrollTop -= dy; return true; },
+  scroll(dy) { if (!roomOpen) return false; $('pbody').scrollTop -= dy; moreHint(); return true; },
   close: closeRoom,
   isOpen: () => !!roomOpen,
   collect, collectLeave, write, writeLeave() {},
