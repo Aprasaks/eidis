@@ -81,6 +81,27 @@ class NaverBlogLogTest(unittest.TestCase):
         self.assertEqual(self.log.state()["last_error"], "OSError")
         self.assertFalse(self.log.due())
 
+    def test_first_network_failure_is_soft(self):
+        """2026-12-17: 잠에서 깬 직후 망 오류 한 번은 작업실에 안 띄우고 5분 뒤 다시, 두 번 연속이면 오류"""
+        import time
+        import urllib.error
+        def offline(url):
+            raise urllib.error.URLError("offline")
+        self.log.fetch = offline
+        self.log._run_safely()
+        self.assertIsNone(self.log.state().get("last_error"))
+        self.assertFalse(self.log.due())  # 바로는 안 돈다
+        self.log._save_state(soft_failure_epoch=time.time() - nb.SOFT_RETRY_AFTER - 1)
+        self.assertTrue(self.log.due())   # 5분 뒤엔 다시
+        self.log._run_safely()
+        self.assertEqual(self.log.state()["last_error"], "URLError")
+        self.assertFalse(self.log.due())
+        self.log.fetch = lambda u: self.feeds[u]
+        self.log._save_state(last_failure_epoch=0)
+        self.log._run_safely()
+        self.assertIsNone(self.log.state().get("last_error"))
+        self.assertIsNone(self.log.state().get("soft_failure_epoch"))
+
     def test_fetch_retries_transient_url_error(self):
         """2026-12-07: 잠깐 끊긴 연결(URLError)은 다시 받아 본다, 404 같은 건 바로 실패"""
         from unittest import mock

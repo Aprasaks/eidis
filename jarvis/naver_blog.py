@@ -29,6 +29,9 @@ ROOT = Path.home() / ".jarvis-lab" / "naver-blog"
 KST = timezone(timedelta(hours=9))
 INTERVAL = 3 * 3600
 RETRY_AFTER_FAILURE = 1800
+# 2026-12-17: 12/17 15:34 Mac이 잠에서 깬 직후(14:39부터 밀린 차례) 망이 아직 안 붙어 5초·20초 재시도까지 URLError →
+# 작업실 '오류'. 망 오류 첫 번은 조용히 5분 뒤 다시 하고, 두 번 연속일 때만 오류로 남긴다.
+SOFT_RETRY_AFTER = 300
 REPORT_HOUR_KST = 9
 MIN_DAYS_FOR_SWING = 7
 UA = "Mozilla/5.0 (Macintosh) EIDIS-blog-log"
@@ -155,6 +158,8 @@ class NaverBlogLog:
         state = self.state()
         if time.time() - state.get("last_failure_epoch", 0) < RETRY_AFTER_FAILURE:
             return False
+        if state.get("soft_failure_epoch"):
+            return time.time() - state["soft_failure_epoch"] >= SOFT_RETRY_AFTER
         return time.time() - state.get("last_run_epoch", 0) >= INTERVAL
 
     def tick(self) -> None:
@@ -176,9 +181,13 @@ class NaverBlogLog:
     def _run_safely(self) -> None:
         try:
             self.run()
-            self._save_state(last_run_epoch=time.time(), last_error=None)
+            self._save_state(last_run_epoch=time.time(), last_error=None, soft_failure_epoch=None)
         except Exception as exc:  # 네트워크·형식 오류: 원문은 남기지 않는다
-            self._save_state(last_failure_epoch=time.time(), last_error=type(exc).__name__)
+            if _transient(exc) and not self.state().get("soft_failure_epoch"):
+                self._save_state(soft_failure_epoch=time.time())  # 첫 망 오류: 작업실엔 안 띄우고 5분 뒤 다시
+                logging.info("EIDIS naver blog fetch soft-failed: %s", type(exc).__name__)
+                return
+            self._save_state(last_failure_epoch=time.time(), last_error=type(exc).__name__, soft_failure_epoch=None)
             logging.warning("EIDIS naver blog log failed: %s", type(exc).__name__)
         finally:
             with self.lock:
