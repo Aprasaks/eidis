@@ -278,6 +278,7 @@ struct JarvisRoomScene: NSViewRepresentable {
             case "mov": mime = "video/quicktime"   // 2026-12-07 E 동작 (투명 HEVC)
             case "webm": mime = "video/webm"
             case "json": mime = "application/json"
+            case "js": mime = "text/javascript"   // 2026-12-18 살아 있는 코어 (chip/core.js)
             default: mime = "application/octet-stream"
             }
             task.didReceive(URLResponse(url: url, mimeType: mime, expectedContentLength: data.count,
@@ -304,8 +305,12 @@ struct JarvisRoomScene: NSViewRepresentable {
                     guard let data, error == nil, (response as? HTTPURLResponse)?.statusCode == 200 else {
                         task.didFailWithError(error ?? URLError(.badServerResponse)); return
                     }
-                    task.didReceive(URLResponse(url: url, mimeType: "application/json", expectedContentLength: data.count,
-                                                textEncodingName: "utf-8"))
+                    // 2026-12-18: HTTP 응답 모양으로 넘겨야 fetch()의 r.ok가 참이 된다 (그냥 URLResponse면 칩 화면이 숫자를 못 읽었다)
+                    let head = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+                                               headerFields: ["Content-Type": "application/json; charset=utf-8",
+                                                              "Content-Length": String(data.count), "Cache-Control": "no-store"])
+                    task.didReceive(head ?? URLResponse(url: url, mimeType: "application/json", expectedContentLength: data.count,
+                                                        textEncodingName: "utf-8"))
                     task.didReceive(data)
                     task.didFinish()
                 }

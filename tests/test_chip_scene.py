@@ -34,6 +34,17 @@ class ChipScene(unittest.TestCase):
             self.assertNotIn("fire", m.group(1))
         self.assertIn("running() ? 0 : 1", CHIP)   # 쉬는 장면은 일이 없을 때만
 
+    def test_living_core(self):
+        # 2026-12-18 "제대로 돌아가는 자비스 코어": 바탕은 실시간 WebGL 코어, 없을 때만 그림으로
+        core = (ROOM / "chip/core.js").read_text(encoding="utf-8")
+        self.assertIn("window.EidisCore", core)
+        self.assertIn("getContext('webgl2'", core)
+        self.assertNotIn("demo(", core)   # 앱 코어는 스스로 빛을 쏘지 않는다 — fire는 실제 일에서만
+        self.assertIn('<script src="core.js"></script>', CHIP)
+        self.assertIn("CORE.fire(", CHIP)
+        self.assertIn("$('plate').style.display = ''", CHIP)   # WebGL 없으면 예전 그림
+        self.assertIn('case "js": mime = "text/javascript"', SWIFT)
+
     def test_fit_contains_not_crops(self):
         self.assertIn("Math.min(innerWidth / W, innerHeight / H)", CHIP)
         self.assertIn('id="ui"', CHIP)

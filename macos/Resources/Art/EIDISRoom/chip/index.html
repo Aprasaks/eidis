@@ -4,21 +4,23 @@
 <meta charset="utf-8">
 <title>DECHIVE 칩</title>
 <!-- 2026-12-18 DECHIVE "칩을 가운데 두고 빛나는 걸 움직이는 3D로 · 이디스로 넘겨" — 메인 화면 (scene=chip)
-     바탕: 블렌더 렌더 (tools/blender/dechive_chip.py --plate, 빛 없음) + 회로선 화면 좌표(paths.json)
+     바탕: 실시간 3D 코어 (core.js, WebGL2) — 칩·회로·빛 흐름·파동·빛 기둥·먼지·천천히 숨 쉬는 카메라.
+     WebGL이 없을 때만 예전 블렌더 그림(plate.jpg) + 회로선 좌표(paths.json)
      빛: 실제 일이 생길 때만 이 페이지가 회로선 위에 그린다 (수집 신호·작업대 진행·새 오류). 쉬면 판은 조용하고 배경만 숨 쉰다.
      통로는 사무실(office/index.html)과 같다: window.office = { hit, scroll, isOpen, close, collect, collectLeave, write } -->
 <style>
   :root { --cyan: #3fe0ff; --cyan2: #9af0ff; --warn: #ff6a4d; --amber: #ffc45a; --ink: #d9f6ff; --dim: #7c99a2; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; color: var(--ink);
-    background: radial-gradient(ellipse at 50% 45%, #13232a 0%, #0c161a 60%, #070d10 100%);
+    background: radial-gradient(ellipse at 50% 50%, #04101a 0%, #020609 60%, #000 100%);
     font-family: -apple-system, "Apple SD Gothic Neo", sans-serif; }
   /* 16:9 무대를 '다 보이게' 맞춘다 (잘림 없음). 남는 위아래는 판과 같은 색으로 번진다 */
   #stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: 50% 50%; }
   #plate { position: absolute; inset: 0; width: 100%; height: 100%; transition: filter .8s;
     -webkit-mask-image: radial-gradient(ellipse 75% 80% at 50% 50%, #000 70%, transparent 100%); }
   #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  body.collecting #plate { filter: brightness(.32) saturate(.8); }
+  body.collecting #plate, body.collecting #core { filter: brightness(.45) saturate(.85); }
+  #core { transition: filter .8s; }
 
   .pad { position: absolute; transform: translate(-50%, -50%); }
   .pad .dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--cyan); background: #06222a;
@@ -131,7 +133,8 @@
 </head>
 <body>
 <div id="stage">
-  <img id="plate" src="plate.jpg" alt="">
+  <img id="plate" src="plate.jpg" alt="" style="display:none">
+  <canvas id="core"></canvas>
   <canvas id="amb" width="1920" height="1080"></canvas>
   <canvas id="fx" width="1920" height="1080"></canvas>
   <div id="collect"></div>
@@ -152,6 +155,7 @@
   <div id="tabs"></div>
   <div id="pbody"></div>
 </div>
+<script src="core.js"></script>
 <script>
 const W = 1920, H = 1080;
 const $ = (id) => document.getElementById(id);
@@ -162,7 +166,7 @@ addEventListener('resize', fit); fit();
 setInterval(() => $('clock').textContent = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }), 1000);
 async function data(name) {   // 앱 안: data/<이름> → 이디스 서버 /api/office/<이름> (읽기만). 시험: 로컬 서버
   for (const u of ['data/' + name, 'http://127.0.0.1:8765/api/office/' + name]) {
-    try { const r = await fetch(u); if (r.ok) return await r.json(); } catch (_) {}
+    try { const r = await fetch(u, { cache: 'no-store' }); if (r.ok || r.status === 0) return await r.json(); } catch (_) {}
   }
   return null;
 }
@@ -176,15 +180,56 @@ const PADS = [
   { id: 'wiki',      name: '위키',      at: [0.76069, 0.31067], side: 'R' },
   { id: 'letter',    name: '레터',      at: [0.8305, 0.72138],  side: 'R' },
 ];
+PADS.forEach((p) => { p.want = p.at; });
 const byId = Object.fromEntries(PADS.map((p) => [p.id, p]));
 let P = null, CENTER = [W / 2, H * .47];
 
-fetch('paths.json').then((r) => r.json()).then((d) => {
+// 2026-12-18 살아 있는 코어: 바탕은 실시간 3D (core.js). WebGL이 없으면 예전 그림 + paths.json 으로
+const CORE = window.EidisCore ? window.EidisCore($('core')) : null;
+if (CORE) {
+  let mapped = false;
+  CORE.onFrame((c) => {
+    CENTER = c.center;
+    if (!mapped) {
+      mapped = true;
+      const used = new Set();
+      PADS.forEach((p) => {   // 화면 안에 보이는 회로 끝 중 목표 자리에 가장 가까운 것
+        let best = -1, bd = 9;
+        c.ends.forEach(([x, y], i) => { const e = [x / W, y / H];
+          if (used.has(i) || e[0] < .1 || e[0] > .9 || e[1] < .08 || e[1] > .9) return;
+          const dd = Math.hypot(e[0] - p.want[0], (e[1] - p.want[1]) * .6); if (dd < bd) { bd = dd; best = i; } });
+        if (best >= 0) { used.add(best); p.main = best; }
+        p.traces = [];
+      });
+      const ang = (x, y) => Math.atan2(y - c.center[1], x - c.center[0]);
+      PADS.forEach((p) => { const e = c.ends[p.main] || [p.want[0] * W, p.want[1] * H]; p.a = ang(e[0], e[1]); });
+      c.ends.forEach(([x, y], i) => { const a = ang(x, y); let best = null, bd = 9;
+        PADS.forEach((p) => { const d = Math.abs(Math.atan2(Math.sin(a - p.a), Math.cos(a - p.a))); if (d < bd) { bd = d; best = p; } });
+        best.traces.push(i); });
+    }
+    PADS.forEach((p) => { const e = c.ends[p.main]; if (e) { p.at = [e[0] / W, e[1] / H]; placePad(p); } });
+    c.busy(running());
+  });
+} else {
+  $('plate').style.display = '';
+  $('core').style.display = 'none';
+}
+if (!CORE) fetch('paths.json').then((r) => r.json()).then((d) => {
   CENTER = [d.center[0] * W, d.center[1] * H];
   P = d.traces.map((t) => {
     const pts = t.pts.map(([x, y]) => [x * W, y * H]), seg = []; let L = 0;
     for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(l); L += l; }
     return { pts, seg, L, end: t.pts[t.pts.length - 1] };
+  });
+  // 패드 자리: 바탕이 바뀌어도(카메라가 달라도) 화면 안에 보이는 회로 끝 중 목표 자리에 가장 가까운 것을 고른다
+  const used = new Set();
+  PADS.forEach((p) => {
+    let best = -1, bd = 9;
+    d.traces.forEach((t, i) => { const e = t.pts[t.pts.length - 1];
+      if (used.has(i) || e[0] < .1 || e[0] > .9 || e[1] < .08 || e[1] > .9) return;
+      const dd = Math.hypot(e[0] - p.want[0], (e[1] - p.want[1]) * .6); if (dd < bd) { bd = dd; best = i; } });
+    if (best >= 0) { used.add(best); p.at = d.traces[best].pts[d.traces[best].pts.length - 1]; }
+    placePad(p);
   });
   const ang = (x, y) => Math.atan2(y - CENTER[1], x - CENTER[0]);
   PADS.forEach((p) => { p.a = ang(p.at[0] * W, p.at[1] * H); p.traces = []; });
@@ -198,16 +243,20 @@ fetch('paths.json').then((r) => r.json()).then((d) => {
 
 PADS.forEach((p) => {
   const el = document.createElement('div'); el.className = 'pad ' + p.side; el.id = 'pad-' + p.id; el.dataset.pad = p.id;
-  el.style.left = p.at[0] * W + 'px'; el.style.top = p.at[1] * H + 'px';
   el.innerHTML = `<div class="dot"></div><div class="tag"><b>${p.name}</b><i>…</i></div>`;
   stage.appendChild(el); p.el = el;
   const dk = document.createElement('div'); dk.className = 'dock';
-  const x = p.at[0] * W, y = p.at[1] * H;
-  if (p.side === 'L') { dk.style.left = (x - 360) + 'px'; dk.style.top = (y + 46) + 'px'; }
-  if (p.side === 'R') { dk.style.left = (x + 40) + 'px'; dk.style.top = (y + 46) + 'px'; }
-  if (p.side === 'T') { dk.style.left = (x + (p.id === 'aiUpdate' ? -400 : 60)) + 'px'; dk.style.top = Math.max(16, y - 90) + 'px'; }
   stage.appendChild(dk); p.dock = dk;
+  placePad(p);
 });
+function placePad(p) {
+  if (!p.el) return;
+  const x = p.at[0] * W, y = p.at[1] * H, el = p.el, dk = p.dock;
+  el.style.left = x + 'px'; el.style.top = y + 'px';
+  if (p.side === 'L') { dk.style.left = Math.max(16, x - 360) + 'px'; dk.style.top = (y + 46) + 'px'; }
+  if (p.side === 'R') { dk.style.left = Math.min(W - 340, x + 40) + 'px'; dk.style.top = (y + 46) + 'px'; }
+  if (p.side === 'T') { dk.style.left = (x + (p.id === 'aiUpdate' ? -400 : 60)) + 'px'; dk.style.top = Math.max(16, y - 90) + 'px'; }
+}
 function setPad(id, line, cls) {
   const p = byId[id]; if (!p) return;
   p.el.querySelector('i').textContent = line; p.el.classList.remove('busy', 'err'); if (cls) p.el.classList.add(cls);
@@ -217,11 +266,23 @@ function flash(id) { const e = byId[id] && byId[id].el; if (!e) return; e.classL
 // ───────── 빛 알갱이 (실제 사건 때만 fire)
 const pulses = [];
 function fire(id, o = {}) {
-  const p = byId[id]; if (!p || !P || !p.traces.length) return;
+  const p = byId[id];
+  if (CORE) {
+    if (!p || !p.traces || !p.traces.length) return;
+    const rgb = o.color ? o.color.split(',').map((v) => +v / 255) : null;
+    for (let k = 0; k < (o.count || 1); k++) {
+      const ti = o.main && p.main != null ? p.main : p.traces[Math.floor(Math.random() * p.traces.length)];
+      setTimeout(() => CORE.fire(ti, o.inward ? -1 : 1, rgb), k * 70);
+      if (ti === p.main && !o.inward) setTimeout(() => flash(id), 900 + k * 70);
+    }
+    if (o.shock) CORE.shock();
+    return;
+  }
+  if (!p || !P || !p.traces.length) return;
   for (let k = 0; k < (o.count || 1); k++) {
     const ti = o.main && p.main != null ? p.main : p.traces[Math.floor(Math.random() * p.traces.length)];
     pulses.push({ t: P[ti], s: 0, v: (o.speed || 900) * (0.85 + Math.random() * .3), inward: !!o.inward,
-      color: o.color || '63,224,255', pad: ti === p.main ? id : null, delay: k * 70 });
+      color: o.color || null, pad: ti === p.main ? id : null, delay: k * 70 });
   }
   if (pulses.length > 160) pulses.splice(0, pulses.length - 160);
 }
@@ -231,6 +292,15 @@ function pointAt(tr, d) {
     d -= tr.seg[i];
   }
   return tr.pts[tr.pts.length - 1];
+}
+const STOPS = [[0, [190, 245, 255]], [.18, [30, 215, 255]], [.55, [45, 105, 255]], [1, [165, 65, 255]]];
+function grad(f) {
+  f = Math.max(0, Math.min(1, f));
+  for (let i = 1; i < STOPS.length; i++) if (f <= STOPS[i][0]) {
+    const [f0, c0] = STOPS[i - 1], [f1, c1] = STOPS[i], k = (f - f0) / (f1 - f0);
+    return c0.map((v, j) => Math.round(v + (c1[j] - v) * k)).join(',');
+  }
+  return STOPS[STOPS.length - 1][1].join(',');
 }
 const g = $('fx').getContext('2d'), ag = $('amb').getContext('2d');
 const DUST = Array.from({ length: 140 }, () => ({ x: Math.random() * W, y: Math.random() * H, z: Math.random(),
@@ -249,7 +319,8 @@ function tick(now) {
       const d0 = head + dir * tail * k / 14, d1 = head + dir * tail * (k + 1) / 14;
       if (d0 < 0 || d0 > q.t.L) continue;
       const a = pointAt(q.t, d0), b = pointAt(q.t, Math.max(0, Math.min(q.t.L, d1))), al = Math.pow(1 - k / 14, 2);
-      g.strokeStyle = `rgba(${q.color},${al * .35})`; g.lineWidth = 12; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke();
+      const col = q.color || grad(d0 / q.t.L);   // 바탕 회로선과 같은 색 흐름: 칩 곁 흰 청록 → 파랑 → 끝 보라
+      g.strokeStyle = `rgba(${col},${al * .4})`; g.lineWidth = 12; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke();
       g.strokeStyle = `rgba(255,255,255,${al * .9})`; g.lineWidth = 3; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke();
     }
     if (q.s > q.t.L + tail) { if (q.pad && !q.inward) flash(q.pad); pulses.splice(i, 1); }
@@ -260,12 +331,13 @@ requestAnimationFrame(tick);
 
 // 쉬는 장면: 일이 없을 때만 공기·칩 위 고리가 숨 쉰다 (회로선은 건드리지 않음 → 일하는 척 안 함)
 function ambient(now, dt) {
+  if (CORE) { ag.clearRect(0, 0, W, H); return; }   // 살아 있는 코어가 스스로 숨 쉰다
   idleLv += ((running() ? 0 : 1) - idleLv) * Math.min(1, dt / 900);
   ag.clearRect(0, 0, W, H);
   if (idleLv < .01) return;
   const t = now / 1000, k = idleLv, [cx, cy] = CENTER;
   const fog = ag.createLinearGradient(0, 0, 0, H * .55);
-  fog.addColorStop(0, `rgba(30,130,160,${.30 * k})`); fog.addColorStop(1, 'rgba(30,130,160,0)');
+  fog.addColorStop(0, `rgba(20,90,140,${.14 * k})`); fog.addColorStop(1, 'rgba(20,90,140,0)');
   ag.fillStyle = fog; ag.fillRect(0, 0, W, H * .55);
   ag.globalCompositeOperation = 'lighter';
   for (const d of DUST) {
@@ -380,7 +452,7 @@ function collect(ev) {
     phase('다 모았어요 · 후보 거르는 중');
     // 수집처 카드는 칩으로 빨려 들어가고, 그 안에서 나온 후보가 새 카드로 펼쳐진다
     for (const s of C.src.values()) { s.el.style.left = CENTER[0] + 'px'; s.el.style.top = CENTER[1] + 'px'; s.el.style.transform = 'scale(.1)'; s.el.style.opacity = 0; }
-    fire('collect', { inward: true, count: 6, speed: 1400 });
+    fire('collect', { inward: true, count: 6, speed: 1400, shock: true });
   }
   if (e === 'items') {
     const items = ev.items || [], pos = slots(items.length);
@@ -413,6 +485,8 @@ function collect(ev) {
     c.end = true; c.lanes = ev.lanes; c.verdicts = ev.verdicts;
     c.summary = `방금 · 후보 ${C.n.cand} · 취함 ${C.n.take} · 애매 ${C.n.amb} · 버림 ${C.n.out}`;
     leaveCollect(); S.ev = null;
+    ['aiUpdate', 'knowledge', 'wiki', 'letter'].forEach((id, k) => setTimeout(() => fire(id, { count: 2 }), 300 + k * 160));   // 작업대로 나눠 보냄
+    if (CORE) CORE.shock();
   }
   if (e === 'error' || e === 'fail') {
     phase('수집이 멈췄어요'); c.end = true; setPad('collect', '멈춤 · 오류함 확인', 'err'); fire('error', { main: true, color: '255,106,77' });
@@ -446,7 +520,7 @@ function write(d) {
         st.map((s, k) => `<li class="${s.st === 'done' ? 'done' : k === i ? 'now' : ''}">${esc(s.name)}</li>`).join('') + '</ul>';
       p.dock.classList.add('on');
       fire(pid, { speed: 1000 });                                  // 2초마다 오는 진행 신호 = 살아 있다는 것
-      if (name !== S.lastStep) { S.lastStep = name; fire(pid, { main: true, count: 3 }); }
+      if (name !== S.lastStep) { S.lastStep = name; fire(pid, { main: true, count: 3, shock: true }); }
     } else {
       p.dock.classList.remove('on');
       setPad(pid, m.tone === 'fail' ? '멈춤 · 오류함 확인' : '끝 · ' + (m.sub || '완료'), m.tone === 'fail' ? 'err' : null);
