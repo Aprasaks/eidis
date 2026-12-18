@@ -402,9 +402,10 @@
   const SPEED = parseFloat(Q.get("speed") || "1");
   const FPS = parseFloat(Q.get("fps") || "30");
   const DEBUG = Q.has("debug");
-  const OFFICE = Q.get("scene") === "office";
+  // 2026-12-18 scene=chip: DECHIVE 칩 화면 (chip/index.html). 사무실과 같은 통로(office.*)를 쓴다
+  const OFFICE = ["office", "chip"].includes(Q.get("scene"));
   const officeEl = document.getElementById("office");
-  if (OFFICE) { document.documentElement.classList.add("office"); officeEl.hidden = false; officeEl.src = "office/index.html"; }
+  if (OFFICE) { document.documentElement.classList.add("office"); officeEl.hidden = false; officeEl.src = Q.get("scene") === "chip" ? "chip/index.html" : "office/index.html"; }
   const officeWin = () => (OFFICE && officeEl.contentWindow && officeEl.contentWindow.office) || null;
   const LAT = 37.5665, LNG = 126.978;   // 서울
 
@@ -826,7 +827,7 @@ void main() {
   const $ = (id) => document.getElementById(id);
   const coll = $("coll"), cst = $("cstage"), view = $("cview");
   // 2026-12-16 사무실 화면이면 수집 신호를 사무실(office/index.html)의 수집국으로 넘긴다
-  const OFFICE = new URLSearchParams(location.search).get("scene") === "office";
+  const OFFICE = ["office", "chip"].includes(new URLSearchParams(location.search).get("scene"));
   const officeWin = () => { const f = document.querySelector("iframe#office"); return (OFFICE && f && f.contentWindow && f.contentWindow.office) || null; };
   // 방(캔버스+무대)을 한 겹으로 감싸서 통째로 밀고 들어갈 수 있게 한다
   const mainview = document.createElement("div"); mainview.id = "mainview";
@@ -1620,9 +1621,9 @@ void main() {
     eidis.studio.live = (d) => {
       L = typeof d === "string" ? JSON.parse(d) : d;
       // 12-16 버벅임: 사무실 화면에서 작업실이 닫혀 있으면 안 보이는 현황판은 다시 그리지 않는다 (열 때 앱이 새로 넘긴다)
-      if (new URLSearchParams(location.search).get("scene") !== "office" || !eidis.studio.isOpen || eidis.studio.isOpen()) render();
+      if (!["office", "chip"].includes(new URLSearchParams(location.search).get("scene")) || !eidis.studio.isOpen || eidis.studio.isOpen()) render();
       // 2026-12-16 마법 관청: 사무실 화면이면 같은 작업 기록을 집필실(깃펜이 받아 적는 책)에도 넘긴다
-      try { const f = document.querySelector("iframe#office"); if (new URLSearchParams(location.search).get("scene") === "office" && f?.contentWindow?.office?.write) f.contentWindow.office.write(L); } catch (_) {}
+      try { const f = document.querySelector("iframe#office"); if (["office", "chip"].includes(new URLSearchParams(location.search).get("scene")) && f?.contentWindow?.office?.write) f.contentWindow.office.write(L); } catch (_) {}
     };
     eidis.studio.view = setView;
   };

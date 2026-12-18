@@ -32,7 +32,8 @@ for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.curves, bpy.data.ligh
 scn = bpy.context.scene
 scn.frame_start, scn.frame_end = 1, LOOP
 scn.render.fps = FPS
-scn.render.resolution_x = scn.render.resolution_y = SIZE
+scn.render.resolution_x = int(arg("--w", SIZE)); scn.render.resolution_y = int(arg("--h", SIZE))
+PLATE = "--plate" in argv  # 빛 알갱이 없는 바탕 그림 (앱이 빛을 직접 그림)
 scn.render.engine = "CYCLES"
 try:
     pr = bpy.context.preferences.addons["cycles"].preferences
@@ -108,7 +109,7 @@ def trace_mat():
     head = math_("FRACT", math_("ADD", math_("MULTIPLY", tv.outputs[0], spd), math_("MULTIPLY", oi.outputs["Random"], 7.0)))
     d = math_("FRACT", math_("SUBTRACT", head, u))          # 머리에서 뒤로 잰 거리
     tail = math_("POWER", math_("MAXIMUM", math_("SUBTRACT", 1.0, math_("DIVIDE", d, 0.16)), 0.0), 2.0)
-    strength = math_("ADD", math_("MULTIPLY", tail, 30.0), 0.35)
+    strength = math_("ADD", math_("MULTIPLY", tail, 0.0 if PLATE else 30.0), 0.35)
     e = n.nodes.new("ShaderNodeEmission"); e.inputs["Color"].default_value = CYAN
     L(strength, e.inputs["Strength"])
     # 바탕은 살짝 금속 동선처럼 (빛 없을 때 반사)
@@ -146,7 +147,7 @@ def disc(loc, r, depth, mat, verts=48):
     return put(bpy.context.object, mat)
 
 # ───────── 판
-bpy.ops.mesh.primitive_plane_add(size=14, location=(0, 0, 0))
+bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, 0))
 put(bpy.context.object, M_BOARD)
 
 # ───────── 칩
@@ -221,7 +222,7 @@ tk.target = tgt0; tk.track_axis = "TRACK_NEGATIVE_Z"; tk.up_axis = "UP_Y"
 # ───────── 카메라
 cd = bpy.data.cameras.new("cam"); cd.lens = float(arg("--lens", "42"))
 cam = bpy.data.objects.new("cam", cd); scn.collection.objects.link(cam)
-cam.location = (0, -5.2, 6.8)
+cam.location = tuple(float(v) for v in arg("--cam", "0,-5.2,6.8").split(","))
 tr = cam.constraints.new("TRACK_TO"); tr.target = tgt0; tr.track_axis = "TRACK_NEGATIVE_Z"; tr.up_axis = "UP_Y"
 scn.camera = cam
 cd.dof.use_dof = True; cd.dof.focus_object = tgt0; cd.dof.aperture_fstop = 2.8
@@ -238,6 +239,23 @@ except Exception as e:
 outn = ng.nodes.new("NodeGroupOutput"); ng.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
 ng.links.new(rl.outputs["Image"], gl.inputs["Image"]); ng.links.new(gl.outputs["Image"], outn.inputs[0])
 
+if arg("--paths"):
+    # 회로선·패드·칩을 화면 좌표(0~1, 위가 0)로 내보냄 → 앱이 그 위에 빛을 그림
+    import json
+    from bpy_extras.object_utils import world_to_camera_view
+    from mathutils import Vector
+    bpy.context.view_layer.update()
+    def sc(x, y, z=0.012):
+        v = world_to_camera_view(scn, cam, Vector((x, y, z)))
+        return [round(v.x, 5), round(1 - v.y, 5)]
+    data = {"w": scn.render.resolution_x, "h": scn.render.resolution_y,
+            "chip": [sc(x, y, 0.21) for x, y in ((-H, -H), (H, -H), (H, H), (-H, H))],
+            "center": sc(0, 0, 0.22),
+            "traces": [{"pts": [sc(x, y) for x, y in t], "end": list(t[-1]),
+                        "ang": round(math.degrees(math.atan2(t[-1][1], t[-1][0])), 2)} for t in traces]}
+    with open(arg("--paths"), "w") as f:
+        json.dump(data, f)
+    print("PATHS", arg("--paths"))
 if arg("--save"):
     bpy.ops.wm.save_as_mainfile(filepath=os.path.expanduser(arg("--save")))
 if arg("--still"):

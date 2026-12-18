@@ -22,9 +22,14 @@ enum JarvisRoom {
     /// 2026-12-16 DECHIVE "메인 화면을 사무실로 교체": 방 그림 대신 마법 사무실(EIDISRoom/office)을 깐다.
     /// 보드·자막·수집 장면·작업실은 그 위에 그대로 뜬다. 노을 방으로 되돌리기:
     /// defaults write dev.dechive.eidis eidis.room.scene room
-    static var office: Bool {
-        (UserDefaults.standard.string(forKey: "eidis.room.scene") ?? "office") == "office"
+    /// 2026-12-18 DECHIVE "칩을 가운데 두고 빛나는 걸 · 이디스로 넘겨": 기본 화면을 DECHIVE 칩(EIDISRoom/chip)으로.
+    /// 마법 사무실로 되돌리기: defaults write dev.dechive.eidis eidis.room.scene office
+    static var sceneName: String {
+        let s = UserDefaults.standard.string(forKey: "eidis.room.scene") ?? "chip"
+        return ["office", "chip", "room"].contains(s) ? s : "chip"
     }
+    /// 사무실·칩처럼 iframe 장면(office.* 통로)을 쓰는가
+    static var office: Bool { sceneName != "room" }
     /// 조용해진 뒤 창 앞에서 처음 시선으로 돌아가기까지 (초)
     static let returnAfterSeconds: Double = 25
     /// 초당 프레임 (평소엔 느린 움직임뿐이라 30이면 충분하다)
@@ -36,6 +41,7 @@ enum JarvisRoom {
 
     /// WebGL이 뜨기 전(또는 못 뜰 때) 깔아 두는 정지 그림: 지금 해 높이에 맞는 한 장
     static func fallbackImage(at date: Date = Date()) -> NSImage? {
+        if sceneName == "chip" { return sceneDirectory.flatMap { NSImage(contentsOf: $0.appendingPathComponent("chip/plate.jpg")) } }
         if office { return sceneDirectory.flatMap { NSImage(contentsOf: $0.appendingPathComponent("office/gen/hq/web/01.jpg")) } }
         let alt = sunAltitude(at: date)
         let name = alt > 10 ? "room_day" : alt > 2 ? "room_golden" : alt > -6 ? "room_dusk" : "room_night"
@@ -178,7 +184,7 @@ struct JarvisRoomScene: NSViewRepresentable {
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
         web.setValue(false, forKey: "drawsBackground")      // 뜨기 전 하얀 번쩍임 없이 정지 그림이 보이게
-        web.load(URLRequest(url: URL(string: "eidis-room://scene/eidis-room.html?fps=\(JarvisRoom.fps)\(JarvisRoom.office ? "&scene=office" : "")")!))
+        web.load(URLRequest(url: URL(string: "eidis-room://scene/eidis-room.html?fps=\(JarvisRoom.fps)\(JarvisRoom.office ? "&scene=\(JarvisRoom.sceneName)" : "")")!))
         return web
     }
 
@@ -247,14 +253,14 @@ struct JarvisRoomScene: NSViewRepresentable {
                 task.didFailWithError(URLError(.fileDoesNotExist)); return
             }
             // 사무실 숫자: eidis-room://scene/office/data/<이름> → 이디스 서버 /api/office/<이름> (읽기 전용)
-            if url.path.hasPrefix("/office/data/") {
+            if url.path.hasPrefix("/office/data/") || url.path.hasPrefix("/chip/data/") {
                 proxyOffice(name: (url.path as NSString).lastPathComponent, task: task, url: url)
                 return
             }
             // 사무실 파일은 하위 폴더(office/gen)까지, 그 밖은 예전처럼 맨 위 폴더만
             let file: URL
-            if url.path.hasPrefix("/office/") {
-                let rel = url.path.dropFirst()   // "office/…"
+            if url.path.hasPrefix("/office/") || url.path.hasPrefix("/chip/") {
+                let rel = url.path.dropFirst()   // "office/…" · "chip/…"
                 guard !rel.split(separator: "/").contains("..") else { task.didFailWithError(URLError(.badURL)); return }
                 file = dir.appendingPathComponent(String(rel))
             } else {
@@ -285,7 +291,7 @@ struct JarvisRoomScene: NSViewRepresentable {
 
         /// 사무실이 묻는 숫자를 이디스 로컬 서버에서 받아 넘긴다. 이름은 정해진 넷만.
         private func proxyOffice(name: String, task: WKURLSchemeTask, url: URL) {
-            guard ["errors", "dashboard", "events", "usage"].contains(name),
+            guard ["errors", "dashboard", "events", "usage", "hq"].contains(name),
                   let api = URL(string: "http://127.0.0.1:8765/api/office/\(name)") else {
                 task.didFailWithError(URLError(.fileDoesNotExist)); return
             }
