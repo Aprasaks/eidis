@@ -135,28 +135,32 @@ const VS3 = `layout(location=0) in vec3 aP; layout(location=1) in vec4 aD; layou
 uniform mat4 uVP; out vec3 vW; out vec4 vD; out float vL;
 void main(){ vW=aP; vD=aD; vL=aL; gl_Position=uVP*vec4(aP,1.); }`;
 
-const P_FLOOR = prog(VS3, `in vec3 vW; uniform float uT,uBusy; uniform vec4 uShock; out vec4 o;
+const P_FLOOR = prog(VS3, `in vec3 vW; uniform float uT,uBusy,uBoot; uniform vec4 uShock; uniform vec3 uEye; out vec4 o;
 float ln(float x,float w){ float d=abs(fract(x-.5)-.5); return 1.-smoothstep(w,w+fwidth(x)*1.5,d); }
 void main(){
   vec2 p=vW.xz; float r=length(p), fade=exp(-r*.15);
   float g=max(ln(p.x/.5,.02),ln(p.y/.5,.02))*.3 + max(ln(p.x/2.,.008),ln(p.y/2.,.008))*.7;
-  vec3 c=vec3(.0015,.003,.007) + vec3(.04,.25,.65)*g*fade*.16;
-  c+=vec3(0.,.35,.8)*exp(-r*r*.3)*.3*(1.+.25*sin(uT*1.6)+uBusy*.6);
+  float rv=uBoot*19., reveal=smoothstep(rv,rv-2.5,r), front=exp(-pow((r-rv)*1.4,2.))*(1.-smoothstep(.9,1.,uBoot));
+  float late=smoothstep(.7,1.,uBoot);
+  vec3 c=vec3(.04,.25,.65)*g*fade*.16*reveal + vec3(.2,.7,1.)*front*(.25+g*5.)*fade*1.6;
+  c+=vec3(0.,.35,.8)*exp(-r*r*.3)*.3*(1.+.25*sin(uT*1.6)+uBusy*.6)*smoothstep(0.,.3,uBoot);
   float a=atan(p.y,p.x);
   for(int k=0;k<3;k++){ float R=k==0?2.9:(k==1?3.25:4.6), w=k==1?.008:.014;
     float l=1.-smoothstep(w,w+fwidth(r)*1.5,abs(r-R));
     float dash=k==0?1.:step(.4,fract(a/6.2831*(k==1?72.:20.)+(k==1?-1.:1.)*uT*.025*(1.+uBusy*2.)));
-    c+=vec3(.2,.75,1.)*l*dash*(k==0?.9:.6); }
-  vec2 q=abs(p); c+=vec3(.3,.85,1.)*(1.-smoothstep(.012,.035,abs(max(q.x,q.y)-1.2)))*2.2*(1.+uBusy*.6);
+    c+=vec3(.2,.75,1.)*l*dash*(k==0?.9:.6)*late; }
+  vec2 q=abs(p); c+=vec3(.3,.85,1.)*(1.-smoothstep(.012,.035,abs(max(q.x,q.y)-1.2)))*2.2*(1.+uBusy*.6)*smoothstep(.15,.35,uBoot);
   for(int k=0;k<4;k++){ float age=uT-uShock[k]; if(age>0.&&age<5.){ float R=1.2+age*3.4; float s=exp(-pow((r-R)*2.6,2.))*exp(-age*.75);
     c+=vec3(.2,.7,1.)*s*2.2 + vec3(.1,.5,1.)*g*s*10.*fade; } }
-  o=vec4(c,1.);
+  // 검은 유리: 비스듬히 볼수록 더 많이 비친다 (트론 바닥)
+  vec3 v=normalize(uEye-vW); float fa=mix(.8,.42,pow(1.-abs(v.y),2.5));
+  o=vec4(vec3(.0015,.003,.007)*fa + c, fa);
 }`);
 
 const P_CHIP = prog(`layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in float aK;
 uniform mat4 uVP; out vec3 vW; out vec3 vN; out float vK;
 void main(){ vW=aP; vN=aN; vK=aK; gl_Position=uVP*vec4(aP,1.); }`,
-`in vec3 vW; in vec3 vN; in float vK; uniform vec3 uEye; uniform float uT,uBusy,uFlash; uniform sampler2D uLabel; out vec4 o;
+`in vec3 vW; in vec3 vN; in float vK; uniform vec3 uEye; uniform float uT,uBusy,uFlash,uBoot; uniform sampler2D uLabel; out vec4 o;
 void main(){
   vec3 n=normalize(vN), v=normalize(uEye-vW), L=normalize(vec3(-.4,1.,.55));
   bool lid=vK>.5&&vK<1.5;
@@ -167,12 +171,13 @@ void main(){
   vec3 c=base*(.18+diff*.7)+spec*vec3(.85,.93,1.)*1.2+env*(lid?.35:.15)+fr*vec3(.1,.6,1.)*(.7+uBusy*.5);
   c+=vec3(0.,.4,.8)*smoothstep(.25,0.,vW.y)*.5*(1.+uBusy);
   if(lid&&n.y>.9&&vW.y>.3){ vec2 uv=vW.xz/1.72+.5; float m=texture(uLabel,uv).r;
-    c+=m*vec3(.35,.85,1.)*3.2*(.85+.25*sin(uT*1.6)+uFlash*2.5+uBusy*.4); }
-  if(vK<.5&&abs(n.y)<.5) c+=vec3(.1,.7,1.)*(.7+.4*sin(uT*2.)+uFlash*3.+uBusy*.6)*.8;
-  o=vec4(c,1.);
+    float on=smoothstep(.45,.62,uBoot); c+=m*vec3(.35,.85,1.)*3.2*(.85+.25*sin(uT*1.6)+uFlash*2.5+uBusy*.4)*on
+      + m*vec3(1.)*2.5*exp(-pow((uBoot-.6)*14.,2.)); }
+  if(vK<.5&&abs(n.y)<.5) c+=vec3(.1,.7,1.)*(.7+.4*sin(uT*2.)+uFlash*3.+uBusy*.6)*.8*smoothstep(.05,.3,uBoot);
+  o=vec4(c*(.25+.75*smoothstep(0.,.35,uBoot)),1.);
 }`);
 
-const P_TRACE = prog(VS3, `in vec4 vD; in float vL; uniform float uT,uBusy; uniform float uBurst[36]; uniform float uDir[36]; uniform vec3 uCol[36]; out vec4 o;
+const P_TRACE = prog(VS3, `in vec4 vD; in float vL; uniform float uT,uBusy,uBoot; uniform float uBurst[36]; uniform float uDir[36]; uniform vec3 uCol[36]; out vec4 o;
 vec3 grad(float u){ vec3 a=vec3(.75,.97,1.),b=vec3(.12,.85,1.),c=vec3(.16,.38,1.),d=vec3(.62,.22,1.);
   return u<.18?mix(a,b,u/.18):(u<.55?mix(b,c,(u-.18)/.37):mix(c,d,(u-.55)/.45)); }
 void main(){
@@ -187,28 +192,47 @@ void main(){
     else { float d2=h-u; b=d2>0.?exp(-d2*vL/.8):exp(d2*vL*25.); }
     b*=core*smoothstep(2.,1.2,age); }
   vec3 c=col*base*.55 + mix(col,vec3(1.),.45)*tail*(1.4+uBusy*1.6) + (dot(uCol[i],uCol[i])>0.? uCol[i]*1.4 : mix(col,vec3(1.),.6))*b*8.;
+  float rv=uBoot*2.1-.3-rn*.75, shown=smoothstep(rv,rv-.03,u);
+  float bf=exp(-abs(u-rv)*vL*7.)*step(u,rv+.03)*(1.-smoothstep(.95,1.,uBoot))*core;
+  c=c*shown + mix(col,vec3(1.),.4)*bf*2.2;
   o=vec4(c*(1.-smoothstep(.75,1.,abs(side))),1.);
 }`);
 
 const P_PTS = prog(`layout(location=0) in vec3 aP; layout(location=1) in vec4 aD;
-uniform mat4 uVP; uniform float uT,uBusy,uH; out float vA; out float vTy; out vec3 vC;
+uniform mat4 uVP; uniform float uT,uBusy,uH,uBoot; out float vA; out float vTy; out vec3 vC;
 void main(){ vec3 p=aP; float s=aD.y; vTy=aD.x;
   if(aD.x<.5){ float ph=fract(uT*aD.z*(1.+uBusy*1.5)+s); p.y=ph*3.2; p.x+=sin(uT*.3+s*20.)*.25; p.z+=cos(uT*.25+s*13.)*.25;
     vA=sin(ph*3.14159)*(.55+uBusy*.4); vC=mix(vec3(.2,.8,1.),vec3(.6,.3,1.),step(.7,fract(s*7.))); }
   else { vA=.75+.25*sin(uT*2.+s*10.); vC=vec3(.45,.9,1.); }
+  vA*=aD.x<.5?smoothstep(.6,1.,uBoot):smoothstep(.75,.95,uBoot)+exp(-pow((uBoot-.85)*12.,2.))*2.;
   vec4 cp=uVP*vec4(p,1.); gl_Position=cp; gl_PointSize=max(1.5,aD.w*uH/cp.w); }`,
 `in float vA; in float vTy; in vec3 vC; out vec4 o;
 void main(){ float d=length(gl_PointCoord-.5)*2.; if(d>1.) discard;
   float v = vTy<.5 ? exp(-d*d*5.) : (exp(-d*d*10.)*1.5 + smoothstep(.15,0.,abs(d-.7))*.8);
   o=vec4(vC*v*vA*(vTy<.5?1.6:3.),1.); }`);
 
-const P_BEAM = prog(VS3, `in vec4 vD; uniform float uT,uBusy,uFlash; out vec4 o;
+const P_BEAM = prog(VS3, `in vec4 vD; uniform float uT,uBusy,uFlash,uBoot; out vec4 o;
 void main(){ float x=vD.x, y=vD.y, s=vD.z;
   float across=exp(-x*x*5.);
   float streak=pow(fract(y*2.2-uT*(.35+s*.5)*(1.+uBusy*1.5)+s*5.),7.)*1.6;
   float fade=pow(1.-y,2.)*smoothstep(0.,.04,y);
   float on=.35+.3*sin(uT*(.4+s)+s*20.)+uBusy*.5+uFlash*1.5;
-  o=vec4(vec3(.15,.6,1.)*across*fade*(streak+.12)*max(on,0.)*1.4,1.); }`);
+  o=vec4(vec3(.15,.6,1.)*across*fade*(streak+.12)*max(on,0.)*1.4*smoothstep(.65,1.,uBoot),1.); }`);
+
+const P_HUD = prog(`layout(location=0) in vec3 aP; uniform mat4 uVP; uniform float uY; out vec3 vW;
+void main(){ vW=aP; gl_Position=uVP*vec4(aP.x,uY,aP.z,1.); }`,
+`in vec3 vW; uniform float uT,uBusy,uBoot,uR0,uR1,uRot,uMode,uShow; uniform sampler2D uTx; out vec4 o;
+void main(){ vec2 p=vW.xz; float r=length(p); if(r<uR0||r>uR1) discard;
+  float ar=fract(atan(p.y,p.x)/6.2831853+.5+uRot), t=(r-uR0)/(uR1-uR0), aw=fwidth(r)*1.5;
+  float edge=smoothstep(0.,aw,r-uR0)*smoothstep(0.,aw,uR1-r), v=0.;
+  if(uMode<.5){ float aa=fwidth(ar)*1.2;
+    v=(1.-smoothstep(.0,.18,abs(t-.9)))*.9 + (1.-smoothstep(0.,aa*2.,abs(fract(ar*120.)-.5)-.47))*step(t,.55)*.45
+      + (1.-smoothstep(0.,aa*2.,abs(fract(ar*12.)-.5)-.494))*1.3; }
+  else if(uMode<1.5){ float m=texture(uTx,vec2(ar,t)).r;
+    v=m*1.25 + (1.-smoothstep(0.,.08,t))*.5 + (1.-smoothstep(0.,.08,1.-t))*.5; }
+  else { v=step(fract(ar*3.),.26)*.9 + step(.5,fract(ar*64.))*step(.3,fract(ar*3.))*step(fract(ar*3.),.9)*.18; }
+  float show=smoothstep(.78,1.,uBoot)*uShow;
+  o=vec4(vec3(.25,.8,1.)*v*edge*show*(uMode<.5?.35:(uMode<1.5?.6:.5))*(1.+uBusy*.6),1.); }`);
 
 const VSQ = `out vec2 vUV; void main(){ vec2 p=vec2((gl_VertexID<<1)&2, gl_VertexID&2); vUV=p; gl_Position=vec4(p*2.-1.,0.,1.); }`;
 const P_BRIGHT = prog(VSQ, `in vec2 vUV; uniform sampler2D uS; uniform vec2 uPx; out vec4 o;
@@ -231,19 +255,36 @@ const M_TRACE = mesh([[0, 3, TP], [1, 4, TD], [2, 1, TL]], TP.length / 3);
 const M_PTS = mesh([[0, 3, PP], [1, 4, PD]], PP.length / 3);
 const M_BEAM = mesh([[0, 3, BP], [1, 4, BD]], BP.length / 3);
 const EMPTY = gl.createVertexArray();
+const HQ = []; [[-2.3, -2.3], [2.3, -2.3], [2.3, 2.3], [-2.3, -2.3], [2.3, 2.3], [-2.3, 2.3]].forEach(([x, z]) => HQ.push(x, 0, z));
+const M_HUD = mesh([[0, 3, HQ]], 6);
+// 글자 고리: 실제 숫자 한 줄을 띠에 이어 쓰고 고리에 감는다
+const hc = document.createElement('canvas'); hc.width = 4096; hc.height = 96; const hx = hc.getContext('2d');
+const hudTex = gl.createTexture();
+function drawHud(text) {
+  hx.fillStyle = '#000'; hx.fillRect(0, 0, 4096, 96); hx.fillStyle = '#fff'; hx.textBaseline = 'middle';
+  hx.font = '600 50px "Avenir Next","Apple SD Gothic Neo","Helvetica Neue",sans-serif';
+  const unit = text + '   ·   '; let x = 20;
+  while (x < 4096) { hx.fillText(unit, x, 50); x += Math.max(200, hx.measureText(unit).width); }
+  gl.bindTexture(gl.TEXTURE_2D, hudTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, hc);
+  gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+}
+drawHud('EIDIS CORE   ·   DECHIVE   ·   ONLINE');
 
 // ───────── 상태
 const N = traces.length, burst = new Float32Array(N).fill(-99), dir = new Float32Array(N).fill(1), col = new Float32Array(N * 3), shocks = [-99, -99, -99, -99];
-let busy = 0, busyTarget = 0, flash = 0, shockI = 0;
+let busy = 0, busyTarget = 0, flash = 0, shockI = 0, bootAt = performance.now() / 1000, booted = false;
 const now = () => performance.now() / 1000;
 const SW = 1920, SH = 1080;   // 무대 좌표 (chip/index.html 의 #stage)
+const BOOT = 3.6;             // 켜짐: 바닥이 퍼지고 → 회로에 빛이 차례로 → 칩 글자 번쩍 → 패드·고리·먼지
 const api = {
-  traces, ends: traces.map(() => [0, 0]), center: [SW / 2, SH / 2], frameCbs: [],
+  traces, ends: traces.map(() => [0, 0]), center: [SW / 2, SH / 2], frameCbs: [], boot: 0,
   fire(i, d = 1, rgb = null) { i = ((i % N) + N) % N; burst[i] = now(); dir[i] = d;
     const c = rgb || [0, 0, 0]; col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2]; },
   shock() { shocks[shockI++ % 4] = now(); },
   burst() { for (let i = 0; i < N; i++) { burst[i] = now() + Math.random() * 0.15; dir[i] = 1; col.fill(0); } api.shock(); flash = 1; },
   busy(v) { busyTarget = v ? 1 : 0; },
+  hud(text) { if (text && text !== api._hud) { api._hud = text; drawHud(text); } },
+  reboot() { bootAt = now(); booted = false; },
   onFrame(cb) { api.frameCbs.push(cb); },
 };
 
@@ -261,47 +302,74 @@ function pass(p, dst, texs, set) {
   set && set(p); gl.bindVertexArray(EMPTY); gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 const toStage = (m, p) => { const [x, y] = project(m, p); return [(x * 0.5 + 0.5) * SW, (0.5 - y * 0.5) * SH]; };
+const MIRROR = new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+const RINGS = [   // y, 안·바깥 반지름, 모양(0 눈금 · 1 글자 · 2 호), 도는 속도
+  { y: 0.42, r0: 1.5, r1: 1.62, mode: 0, sp: 0.012 },
+  { y: 0.66, r0: 1.74, r1: 1.98, mode: 1, sp: -0.006 },
+  { y: 0.92, r0: 1.4, r1: 1.46, mode: 2, sp: 0.02 },
+];
+let rot = [0, 0, 0], lastT = now();
 
-const T0 = now();
+function u1(p, n, v) { gl.uniform1f(p.u[n], v); }
+function objects(VPx, eye, t, boot, uH, mirror) {
+  gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
+  gl.useProgram(P_CHIP); gl.uniformMatrix4fv(P_CHIP.u.uVP, false, VPx); gl.uniform3fv(P_CHIP.u.uEye, eye);
+  u1(P_CHIP, 'uT', t); u1(P_CHIP, 'uBusy', busy); u1(P_CHIP, 'uFlash', flash); u1(P_CHIP, 'uBoot', boot);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, labelTex); gl.uniform1i(P_CHIP.u.uLabel, 0);
+  gl.bindVertexArray(M_CHIP.v); gl.drawArrays(gl.TRIANGLES, 0, M_CHIP.n);
+
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
+  if (!mirror) {   // 회로는 바닥에 붙어 있어 비친 모습은 빼고 그린다
+    gl.useProgram(P_TRACE); gl.uniformMatrix4fv(P_TRACE.u.uVP, false, VPx);
+    u1(P_TRACE, 'uT', t); u1(P_TRACE, 'uBusy', busy); u1(P_TRACE, 'uBoot', boot);
+    gl.uniform1fv(P_TRACE.u.uBurst, burst); gl.uniform1fv(P_TRACE.u.uDir, dir); gl.uniform3fv(P_TRACE.u.uCol, col);
+    gl.bindVertexArray(M_TRACE.v); gl.drawArrays(gl.TRIANGLES, 0, M_TRACE.n);
+  }
+  gl.useProgram(P_BEAM); gl.uniformMatrix4fv(P_BEAM.u.uVP, false, VPx);
+  u1(P_BEAM, 'uT', t); u1(P_BEAM, 'uBusy', busy); u1(P_BEAM, 'uFlash', flash); u1(P_BEAM, 'uBoot', boot);
+  gl.bindVertexArray(M_BEAM.v); gl.drawArrays(gl.TRIANGLES, 0, M_BEAM.n);
+
+  gl.useProgram(P_HUD); gl.uniformMatrix4fv(P_HUD.u.uVP, false, VPx);
+  u1(P_HUD, 'uT', t); u1(P_HUD, 'uBusy', busy); u1(P_HUD, 'uBoot', boot); u1(P_HUD, 'uShow', mirror ? 0.5 : 1);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, hudTex); gl.uniform1i(P_HUD.u.uTx, 0);
+  gl.bindVertexArray(M_HUD.v);
+  RINGS.forEach((R, k) => { u1(P_HUD, 'uY', R.y); u1(P_HUD, 'uR0', R.r0); u1(P_HUD, 'uR1', R.r1); u1(P_HUD, 'uMode', R.mode); u1(P_HUD, 'uRot', rot[k]);
+    gl.drawArrays(gl.TRIANGLES, 0, 6); });
+
+  gl.useProgram(P_PTS); gl.uniformMatrix4fv(P_PTS.u.uVP, false, VPx);
+  u1(P_PTS, 'uT', t); u1(P_PTS, 'uBusy', busy); u1(P_PTS, 'uH', uH); u1(P_PTS, 'uBoot', boot);
+  gl.bindVertexArray(M_PTS.v); gl.drawArrays(gl.POINTS, 0, M_PTS.n);
+}
+
+const ease = (x) => 1 - Math.pow(1 - x, 3);
 function frame() {
   if (document.hidden) { requestAnimationFrame(frame); return; }
   resize();
-  const t = now(), tt = t - T0;
+  const t = now(), tt = t - bootAt, dt = Math.min(0.1, t - lastT); lastT = t;
+  const boot = Math.min(1, tt / BOOT); api.boot = boot;
+  if (!booted && boot >= 0.97) { booted = true; api.shock(); flash = 1; }
   busy += (busyTarget - busy) * 0.03; flash *= 0.94;
-  // 앱 카메라: 패드·카드가 따라다니므로 움직임은 작게, 대신 계속 숨 쉰다
-  const az = 0.13 * Math.sin(tt * 0.05), el = 0.56 + 0.025 * Math.sin(tt * 0.04), r = 8.6 + 0.25 * Math.sin(tt * 0.045) - busy * 0.3;
+  RINGS.forEach((R, k) => { rot[k] += R.sp * dt * (1 + busy * 2.5); });
+  // 앱 카메라: 켜질 땐 멀리서 다가오고, 그 뒤엔 작게 숨 쉰다 (패드·카드가 따라다님)
+  const az = 0.13 * Math.sin(tt * 0.05) + (1 - ease(boot)) * 0.35, el = 0.56 + 0.025 * Math.sin(tt * 0.04) + (1 - ease(boot)) * 0.2;
+  const r = 8.6 + 0.25 * Math.sin(tt * 0.045) - busy * 0.3 + (1 - ease(boot)) * 5;
   const eye = [r * Math.cos(el) * Math.sin(az), r * Math.sin(el), r * Math.cos(el) * Math.cos(az)];
-  const VP = mul(persp(0.62, SW / SH, 0.1, 90), look(eye, [0, 0.0, 0.2], [0, 1, 0]));
+  const VP = mul(persp(0.62, SW / SH, 0.1, 120), look(eye, [0, 0.0, 0.2], [0, 1, 0]));
   const uH = H * 0.5 / Math.tan(0.31);
   traces.forEach((pts, i) => { const e = pts[pts.length - 1]; api.ends[i] = toStage(VP, [e[0], 0, e[1]]); });
   api.center = toStage(VP, [0, 0.3, 0]);
 
   gl.bindFramebuffer(gl.FRAMEBUFFER, scene.f); gl.viewport(0, 0, W, H);
   gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
-
-  gl.useProgram(P_FLOOR); gl.uniformMatrix4fv(P_FLOOR.u.uVP, false, VP);
-  gl.uniform1f(P_FLOOR.u.uT, t); gl.uniform1f(P_FLOOR.u.uBusy, busy); gl.uniform4fv(P_FLOOR.u.uShock, shocks);
+  // 1) 유리 바닥에 비친 모습 (위아래 뒤집어 먼저 그림)
+  objects(mul(VP, MIRROR), [eye[0], -eye[1], eye[2]], t, boot, uH, true);
+  // 2) 바닥: 비친 모습 위에 반투명으로
+  gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.useProgram(P_FLOOR); gl.uniformMatrix4fv(P_FLOOR.u.uVP, false, VP); gl.uniform3fv(P_FLOOR.u.uEye, eye);
+  u1(P_FLOOR, 'uT', t); u1(P_FLOOR, 'uBusy', busy); u1(P_FLOOR, 'uBoot', boot); gl.uniform4fv(P_FLOOR.u.uShock, shocks);
   gl.bindVertexArray(M_FLOOR.v); gl.drawArrays(gl.TRIANGLES, 0, M_FLOOR.n);
-
-  gl.useProgram(P_CHIP); gl.uniformMatrix4fv(P_CHIP.u.uVP, false, VP); gl.uniform3fv(P_CHIP.u.uEye, eye);
-  gl.uniform1f(P_CHIP.u.uT, t); gl.uniform1f(P_CHIP.u.uBusy, busy); gl.uniform1f(P_CHIP.u.uFlash, flash);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, labelTex); gl.uniform1i(P_CHIP.u.uLabel, 0);
-  gl.bindVertexArray(M_CHIP.v); gl.drawArrays(gl.TRIANGLES, 0, M_CHIP.n);
-
-  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
-  gl.useProgram(P_TRACE); gl.uniformMatrix4fv(P_TRACE.u.uVP, false, VP);
-  gl.uniform1f(P_TRACE.u.uT, t); gl.uniform1f(P_TRACE.u.uBusy, busy);
-  gl.uniform1fv(P_TRACE.u.uBurst, burst); gl.uniform1fv(P_TRACE.u.uDir, dir); gl.uniform3fv(P_TRACE.u.uCol, col);
-  gl.bindVertexArray(M_TRACE.v); gl.drawArrays(gl.TRIANGLES, 0, M_TRACE.n);
-
-  gl.useProgram(P_BEAM); gl.uniformMatrix4fv(P_BEAM.u.uVP, false, VP);
-  gl.uniform1f(P_BEAM.u.uT, t); gl.uniform1f(P_BEAM.u.uBusy, busy); gl.uniform1f(P_BEAM.u.uFlash, flash);
-  gl.bindVertexArray(M_BEAM.v); gl.drawArrays(gl.TRIANGLES, 0, M_BEAM.n);
-
-  gl.useProgram(P_PTS); gl.uniformMatrix4fv(P_PTS.u.uVP, false, VP);
-  gl.uniform1f(P_PTS.u.uT, t); gl.uniform1f(P_PTS.u.uBusy, busy); gl.uniform1f(P_PTS.u.uH, uH);
-  gl.bindVertexArray(M_PTS.v); gl.drawArrays(gl.POINTS, 0, M_PTS.n);
+  // 3) 진짜 물체
+  objects(VP, eye, t, boot, uH, false);
 
   gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.depthMask(true);
   pass(P_BRIGHT, B[0][0], [scene.t], (p) => { gl.uniform1i(p.u.uS, 0); gl.uniform2f(p.u.uPx, 1 / W, 1 / H); });

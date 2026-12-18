@@ -22,6 +22,7 @@
   body.collecting #plate, body.collecting #core { filter: brightness(.45) saturate(.85); }
   #core { transition: filter .8s; }
 
+  .pad, .dock { transition: opacity .6s; }
   .pad { position: absolute; transform: translate(-50%, -50%); }
   .pad .dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--cyan); background: #06222a;
     box-shadow: 0 0 10px rgba(63,224,255,.5); transition: .3s; }
@@ -185,7 +186,8 @@ const byId = Object.fromEntries(PADS.map((p) => [p.id, p]));
 let P = null, CENTER = [W / 2, H * .47];
 
 // 2026-12-18 살아 있는 코어: 바탕은 실시간 3D (core.js). WebGL이 없으면 예전 그림 + paths.json 으로
-const CORE = window.EidisCore ? window.EidisCore($('core')) : null;
+let CORE = null;
+try { CORE = window.EidisCore ? window.EidisCore($('core')) : null; } catch (e) { console.error('core', e); }   // 코어가 못 뜨면 예전 그림으로
 if (CORE) {
   let mapped = false;
   CORE.onFrame((c) => {
@@ -207,7 +209,8 @@ if (CORE) {
         PADS.forEach((p) => { const d = Math.abs(Math.atan2(Math.sin(a - p.a), Math.cos(a - p.a))); if (d < bd) { bd = d; best = p; } });
         best.traces.push(i); });
     }
-    PADS.forEach((p) => { const e = c.ends[p.main]; if (e) { p.at = [e[0] / W, e[1] / H]; placePad(p); } });
+    PADS.forEach((p) => { const e = c.ends[p.main]; if (e) { p.at = [e[0] / W, e[1] / H]; placePad(p); }
+      const on = c.boot >= 0.88; if (p.on !== on) { p.on = on; p.el.style.opacity = on ? '' : 0; p.dock.style.opacity = on ? '' : 0; } });
     c.busy(running());
   });
 } else {
@@ -245,6 +248,7 @@ PADS.forEach((p) => {
   const el = document.createElement('div'); el.className = 'pad ' + p.side; el.id = 'pad-' + p.id; el.dataset.pad = p.id;
   el.innerHTML = `<div class="dot"></div><div class="tag"><b>${p.name}</b><i>…</i></div>`;
   stage.appendChild(el); p.el = el;
+  if (CORE) { el.style.opacity = 0; p.on = false; }   // 켜짐이 끝나면 이름표가 뜬다
   const dk = document.createElement('div'); dk.className = 'dock';
   stage.appendChild(dk); p.dock = dk;
   placePad(p);
@@ -253,6 +257,8 @@ function placePad(p) {
   if (!p.el) return;
   const x = p.at[0] * W, y = p.at[1] * H, el = p.el, dk = p.dock;
   el.style.left = x + 'px'; el.style.top = y + 'px';
+  const tg = el.querySelector('.tag');   // 이름표가 화면 밖으로 잘리지 않게: 남은 자리만큼만 넓힌다
+  if (tg) tg.style.maxWidth = Math.max(160, Math.min(420, p.side === 'L' ? x - 40 : p.side === 'R' ? W - x - 40 : 420)) + 'px';
   if (p.side === 'L') { dk.style.left = Math.max(16, x - 360) + 'px'; dk.style.top = (y + 46) + 'px'; }
   if (p.side === 'R') { dk.style.left = Math.min(W - 340, x + 40) + 'px'; dk.style.top = (y + 46) + 'px'; }
   if (p.side === 'T') { dk.style.left = (x + (p.id === 'aiUpdate' ? -400 : 60)) + 'px'; dk.style.top = Math.max(16, y - 90) + 'px'; }
@@ -542,7 +548,7 @@ async function poll() {
   const w = (S.hq && S.hq.waiting && S.hq.waiting.length) || 0;
   $('wait').hidden = !w; $('wait').textContent = `폰 승인 대기 ${w}`;
   $('errc').hidden = !open.length; $('errc').textContent = `오류 ${open.length}`;
-  padsFromData();
+  padsFromData(); hud();
   if (openKey) render(openKey);
   refreshNow();
 }
@@ -561,9 +567,22 @@ function padsFromData() {
   }
 }
 const areaPad = (a) => /ai.?update/i.test(a) ? 'aiUpdate' : /knowledge/i.test(a) ? 'knowledge' : /wiki|위키/i.test(a) ? 'wiki' : /letter|레터/i.test(a) ? 'letter' : '';
+// JARVIS 글자 고리: 실제 숫자만 (수집·사용량·오류·보류·시각)
+function hud() {
+  if (!CORE) return;
+  const d = S.dash, c = d && d.collect, parts = ['EIDIS CORE'];
+  if (c) parts.push(`수집 ${c.total || 0}건`, `다음 수집 ${(c.times || []).join(' · ')}`);
+  ((S.usage && S.usage.ai) || []).forEach((a) => { const p = a.limit && a.limit.week ? a.limit.week.pct : null; if (p != null) parts.push(`${String(a.name).split(' ')[0].toUpperCase()} ${p}%`); });
+  const open = ((S.errs && S.errs.items) || []).filter((x) => x.state && x.state !== 'resolved').length;
+  parts.push(open ? `오류 ${open}` : '오류 없음');
+  if (S.hq && S.hq.hold) parts.push('보류 중');
+  parts.push(new Date().toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }));
+  CORE.hud(parts.join('   ·   '));
+}
+setInterval(hud, 60000);
 poll(); setInterval(poll, 30000);
 async function usage() {
-  const u = await data('usage'); if (!u) return;
+  const u = await data('usage'); if (!u) return; S.usage = u; hud();
   $('usage').innerHTML = '<div class="dimc" style="margin-bottom:4px">이번 주 사용량</div>' + (u.ai || []).map((a) => { const p = a.limit && a.limit.week ? a.limit.week.pct : null;
     return `<div class="r"><b>${esc(a.name)}</b><i><s style="width:${p ?? 0}%"></s></i><em>${p == null ? '—' : p + '%'}</em></div>`; }).join('');
 }

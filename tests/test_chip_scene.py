@@ -44,6 +44,11 @@ class ChipScene(unittest.TestCase):
         self.assertIn("CORE.fire(", CHIP)
         self.assertIn("$('plate').style.display = ''", CHIP)   # WebGL 없으면 예전 그림
         self.assertIn('case "js": mime = "text/javascript"', SWIFT)
+        # 거울 바닥 · 켜짐 · JARVIS 글자 고리 (실제 숫자만)
+        self.assertIn("MIRROR", core)
+        self.assertIn("uBoot", core)
+        self.assertIn("hud(text)", core)
+        self.assertIn("CORE.hud(parts.join", CHIP)
 
     def test_fit_contains_not_crops(self):
         self.assertIn("Math.min(innerWidth / W, innerHeight / H)", CHIP)
